@@ -617,7 +617,7 @@ async function recruitmentState(b={}){
  }
  return {ok:true,coins:Math.max(0,Math.trunc(Number(r.coins)||0)),...shardWallet(r),pity_six:Number(r.pity_six)||0,pity_five:Number(r.pity_five)||0,featured_guarantee:!!r.featured_guarantee,
    // v148.16: the daily free 10-pull was replaced by the Battle Pass (coins per tier) and the beginner bonus.
-   dailyClaimed:false,dailyEligible:false,beginner:beginnerReady(p.player.adventure?.xp,r.beginnerClaims),tutorialClaimed:!!r.tutorialClaimed,
+   dailyClaimed:false,dailyEligible:false,beginner:Number(p.player.tutorial?.version??1)>=1?beginnerReady(p.player.adventure?.xp,r.beginnerClaims):{...beginnerReady(0,r.beginnerClaims),ready:0},tutorialClaimed:!!r.tutorialClaimed,
    lastDrawId:r.lastDrawId||null,lastDrawMode:r.lastDrawMode||null,lastDrawResults:r.lastDrawResults||[]};
 }
 async function recruitmentPull(b={}){
@@ -656,6 +656,7 @@ async function recruitmentPull(b={}){
   const claimedBeginner=Math.max(0,Math.trunc(Number(r.beginnerClaims)||0));
   if(mode==='beginner'){
    if(claimedBeginner>=BEGINNER_XP.length)err('All beginner bonus pulls have been claimed.');
+   if(Number(t.version)<1)err('Finish the tutorial first.');
    if(claimedBeginner+1!==beginnerNo)err('Your beginner bonus changed on another device. Please reopen Recruitment.');
    if(!(Number(d.adventure?.xp)>=BEGINNER_XP[claimedBeginner]))err(`Reach Lv.${BEGINNER_LEVELS[claimedBeginner]} for your next free 10-pull.`);
   }
