@@ -175,3 +175,15 @@ body.sim-full .sim-tune{display:block;overflow:auto;min-height:0;padding:4px 10p
 .sim-t-effect.is-on{border-color:#e8c94988}
 .sim-t-head span{font-weight:800}
 .sim-t-note{font-size:11.5px;margin-top:14px}
+/* v148.12 Media Library (pick-only; files ship with the game) */
+#mediaLibrary h3{margin:18px 0 8px;font-size:15px}
+.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.media-item{margin:0;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:6px}
+.media-item img{width:100%;height:96px;object-fit:contain;background:#0b0f16;border-radius:4px}
+.media-item figcaption{font-size:12px;word-break:break-all}
+.media-used{display:inline-block;margin-left:4px;padding:0 5px;border-radius:4px;background:rgba(80,200,140,.2);color:#8fe0b5;font-size:11px}
+.media-music{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.media-music li{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.media-music audio{height:32px;max-width:100%}
+.media-missing{border:1px solid rgba(255,120,120,.5);background:rgba(255,80,80,.08);border-radius:8px;padding:10px 12px;margin:10px 0}
+.media-missing ul{margin:6px 0 8px 18px;padding:0}

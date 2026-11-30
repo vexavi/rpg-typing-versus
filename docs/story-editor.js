@@ -6,9 +6,7 @@
 import './conquest-map.js?v=135.0';
 import './conquest-core.js?v=136.0';
 import {cleanStory,safeStoryImage,safeStoryAudio} from './story-format.mjs?v=141.0';
-import {optimizePhoto,photoPackZip} from './story-photo-pack.mjs';
-import {planImageRepairs,applyImageRepairs,githubRepoGuess,validGithubRepo,imageSlots} from './story-image-repair.mjs';
-import {imageExt,shortSlideName,nextSharedName,sharedOptions,referencedImages,shortRenamePlan,applyShortRename,storyPath,storyAudioPath,nextBgmName,referencedMusic,musicOptions} from './story-asset-names.mjs?v=131.0';
+import {referencedImages,referencedMusic} from './story-asset-names.mjs?v=131.0';
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1';
 const DRAFT_KEY='rpg_story_teacher_draft_v87';
 const CHAPTER_1_BATTLE_THEME='story/audio/ch1-battle.webm';
@@ -18,10 +16,7 @@ const CQ=window.RPG_CONQUEST;
 const damageScale=key=>['bossHp','missDamage','overflowDamage','cometDamage','shootingStarDamage'].includes(key)?10:1;
 const showDamage=(key,value)=>value*damageScale(key);
 const DAMAGE_DEFAULTS={hitDamage:1,missDamage:1,overflowDamage:1,cometDamage:2,shootingStarDamage:2};
-const stagedPhotos=new Map(),stagedAudio=new Map();let liveBalance={},liveRequestId=0;const balanceCache=new Map();let draftTimer=null,activeTab="encounters";
-const REPO_KEY='rpg_story_github_repo_v90';
-let onlineImageNames=[],selectedLocalFiles=new Map(),onlineAudioNames=[];
-let repairChoices=[];
+let liveBalance={},liveRequestId=0;const balanceCache=new Map();let draftTimer=null,activeTab="encounters";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=obj=>JSON.parse(JSON.stringify(obj));
@@ -66,11 +61,9 @@ function updateAuth(){
  $('publish').disabled=busy||!checkAuth()||!chapters.length||!cloudAvailable;
  $('saveDraft').disabled=busy||!chapters.length;
  $('reload').disabled=busy;$('import').disabled=busy;document.querySelector('.layout').inert=busy;$('operatorFields').inert=busy;
- $('downloadPhotos').disabled=busy||stagedPhotos.size===0;$('downloadPhotos').textContent=`Download Photo Pack (${stagedPhotos.size})`;
- $('downloadAudio').disabled=busy||stagedAudio.size===0;$('downloadAudio').textContent=`Download Music Pack (${stagedAudio.size})`;
 }
 function markDirty(){dirty=true;status('Unpublished changes.');clearTimeout(draftTimer);draftTimer=setTimeout(()=>{if(!dirty)return;try{writeDraft(true);}catch(e){status('Draft not saved: '+e.message,true);}},650);}
-window.addEventListener('beforeunload',event=>{if(dirty){try{writeDraft(true);}catch{}}if(dirty||busy||stagedPhotos.size||stagedAudio.size){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(dirty){try{writeDraft(true);}catch{}}if(dirty||busy){event.preventDefault();event.returnValue='';}});
 
 function currentChapter(){return chapters[chapterIndex]||null;}
 function currentStage(){return currentChapter()?.stages[stageIndex]||null;}
@@ -87,21 +80,29 @@ function writeDraft(automatic=false){
  if(!(automatic&&$('status').className==='error'))status(automatic?'Draft autosaved · unpublished':'Draft saved · unpublished',false,true);
 }
 function swap(arr,i,j){if(j<0||j>=arr.length)return false;[arr[i],arr[j]]=[arr[j],arr[i]];return true;}
-function scenePreview(scene){return stagedPhotos.get(scene.image)?.url||(safeStoryImage(scene.image)?scene.image:'story/images/placeholder-01.svg');}
-// Pictures that ship with the game (from asset-manifest.js) are always choosable, plus any
-// found on GitHub and any uploaded in this browser. Slide placeholders are left out.
-function packagedImages(){return Object.keys(window.RPG_ASSET_MANIFEST||{}).filter(p=>/^story\/images\/[\w.-]+\.(?:png|webp|jpg|jpeg|svg)$/i.test(p)&&!/placeholder-0\d|map-placeholder|conquest-world/.test(p)).concat(['story/images/boss-placeholder.svg','story/images/stage-bg-placeholder.svg']);}
-function assetOptions(current=''){const options=sharedOptions(chapters,[...onlineImageNames,...packagedImages(),...Object.values(window.RPG_CONQUEST_MAP.defaultArt)],[...stagedPhotos.keys()]);if(current&&!options.includes(current)&&safeStoryImage(current))options.unshift(current);return options;}
-function optionMarkup(selected=''){return `<option value="">None</option>`+assetOptions(selected).map(path=>`<option value="${esc(path)}" ${path===selected?'selected':''}>${esc(path.slice('story/images/'.length))}</option>`).join('');}
+// v148.12 Media library. Pictures and music come ONLY from the files that ship with the game
+// (listed in asset-manifest.js, rebuilt by scripts/update-build-id.cjs). The editor never uploads:
+// new files are added to the game folder (docs/story/images, docs/story/audio) and then appear here.
+const MEDIA_HINT='Only files that ship with the game can be chosen. To add a new picture or song, send it to Claude to add to the game files; after that update is uploaded it appears in this list.';
+const MEDIA_IMAGE=/^story\/images\/[\w.-]+\.(?:png|webp|jpg|jpeg|svg)$/i,MEDIA_AUDIO=/^story\/audio\/[a-zA-Z0-9][\w.-]*\.(?:mp3|m4a|webm|opus|ogg|wav)$/i;
+function shippedImages(){return Object.keys(window.RPG_ASSET_MANIFEST||{}).filter(p=>MEDIA_IMAGE.test(p)).sort();}
+// The world map and the built-in 'no art' placeholders are not offered as stage pictures.
+function libraryImages(){return shippedImages().filter(p=>!/conquest-world|map-placeholder|boss-placeholder|stage-bg-placeholder/.test(p));}
+function libraryAudio(){return Object.keys(window.RPG_ASSET_MANIFEST||{}).filter(p=>MEDIA_AUDIO.test(p)&&!/\/recruit-/.test(p)).sort();}
+const inImageLibrary=p=>shippedImages().includes(p),inAudioLibrary=p=>libraryAudio().includes(p);
+const mediaName=p=>String(p||'').split('/').at(-1);
+const missingLabel=p=>`⚠ ${mediaName(p)} (not in the game files)`;
+function scenePreview(scene){return inImageLibrary(scene.image)?scene.image:'story/images/placeholder-01.svg';}
+function assetOptions(current=''){const options=libraryImages();if(current&&!options.includes(current))options.unshift(current);return options;}
+function imageOptionLabel(path){return inImageLibrary(path)?mediaName(path):missingLabel(path);}
+function optionMarkup(selected='',none='None'){return `<option value="">${esc(none)}</option>`+assetOptions(selected).map(path=>`<option value="${esc(path)}" ${path===selected?'selected':''}>${esc(imageOptionLabel(path))}</option>`).join('');}
 function stageArtPath(key){return currentStage()?.battle?.[key]||'';}
-function assetPreview(path){return stagedPhotos.get(path)?.url||(safeStoryImage(path)?path:'');}
-function updateStaged(path,blob){const old=stagedPhotos.get(path);if(old)URL.revokeObjectURL(old.url);stagedPhotos.set(path,{blob,url:URL.createObjectURL(blob)});}
-function audioPaths(){return referencedMusic(chapters);}
-function audioOptions(selected=''){const paths=musicOptions(chapters,[...onlineAudioNames,CHAPTER_1_BATTLE_THEME],[...stagedAudio.keys()]);if(selected&&safeStoryAudio(selected)&&!paths.includes(selected))paths.unshift(selected);return paths;}
-function audioPreview(path){return stagedAudio.get(path)?.url||(safeStoryAudio(path)?path:'');}
-function dropUnusedAudio(){const used=new Set(audioPaths());for(const [path,item] of stagedAudio)if(!used.has(path)){URL.revokeObjectURL(item.url);stagedAudio.delete(path);}updateAuth();}
-function clearAudioSelection(){for(const item of stagedAudio.values())URL.revokeObjectURL(item.url);stagedAudio.clear();updateAuth();}
-function audioOptionsMarkup(selected=''){return `<option value="">${String(currentChapter()?.id)==='1'?'The Rift theme (default)':'None (silent)'}</option>`+audioOptions(selected).map(path=>`<option value="${esc(path)}" ${path===selected?'selected':''}>${esc(path.split('/').at(-1))}</option>`).join('');}
+function assetPreview(path){return inImageLibrary(path)?path:'';}
+function audioOptions(selected=''){const paths=libraryAudio();if(selected&&!paths.includes(selected))paths.unshift(selected);return paths;}
+function audioPreview(path){return inAudioLibrary(path)?path:'';}
+function audioOptionsMarkup(selected=''){return `<option value="">${String(currentChapter()?.id)==='1'?'The Rift theme (default)':'None (silent)'}</option>`+audioOptions(selected).map(path=>`<option value="${esc(path)}" ${path===selected?'selected':''}>${esc(inAudioLibrary(path)?mediaName(path):missingLabel(path))}</option>`).join('');}
+// Every picture / track a draft points at that is not in the game files.
+function missingMedia(list=chapters){const imgs=new Set(),music=new Set();for(const ch of list){const art=ch.conquest?.banner?.art;if(art&&!inImageLibrary(art))imgs.add(art);for(const st of ch.stages||[]){for(const key of ['bossSprite','battleBackground'])if(st.battle?.[key]&&!inImageLibrary(st.battle[key]))imgs.add(st.battle[key]);if(st.battle?.bgmFile&&!inAudioLibrary(st.battle.bgmFile))music.add(st.battle.bgmFile);for(const phase of ['intro','outro'])for(const sc of st[phase]||[])if(sc.image&&!inImageLibrary(sc.image))imgs.add(sc.image);}}return {images:[...imgs],music:[...music]};}
 function catalog(){return (window.RPG_MECHANICS?.list()||[]).filter(m=>!m.modes?.length||m.modes.includes('story'));}
 function inherited(key,st=currentStage()){
  const base=STAGE_BASE[Math.min(4,Math.max(0,(Number(st?.battle?.template)||1)-1))]||STAGE_BASE[0];
@@ -218,263 +219,20 @@ function effectsMarkup(st,ch){
   ${idle.length?`<details class="se-effect-add" data-sec-local="add" ${effectPickerOpen?'open':''}><summary>+ Add effect</summary><div class="se-effect-grid">${idle.map(pick).join('')}</div></details>`:''}
  </div>`;
 }
-function clearPhotoSelection(){for(const data of stagedPhotos.values())URL.revokeObjectURL(data.url);stagedPhotos.clear();updateAuth()}
-function dropUnusedPhotos(){const names=new Set(referencedImages(chapters));for(const [key,item] of stagedPhotos)if(!names.has(key)){URL.revokeObjectURL(item.url);stagedPhotos.delete(key)}updateAuth()}
-async function addPhoto(event){
- const file=event.target.files?.[0];event.target.value='';if(!file)return;
- const st=currentStage(),phase=event.target.dataset.photoPhase,i=Number(event.target.dataset.photoIndex);
- const scene=st?.[phase]?.[i];if(!scene)return;
- try{
-  status('Optimizing photo…');const blob=await optimizePhoto(file);
-  if(!currentStage()||currentStage().id!==st.id||st[phase]?.[i]!==scene)throw Error('Slide changed. Select the photo again.');
-  if(stagedPhotos.size>=250)throw Error('At most 250 photos can be staged. Download your current pack first.');
-  const ext=blob.type==='image/webp'?'webp':blob.type==='image/jpeg'?'jpg':blob.type==='image/png'?'png':null;
-  if(!ext)throw Error('Browser could not make a compatible photo.');
-  const name=shortSlideName(st.id,phase,i,ext);
-  scene.image=storyPath(name);
-  updateStaged(scene.image,blob);dropUnusedPhotos();markDirty();renderFields();
-  status(`Photo ready as ${name}. Download Photo Pack once, push to GitHub, then publish.`,false,true);
- }catch(error){status('Photo failed: '+error.message,true)}
-}
-// Uploaded boss/background images are shared assets, never stage-owned files.
-// Select "Use Existing" in another stage to reference exactly the same path.
-async function addSharedArt(event,kind){
- const file=event.target.files?.[0];event.target.value='';if(!file)return;
- const st=currentStage();if(!st)return;
- const key=kind==='boss'?'bossSprite':'battleBackground';
- try{
-  status('Optimizing image…');const blob=await optimizePhoto(file);
-  if(currentStage()!==st)throw Error('Stage changed while selecting artwork.');
-  if(stagedPhotos.size>=250)throw Error('Photo pack limit reached. Download the current pack first.');
-  const ext=imageExt(blob);if(!ext)throw Error('Unsupported image format.');
-  const name=nextSharedName(kind,assetOptions().concat(onlineImageNames),ext);
-  const path=storyPath(name);st.battle[key]=path;
-  updateStaged(path,blob);dropUnusedPhotos();markDirty();renderFields();
-  status(`${name} added as shared artwork. Other stages can choose it under Use Existing, with no second upload.`,false,true);
- }catch(error){status('Image failed: '+error.message,true)}
-}
-async function addBossSprite(event){return addSharedArt(event,'boss');}
-async function addBattleBackground(event){return addSharedArt(event,'bg');}
-async function addMusic(event){
- const file=event.target.files?.[0];event.target.value='';if(!file)return;
- const st=currentStage();if(!st)return;
- try{
-  const ext=file.name.split('.').at(-1).toLowerCase();
-  if(!['mp3','m4a','webm','opus','ogg','wav'].includes(ext))throw Error('Choose MP3, M4A, WEBM, OPUS, OGG or WAV.');
-  if(!file.size||file.size>25*1024*1024)throw Error('Music must be 1 byte to 25 MB. Use compressed audio for smaller downloads.');
-  if(file.type&&!/^(audio\/|video\/webm|application\/octet-stream)/i.test(file.type))throw Error('The selected file is not an audio file.');
-  if(stagedAudio.size>=40)throw Error('Maximum 40 staged music tracks. Download the Music Pack first.');
-  if(currentStage()!==st)throw Error('Stage selection changed.');
-  // Reserve names already on GitHub, even if a song is not assigned to any stage.
-  // Never rename or overwrite previously uploaded tracks just to use a new one.
-  const repo=$('repoName').value.trim();
-  if(validGithubRepo(repo)){
-   try{
-    const r=await fetch(`https://api.github.com/repos/${repo}/contents/docs/story/audio`,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
-    if(r.ok){const files=await r.json();if(Array.isArray(files))onlineAudioNames=[...new Set([...onlineAudioNames,...files.filter(x=>x.type==='file'&&safeStoryAudio(storyAudioPath(x.name))).map(x=>x.name)])];}
-   }catch(error){console.info('Music directory scan unavailable:',error)}
-  }
-  if(currentStage()!==st)throw Error('Stage selection changed while checking music names.');
-  const name=nextBgmName(audioOptions().concat(onlineAudioNames),ext),path=storyAudioPath(name);
-  const old=stagedAudio.get(path);if(old)URL.revokeObjectURL(old.url);
-  stagedAudio.set(path,{blob:file,url:URL.createObjectURL(file)});
-  st.battle.bgmFile=path;dropUnusedAudio();markDirty();renderFields();
-  status(`${name} selected. Download Music Pack, upload to GitHub, then Publish. You can reuse this track on other stages.`,false,true);
- }catch(error){status('Music failed: '+error.message,true)}
-}
-async function downloadMusic(){
- if(!stagedAudio.size||busy)return;
- busy=true;updateAuth();status('Building Music Pack…');
- try{const zip=await photoPackZip([...stagedAudio].map(([path,item])=>({name:'docs/'+path,blob:item.blob})),{kind:'audio'});
-  const url=URL.createObjectURL(zip),link=document.createElement('a');link.href=url;link.download='RPG_Story_Music.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
-  status('Music Pack downloaded. Extract it into the GitHub repository root, commit/push, then Check Music and Publish.',false,true);
- }catch(error){status('Music Pack failed: '+error.message,true)}finally{busy=false;updateAuth()}
-}
-async function checkMusicOnline(path){
- try{const url=new URL(path,document.baseURI);url.searchParams.set('check',String(Date.now()));
-  const response=await fetch(url.href,{method:'HEAD',cache:'no-store'});
-  if(response.status===405||response.status===501){const get=await fetch(url.href,{cache:'no-store'});return get.ok&&!/text\/html/i.test(get.headers.get('content-type')||'');}
-  return response.ok&&!/text\/html/i.test(response.headers.get('content-type')||'');
- }catch{return false}
-}
-function showMusicReport(rows){const report=$('musicReport');report.innerHTML=rows.map(r=>`<li class="${r.ok?'photo-ok':'photo-bad'}">${esc(r.path.split('/').at(-1))} — ${esc(r.text)}</li>`).join('');$('musicReportPanel').hidden=!rows.length;}
-async function checkMusic(){
- verifiedAssets.clear();
- if(busy)return;busy=true;updateAuth();status('Checking music on the published website…');
- try{const paths=audioPaths(),rows=[];
-  for(let i=0;i<paths.length;i+=6){const result=await Promise.all(paths.slice(i,i+6).map(async path=>({path,ok:await checkMusicOnline(path)})));for(const r of result)rows.push({...r,text:r.ok?'Online ✓':stagedAudio.has(r.path)?'Only selected in browser — upload the Music Pack first':'Not found on GitHub Pages'});}
-  showMusicReport(rows);const count=rows.filter(r=>r.ok).length;
-  status(rows.length===count?`All ${count} music tracks are online. You may publish.`:`${count}/${rows.length} music tracks online. Upload the missing music files before publishing.`,rows.length!==count,rows.length===count);
- }catch(error){status('Music check failed: '+error.message,true)}finally{busy=false;updateAuth()}
-}
-async function findExistingMusic(){
- const repo=$('repoName').value.trim();if(!validGithubRepo(repo)){status('Enter your GitHub username/repository under Chapter Images first.',true);return;}
- if(busy)return;busy=true;updateAuth();status('Finding music on GitHub…');
- try{const r=await fetch(`https://api.github.com/repos/${repo}/contents/docs/story/audio`,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
-  if(!r.ok)throw Error(r.status===404?'No docs/story/audio folder was found yet. Upload a Music Pack or create that folder first.':`GitHub returned ${r.status}.`);
-  const files=await r.json();if(!Array.isArray(files))throw Error('GitHub did not return the music folder.');
-  onlineAudioNames=files.filter(x=>x.type==='file'&&safeStoryAudio(storyAudioPath(x.name))).map(x=>x.name);renderFields();
-  status(`Found ${onlineAudioNames.length} music files. Choose any of them in Battle Settings → Music.`,false,true);
- }catch(error){status('Could not find existing music: '+error.message,true)}finally{busy=false;updateAuth()}
-}
-async function downloadPhotos(){
- if(!stagedPhotos.size)return;
- try{busy=true;updateAuth();status('Building photo ZIP…');
-  const zip=await photoPackZip([...stagedPhotos].map(([name,item])=>({name:'docs/'+name,blob:item.blob})));
-  const url=URL.createObjectURL(zip),link=document.createElement('a');link.href=url;link.download='RPG_Story_Chapter_Photos.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
-  status('Photo Pack downloaded. Extract into the GitHub repository root, commit and push, then Publish to Students.',false,true);
- }catch(error){status(error.message,true)}finally{busy=false;updateAuth()}
-}
-// A missing photo can be repaired from the filenames already in the GitHub repository.
-// This only edits the local draft; Firestore is never written by a repair operation.
-function battleAssetChapters(items){return items.map(c=>({...c,stages:c.stages.filter(s=>s.type!=='story-only').map(s=>({...s,intro:[],outro:[]}))}));}
-function photoPaths(){return referencedImages(battleAssetChapters(chapters));}
-async function photoOnline(path){
- try{
-  const url=new URL(path,document.baseURI);
-  url.searchParams.set('check',String(Date.now()));
-  const response=await fetch(url.href,{method:'HEAD',cache:'no-store'});
-  if(response.ok && /^image\//i.test(response.headers.get('content-type')||''))return true;
-  // Some static hosts refuse HEAD, so use GET only in that case.
-  if(response.status!==405 && response.status!==501)return false;
-  const fallback=await fetch(url.href,{cache:'no-store'});
-  return fallback.ok && /^image\//i.test(fallback.headers.get('content-type')||'');
- }catch{return false;}
-}
-function photoReport(rows){
- const list=$('photoReport');if(!list)return;
- list.innerHTML=rows.map(item=>`<li class="${item.ok?'photo-ok':'photo-bad'}">${esc(item.label)} — ${esc(item.text)}</li>`).join('');
- $('photoReportPanel').hidden=rows.length===0;
-}
-async function checkPhotos(){
- verifiedAssets.clear();
- if(busy)return;busy=true;updateAuth();status('Checking chapter images on the published website…');
- try{
-  const paths=photoPaths();let present=0,local=0;const rows=[];
-  for(let i=0;i<paths.length;i+=6){
-   const batch=await Promise.all(paths.slice(i,i+6).map(async path=>({path,ok:await photoOnline(path)})));
-   for(const item of batch){
-    if(item.ok)present++;
-    else if(stagedPhotos.has(item.path))local++;
-    rows.push({ok:item.ok,label:item.path.split('/').at(-1),text:item.ok?'Online ✓':stagedPhotos.has(item.path)?'Selected locally — needs GitHub upload':'Not found on published website'});
-   }
-  }
-  photoReport(rows);
-  const missing=paths.length-present;
-  status(missing?`${present}/${paths.length} images online. ${missing} unavailable (${local} still staged locally). Use Find Existing Images to fix wrong paths, or upload the missing files.`:`All ${present} chapter images are online. You can Publish to Students.`,missing>0,missing===0);
- }finally{busy=false;updateAuth();}
-}
-function repairUsingNames(filenames,source){
- const plan=planImageRepairs(chapters,filenames,[]); // Explicit repair must include previously selected images (v89's double-prefix bug).
- if(plan.repairs.length){applyImageRepairs(plan);dropUnusedPhotos();dropUnusedAudio();markDirty();render();}
- const extra=plan.ambiguous.length?` ${plan.ambiguous.length} entries have multiple candidate filenames and were not changed.`:'';
- const other=plan.missing.length?` ${plan.missing.length} paths had no matching filename.`:'';
- status(`${source}: corrected ${plan.repairs.length} image paths in your draft.${extra}${other} Click Check Images to verify the actual website before publishing.`,plan.ambiguous.length>0||plan.missing.length>0,false);
- if(plan.ambiguous.length){
-  repairChoices=plan.ambiguous;
-  const panel=$('photoReport');
-  $('photoReportPanel').hidden=false;
-  panel.innerHTML=plan.ambiguous.map((item,index)=>`<li class="photo-bad photo-choice"><strong>${esc(item.label)}</strong><div class="choice-row"><img class="choice-preview" src="${esc('story/images/'+item.candidates[0])}" alt="Image candidate preview"><select data-repair-index="${index}" aria-label="Select correct photo">${item.candidates.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select><button data-action="apply-photo-fix" data-fix-index="${index}" type="button">Use this image</button></div></li>`).join('');
- }else repairChoices=[];
- return plan;
-}
-async function repairFromGithub(){
- if(busy)return;
- const repo=$('repoName').value.trim();
- if(!validGithubRepo(repo)){status('Enter your GitHub repository as username/repository, or use Choose Local Images Folder.',true);return;}
- localStorage.setItem(REPO_KEY,repo);
- busy=true;updateAuth();status('Finding existing images in GitHub…');
- try{
-  const response=await fetch(`https://api.github.com/repos/${repo}/contents/docs/story/images`,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
-  if(!response.ok)throw Error(response.status===404?'Cannot find a public docs/story/images folder in this repository. Check the repository name, or choose the local folder.':`GitHub returned HTTP ${response.status}. Choose the local image folder instead.`);
-  const data=await response.json();if(!Array.isArray(data))throw Error('GitHub did not return an image directory.');
-  onlineImageNames=data.filter(x=>x.type==='file').map(x=>x.name);
-  repairUsingNames(onlineImageNames,'GitHub scan');
-  renderFields();
- }catch(error){status('Could not scan GitHub: '+error.message+' You can use Choose Local Images Folder below.',true);}
- finally{busy=false;updateAuth();}
-}
-function repairFromLocalFolder(event){
- const files=[...(event.target.files||[])];event.target.value='';
- if(!files.length)return;
- const candidates=files.filter(f=>/\.(?:png|webp|jpg|jpeg|svg)$/i.test(f.name));
- selectedLocalFiles=new Map(candidates.map(f=>[f.name,f]));onlineImageNames=[...new Set([...onlineImageNames,...selectedLocalFiles.keys()])];
- const plan=repairUsingNames(candidates.map(f=>f.name),'Local folder scan');renderFields();
- // Do not stage or rename these files; they already have their existing filename.
- // If a candidate isn't on GitHub Pages, the checker will clearly report it.
- if(!plan.repairs.length && !plan.unchanged.length && !plan.ambiguous.length)status('No matching photos found in that folder. Please select your actual docs/story/images folder.',true);
-}
-// Repackage the existing photos with short names and update the draft only after
-// every source image has been acquired successfully. Shared sprites remain shared.
-async function shortenExistingImages(){
- if(busy)return;
- // Look up files already on GitHub when the teacher starts with this button.
- // A failed scan does not discard any draft or prevent local-folder fallback.
- if(!onlineImageNames.length){
-  const repo=$('repoName').value.trim();
-  if(validGithubRepo(repo)){
-   try{const r=await fetch(`https://api.github.com/repos/${repo}/contents/docs/story/images`,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
-    if(r.ok){const files=await r.json();if(Array.isArray(files))onlineImageNames=files.filter(x=>x.type==='file').map(x=>x.name);}
-   }catch{}
-  }
- }
- const plan=shortRenamePlan(chapters,[...onlineImageNames,...selectedLocalFiles.keys()]);
- if(!plan.length){status('Your chapter images already have short names.',false,true);return;}
- if(!confirm(`Prepare ${plan.length} short filenames from the pictures already referenced? This creates one ZIP and changes your unpublished draft after the ZIP is ready.`))return;
- busy=true;updateAuth();status(`Preparing ${plan.length} short-name images…`);
- try{
-  const entries=[];let failures=[];
-  const candidates=[...new Set([...onlineImageNames,...selectedLocalFiles.keys()])];
-  const repair=planImageRepairs(chapters,candidates,[]);
-  const corrected=new Map(repair.repairs.map(item=>[item.from,item.to]));
-  for(const item of plan){
-   const sourcePath=corrected.get(item.from)||item.from;
-   const basename=sourcePath.split('/').at(-1);
-   let blob=stagedPhotos.get(item.from)?.blob||stagedPhotos.get(sourcePath)?.blob||selectedLocalFiles.get(basename);
-   if(!blob){
-    // Existing files already deployed to GitHub Pages can be copied without
-    // reselecting them. Do not fetch from unknown external sites.
-    try{
-     if(!safeStoryImage(sourcePath))throw Error('Unsafe path');
-     const url=new URL(sourcePath,document.baseURI);const res=await fetch(url.href,{cache:'no-store'});
-     if(!res.ok||!/^image\//.test(res.headers.get('content-type')||''))throw Error(`HTTP ${res.status}`);
-     blob=await res.blob();
-    }catch{failures.push(basename);continue;}
-   }
-   entries.push({name:'docs/'+item.to,blob});
-  }
-  if(failures.length)throw Error(`${failures.length} pictures could not be read from GitHub (${failures.slice(0,3).join(', ')}). Click Choose Local Images Folder to select the images you already uploaded, then try again.`);
-  const zip=await photoPackZip(entries);
-  // Only update draft after a successful ZIP build; leave old references intact on failure.
-  const url=URL.createObjectURL(zip),link=document.createElement('a');link.href=url;link.download='RPG_Story_Short_Images.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
-  applyShortRename(chapters,plan);
-  for(const item of plan){
-   const old=stagedPhotos.get(item.from);
-   if(old){stagedPhotos.delete(item.from);updateStaged(item.to,old.blob);URL.revokeObjectURL(old.url);}
-  }
-  dropUnusedPhotos();dropUnusedAudio();markDirty();render();writeDraft();
-  status(`${plan.length} images renamed in the draft and saved locally. Extract RPG_Story_Short_Images.zip into the GitHub repository root, push once, then Check Images and Publish. Keep your old files until publishing succeeds.`,false,true);
- }catch(error){status('Short-name export stopped without changing your draft: '+error.message,true)}
- finally{busy=false;updateAuth()}
-}
-const verifiedAssets=new Set();let missingImages=[];
-// One click: every reference to a picture that is not on the website goes back to None (built-in default art).
-function clearMissingImages(){if(!missingImages.length)return;const gone=new Set(missingImages);let n=0;for(const ch of chapters){if(gone.has(ch.conquest?.banner?.art)){ch.conquest.banner.art='';n++;}for(const st of ch.stages||[])for(const key of ['bossSprite','battleBackground'])if(gone.has(st.battle?.[key])){st.battle[key]='';n++;}}missingImages=[];$('fixMissing')?.remove();markDirty();render();status(`${n} missing picture${n===1?'':'s'} set to None. Press Publish again.`,false,true);}
-async function verifyImageFiles(payload){
- const paths=referencedImages(battleAssetChapters(payload.chapters)).filter(path=>!verifiedAssets.has(path)||stagedPhotos.has(path));
- if(!paths.length)return;
- const missing=[];
- for(let i=0;i<paths.length;i+=6){
-  const group=await Promise.all(paths.slice(i,i+6).map(async img=>({img,ok:await photoOnline(img)})));
-  missing.push(...group.filter(x=>!x.ok).map(x=>x.img));for(const x of group)if(x.ok&&!stagedPhotos.has(x.img))verifiedAssets.add(x.img);
- }
- if(missing.length){
-  photoReport(missing.map(path=>({ok:false,label:path.split('/').at(-1),text:stagedPhotos.has(path)?'Only stored in browser — upload photo pack':'Not on published website; use Find Existing Images'})));
-  const where=path=>{const out=[];for(const ch of chapters){if(ch.conquest?.banner?.art===path)out.push(`${territoryName(ch.id)} banner`);for(const st of ch.stages||[]){if(st.battle?.bossSprite===path)out.push(`${st.id} boss`);if(st.battle?.battleBackground===path)out.push(`${st.id} background`);}}return out.join(', ')||'unused';};
-  missingImages=missing.slice();
-  throw Error(`Picture not found on the website: ${missing.map(p=>`${p.split('/').at(-1)} (${where(p)})`).join('; ')}. Upload it to docs/story/images/ on GitHub, or press "Use None for missing pictures" and publish again.`);
- }
-}
+// v148.12: one click sets every picture / track that is not in the game files back to None.
+function clearMissingMedia(){const {images,music}=missingMedia();const gone=new Set([...images,...music]);let n=0;
+ for(const ch of chapters){if(gone.has(ch.conquest?.banner?.art)){ch.conquest.banner.art='';n++;}
+  for(const st of ch.stages||[]){for(const key of ['bossSprite','battleBackground','bgmFile'])if(gone.has(st.battle?.[key])){st.battle[key]='';n++;}
+   for(const phase of ['intro','outro'])for(const sc of st[phase]||[])if(gone.has(sc.image)){sc.image='';n++;}}}
+ $('fixMissing')?.remove();markDirty();render();renderMediaLibrary();status(`${n} missing file${n===1?'':'s'} set to None. Press Publish again.`,false,true);}
+function missingWhere(path){const out=[];for(const ch of chapters){if(ch.conquest?.banner?.art===path)out.push(`${territoryName(ch.id)} banner`);for(const st of ch.stages||[]){if(st.battle?.bossSprite===path)out.push(`${st.id} boss`);if(st.battle?.battleBackground===path)out.push(`${st.id} background`);if(st.battle?.bgmFile===path)out.push(`${st.id} music`);for(const phase of ['intro','outro'])(st[phase]||[]).forEach((sc,i)=>{if(sc.image===path)out.push(`${st.id} ${phase} slide ${i+1}`);});}}return out.join(', ')||'unused';}
+// Media tab: what the game ships with, plus anything the draft points at that it doesn't.
+function renderMediaLibrary(){const box=$('mediaLibrary');if(!box)return;const imgs=libraryImages(),music=libraryAudio(),{images,music:lost}=missingMedia();
+ const used=new Set([...referencedImages(chapters),...referencedMusic(chapters)]);
+ box.innerHTML=`<p class="muted">${esc(MEDIA_HINT)}</p>
+ ${images.length||lost.length?`<div class="media-missing"><strong>${images.length+lost.length} file${images.length+lost.length===1?'':'s'} in this draft are not in the game files</strong><ul>${[...images,...lost].map(p=>`<li>${esc(mediaName(p))} — ${esc(missingWhere(p))}</li>`).join('')}</ul><button type="button" data-action="media-clear-missing">Use None for these</button></div>`:''}
+ <h3>Pictures · ${imgs.length}</h3><div class="media-grid">${imgs.map(p=>`<figure class="media-item"><img src="${esc(p)}" alt="" loading="lazy"><figcaption>${esc(mediaName(p))}${used.has(p)?' <span class="media-used">in use</span>':''}</figcaption></figure>`).join('')||'<p class="muted">No pictures yet.</p>'}</div>
+ <h3>Music · ${music.length}</h3><ul class="media-music">${music.map(p=>`<li><span>${esc(mediaName(p))}${used.has(p)?' <span class="media-used">in use</span>':''}</span><audio controls preload="none" src="${esc(p)}"></audio></li>`).join('')||'<li class="muted">No music yet.</li>'}</ul>`;}
 function battleStages(ch){return (ch?.stages||[]).filter(s=>s.type!=='story-only');}
 function territoryName(id){return window.RPG_CONQUEST_MAP.name(id);}
 function globalOperators(){return chapters.find(ch=>Object.keys(ch.conquest?.operators||{}).length)?.conquest.operators||{};}
@@ -496,27 +254,25 @@ function createTerritory(id){if(busy||chapters.some(c=>c.id===id)||retiredChapte
 function renderEnhancements(ch){const cfg=ensureConfig(ch),r=cfg.rewards;return `<details class="cq-settings cq-enhancements" ${activeTab==='enhancements'?'open':''}><summary>Enhancement rewards <span>${r.max} max · ${r.types.length} types</span></summary><div class="cq-config-body"><div class="grid cq-rewards-grid"><div class="field"><label>Maximum rewards per operation</label><input type="number" data-reward-max min="0" max="6" step="1" value="${r.max}"></div>${r.weights.map((n,i)=>`<div class="field"><label>${i+4}★ chance (%)</label><input type="number" min="0" max="100" step="1" data-weight="${i}" value="${n}"></div>`).join('')}</div><p class="muted" id="rarity-total">Total: ${r.weights.reduce((a,b)=>a+b,0)}% (must equal 100%)</p><div class="cq-reward-pool">${CQ.pool.map(e=>`<label><input type="checkbox" data-reward-type="${e.id}" ${r.types.includes(e.id)?'checked':''}> <span>${esc(e.name)}<small>${e.label}</small></span></label>`).join('')}</div><div class="cq-reward-amounts"><div class="cq-reward-amount-row"><strong>Reward amount</strong><b>4★</b><b>5★</b><b>6★</b></div>${CQ.pool.map(e=>`<div class="cq-reward-amount-row"><span>${esc(e.label)}${e.id==='hp'||e.id==='recovery'?'':' (%)'}</span>${(r.values[e.id]||CQ.defaultRewardValues(e.id)).map((n,i)=>`<input aria-label="${esc(e.name)} ${i+4} star amount" type="number" min="1" max="${CQ.rewardMax(e.id)}" step="1" data-amount-id="${e.id}" data-amount-tier="${i}" value="${n??''}">`).join('')}</div>`).join('')}</div><button data-action="reset-rewards" type="button">Reset enhancements</button></div></details>`;}
 function renderOperatorSettings(){const overrides=globalOperators();$('operatorFields').innerHTML=`<div class="editheading"><h2>Operator Stats · All Territories</h2><button type="button" data-action="reset-all-operators">Reset all</button></div><p class="muted">Adventure only. Starting HP includes existing HP passives (Mara and Vern). Other passive mechanics stay unchanged.</p><div class="cq-operator-grid">${Object.entries(CQ.names).map(([id,name])=>{const values={...CQ.defaultOperator(id),...overrides[id]};return `<section class="cq-operator"><div class="cq-operator-head"><img src="assets/profile-icons/${id}.webp" alt=""><strong>${esc(name)}</strong><button type="button" class="small" data-action="reset-operator" data-id="${id}">Reset</button></div><div class="cq-stat-grid">${Object.entries({hp:'HP',atk:'ATK %',def:'DEF %',crit:'CRIT %',critDmg:'CRIT DMG %'}).map(([k,label])=>`<label>${label}<input type="number" data-op="${id}" data-stat="${k}" min="${CQ.operatorRanges[k][0]}" max="${CQ.operatorRanges[k][1]}" step="1" value="${values[k]}" aria-label="${esc(name)} ${label}"></label>`).join('')}</div></section>`;}).join('')}</div>`;}
 function updateOperators(id,key,value,reset=false){const operators=clone(globalOperators());if(reset){if(id)delete operators[id];else for(const k of Object.keys(operators))delete operators[k];}else{operators[id] ||= {};operators[id][key]=value;}for(const ch of chapters)ensureConfig(ch).operators=clone(operators);markDirty();}
-function slideMarkup(st,phase){const items=st[phase];return `<section class="section"><div class="editheading"><h3>${phase==='intro'?'Before Battle / Intro':'After Battle / Outro'} · ${items.length} slides</h3><button data-action="add-slide" data-phase="${phase}" ${items.length>=50?'disabled':''}>+ Slide</button></div><div class="slides">${items.map((scene,i)=>`<div class="slide"><div><img data-scene-preview="${phase}:${i}" alt="Slide preview" src="${esc(scenePreview(scene))}"><div class="tag">Slide ${i+1}</div></div><div class="fields"><div class="field"><label>Image file</label><details class="advanced-image-path"><summary>${esc(scene.image?.split('/').at(-1)||'No image selected')}</summary><input data-scene-phase="${phase}" data-scene-index="${i}" data-scene-key="image" value="${esc(scene.image)}" placeholder="story/images/scene.webp" maxlength="180"></details></div><div class="field"><label>Caption / dialogue</label><textarea data-scene-phase="${phase}" data-scene-index="${i}" data-scene-key="caption" maxlength="300" rows="2">${esc(scene.caption)}</textarea></div><div class="slide-actions"><label class="filebutton small">Select Photo<input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" data-photo-phase="${phase}" data-photo-index="${i}" hidden></label><button class="small" data-action="slide-up" data-phase="${phase}" data-i="${i}" ${i===0?'disabled':''}>Move up</button><button class="small" data-action="slide-down" data-phase="${phase}" data-i="${i}" ${i===items.length-1?'disabled':''}>Move down</button><button class="small danger" data-action="delete-slide" data-phase="${phase}" data-i="${i}">Delete</button></div></div></div>`).join('')}</div></section>`;}
+function slideMarkup(st,phase){const items=st[phase];return `<section class="section"><div class="editheading"><h3>${phase==='intro'?'Before Battle / Intro':'After Battle / Outro'} · ${items.length} slides</h3><button data-action="add-slide" data-phase="${phase}" ${items.length>=50?'disabled':''}>+ Slide</button></div><div class="slides">${items.map((scene,i)=>`<div class="slide"><div><img data-scene-preview="${phase}:${i}" alt="Slide preview" src="${esc(scenePreview(scene))}"><div class="tag">Slide ${i+1}</div></div><div class="fields"><div class="field"><label>Picture</label><select data-scene-phase="${phase}" data-scene-index="${i}" data-scene-key="image" aria-label="Slide ${i+1} picture">${optionMarkup(scene.image||'','None (placeholder)')}</select></div><div class="field"><label>Caption / dialogue</label><textarea data-scene-phase="${phase}" data-scene-index="${i}" data-scene-key="caption" maxlength="300" rows="2">${esc(scene.caption)}</textarea></div><div class="slide-actions"><button class="small" data-action="slide-up" data-phase="${phase}" data-i="${i}" ${i===0?'disabled':''}>Move up</button><button class="small" data-action="slide-down" data-phase="${phase}" data-i="${i}" ${i===items.length-1?'disabled':''}>Move down</button><button class="small danger" data-action="delete-slide" data-phase="${phase}" data-i="${i}">Delete</button></div></div></div>`).join('')}</div></section>`;}
 function musicEditor(st){
  const chapterOne=String(currentChapter()?.id)==='1';
  const selected=st.battle?.bgmFile||'',src=audioPreview(selected||(chapterOne?CHAPTER_1_BATTLE_THEME:''));
- const description=chapterOne?'The Rift automatically uses ch1-battle.webm during battles. Choose a track below only to override this stage. Other modes are unaffected.':'Choose a shared track for this stage. Short names: bgm-1.webm, bgm-2.mp3, etc.';
+ const description=chapterOne?'The Rift automatically uses ch1-battle.webm during battles. Choose a track below only to override this stage. Other modes are unaffected.':'Choose a track from the game\'s music library.';
  return `<div class="boss-sprite-panel music-panel"><h4>Battle Music (BGM)</h4><p class="muted">${description}</p>
- <div class="field"><label>Use Existing Music (reusable)</label><select data-music-select="bgmFile">${audioOptionsMarkup(selected)}</select></div>
- <div class="field"><details class="advanced-image-path"><summary>Advanced music path</summary><input data-battle-field="bgmFile" aria-label="Music path" value="${esc(selected)}" placeholder="story/audio/bgm-1.webm" maxlength="180"></details></div>
+ <div class="field"><label>Music</label><select data-music-select="bgmFile">${audioOptionsMarkup(selected)}</select></div>
  <label class="music-loop"><input type="checkbox" data-battle-field="bgmLoop" ${st.battle?.bgmLoop!==false?'checked':''}> Loop during battle</label>
  <audio id="stage-bgm-preview" controls preload="none" ${src?`src="${esc(src)}"`:''} aria-label="Preview stage BGM"></audio>
- <div class="boss-sprite-actions"><label class="filebutton">Upload New Music<input type="file" data-audio-file accept="audio/*,.mp3,.m4a,.webm,.opus,.ogg,.wav" hidden></label><button type="button" data-action="remove-music" class="danger" ${!selected?'disabled':''}>${chapterOne?'Use The Rift Theme':'Remove from Stage'}</button></div>
- <p class="muted">MP3, M4A, WEBM/Opus, OGG or WAV · max 25 MB per file. Download Music Pack once, add to GitHub, then publish. No paid Firebase storage.</p></div>`;
+ <div class="boss-sprite-actions"><button type="button" data-action="remove-music" class="danger" ${!selected?'disabled':''}>${chapterOne?'Use The Rift Theme':'Remove from Stage'}</button></div>
+ <p class="muted">${MEDIA_HINT}</p></div>`;
 }
 function artEditor(st,key,title,kind,help){
  const value=st.battle?.[key]||'';
  return `<div class="boss-sprite-panel"><h4>${esc(title)}</h4><p class="muted">${esc(help)}</p><div class="boss-sprite-row">
- <img id="${kind}-preview" ${value?`src="${esc(assetPreview(value))}"`:''} alt="${value?esc(title)+' preview':''}" class="${kind==='bg'?'background-preview':''}">
+ <img id="${kind}-preview" ${assetPreview(value)?`src="${esc(assetPreview(value))}"`:''} alt="${assetPreview(value)?esc(title)+' preview':''}" class="${kind==='bg'?'background-preview':''}">
  <div class="boss-sprite-controls">
- <div class="field"><label>Choose a saved picture</label><select data-asset-select="${key}">${optionMarkup(value)}</select></div>
- <div class="field"><details class="advanced-image-path"><summary>File path (advanced)</summary><input aria-label="${esc(title)} image path" data-battle-field="${key}" value="${esc(value)}" placeholder="story/images/${kind}-1.webp" maxlength="180"></details></div>
- <div class="boss-sprite-actions"><label class="filebutton">Upload picture<input type="file" data-art-photo="${kind}" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden></label><button type="button" data-action="remove-art" data-art-key="${key}" class="danger" ${!value?'disabled':''}>Remove</button></div></div></div></div>`;
+ <div class="field"><label>Picture</label><select data-asset-select="${key}">${optionMarkup(value)}</select></div>
+ <div class="boss-sprite-actions"><button type="button" data-action="remove-art" data-art-key="${key}" class="danger" ${!value?'disabled':''}>Remove</button></div></div></div></div>`;
 }
 function bannerPreview(ch){
  const total=Math.max(1,battleStages(ch).length),atlas=window.RPG_CONQUEST_MAP,art=atlas.artPath(ch),artUrl=assetPreview(art);
@@ -524,11 +280,7 @@ function bannerPreview(ch){
 }
 function renderBannerSettings(ch){
  const cfg=ensureConfig(ch);const b=cfg.banner ||= {color:'',icon:'',art:'',animate:true};const region=window.RPG_CONQUEST_MAP.byId(ch.id);
- return `<details class="cq-settings" id="cq-banner-settings" ${activeTab==='banners'?'open':''}><summary>Banner Settings</summary><div class="cq-banner-editor"><div class="cq-banner-preview" id="cq-banner-preview">${bannerPreview(ch)}</div><div class="cq-config-body"><div class="field"><label>Faction color</label><input type="color" data-banner="color" value="${b.color||region?.color||'#9ba9be'}"></div><div class="field"><label>Banner image</label><select data-banner="art"><option value="">Bundled artwork / none</option>${assetOptions(b.art).map(path=>`<option value="${esc(path)}" ${b.art===path?'selected':''}>${esc(path.split('/').at(-1))}</option>`).join('')}</select><label class="filebutton">Upload banner<input type="file" accept="image/png,image/jpeg,image/webp" data-banner-upload hidden></label></div><label><input type="checkbox" data-banner="animate" ${b.animate!==false?'checked':''}> Destruction animation</label><p class="muted">Download Photo Pack before publishing new uploads.</p></div></div></details>`;
-}
-async function addBannerArt(event){
- const file=event.target.files?.[0];event.target.value='';const ch=currentChapter();if(!file||!ch||busy)return;
- try{const blob=await optimizePhoto(file);if(currentChapter()!==ch)throw Error('Territory changed. Select artwork again.');if(stagedPhotos.size>=250)throw Error('Photo pack limit reached.');const ext=imageExt(blob);if(!ext)throw Error('Unsupported image format.');const path=storyPath(nextSharedName('banner',assetOptions().concat(onlineImageNames),ext));ensureConfig(ch).banner.art=path;updateStaged(path,blob);dropUnusedPhotos();markDirty();renderFields();$('cq-banner-settings').open=true;status('Banner artwork added. Download Photo Pack before publishing.',false,true);}catch(error){status(error.message,true);}
+ return `<details class="cq-settings" id="cq-banner-settings" ${activeTab==='banners'?'open':''}><summary>Banner Settings</summary><div class="cq-banner-editor"><div class="cq-banner-preview" id="cq-banner-preview">${bannerPreview(ch)}</div><div class="cq-config-body"><div class="field"><label>Faction color</label><input type="color" data-banner="color" value="${b.color||region?.color||'#9ba9be'}"></div><div class="field"><label>Banner image</label><select data-banner="art"><option value="">Bundled artwork / none</option>${assetOptions(b.art).map(path=>`<option value="${esc(path)}" ${b.art===path?'selected':''}>${esc(imageOptionLabel(path))}</option>`).join('')}</select></div><label><input type="checkbox" data-banner="animate" ${b.animate!==false?'checked':''}> Destruction animation</label><p class="muted">${MEDIA_HINT}</p></div></div></details>`;
 }
 // Folded sections remember whether the teacher opened them.
 const openSections=new Set((()=>{try{return JSON.parse(localStorage.getItem('rpgEditorOpenSections')||'[]')}catch{return []}})());
@@ -584,7 +336,7 @@ function handleNavClick(event){const btn=event.target.closest('button[data-actio
  if(a==='stage-up'||a==='stage-down'){const ch=currentChapter(),b=battleStages(ch),pos=b.indexOf(ch.stages[i]),other=b[pos+(a==='stage-up'?-1:1)];if(!other)return;const j=ch.stages.indexOf(other);[ch.stages[i],ch.stages[j]]=[ch.stages[j],ch.stages[i]];stageIndex=j;markDirty();render();}
 }
 function handleEditorInput(event){const t=event.target,st=currentStage(),ch=currentChapter();if(!ch||busy)return;
- if(t.dataset.banner){const b=ensureConfig(ch).banner;b[t.dataset.banner]=t.type==='checkbox'?t.checked:t.value;markDirty();if(t.dataset.banner==='art')dropUnusedPhotos();$('cq-banner-preview').innerHTML=bannerPreview(ch);return;}
+ if(t.dataset.banner){const b=ensureConfig(ch).banner;b[t.dataset.banner]=t.type==='checkbox'?t.checked:t.value;markDirty();$('cq-banner-preview').innerHTML=bannerPreview(ch);return;}
  if(t.dataset.territoryVisibility!==undefined){if(!CQ.visibilityValues.includes(t.value))return;const config=ensureConfig(ch);config.visibility=t.value;config.enabled=t.value==='enabled';markDirty();renderNav();return;}
  if(t.dataset.amountId){const r=ensureConfig(ch).rewards;r.values[t.dataset.amountId] ||= CQ.defaultRewardValues(t.dataset.amountId);r.values[t.dataset.amountId][Number(t.dataset.amountTier)]=t.value===''?null:Number(t.value);markDirty();return;}
  if(t.dataset.rewardMax!==undefined||t.dataset.weight!==undefined||t.dataset.rewardType!==undefined){const r=ensureConfig(ch).rewards;if(t.dataset.rewardMax!==undefined)r.max=t.value===''?null:Number(t.value);else if(t.dataset.weight!==undefined){r.weights[Number(t.dataset.weight)]=t.value===''?null:Number(t.value);$('rarity-total').textContent=`Total: ${r.weights.reduce((a,b)=>a+(b||0),0)}% (must equal 100%)`;}else{r.types=t.checked?[...new Set([...r.types,t.dataset.rewardType])]:r.types.filter(id=>id!==t.dataset.rewardType);}markDirty();return;}
@@ -592,9 +344,9 @@ function handleEditorInput(event){const t=event.target,st=currentStage(),ch=curr
  if(!st||st.type==='story-only')return;
  if(t.dataset.chapterField)ch[t.dataset.chapterField]=t.value;
  else if(t.dataset.stageField)st[t.dataset.stageField]=t.value;
- else if(t.dataset.musicSelect){st.battle.bgmFile=t.value;dropUnusedAudio();markDirty();renderFields();return;}
- else if(t.dataset.assetSelect){st.battle[t.dataset.assetSelect]=t.value;dropUnusedPhotos();markDirty();renderFields();return;}
- else if(t.dataset.battleField){st.battle[t.dataset.battleField]=t.type==='checkbox'?t.checked:t.type==='number'?(t.value===''?null:Number(t.value)/damageScale(t.dataset.battleField)):t.dataset.battleField==='template'?Number(t.value):t.value;if(t.dataset.battleField==='bgmFile'){dropUnusedAudio();const a=$('stage-bgm-preview');if(a){a.pause();if(safeStoryAudio(t.value))a.src=audioPreview(t.value);else if(!t.value&&String(currentChapter()?.id)==='1')a.src=audioPreview(CHAPTER_1_BATTLE_THEME);else a.removeAttribute('src');}}else if(['bossSprite','battleBackground'].includes(t.dataset.battleField)){dropUnusedPhotos();const img=$(t.dataset.battleField==='bossSprite'?'boss-preview':'bg-preview');if(img){if(safeStoryImage(t.value)){img.src=assetPreview(t.value)}else img.removeAttribute('src');}}else {fillLiveValues();if(t.dataset.battleField==='template')void loadLiveValues();}}
+ else if(t.dataset.musicSelect){st.battle.bgmFile=t.value;markDirty();renderFields();return;}
+ else if(t.dataset.assetSelect){st.battle[t.dataset.assetSelect]=t.value;markDirty();renderFields();return;}
+ else if(t.dataset.battleField){st.battle[t.dataset.battleField]=t.type==='checkbox'?t.checked:t.type==='number'?(t.value===''?null:Number(t.value)/damageScale(t.dataset.battleField)):t.dataset.battleField==='template'?Number(t.value):t.value;if(t.dataset.battleField==='bgmFile'){const a=$('stage-bgm-preview');if(a){a.pause();if(safeStoryAudio(t.value))a.src=audioPreview(t.value);else if(!t.value&&String(currentChapter()?.id)==='1')a.src=audioPreview(CHAPTER_1_BATTLE_THEME);else a.removeAttribute('src');}}else if(['bossSprite','battleBackground'].includes(t.dataset.battleField)){const img=$(t.dataset.battleField==='bossSprite'?'boss-preview':'bg-preview');if(img){if(safeStoryImage(t.value)){img.src=assetPreview(t.value)}else img.removeAttribute('src');}}else {fillLiveValues();if(t.dataset.battleField==='template')void loadLiveValues();}}
  else if(t.dataset.damagePanic){
   const value=t.value===''?null:Number(t.value)/10;
   st.battle.mechanics ||= {};st.battle.mechanics.panic ||= {};
@@ -609,7 +361,7 @@ function handleEditorInput(event){const t=event.target,st=currentStage(),ch=curr
  else if(t.dataset.unlockField){st.unlock ||= {stageId:'',minStars:0};st.unlock[t.dataset.unlockField]=t.dataset.unlockField==='minStars'?Number(t.value):t.value;
  }else if(t.dataset.starIndex!==undefined){st.stars ||= {damageMax:[0,1,2,3]};st.stars.damageMax[Number(t.dataset.starIndex)]=t.value===''?null:Number(t.value)/10;
  }else if(t.dataset.scenePhase){const scene=st[t.dataset.scenePhase]?.[Number(t.dataset.sceneIndex)];if(!scene)return;scene[t.dataset.sceneKey]=t.value;
-  if(t.dataset.sceneKey==='image'){dropUnusedPhotos();const img=$('slidesEditor').querySelector(`img[data-scene-preview="${t.dataset.scenePhase}:${t.dataset.sceneIndex}"]`);if(img){if(safeStoryImage(t.value)){img.src=t.value;}else img.removeAttribute('src');}}
+  if(t.dataset.sceneKey==='image'){const img=$('slidesEditor').querySelector(`img[data-scene-preview="${t.dataset.scenePhase}:${t.dataset.sceneIndex}"]`);if(img){if(safeStoryImage(t.value)){img.src=t.value;}else img.removeAttribute('src');}}
  }else return;
  markDirty();
  if(t.dataset.chapterField==='title'||t.dataset.stageField==='title')renderNav();
@@ -688,7 +440,7 @@ function editorAction(event){const btn=event.target.closest('button[data-action]
  }else if(a==='slide-up'){if(!swap(st[phase],i,i-1))return;
  }else if(a==='slide-down'){if(!swap(st[phase],i,i+1))return;
  }else return;
- dropUnusedPhotos();dropUnusedAudio();markDirty();render();
+ markDirty();render();
 }
 function setLoaded(manifest,revision=0){const normalized=cleanStory(manifest);chapters=normalized.chapters;loadedRevision=revision;chapterIndex=0;stageIndex=0;dirty=false;}
 function restoreRetired(source){retiredStages=new Set((source.retiredStageIds||[]).filter(s=>/^[1-9]\d{0,3}-[1-9]\d{0,3}$/.test(String(s))));retiredChapters=new Set((source.retiredChapterIds||[]).filter(s=>/^[1-9]\d{0,3}$/.test(String(s))));}
@@ -828,12 +580,10 @@ async function publish(){
  const previous=publishedOrder.join('|'),newOrder=currentOrder().join('|');
  if(previous!==newOrder&&loadedRevision>0&&!confirm('You changed or deleted published stage order. Unlock progression may change for existing students. Publish anyway?'))return;
  if(!confirm(`Publish ${chapters.length} territories / ${chapters.reduce((n,c)=>n+battleStages(c).length,0)} stages to students?`))return;
- busy=true;updateAuth();status('Checking chapter photos and music…');
+ busy=true;updateAuth();status('Checking pictures and music…');
  try{
-  await verifyImageFiles(payload);
-  const missingMusic=[];const paths=referencedMusic(battleAssetChapters(payload.chapters)).filter(path=>!verifiedAssets.has(path)||stagedAudio.has(path));
-  for(let i=0;i<paths.length;i+=6){const group=await Promise.all(paths.slice(i,i+6).map(async path=>({path,ok:await checkMusicOnline(path)})));missingMusic.push(...group.filter(item=>!item.ok).map(item=>item.path));for(const item of group)if(item.ok&&!stagedAudio.has(item.path))verifiedAssets.add(item.path);}
-  if(missingMusic.length){showMusicReport(missingMusic.map(path=>({path,ok:false,text:stagedAudio.has(path)?'Only in browser — download and upload Music Pack':'Not found on GitHub Pages'})));throw Error(`${missingMusic.length} music file(s) are not yet online. Download Music Pack and push to GitHub first.`);}
+  const lost=missingMedia(payload.chapters),all=[...lost.images,...lost.music];
+  if(all.length)throw Error(`${all.length} file${all.length===1?' is':'s are'} not in the game files: ${all.slice(0,6).map(p=>`${mediaName(p)} (${missingWhere(p)})`).join('; ')}${all.length>6?'…':''}. Choose another file, or press "Use None for missing files" and publish again.`);
   status('Publishing to Firebase…');
   const reference=doc(db,'storyContent','published');let next;
   if(currentOrder().some(id=>retiredStages.has(id)))throw Error('The story contains a retired stage ID. Change the imported file to use a new ID, or undo the deletion.');
@@ -850,55 +600,29 @@ async function publish(){
   loadedRevision=next;publishedOrder=currentOrder();dirty=false;clearTimeout(draftTimer);try{localStorage.removeItem(DRAFT_KEY);}catch{}
   try{localStorage.removeItem('rpgStoryPublished');}catch{}
   status(`Published revision ${next}. Students receive it within 10 minutes (the next time they open Adventure after that).`,false,true);
- }catch(e){status('Publish failed: '+errorMessage(e),true);if(missingImages.length&&!$('fixMissing')){const b=document.createElement('button');b.id='fixMissing';b.type='button';b.textContent='Use None for missing pictures';b.onclick=clearMissingImages;$('status').after(b);}}finally{busy=false;updateAuth();}
+ }catch(e){status('Publish failed: '+errorMessage(e),true);{const m=missingMedia();if(m.images.length+m.music.length&&!$('fixMissing')){const b=document.createElement('button');b.id='fixMissing';b.type='button';b.textContent='Use None for missing files';b.onclick=clearMissingMedia;$('status').after(b);}}}finally{busy=false;updateAuth();}
 }
 function exportFile(){try{const payload=cleanStory({chapters});const output={...payload,revision:loadedRevision,retiredStageIds:[...retiredStages],retiredChapterIds:[...retiredChapters]};const blob=new Blob([JSON.stringify(output,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='conquest-backup.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);status('JSON exported.',false,true);}catch(e){status(e.message,true);}}
 async function importFile(event){const file=event.target.files?.[0];event.target.value='';if(!file)return;
  try{if(file.size>750000)throw Error('JSON file exceeds 750 KB.');const incoming=JSON.parse(await file.text());const normalized=cleanStory(incoming);
   if(!confirm(`Replace the editor draft with ${normalized.chapters.length} imported chapters? Nothing is published yet.`))return;
-  clearPhotoSelection();clearAudioSelection();chapters=normalized.chapters;restoreRetired(incoming);chapterIndex=0;stageIndex=0;markDirty();render();
+  chapters=normalized.chapters;restoreRetired(incoming);chapterIndex=0;stageIndex=0;markDirty();render();
  }catch(e){status('Import failed: '+e.message,true);}}
 async function boot(){
- const tab=name=>{activeTab=name;document.body.dataset.editorTab=name;document.querySelector('.layout').hidden=['operators','assets'].includes(name);$('operatorFields').hidden=name!=='operators';document.querySelector('.photo-manager').hidden=name!=='assets';if(name==='operators')renderOperatorSettings();if(name==='encounters'&&chapters.length)void loadLiveValues();if(['enhancements','banners'].includes(name))for(const details of $('chapterFields').querySelectorAll('details'))details.open=true;if(name==='assets')document.querySelector('.photo-manager details').open=true;for(const btn of document.querySelectorAll('[data-editor-tab]'))btn.setAttribute('aria-pressed',String(btn.dataset.editorTab===name));};
+ const tab=name=>{activeTab=name;document.body.dataset.editorTab=name;document.querySelector('.layout').hidden=['operators','assets'].includes(name);$('operatorFields').hidden=name!=='operators';document.querySelector('.photo-manager').hidden=name!=='assets';if(name==='operators')renderOperatorSettings();if(name==='encounters'&&chapters.length)void loadLiveValues();if(['enhancements','banners'].includes(name))for(const details of $('chapterFields').querySelectorAll('details'))details.open=true;if(name==='assets')renderMediaLibrary();for(const btn of document.querySelectorAll('[data-editor-tab]'))btn.setAttribute('aria-pressed',String(btn.dataset.editorTab===name));};
  for(const btn of document.querySelectorAll('[data-editor-tab]'))btn.onclick=()=>tab(btn.dataset.editorTab);
  const initial=new URLSearchParams(location.search).get('tab');tab(['operators','assets','enhancements','banners'].includes(initial)?initial:'encounters');
  $('chapterList').addEventListener('click',handleNavClick);$('stageList').addEventListener('click',handleNavClick);
- $('chapterFields').addEventListener('input',handleEditorInput);$('chapterFields').addEventListener('change',e=>{if(e.target.matches('[data-banner-upload]'))void addBannerArt(e);});$('operatorFields').addEventListener('input',handleEditorInput);$('operatorFields').addEventListener('click',editorAction);$('stageFields').addEventListener('input',handleEditorInput);$('slidesEditor').addEventListener('input',handleEditorInput);
- $('stageFields').addEventListener('change',event=>{if(event.target.matches('input[type=file][data-art-photo]'))void addSharedArt(event,event.target.dataset.artPhoto);else if(event.target.matches('input[type=file][data-audio-file]'))void addMusic(event);else if(event.target.matches('select[data-asset-select],select[data-music-select],input[data-battle-field=bgmLoop],input[data-battle-field=cometEnabled],input[data-battle-field=shootingStarEnabled],select[data-battle-field=template]'))handleEditorInput(event);});
- $('slidesEditor').addEventListener('change',event=>{if(event.target.matches('input[type=file][data-photo-phase]'))void addPhoto(event);});
+ $('chapterFields').addEventListener('input',handleEditorInput);$('operatorFields').addEventListener('input',handleEditorInput);$('operatorFields').addEventListener('click',editorAction);$('stageFields').addEventListener('input',handleEditorInput);$('slidesEditor').addEventListener('input',handleEditorInput);
+ $('stageFields').addEventListener('change',event=>{if(event.target.matches('select[data-asset-select],select[data-music-select],input[data-battle-field=bgmLoop],input[data-battle-field=cometEnabled],input[data-battle-field=shootingStarEnabled],select[data-battle-field=template]'))handleEditorInput(event);});
  $('chapterFields').addEventListener('click',editorAction);$('stageFields').addEventListener('click',editorAction);$('slidesEditor').addEventListener('click',editorAction);
  $('addChapter').onclick=()=>{const next=window.RPG_CONQUEST_MAP.regions.find(r=>!chapters.some(c=>c.id===r.id)&&!retiredChapters.has(r.id));if(next)createTerritory(next.id);};
  $('addStage').onclick=()=>{const ch=currentChapter();if(!ch||busy)return;if(ch.stages.length>=60){status('Maximum 60 stages per territory.',true);return;}ch.stages.push(newStage(ch));stageIndex=ch.stages.length-1;markDirty();render();};
  $('saveDraft').onclick=()=>{try{writeDraft()}catch(e){status('Could not save local draft: '+e.message,true)}};
- $('downloadPhotos').onclick=downloadPhotos;
- $('downloadAudio').onclick=downloadMusic;$('checkMusic').onclick=()=>void checkMusic();$('findMusic').onclick=()=>void findExistingMusic();
- $('checkPhotos').onclick=()=>void checkPhotos();
- $('repairGithub').onclick=()=>void repairFromGithub();
- $('repairFolder').onchange=repairFromLocalFolder;
- $('shortenNames').onclick=()=>void shortenExistingImages();
- $('photoReport').addEventListener('change',e=>{
-  if(e.target.matches('select[data-repair-index]')){
-   const preview=e.target.closest('.choice-row')?.querySelector('img');
-   if(preview)preview.src='story/images/'+e.target.value;
-  }
- });
- $('photoReport').addEventListener('click',e=>{
-  const btn=e.target.closest('button[data-action="apply-photo-fix"]');if(!btn)return;
-  const item=repairChoices[Number(btn.dataset.fixIndex)];
-  const select=btn.closest('.choice-row')?.querySelector('select');
-  if(!item||!select||!item.candidates.includes(select.value))return;
-  if(item.kind==='boss')item.stage.battle.bossSprite='story/images/'+select.value;
-  else item.stage[item.kind][item.index].image='story/images/'+select.value;
-  btn.closest('.photo-choice')?.remove();markDirty();render();
-  status(`Assigned ${item.label} to ${select.value}. Click Check Images, then Publish to Students.`,false,true);
- });
- $('repoName').value=localStorage.getItem(REPO_KEY)||githubRepoGuess(location);
- $('repoName').addEventListener('change',()=>{if(validGithubRepo($('repoName').value))localStorage.setItem(REPO_KEY,$('repoName').value.trim());});
- // List pictures already on GitHub once, so they show in "Choose a saved picture" without a manual scan.
- (async()=>{const repo=$('repoName').value.trim();if(!validGithubRepo(repo))return;try{const r=await fetch(`https://api.github.com/repos/${repo}/contents/docs/story/images`,{headers:{Accept:'application/vnd.github+json'}});if(!r.ok)return;const files=await r.json();if(Array.isArray(files)){onlineImageNames=[...new Set([...onlineImageNames,...files.filter(x=>x.type==='file').map(x=>x.name)])];if(activeTab==='encounters')renderFields();}}catch(_){}})();
+ $('mediaLibrary')?.addEventListener('click',e=>{if(e.target.closest('[data-action="media-clear-missing"]'))clearMissingMedia();});
  $('export').onclick=exportFile;$('import').onchange=importFile;$('publish').onclick=publish;
  $('google').onclick=signIn;$('signout').onclick=async()=>{++authReadId;try{await teacherSignOut();teacher=null;++liveRequestId;balanceCache.clear();liveBalance={};updateAuth();fillLiveValues();status('Signed out.')}catch(e){status(errorMessage(e),true)}};
- $('reload').onclick=async()=>{balanceCache.clear();verifiedAssets.clear();if(dirty||localStorage.getItem(DRAFT_KEY)){if(!confirm('Discard draft and reload published territories?'))return;}if(await loadRemote(false,{requireCloud:true})){clearTimeout(draftTimer);localStorage.removeItem(DRAFT_KEY);clearPhotoSelection();clearAudioSelection();}};
+ $('reload').onclick=async()=>{balanceCache.clear();if(dirty||localStorage.getItem(DRAFT_KEY)){if(!confirm('Discard draft and reload published territories?'))return;}if(await loadRemote(false,{requireCloud:true})){clearTimeout(draftTimer);localStorage.removeItem(DRAFT_KEY);}};
  updateAuth();
  if(!await loadLocalChapters())return;
  // Both tasks are independent of local editing; failure of either is non-fatal.
