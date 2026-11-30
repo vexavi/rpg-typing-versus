@@ -1691,7 +1691,7 @@ const achOverlay = document.getElementById("achOverlay");
           grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,run_token:run.run_token,ruleset,score,completed:true})});
       const data=await r.json();if(!r.ok||!data.ok)throw Error(data.error||'Ranking save failed.');
       if(gameState==='victory')pushMsg('RANK SAVED');
-      return {ok:true,token:run.run_token,mode:run.mode};
+      return {ok:true,token:run.run_token,mode:run.mode,ranked:data.ranked||null};
     }catch(e){if(gameState==='victory')pushMsg('RANK NOT SAVED — '+String(e.message||'').slice(0,70),true);}
   }
 
@@ -1749,7 +1749,7 @@ const achOverlay = document.getElementById("achOverlay");
     });
     overlayChoices.querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();void openRankings(btn.dataset.mode,rankingGrade==='all'?lastStandardRankingGrade:rankingGrade);}));
     overlayChoices.querySelectorAll('[data-grade]').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();void openRankings(btn.dataset.grade==='all'?'shared':rankingMode==='shared'?'normal':rankingMode,btn.dataset.grade);}));
-    overlayChoices.querySelector('[data-play-shared]')?.addEventListener('click',e=>{e.stopPropagation();closeRankings();setMode('shared');showOverlay(false);void startGame();});
+    overlayChoices.querySelector('[data-play-shared]')?.addEventListener('click',e=>{e.stopPropagation();closeRankings();const play=()=>{setMode('shared');showOverlay(false);void startGame();};if(window.RPG_RANKED?.open){showOverlay(false);window.RPG_RANKED.open({onPlay:play});}else play();});
     overlayChoices.querySelector('[data-refresh]')?.addEventListener('click',e=>{e.stopPropagation();void openRankings(rankingMode,rankingGrade);});
     overlayChoices.querySelector('[data-back]')?.addEventListener('click',e=>{e.stopPropagation();showModeSelectScreen();});
   }
@@ -2613,7 +2613,7 @@ function setBgm(src, loop=true, autoplay=true){
   // ---- v148.20 Menu music (bgm-slots.js). A menu track keeps playing from the title screen
   // through Mode Select and the menu panels; an empty slot keeps the current menu track.
   const BGM_SLOT=k=>{const v=window.RPG_BGM_SLOTS?.[k];return typeof v==='string'?v:'';};
-  const MENU_SLOTS=['title','modeSelect','adventure','battlePass','rankings'];
+  const MENU_SLOTS=['title','modeSelect','adventure','battlePass','rankings','ranked'];
   const isMenuTrack=src=>!!src&&MENU_SLOTS.some(k=>BGM_SLOT(k)===src);
   let menuBgmWaiting=false;
   // Browsers only allow sound after a click / key press. If playing is blocked, start on the next one.
@@ -3197,6 +3197,8 @@ function showModeSelectScreen(){
   overlay.classList.add("mode-select-active");
   // v148.20 Menu music: continues from the title screen (or starts) on Mode Select.
   playMenuBgm('modeSelect');
+  // v148.25: after a ranked run (cleared, knocked out or quit) the Ranked screen opens again.
+  if(window.RPG_RANKED?.consumeReturn?.())setTimeout(()=>window.RPG_RANKED.open(),0);
 
   if(overlayBox){
     overlayBox.classList.remove("debugSmall");
@@ -3368,7 +3370,9 @@ function showModeSelectScreen(){
   // v148.9: Challenge Mode retired (like Extra in v147). All Grades Challenge stays.
   // All Grades Challenge also unlocks after clearing Normal Mode once.
   addMode('All Grades Challenge', {disabled:!normalCleared||!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,mystery:!normalCleared,lockedReason:!normalCleared?'Clear Normal Mode to unlock':'Needs internet',onClick:()=>{
-    setMode('shared');showOverlay(false);startGame();
+    // v148.25: the Ranked screen (rank + ladder) comes first; PLAY RANKED starts the run.
+    const play=()=>{setMode('shared');showOverlay(false);startGame();};
+    if(window.RPG_RANKED?.open)window.RPG_RANKED.open({onPlay:play});else play();
   }});
   const recruitTile=addMode('Recruitment', {disabled:!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,lockedReason:'Needs internet',onClick:()=>{
     // Lesson 4 of the first-time tutorial continues on the guided Recruitment page.
@@ -7220,6 +7224,10 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(msg)msg.textContent=data?.awarded?`+${data.awarded} GUILD COINS · ${data.coins} TOTAL`:data?.duplicate?`ALREADY CLAIMED · ${data.coins} TOTAL`:(data?.error||'COINS NOT SAVED');
   }).catch(e=>{const msg=overlayChoices.querySelector('#guildResult');if(msg)msg.textContent='COINS NOT SAVED';console.warn(e)}).finally(()=>{if(menuButton)menuButton.disabled=false;});
   pushMsg("🏆 VICTORY!");
+  // v148.25 Ranked result window (All Grades Challenge), then back to the Ranked screen.
+  if(currentMode==='shared'&&window.RPG_RANKED?.result){
+    window.RPG_RANKED.result(Promise.resolve(guildSync).then(r=>r?.ranked||null),{score:getActiveScore(),onDone:()=>{if(gameState==='victory')resetGame(false);}});
+  }
 }
 
   async function cheatSkipToStage5(){

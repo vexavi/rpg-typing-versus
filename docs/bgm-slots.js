@@ -23,5 +23,6 @@ window.RPG_BGM_SLOTS=Object.freeze({
  shared:'story/audio/normal-battle.webm', // All Grades Challenge uses the Normal battle theme
  battlePass:'story/audio/battle-pass.webm',
  rankings:'',
+ ranked:'', // v148.25 Ranked screen (empty = menu music continues)
  collection:'story/audio/collection-auras.webm'
 });

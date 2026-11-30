@@ -6,6 +6,7 @@ import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=86.30
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
+import {RANKED,applyRanked,standings as rankedStandings,outcome as rankedOutcome} from './ranked-core.mjs?v=1';
 import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS,DAILY,WEEKLY} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
@@ -267,8 +268,8 @@ async function recruitmentBannersAdmin(body={}){
   // Older rules (v148.9) do not know the new optional fields: save the banner text anyway.
   result=await write(false);
   warning=safe[0].intro_theme
-   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V148_19_COMPLETE.txt (Firebase setup page), then save again.'
-   :'Banner text saved. Publish FIRESTORE_RULES_V148_19_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
+   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V148_25_COMPLETE.txt (Firebase setup page), then save again.'
+   :'Banner text saved. Publish FIRESTORE_RULES_V148_25_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
  }
  return {ok:true,revision:result.revision,banners:result.rows,warning};
 }
@@ -402,7 +403,10 @@ async function rankSubmit(b){const p=await currentPlayer(b);if(!b.completed||!Nu
  // two extra pre-checks are only made if the save is refused, to explain why.
  if(!['normal','challenge','shared'].includes(b.mode))err('Run missing or already completed.');
  const id=p.id+'_'+b.mode,scoreRef=ref('rankEntries',id),runRef=ref('sparkRuns',uid());let run=null;
- try{await runTransaction(db,async tx=>{const [r,prior]=await Promise.all([tx.get(runRef),tx.get(scoreRef)]);
+ // v148.25 Ranked ladder: the other players' form comes from the Ranked screen's board.
+ let ladderPrep=null,ladderResult=null;
+ if(b.mode==='shared'){try{const lad=await rankedLadder(b);ladderPrep={season:lad.season,others:lad.entries.filter(e=>e.id!==p.id),entries:lad.entries};}catch(_){ladderPrep=null;}}
+ try{await runTransaction(db,async tx=>{const [r,prior,ladSnap]=await Promise.all([tx.get(runRef),tx.get(scoreRef),b.mode==='shared'&&ladderPrep?tx.get(ref('rankLadder',p.id)):Promise.resolve(null)]); // reads before writes
   run=r.data();
   if(!r.exists()||!run||!['normal','challenge','shared'].includes(run.mode)||run.mode!==b.mode||run.status!=='active'||run.token!==b.run_token)err('Run missing or already completed.');
   if(b.grade!==run.grade||b.vocab_pool!==run.pool||b.vocab_revision!==run.vocabRevision)err('Run config mismatch.');
@@ -411,6 +415,12 @@ async function rankSubmit(b){const p=await currentPlayer(b);if(!b.completed||!Nu
   const fields={uid:uid(),public_id:p.id,name:p.player.username,icon_id:p.player.rankIconId||'icon01',mode:run.mode,grade:run.grade,score:b.score,
    vocabRevision:run.vocabRevision,configRevision:run.configRevision,updatedAt:serverTimestamp()};
   tx.update(runRef,{status:'submitted',score:b.score,finishedAt:serverTimestamp()});
+  if(run.mode==='shared'&&ladderPrep){
+   const prev=ladSnap?.exists?.()?ladSnap.data():null;
+   const next=applyRanked(prev,b.score,ladderPrep.season,ladderPrep.others);
+   ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,icon_id:p.player.rankIconId||'icon01'}),delta:next.delta};
+   tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,icon_id:p.player.rankIconId||'icon01',season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,updatedAt:serverTimestamp()});
+  }
   if(!old||old.vocabRevision!==fields.vocabRevision||old.configRevision!==fields.configRevision||old.grade!==fields.grade||b.score>old.score)tx.set(scoreRef,fields);
  });}catch(e){
   if(run&&/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||''))){forgetMeta();
@@ -419,7 +429,17 @@ async function rankSubmit(b){const p=await currentPlayer(b);if(!b.completed||!Nu
   throw e;}
  {const prev=myBest(),same=prev&&prev.public_id===p.id&&prev.mode===run.mode&&prev.grade===run.grade&&prev.vocabRevision===run.vocabRevision&&prev.configRevision===run.configRevision;
   if(!same||b.score>prev.score)rememberMyBest({public_id:p.id,name:p.player.username,icon_id:p.player.rankIconId||'icon01',mode:run.mode,grade:run.grade,vocabRevision:run.vocabRevision,configRevision:run.configRevision,score:b.score});}
- currentRun=null;forgetRankings();return {ok:true,mode:run.mode,grade:run.grade,ruleset:`spark-${run.mode}-${run.grade}-v${run.vocabRevision}-c${run.configRevision}`};
+ currentRun=null;forgetRankings();
+ let ranked=null;
+ if(ladderResult&&ladderPrep){
+  const others=ladderPrep.entries.filter(e=>e.id!==p.id);
+  const o=rankedOutcome(others,ladderPrep.season,ladderResult.prev,ladderResult.next);
+  ranked={season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,before:o.before,after:o.after,change:o.change,placementGames:RANKED.placementGames};
+  // Show this result straight away on the Ranked screen (others refresh every 10 minutes).
+  const list=rankedStandings([...others,ladderResult.next],ladderPrep.season);
+  keepLadder({ok:true,season:ladderPrep.season,me_id:p.id,me:list.find(e=>e.id===p.id),entries:list,builtAt:Date.now(),rules:RANKED});
+ }
+ return {ok:true,mode:run.mode,grade:run.grade,ranked,ruleset:`spark-${run.mode}-${run.grade}-v${run.vocabRevision}-c${run.configRevision}`};
 }
 /* v73 Guild Coins: client-reported completion claims stored transactionally.
  * Important: Firestore cannot confirm real gameplay. PULLS STAY DISABLED.
@@ -692,6 +712,37 @@ async function recruitmentPull(b={}){
  * Season settings (season number, limited 6★ and its tier) are teacher-edited in passConfig/current. */
 let passConfigCache=null;
 const PASS_DEFAULT_LIMITED='heart';
+// ---- v148.25 Ranked ladder (All Grades Challenge) --------------------------------------
+// rankLadder/{publicId}: one small document per player and season (RP, games, rolling average).
+// ladderSnapshots/s{season}: every player of the season in one document, rebuilt by the first
+// viewer after 10 minutes, so opening the Ranked screen normally costs 2 reads.
+const LADDER_CACHE_KEY='rpgSparkLadder';
+const ladderEntry=(id,d)=>d?{id,name:d.name,icon_id:d.icon_id,season:d.season,rp:d.rp,games:d.games,avg:d.avg,best:d.best||0}:null;
+function ladderCache(){try{return JSON.parse(sessionStorage.getItem(LADDER_CACHE_KEY)||'null');}catch(_){return null;}}
+function keepLadder(v){try{sessionStorage.setItem(LADDER_CACHE_KEY,JSON.stringify({...v,at:Date.now()}));}catch(_){}}
+async function ladderBoard(season,force=false){
+ let snap=null;try{snap=await read('ladderSnapshots',`s${season}`);}catch(_){snap=null;}
+ const fresh=snap&&Array.isArray(snap.entries)&&snap.builtAt?.toMillis&&Date.now()-snap.builtAt.toMillis()<RANKED.snapshotMs;
+ if(fresh&&!force)return {entries:snap.entries,builtAt:snap.builtAt.toMillis()};
+ // Rebuild: every ladder entry of this season (single-field query, no index needed).
+ const d=await getDocsFromServer(query(collection(db,'rankLadder'),where('season','==',season)));
+ const entries=d.docs.map(x=>ladderEntry(x.id,x.data())).sort((a,b)=>b.rp-a.rp).slice(0,RANKED.maxEntries);
+ try{await setDoc(ref('ladderSnapshots',`s${season}`),{season,entries,builtAt:serverTimestamp()});}catch(_){/* rules not published yet, or just rebuilt */}
+ return {entries,builtAt:Date.now()};
+}
+async function rankedLadder(b={}){
+ const p=await currentPlayer(b),cfg=await passConfig(),season=cfg.season;
+ const cached=ladderCache();
+ if(!b.fresh&&cached&&cached.season===season&&cached.me_id===p.id&&Date.now()-cached.at<60000)return cached;
+ const [board,mine]=await Promise.all([ladderBoard(season,!!b.rebuild),read('rankLadder',p.id).catch(()=>null)]);
+ const entries=board.entries.filter(e=>e.id!==p.id);
+ const me=mine&&mine.season===season?ladderEntry(p.id,mine):null;
+ if(me)entries.push(me);
+ const list=rankedStandings(entries,season);
+ const out={ok:true,season,me_id:p.id,me:list.find(e=>e.id===p.id)||{id:p.id,name:p.player.username,icon_id:p.player.rankIconId||'icon01',season,rp:RANKED.startRP,games:0,avg:0},
+  entries:list,builtAt:board.builtAt,rules:RANKED};
+ keepLadder(out);return out;
+}
 async function passConfig(fresh=false){
  if(!fresh&&passConfigCache&&Date.now()-passConfigCache.at<300000)return passConfigCache.data;
  let c=null;try{c=await read('passConfig','current');}catch(_){c=null;}
@@ -859,7 +910,7 @@ async function storyProgress(b){
   delete out._stages;return out;
  },e=>{try{localStorage.removeItem(TERRITORY_KEY);}catch(_){}throw e;});
 }
-const READ_ONLY_PATHS=new Set(['ping','/api/pass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
+const READ_ONLY_PATHS=new Set(['ping','/api/ranked/ladder','/api/pass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
 const readOnly=(path,body)=>READ_ONLY_PATHS.has(path)||(path==='/api/rankings/icon'&&body?.action!=='set')||(path==='/api/adventure/progress'&&body?.action==='load');
 async function call(path,body={}){
  if(readOnly(path,body))return route(path,body);
@@ -901,6 +952,7 @@ async function route(path,body={}){
  if(path==='/api/rankings/start')return rankStart(body);
  if(path==='/api/rankings/submit')return rankSubmit(body);
  if(path==='/api/rankings')return ranking(body);
+ if(path==='/api/ranked/ladder')return rankedLadder(body);
  if(path==='/api/rankings/rebuild')return rebuildRankings(body);
  if(path==='/api/rankings/icon')return rankIcon(body);
  if(path.startsWith('/api/recruitment/')||path.startsWith('/api/rewards/'))err('Cloud rewards and recruitment are disabled on the zero-cost Spark plan.');
