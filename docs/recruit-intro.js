@@ -218,5 +218,15 @@
   e.preventDefault();void go(a.getAttribute('href'));
  });
 
- window.RPG_RECRUIT_INTRO={go,play,featured,parseTheme,themeString,hasSeen,PRESETS,DEFAULT};
+ // v148.13: download the featured operator's art (and song) ahead of time, once per page.
+ // Called when the student points at Recruitment, and (art only) by the idle warm-up.
+ const prefetched=new Set();
+ async function prefetch({music=true}={}){
+  try{
+   const d=await within(featured(),3000,null);if(!d||!/^[a-z][a-z0-9_]{0,39}$/.test(d.id))return;
+   const urls=[d.art];if(music)urls.push(`story/audio/recruit-${d.id}.webm`);
+   for(const u of urls){if(prefetched.has(u))continue;prefetched.add(u);fetch(u,{cache:'default'}).then(r=>r.ok?r.blob():null).catch(()=>{});}
+  }catch(_){}
+ }
+ window.RPG_RECRUIT_INTRO={go,play,featured,prefetch,parseTheme,themeString,hasSeen,PRESETS,DEFAULT};
 })();

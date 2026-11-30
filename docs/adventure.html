@@ -2022,28 +2022,51 @@ width:min(600px, calc(100% - 30px));
 // An old offline shell may cache old JavaScript even after GitHub Pages publishes new files.
 // Request the updated worker from fresh HTML before starting the application.
 if('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./offline-sw.js?v=148.9',{scope:'./'}).catch(()=>{});
-  // v148.9: once the game is idle, let the worker download the remaining art and music
-  // in the background (2 files at a time, staggered per Chromebook so a whole class does
-  // not download at the same moment). Skipped on data-saver / very slow connections.
+  // v148.13 Loading on school Chromebooks. Many schools wipe browsing data at sign-out, so every
+  // class can be a first visit. To keep the class's shared Wi-Fi free:
+  //  - The offline worker starts after the first screen has loaded, and then takes over the files
+  //    this page already downloaded ('adopt') instead of downloading the game a second time.
+  //  - Background downloading depends on whether this Chromebook keeps its data:
+  //      kept from an earlier session (6+ hours ago) -> the full art library, once (missing files only);
+  //      new or wiped                                 -> only the next likely screens (~1.5 MB):
+  //                                                      territory banners + featured operator art.
+  //    Recruitment music and art are also fetched when a student points at the Recruitment button.
+  //  - Nothing is downloaded in the background on data-saver or 2G connections, during a battle,
+  //    or while the tab is hidden. Each Chromebook waits a random 20–60 s so a class is staggered.
   addEventListener('load',()=>{
-    let last=0;try{last=Number(localStorage.getItem('rpgWarmAt'))||0;}catch(_){}
-    if(Date.now()-last<12*3600*1000)return;
     const net=navigator.connection||{};
-    if(net.saveData||/(^|-)2g$/.test(net.effectiveType||''))return;
+    const slow=!!net.saveData||/(^|-)2g$/.test(net.effectiveType||'');
+    let since=0;try{since=Number(localStorage.getItem('rpgDeviceSince'))||0;if(!since)localStorage.setItem('rpgDeviceSince',String(Date.now()));}catch(_){}
+    const keepsData=since>0&&Date.now()-since>6*3600*1000;
+    window.RPG_DEVICE_KEEPS_DATA=keepsData;
+    setTimeout(()=>{
+      navigator.serviceWorker.register('./offline-sw.js?v=148.13',{scope:'./'}).then(()=>navigator.serviceWorker.ready).then(reg=>{
+        const urls=performance.getEntriesByType('resource').map(e=>e.name).concat(location.href.split('?')[0]);
+        (navigator.serviceWorker.controller||reg.active)?.postMessage({type:'adopt',urls});
+      }).catch(()=>{});
+    },1500);
+    if(slow)return;
     setTimeout(function warm(){
       const sw=navigator.serviceWorker.controller,list=window.RPG_ASSET_MANIFEST;
-      if(!sw||!list)return;
+      if(!sw||!list){setTimeout(warm,15000);return;}
       // Only while Mode Select is showing, never during a battle.
       if(document.hidden||!document.querySelector('#overlay.mode-select-active')){setTimeout(warm,30000);return;}
-      const urls=Object.entries(list).map(([path,e])=>path+'?v='+e.hash);
+      let urls;
+      if(keepsData){
+        let last=0;try{last=Number(localStorage.getItem('rpgWarmAt'))||0;}catch(_){}
+        if(Date.now()-last<12*3600*1000)return;
+        urls=Object.entries(list).map(([path,e])=>path+'?v='+e.hash);
+        try{localStorage.setItem('rpgWarmAt',String(Date.now()));}catch(_){}
+      }else{
+        urls=Object.entries(list).filter(([path])=>/^story\/images\/banner-/.test(path)).map(([path,e])=>path+'?v='+e.hash);
+        window.RPG_RECRUIT_INTRO?.prefetch?.({music:false});
+      }
       sw.postMessage({type:'warm',urls});
-      try{localStorage.setItem('rpgWarmAt',String(Date.now()));}catch(_){}
     },20000+Math.random()*40000);
   },{once:true});
 }
 </script>
-<script src="recruit-intro.js?v=2" defer></script>
+<script src="recruit-intro.js?v=3" defer></script>
 <script type="module">await import("./online-boot-v66.js?v=148.0");</script>
 </body>
 </html>

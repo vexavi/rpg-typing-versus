@@ -3247,12 +3247,16 @@ function showModeSelectScreen(){
   addMode('All Grades Challenge', {disabled:!normalCleared||!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,mystery:!normalCleared,lockedReason:!normalCleared?'Clear Normal Mode to unlock':'Needs internet',onClick:()=>{
     setMode('shared');showOverlay(false);startGame();
   }});
-  addMode('Recruitment', {disabled:!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,lockedReason:'Needs internet',onClick:()=>{
+  const recruitTile=addMode('Recruitment', {disabled:!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,lockedReason:'Needs internet',onClick:()=>{
     // Lesson 4 of the first-time tutorial continues on the guided Recruitment page.
     const url=tutorialLesson4Pending()?'recruitment.html?tutorial=1':'recruitment.html';
     // Featured-operator intro (recruit-intro.js), then Recruitment.
     if(window.RPG_RECRUIT_INTRO?.go)void window.RPG_RECRUIT_INTRO.go(url);else window.location.assign(url);
   }});
+  // v148.13: pointing at (or tabbing to) Recruitment starts downloading the featured operator's
+  // art and song, so the intro and its music begin straight away even on slow school Wi-Fi.
+  if(recruitTile&&!recruitTile.disabled){const intent=()=>window.RPG_RECRUIT_INTRO?.prefetch?.({music:true});
+    for(const type of ['pointerenter','focus','pointerdown'])recruitTile.addEventListener(type,intent,{once:true,passive:true});}
   // v148.9: the Aura Workshop now lives inside Collection (each operator page has an Aura row).
   addMode('Collection', {disabled:!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,
     lockedReason:'Needs internet',onClick:()=>{

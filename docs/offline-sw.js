@@ -53,22 +53,36 @@ function staticKey(request){
  return new Request(new URL(rel,BASE).href,{method:'GET',credentials:'same-origin'});
 }
 const cacheFor=rel=>caches.open(mediaExt.test(rel)?MEDIA:VERSION);
+// v148.13 (school Chromebooks often wipe browsing data at sign-out, so EVERY class is a first visit):
+// install no longer downloads the game a second time. The page loaded the code moments earlier
+// under versioned URLs (?v=…), which the worker's own fetches could not reuse, so every student
+// downloaded each code file twice. Now install only records the build, and the page sends the
+// list of files it already has ('adopt'); those are copied from the browser's HTTP cache.
+const CORE_QUEUE=()=>CORE.filter(rel=>!/^assets\/(?:recruitment|previews|card_themes)\//.test(rel)&&!/^story\/audio\//.test(rel));
+const isCodeRel=rel=>/\.(?:html|js|mjs|css|json)$/i.test(rel);
 self.addEventListener('install',evt=>evt.waitUntil((async()=>{
- // Only essential shell assets are warmed at install. Full character art, BGM,
- // preview images and Conquest assets are cached on demand (or by the idle warm-up).
- const queue=CORE.filter(rel=>!/^assets\/(?:recruitment|previews|card_themes)\//.test(rel)&&!/^story\/audio\//.test(rel));
- // Code downloaded now belongs to the live build: record its fingerprint first.
  try{const r=await fetch(new Request(new URL('build.json',BASE).href),{cache:'no-cache'});const live=r.ok?await r.json():null;
   if(live&&/^[0-9a-f]{8,64}$/.test(live.build||'')){const code=await caches.open(VERSION);for(const k of await code.keys())await code.delete(k);await code.put(BUILD_KEY,new Response(live.build));}}catch(_){}
- async function worker(){while(queue.length){const rel=queue.shift();try{
-  const key=new Request(new URL(rel,BASE).href);const cache=await cacheFor(rel);
-  if(mediaExt.test(rel)&&await cache.match(key))continue; // media kept from an earlier version
-  const result=await fetch(key,{cache:/\.(?:html|js|mjs|css|json)$/i.test(rel)?'no-cache':'default'});
-  if(result.ok&&result.type==='basic')await cache.put(key,result);
- }catch(_){}}}
- await Promise.allSettled(Array.from({length:4},worker));
  await self.skipWaiting();
 })()));
+let adopting=null;
+async function adopt(urls){
+ // 1) Files the page already downloaded: re-read them from the HTTP cache (no network).
+ const seen=new Set();
+ const list=urls.slice(0,400).map(u=>{try{return new URL(u,BASE);}catch(_){return null;}})
+  .filter(u=>u&&u.origin===self.location.origin&&u.pathname.startsWith(BASE.pathname)&&!u.searchParams.has('card'));
+ async function save(url,mode){
+  const rel=url.pathname.slice(BASE.pathname.length);if(!allowedExt.test(rel)||rel.includes('..')||seen.has(rel))return;seen.add(rel);
+  const key=new Request(new URL(rel,BASE).href),cache=await cacheFor(rel);
+  if(await cache.match(key))return;
+  try{const r=await fetch(new Request(url.href),{cache:mode});if(r.ok&&r.type==='basic')await cache.put(key,r);}catch(_){}
+ }
+ for(const url of list)await save(url,'force-cache');
+ // 2) The rest of the small offline shell (battle code the first screen has not loaded yet).
+ const rest=CORE_QUEUE().map(rel=>new URL(rel,BASE));
+ async function worker(){while(rest.length){const url=rest.shift();const rel=url.pathname.slice(BASE.pathname.length);await save(url,isCodeRel(rel)?'no-cache':'default');}}
+ await Promise.allSettled([worker(),worker()]);
+}
 self.addEventListener('activate',evt=>evt.waitUntil((async()=>{
  // Old code caches are removed; the MEDIA cache is kept across versions on purpose.
  await Promise.all((await caches.keys()).filter(name=>name.startsWith('rpg-shell-')&&name!==VERSION).map(name=>caches.delete(name)));
@@ -80,6 +94,7 @@ function store(evt,cache,key,response,requestUrl){
   evt.waitUntil(cache.put(key,response.clone()).catch(()=>{}));
  }
 }
+const inflight=new Map();
 self.addEventListener('fetch',evt=>{
  if(evt.request.method!=='GET')return;
  const key=staticKey(evt.request);if(!key)return;
@@ -107,7 +122,13 @@ self.addEventListener('fetch',evt=>{
     return fresh;
    }
   }
-  const network=fetch(evt.request,/\.(?:html|js|mjs|css|json)$/i.test(path)?{cache:'no-cache'}:undefined)
+  // v148.13: several <img>/<audio> asking for the same picture at once share one download.
+  let network;
+  if(isMedia&&!evt.request.headers?.has?.('range')&&!requestUrl.searchParams.has('card')){
+   const id=key.url;let shared=inflight.get(id);
+   if(!shared){shared=fetch(evt.request).then(r=>{if(r.ok&&r.type==='basic')return cache.put(key,r.clone()).then(()=>r,()=>r);return r;});inflight.set(id,shared);shared.finally(()=>inflight.delete(id)).catch(()=>{});}
+   network=shared.then(r=>r.clone());
+  }else network=fetch(evt.request,/\.(?:html|js|mjs|css|json)$/i.test(path)?{cache:'no-cache'}:undefined)
    .then(response=>{store(evt,cache,key,response,requestUrl);return response;});
   if(!saved||isMedia){try{return await network;}catch(e){if(saved)return saved;throw e;}}
   // Code/pages: fresh from the network, unless the network is very slow or down.
@@ -122,6 +143,7 @@ self.addEventListener('fetch',evt=>{
 let warming=null;
 self.addEventListener('message',evt=>{
  const data=evt.data||{};
+ if(data.type==='adopt'&&Array.isArray(data.urls)){if(!adopting)adopting=adopt(data.urls).finally(()=>{adopting=null;});if(evt.waitUntil)evt.waitUntil(adopting);return;}
  if(data.type!=='warm'||!Array.isArray(data.urls)||warming)return;
  const queue=data.urls.slice(0,200).map(u=>{try{return new URL(u,BASE);}catch(_){return null;}})
   .filter(u=>u&&u.origin===self.location.origin&&u.pathname.startsWith(BASE.pathname)&&mediaExt.test(u.pathname)&&!u.searchParams.has('card'));
