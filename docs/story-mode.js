@@ -198,6 +198,7 @@ function openChapter(chIndex,preferred=null,focusTarget=''){
 }
 let mapOpenRequest=0,mapLoading=null;
 async function openMap(fn,preferred){
+ globalThis.RPG_MENU_BGM?.('adventure'); // v148.20 Adventure menu music (bgm-slots.js)
  const request=++mapOpenRequest;if(typeof fn==='function')startFn=fn;
  show('<div class="story-modal"><h1>ADVENTURE</h1><p>LOADING…</p><button id="st-loading-back" type="button">BACK</button></div>');view='map-loading';box.querySelector('#st-loading-back').onclick=leaveStoryToModes;
  if(!mapLoading){const pending=Promise.allSettled([loadManifest(true),loadProgress()]).then(results=>{const failure=results.find(result=>result.status==='rejected');if(failure)throw failure.reason;});mapLoading=pending;pending.then(()=>{if(mapLoading===pending)mapLoading=null;},()=>{if(mapLoading===pending)mapLoading=null;});}
@@ -268,6 +269,7 @@ let stageSelectTimers=[];
 function clearStageTimers(){stageSelectTimers.forEach(clearTimeout);stageSelectTimers=[];}
 function later(fn,ms){stageSelectTimers.push(setTimeout(fn,ms));}
 function openStageSelect(territoryId,opts={}){
+ globalThis.RPG_MENU_BGM?.('adventure'); // v148.20 Adventure menu music (bgm-slots.js)
  clearStageTimers();
  const atlas=window.RPG_CONQUEST_MAP,core=window.RPG_CONQUEST;
  const id=String(territoryId),ch=chapters?.find(c=>String(c.id)===id);

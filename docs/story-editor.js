@@ -10,6 +10,8 @@ import {referencedImages,referencedMusic} from './story-asset-names.mjs?v=131.0'
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1';
 const DRAFT_KEY='rpg_story_teacher_draft_v87';
 const CHAPTER_1_BATTLE_THEME='story/audio/ch1-battle.webm';
+// v148.21 Built-in battle themes for each territory (a stage's own track always wins).
+const TERRITORY_BATTLE_THEME={'1':{file:CHAPTER_1_BATTLE_THEME,name:'The Rift',label:'ch1-battle.webm'},'2':{file:'story/audio/valcrest-battle.webm',name:'Valcrest',label:'valcrest-battle.webm'},'3':{file:'story/audio/vesper-battle.webm',name:'Vesper',label:'vesper-battle.webm'}};
 const STAGE_BASE=[{fallSpeedPxPerSec:41,spawnEveryMs:2950,hitDamage:1},{fallSpeedPxPerSec:44,spawnEveryMs:2850,hitDamage:1},{fallSpeedPxPerSec:49,spawnEveryMs:2750,hitDamage:1},{fallSpeedPxPerSec:51,spawnEveryMs:2850,hitDamage:1},{fallSpeedPxPerSec:58,spawnEveryMs:2550,hitDamage:1}];
 const STAGE_FIELDS={fallSpeedPxPerSec:['Falling speed (px/s)',5,250,1],spawnEveryMs:['Word spawn interval (ms)',180,15000,1],hitDamage:['Base attack multiplier',1,100,1],missDamage:['Incorrect answer damage',1,10,1],overflowDamage:['Overflow damage per second',1,10,1],cometDamage:['Comet impact damage',1,10,1],shootingStarDamage:['Shooting Star damage',1,10,1]};
 const CQ=window.RPG_CONQUEST;
@@ -100,7 +102,7 @@ function stageArtPath(key){return currentStage()?.battle?.[key]||'';}
 function assetPreview(path){return inImageLibrary(path)?path:'';}
 function audioOptions(selected=''){const paths=libraryAudio();if(selected&&!paths.includes(selected))paths.unshift(selected);return paths;}
 function audioPreview(path){return inAudioLibrary(path)?path:'';}
-function audioOptionsMarkup(selected=''){return `<option value="">${String(currentChapter()?.id)==='1'?'The Rift theme (default)':'None (silent)'}</option>`+audioOptions(selected).map(path=>`<option value="${esc(path)}" ${path===selected?'selected':''}>${esc(inAudioLibrary(path)?mediaName(path):missingLabel(path))}</option>`).join('');}
+function audioOptionsMarkup(selected=''){return `<option value="">${String(currentChapter()?.id)==='1'?'The Rift theme (default)':TERRITORY_BATTLE_THEME[String(currentChapter()?.id)]?`${TERRITORY_BATTLE_THEME[String(currentChapter()?.id)].name} theme (default)`:'None (silent)'}</option>`+audioOptions(selected).map(path=>`<option value="${esc(path)}" ${path===selected?'selected':''}>${esc(inAudioLibrary(path)?mediaName(path):missingLabel(path))}</option>`).join('');}
 // Every picture / track a draft points at that is not in the game files.
 function missingMedia(list=chapters){const imgs=new Set(),music=new Set();for(const ch of list){const art=ch.conquest?.banner?.art;if(art&&!inImageLibrary(art))imgs.add(art);for(const st of ch.stages||[]){for(const key of ['bossSprite','battleBackground'])if(st.battle?.[key]&&!inImageLibrary(st.battle[key]))imgs.add(st.battle[key]);if(st.battle?.bgmFile&&!inAudioLibrary(st.battle.bgmFile))music.add(st.battle.bgmFile);for(const phase of ['intro','outro'])for(const sc of st[phase]||[])if(sc.image&&!inImageLibrary(sc.image))imgs.add(sc.image);}}return {images:[...imgs],music:[...music]};}
 function catalog(){return (window.RPG_MECHANICS?.list()||[]).filter(m=>!m.modes?.length||m.modes.includes('story'));}
@@ -256,14 +258,14 @@ function renderOperatorSettings(){const overrides=globalOperators();$('operatorF
 function updateOperators(id,key,value,reset=false){const operators=clone(globalOperators());if(reset){if(id)delete operators[id];else for(const k of Object.keys(operators))delete operators[k];}else{operators[id] ||= {};operators[id][key]=value;}for(const ch of chapters)ensureConfig(ch).operators=clone(operators);markDirty();}
 function slideMarkup(st,phase){const items=st[phase];return `<section class="section"><div class="editheading"><h3>${phase==='intro'?'Before Battle / Intro':'After Battle / Outro'} · ${items.length} slides</h3><button data-action="add-slide" data-phase="${phase}" ${items.length>=50?'disabled':''}>+ Slide</button></div><div class="slides">${items.map((scene,i)=>`<div class="slide"><div><img data-scene-preview="${phase}:${i}" alt="Slide preview" src="${esc(scenePreview(scene))}"><div class="tag">Slide ${i+1}</div></div><div class="fields"><div class="field"><label>Picture</label><select data-scene-phase="${phase}" data-scene-index="${i}" data-scene-key="image" aria-label="Slide ${i+1} picture">${optionMarkup(scene.image||'','None (placeholder)')}</select></div><div class="field"><label>Caption / dialogue</label><textarea data-scene-phase="${phase}" data-scene-index="${i}" data-scene-key="caption" maxlength="300" rows="2">${esc(scene.caption)}</textarea></div><div class="slide-actions"><button class="small" data-action="slide-up" data-phase="${phase}" data-i="${i}" ${i===0?'disabled':''}>Move up</button><button class="small" data-action="slide-down" data-phase="${phase}" data-i="${i}" ${i===items.length-1?'disabled':''}>Move down</button><button class="small danger" data-action="delete-slide" data-phase="${phase}" data-i="${i}">Delete</button></div></div></div>`).join('')}</div></section>`;}
 function musicEditor(st){
- const chapterOne=String(currentChapter()?.id)==='1';
- const selected=st.battle?.bgmFile||'',src=audioPreview(selected||(chapterOne?CHAPTER_1_BATTLE_THEME:''));
- const description=chapterOne?'The Rift automatically uses ch1-battle.webm during battles. Choose a track below only to override this stage. Other modes are unaffected.':'Choose a track from the game\'s music library.';
+ const theme=TERRITORY_BATTLE_THEME[String(currentChapter()?.id)]||null,chapterOne=!!theme;
+ const selected=st.battle?.bgmFile||'',src=audioPreview(selected||(theme?theme.file:''));
+ const description=theme?`${theme.name} automatically uses ${theme.label} during battles. Choose a track below only to override this stage. Other modes are unaffected.`:'Choose a track from the game\'s music library.';
  return `<div class="boss-sprite-panel music-panel"><h4>Battle Music (BGM)</h4><p class="muted">${description}</p>
  <div class="field"><label>Music</label><select data-music-select="bgmFile">${audioOptionsMarkup(selected)}</select></div>
  <label class="music-loop"><input type="checkbox" data-battle-field="bgmLoop" ${st.battle?.bgmLoop!==false?'checked':''}> Loop during battle</label>
  <audio id="stage-bgm-preview" controls preload="none" ${src?`src="${esc(src)}"`:''} aria-label="Preview stage BGM"></audio>
- <div class="boss-sprite-actions"><button type="button" data-action="remove-music" class="danger" ${!selected?'disabled':''}>${chapterOne?'Use The Rift Theme':'Remove from Stage'}</button></div>
+ <div class="boss-sprite-actions"><button type="button" data-action="remove-music" class="danger" ${!selected?'disabled':''}>${chapterOne?`Use the ${theme.name} Theme`:'Remove from Stage'}</button></div>
  <p class="muted">${MEDIA_HINT}</p></div>`;
 }
 function artEditor(st,key,title,kind,help){

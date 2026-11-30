@@ -175,6 +175,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   url=url||'recruitment.html';
   if(active)return;
   if(reduce()){location.assign(url);return;}
+  window.RPG_MENU_BGM_STOP?.(); // v148.20: the menu music hands over to Recruitment's own
   try{
    active=true;
    const lookup=featured();

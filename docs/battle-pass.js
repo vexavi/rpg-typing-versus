@@ -234,13 +234,14 @@
      <button type="button" role="tab" data-tab="missions"><span class="bp-tabmark" aria-hidden="true"></span>Pass Missions</button></div>
      <button type="button" class="bp-close" aria-label="Close Battle Pass">✕</button></header>
     <div class="bp-body"></div></section>`;
-   const close=()=>{panel?.remove();panel=null;document.removeEventListener('keydown',onKey,true);};
+   const close=()=>{panel?.remove();panel=null;document.removeEventListener('keydown',onKey,true);if(window.RPG_BGM_SLOTS?.battlePass)window.RPG_MENU_BGM?.('modeSelect');};
    const onKey=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();close();}
     else if((ev.key==='q'||ev.key==='e')&&!ev.ctrlKey&&!ev.metaKey&&!/^(INPUT|TEXTAREA)$/.test(ev.target?.tagName||'')){tab=ev.key==='q'?'rewards':'missions';renderPanel();}};
    panel.querySelector('.bp-close').addEventListener('click',close);
    panel.querySelectorAll('[data-tab]').forEach(t=>t.addEventListener('click',()=>{tab=t.dataset.tab;renderPanel();}));
    document.addEventListener('keydown',onKey,true);
    document.body.appendChild(panel);
+   window.RPG_MENU_BGM?.('battlePass'); // v148.20 (empty slot = menu music continues)
    renderPanel();
    if(season){panel.classList.add('is-behind');await playIntro(season);panel?.classList.remove('is-behind');panel?.classList.add('is-reveal');}
    panel?.querySelector('.bp-close')?.focus();

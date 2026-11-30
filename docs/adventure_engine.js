@@ -1697,7 +1697,7 @@ const achOverlay = document.getElementById("achOverlay");
 
   // ---- Grade-specific and shared challenge rankings ----
   let rankingRequest=0;let stopLiveRankings=null;
-  function closeRankings(){rankingRequest++;if(stopLiveRankings){stopLiveRankings();stopLiveRankings=null;}}
+  function closeRankings(){rankingRequest++;if(stopLiveRankings){stopLiveRankings();stopLiveRankings=null;}if(gameState==='modeselect'&&BGM_SLOT('rankings'))playMenuBgm('modeSelect');}
   let rankingMode='normal';
   // Only the three standard grades and shared challenge are shown as student filters.
   // The B-class vocabulary and separate rank records remain intact on the server.
@@ -1757,6 +1757,7 @@ const achOverlay = document.getElementById("achOverlay");
     grade=visibleRankingGrade(grade);
     mode=grade==='all'?'shared':'normal';
     if(stopLiveRankings){stopLiveRankings();stopLiveRankings=null;}
+    if(gameState==='modeselect')playMenuBgm('rankings');
     const req=++rankingRequest;rankingsView(mode,grade,null,'LOADING…');
     if(!rankIconInitialized)void initializeRankIcon();
     else queueRankIconSync();
@@ -2562,6 +2563,39 @@ function setBgm(src, loop=true, autoplay=true){
     }
     if(autoplay) tryPlayBgm();
   }
+  // ---- v148.20 Menu music (bgm-slots.js). A menu track keeps playing from the title screen
+  // through Mode Select and the menu panels; an empty slot keeps the current menu track.
+  const BGM_SLOT=k=>{const v=window.RPG_BGM_SLOTS?.[k];return typeof v==='string'?v:'';};
+  const MENU_SLOTS=['title','modeSelect','adventure','battlePass','rankings'];
+  const isMenuTrack=src=>!!src&&MENU_SLOTS.some(k=>BGM_SLOT(k)===src);
+  let menuBgmWaiting=false;
+  // Browsers only allow sound after a click / key press. If playing is blocked, start on the next one.
+  function menuBgmOnGesture(){
+    if(menuBgmWaiting)return;menuBgmWaiting=true;
+    const kinds=['pointerdown','keydown','touchstart'];
+    const go=()=>{menuBgmWaiting=false;for(const k of kinds)document.removeEventListener(k,go,true);if(currentBgm&&bgm.paused&&isMenuTrack(currentBgm))tryPlayBgm();};
+    for(const k of kinds)document.addEventListener(k,go,true);
+  }
+  function quietPlayBgm(){
+    try{
+      bgm.muted=!!isMuted;syncBgmVolume();
+      const p=bgm.play();
+      p?.catch?.(e=>{if(e?.name==='NotAllowedError')menuBgmOnGesture();});
+    }catch(_){menuBgmOnGesture();}
+  }
+  function playMenuBgm(slot='modeSelect'){
+    if(window.RPG_SIM_MODE)return;
+    const own=BGM_SLOT(slot);
+    const src=own||(isMenuTrack(currentBgm)?currentBgm:BGM_SLOT('modeSelect'));
+    if(!src)return;
+    if(currentBgm===src){if(bgm.paused)quietPlayBgm();return;}
+    setBgm(src,true,false);quietPlayBgm();
+  }
+  window.RPG_MENU_BGM=playMenuBgm;
+  // Back from Recruitment / Collection (page restored from the browser cache): resume the menu music.
+  window.addEventListener('pageshow',e=>{if(e.persisted&&gameState==='modeselect')playMenuBgm('modeSelect');});
+  // Recruitment brings its own music: stop the menu track first.
+  window.RPG_MENU_BGM_STOP=()=>{if(isMenuTrack(currentBgm))stopBgm();};
   function stopBgm(){
     setSleepyBgmGain(1);
     currentBgm = "";
@@ -2725,7 +2759,7 @@ function setBgm(src, loop=true, autoplay=true){
     introBg.classList.remove("introHidden");
     introBg.style.opacity = "";
 
-    const bgmFile = normalDone ? INTRO_BGM_UNLOCKED : INTRO_BGM_LOCKED;
+    const bgmFile = BGM_SLOT('title') || (normalDone ? INTRO_BGM_UNLOCKED : INTRO_BGM_LOCKED);
 
     // Badge text (optional)
     introBadge.textContent = "ADVENTURE";
@@ -2736,9 +2770,9 @@ function setBgm(src, loop=true, autoplay=true){
     introOverlay.setAttribute("aria-hidden", "false");
     void runIntroTitleSequence();
 
-    // Audio: set the track now, but DO NOT start until the user presses LOAD.
-    stopBgm();
-    setBgm(bgmFile, true, false);
+    // v148.20 Title music: plays now if the browser allows it, otherwise from the first tap / key.
+    if(currentBgm!==bgmFile)stopBgm();
+    if(bgmFile)playMenuBgm('title');
     if(introBgmErrorHandler){
       bgm.removeEventListener("error", introBgmErrorHandler);
       introBgmErrorHandler = null;
@@ -2763,8 +2797,7 @@ function setBgm(src, loop=true, autoplay=true){
     introOverlay.classList.remove("show");
     introOverlay.setAttribute("aria-hidden", "true");
 
-    // Stop intro music. (Stage/Dialogue BGMs will start normally once the game begins.)
-    stopBgm();
+    // v148.20: the title music continues into Mode Select (it is not stopped here).
   }
   introStartBtn.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -2870,7 +2903,7 @@ async function launchStoryStage(stage){
       bossFile:(/^story\/images\/[\w.-]+\.(?:png|webp|jpg|jpeg|svg)$/i.test(String(stage.battle?.bossSprite||""))?String(stage.battle.bossSprite):""),bossFile2:"",bgFile:(/^story\/images\/[\w.-]+\.(?:png|webp|jpg|jpeg|svg)$/i.test(String(stage.battle?.battleBackground||""))?String(stage.battle.battleBackground):""),
       // Default battle theme for all Chapter 1 stages, including existing Firestore publications.
       // An explicitly selected stage BGM always wins. Slides, other chapters and modes are unaffected.
-      playBgmFile:(/^story\/audio\/[a-zA-Z0-9][\w.-]*\.(?:mp3|m4a|webm|opus|ogg|wav)$/i.test(String(stage.battle?.bgmFile||""))?String(stage.battle.bgmFile):(String(stage.id||"").startsWith("1-")?"story/audio/ch1-battle.webm":"")),
+      playBgmFile:(/^story\/audio\/[a-zA-Z0-9][\w.-]*\.(?:mp3|m4a|webm|opus|ogg|wav)$/i.test(String(stage.battle?.bgmFile||""))?String(stage.battle.bgmFile):(String(stage.id||"").startsWith("1-")?"story/audio/ch1-battle.webm":String(stage.id||"").startsWith("2-")?"story/audio/valcrest-battle.webm":String(stage.id||"").startsWith("3-")?"story/audio/vesper-battle.webm":"")),
       playBgmLoop:stage.battle?.bgmLoop!==false,dialogueBgmFile:"",
       words:WORDS};
     // v148.9: stages without their own art yet use placeholder boss / background images.
@@ -3100,8 +3133,8 @@ function showModeSelectScreen(){
   overlay.classList.remove("defeat-active");
   if(overlayBox) overlayBox.classList.remove("defeat-card", "hearts-phase");
   overlay.classList.add("mode-select-active");
-  // Play menu BGM on mode select
-  stopBgm();
+  // v148.20 Menu music: continues from the title screen (or starts) on Mode Select.
+  playMenuBgm('modeSelect');
 
   if(overlayBox){
     overlayBox.classList.remove("debugSmall");
@@ -6744,7 +6777,8 @@ function storyIncomingDamage(key,fallback){
 
     spawnAccMs = 0;
 
-    setBgm(stage.playBgmFile, stage.playBgmLoop !== false);
+    // v148.20: a mode's battle music (bgm-slots.js) plays when the stage has none of its own.
+    setBgm(stage.playBgmFile || (currentMode==='story'?'':BGM_SLOT(currentMode)), stage.playBgmLoop !== false);
 
   }
 
@@ -6911,7 +6945,7 @@ setMode("normal");
     stage5Phase2At = null;
     stage5Phase3At = null;
 
-    stopBgm();
+    if(!isMenuTrack(currentBgm))stopBgm();
     try{ setStageArt(STAGES[0],{idle:true}); }catch(_){/* ignore */}
 
     // Hide the in-game overlay (mode select, dialogue, etc.) so the intro can be seen.
@@ -6999,7 +7033,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       stage5Phase2At = null;
       stage5Phase3At = null;
 
-      stopBgm();
+      if(!isMenuTrack(currentBgm))stopBgm(); // v148.20: menu music carries on into Mode Select
       setStageArt(STAGES[0],{idle:true});
 
       setInputsEnabled(false);
