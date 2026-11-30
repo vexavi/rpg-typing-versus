@@ -2402,7 +2402,8 @@ const iconDef = PROFILE_ICON_PRESETS.find(x=>x.id===iconId) || PROFILE_ICON_PRES
 
   
 
-const bgm = new Audio();
+// v148.22: `let` so a track change can hand the old element to a fade-out and continue on a fresh one.
+let bgm = new Audio();
   bgm.preload = "metadata";
   bgm.loop = true;
 
@@ -2410,8 +2411,38 @@ const bgm = new Audio();
   let isMuted = false;
   let lastVol = 0.35;
   let sleepyBgmGain = 1; // Temporary chapter Sleepy reduction, independent of user volume / mute.
+  // v148.22 Smooth transitions: the outgoing track fades out while the next one fades in.
+  const BGM_FADE_MS = 900;
+  // Listeners that must follow the music to every new element (see retireBgm).
+  const bgmKeepListeners=[];
+  function onBgm(type,fn){bgmKeepListeners.push([type,fn]);bgm.addEventListener(type,fn);}
+  let bgmFadeGain = 1, bgmFadeTimer = 0;
   function syncBgmVolume(){
-    try{ bgm.volume = Math.min(1, Math.max(0, lastVol * sleepyBgmGain)); }catch(_){/* ignore */}
+    try{ bgm.volume = Math.min(1, Math.max(0, lastVol * sleepyBgmGain * bgmFadeGain)); }catch(_){/* ignore */}
+  }
+  function fadeInBgm(){
+    clearInterval(bgmFadeTimer);bgmFadeGain=0;syncBgmVolume();
+    const start=performance.now();
+    bgmFadeTimer=setInterval(()=>{
+      bgmFadeGain=Math.min(1,(performance.now()-start)/BGM_FADE_MS);syncBgmVolume();
+      if(bgmFadeGain>=1){clearInterval(bgmFadeTimer);bgmFadeTimer=0;}
+    },40);
+  }
+  // Fade the playing element out on its own and continue with a fresh element.
+  function retireBgm(){
+    const old=bgm;
+    const playing=!old.paused&&!!old.getAttribute?.('src');
+    if(!playing){try{old.pause();old.removeAttribute('src');old.load();}catch(_){}return false;}
+    const fresh=new Audio();fresh.preload='metadata';fresh.loop=old.loop;fresh.muted=old.muted;
+    for(const [type,fn] of bgmKeepListeners){old.removeEventListener(type,fn);fresh.addEventListener(type,fn);}
+    bgm=fresh;
+    const from=Number.isFinite(old.volume)?old.volume:0,start=performance.now();
+    const t=setInterval(()=>{
+      const k=Math.min(1,(performance.now()-start)/BGM_FADE_MS);
+      try{old.volume=Math.max(0,from*(1-k));}catch(_){}
+      if(k>=1){clearInterval(t);try{old.pause();old.removeAttribute('src');old.load();}catch(_){}}
+    },40);
+    return true;
   }
   function setSleepyBgmGain(gain){
     const next = Number.isFinite(gain) ? Math.max(0,Math.min(1,gain)) : 1;
@@ -2550,17 +2581,20 @@ const bgm = new Audio();
 
 
 function setBgm(src, loop=true, autoplay=true){
-    bgm.loop = !!loop;
     const asset = window.RPG_MEDIA?.classify(src);
-    if(!src || (asset && !asset.present)){ stopBgm(); return; }
+    if(!src || (asset && !asset.present)){ bgm.loop = !!loop; stopBgm(); return; }
     const url = asset?.url || src;
     if(currentBgm !== src){
       setSleepyBgmGain(1);
       currentBgm = src;
+      // v148.22: cross-fade (old track fades out on its own element, the new one fades in).
+      retireBgm();
+      fadeInBgm();
       bgm.src = url;
       bgm.currentTime = 0;
       try{ bgm.load(); }catch(_){/* ignore */}
     }
+    bgm.loop = !!loop;
     if(autoplay) tryPlayBgm();
   }
   // ---- v148.20 Menu music (bgm-slots.js). A menu track keeps playing from the title screen
@@ -2599,9 +2633,8 @@ function setBgm(src, loop=true, autoplay=true){
   function stopBgm(){
     setSleepyBgmGain(1);
     currentBgm = "";
-    bgm.pause();
-    bgm.removeAttribute("src");
-    bgm.load();
+    // v148.22: a playing track fades out instead of cutting off.
+    retireBgm();
   }
 
   // ---- Intro start screen (pre-menu) ----
@@ -2903,7 +2936,7 @@ async function launchStoryStage(stage){
       bossFile:(/^story\/images\/[\w.-]+\.(?:png|webp|jpg|jpeg|svg)$/i.test(String(stage.battle?.bossSprite||""))?String(stage.battle.bossSprite):""),bossFile2:"",bgFile:(/^story\/images\/[\w.-]+\.(?:png|webp|jpg|jpeg|svg)$/i.test(String(stage.battle?.battleBackground||""))?String(stage.battle.battleBackground):""),
       // Default battle theme for all Chapter 1 stages, including existing Firestore publications.
       // An explicitly selected stage BGM always wins. Slides, other chapters and modes are unaffected.
-      playBgmFile:(/^story\/audio\/[a-zA-Z0-9][\w.-]*\.(?:mp3|m4a|webm|opus|ogg|wav)$/i.test(String(stage.battle?.bgmFile||""))?String(stage.battle.bgmFile):(String(stage.id||"").startsWith("1-")?"story/audio/ch1-battle.webm":String(stage.id||"").startsWith("2-")?"story/audio/valcrest-battle.webm":String(stage.id||"").startsWith("3-")?"story/audio/vesper-battle.webm":"")),
+      playBgmFile:(/^story\/audio\/[a-zA-Z0-9][\w.-]*\.(?:mp3|m4a|webm|opus|ogg|wav)$/i.test(String(stage.battle?.bgmFile||""))?String(stage.battle.bgmFile):(({"1-5":"story/audio/ch1-stage5.webm","2-5":"story/audio/valcrest-stage5.webm","3-5":"story/audio/vesper-stage5.webm"})[String(stage.id||"")]||(String(stage.id||"").startsWith("1-")?"story/audio/ch1-battle.webm":String(stage.id||"").startsWith("2-")?"story/audio/valcrest-battle.webm":String(stage.id||"").startsWith("3-")?"story/audio/vesper-battle.webm":""))),
       playBgmLoop:stage.battle?.bgmLoop!==false,dialogueBgmFile:"",
       words:WORDS};
     // v148.9: stages without their own art yet use placeholder boss / background images.
@@ -5889,7 +5922,7 @@ if(state === "landed"){
   function handleStage5PhaseTriggers(){ /* Stage 5 mechanic removed. */ }
   async function stage5WinByBgmEnd(){ /* Stage 5 mechanic removed. */ }
 
-  bgm.addEventListener("ended", () => {
+  onBgm("ended", () => {
     if(gameState !== "playing") return;
 
     const stage = STAGES[stageIndex];
