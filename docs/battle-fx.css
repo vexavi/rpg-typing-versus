@@ -218,7 +218,7 @@
 .fx-claws i:nth-child(2){animation-delay:.05s;width:290px}
 .fx-claws i:nth-child(3){margin-left:40px;animation-delay:.1s}
 @keyframes fx-claw{0%{clip-path:inset(0 100% 0 0);opacity:1}30%{clip-path:inset(0 0 0 0)}75%{opacity:1}100%{opacity:0;clip-path:inset(0 0 0 0)}}
-.fx-claws--lane i{width:min(70vw,520px);height:12px}
+.fx-claws--lane i{width:min(calc(70 * var(--vw, 1vw)),520px);height:12px}
 .fx-petal{width:10px;height:16px;translate:-50% -50%;border-radius:0 80% 0 80%;background:linear-gradient(#ff2e4d,#7a0b1c);rotate:var(--a);animation:fx-ember .9s cubic-bezier(.2,.8,.3,1) both}
 
 /* Nitrate: shaped charge, fireball, shockwave and a hazard band. */
@@ -361,7 +361,7 @@
 .fx-cutin-text{position:absolute;right:4%;top:50%;translate:0 -50%;display:flex;flex-direction:column;align-items:flex-end;text-align:right;max-width:58%;
   animation:fx-cutin-text 1.5s cubic-bezier(.2,.9,.3,1) both}
 .fx-cutin-text small{font:800 12px/1 var(--ak-display,'Roboto',sans-serif);letter-spacing:.28em;color:var(--c1)}
-.fx-cutin-text b{margin-top:6px;font:italic 900 clamp(22px,min(3.4vw,calc(var(--w) * .085)),46px)/.95 var(--ak-display,'Roboto',sans-serif);font-stretch:75%;letter-spacing:.02em;color:#fff;
+.fx-cutin-text b{margin-top:6px;font:italic 900 clamp(22px,min(calc(3.4 * var(--vw, 1vw)),calc(var(--w) * .085)),46px)/.95 var(--ak-display,'Roboto',sans-serif);font-stretch:75%;letter-spacing:.02em;color:#fff;
   text-shadow:0 0 16px var(--c1),0 3px 0 rgba(0,0,0,.6)}
 .fx-cutin-text em{margin-top:6px;padding:3px 10px;font:700 12px/1.2 var(--ak-display,'Roboto',sans-serif);font-style:normal;letter-spacing:.2em;color:var(--bg);background:var(--c1)}
 @keyframes fx-cutin-text{0%{opacity:0;translate:50px -50%}18%{opacity:1;translate:0 -50%}84%{opacity:1;translate:-8px -50%}100%{opacity:0;translate:-30px -50%}}
@@ -449,7 +449,7 @@
 
 /* Conquest knockout: the "<name> DEPLOYING" notice sits above the operator art (and its aura). */
 body.story-squad-layout .storySquadDeploy{z-index:6;flex-direction:column;gap:10px;
-  background:linear-gradient(180deg,#07080bf2,#0b0d12e6);font:italic 900 clamp(18px,2.2vw,30px)/1 var(--ak-display,'Roboto',system-ui,sans-serif);font-stretch:75%;
+  background:linear-gradient(180deg,#07080bf2,#0b0d12e6);font:italic 900 clamp(18px,calc(2.2 * var(--vw, 1vw)),30px)/1 var(--ak-display,'Roboto',system-ui,sans-serif);font-stretch:75%;
   letter-spacing:.06em;color:#fff;text-shadow:0 0 14px #2cc5f6aa;text-transform:uppercase}
 body.story-squad-layout .storySquadDeploy::before{content:'OPERATOR DOWN · ' attr(data-down);padding:4px 10px;background:#d4101f;color:#fff;
   font:800 11px/1.2 var(--ak-display,'Roboto',sans-serif);font-style:normal;letter-spacing:.22em;text-shadow:none}
@@ -466,7 +466,7 @@ body .wordLane,body .inputBar{backdrop-filter:none!important;-webkit-backdrop-fi
 body.adventure-client .wordLane{background-color:#101214d9}
 /* v148.11 short screens (Chromebook browser windows ≈ 600–720 px tall): give the falling
    lane the space the margins were using, so words stay near full size. */
-@media (max-height:720px) and (min-width:900px){
- body.adventure-client .battlefield .wordLane{top:10px!important;bottom:60px!important;height:auto!important}
- body.adventure-client .battlefield .inputBar{bottom:10px!important;height:42px!important;top:auto!important}
-}
+/* v148.15: Chromebook-height layout. ui-scale.js sets html.ui-short from the scaled window, so a
+   larger screen (shown as a scaled-up Chromebook) gets the same layout as the Chromebook itself. */
+:root.ui-short body.adventure-client .battlefield .wordLane{top:10px!important;bottom:60px!important;height:auto!important}
+:root.ui-short body.adventure-client .battlefield .inputBar{bottom:10px!important;height:42px!important;top:auto!important}

@@ -11,6 +11,7 @@
  * Skipping (click / any key) is only allowed once the player has watched this featured run to
  * the end on this Chromebook. A run is operator + featured_since (the banner revision when
  * that operator went up), so a re-run (Kurone → Tavi → Kurone) must be watched again. */
+var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (function(){
  'use strict';
  const STASH='rpgRecruitIntro',BANNER_CACHE='rpgSparkBanner',SEEN='rpgRecruitIntroSeen',VERSION='2';
@@ -123,7 +124,7 @@
   return el;
  }
  function placeArt(el,img,data){
-  const vw=innerWidth,vh=innerHeight;
+  const vw=__uiW(),vh=__uiH();
   const ratio=img&&img.naturalWidth?img.naturalWidth/img.naturalHeight:1;
   const [fx,fy]=(FACE[data.id]||[50,14]).map(v=>v/100);
   // Close-up: the face sits a little right of centre.

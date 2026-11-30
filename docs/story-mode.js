@@ -1,5 +1,6 @@
 /* RPG Typing Versus — progressive Story Map & damage-based stars.
    Published chapters load from Firestore; static JSON is the initial fallback. Ratings are never currency/rewards. */
+var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (function(){
 'use strict';
 const identity=window.ADVENTURE_PLAYER||{};
@@ -151,7 +152,7 @@ function openConquestChapter(chIndex,preferred=null,requestedId=null,focus=false
  show(`<div class="story-world conquest-world cq-atlas cq-hall"><div class="story-world-top"><button id="story-close" class="story-map-back" type="button" aria-label="${activeRun?'Back to reward':'Back to Mode Select'}">‹ <span>${activeRun?'REWARD':'MODE SELECT'}</span></button><div class="story-map-title">ADVENTURE</div><div class="cq-progress">TERRITORIES <strong>${enabledRegions.filter(cleared).length} / ${enabledRegions.length}</strong></div></div><div class="cq-main"><section class="cq-map-panel cq-banner-panel" aria-label="Hall of Banners"><div class="cq-hall-heading">HALL OF BANNERS <small class="cq-hall-hint">· CHOOSE A TERRITORY</small></div><div class="cq-banner-row ${pageCount===1?'cq-single-page':''}">${pageCount>1?`<button id="cq-prev" type="button" aria-label="Previous banners" ${page===0?'disabled':''}>‹</button>`:''}<div class="cq-banner-grid cq-count-${pageItems.length}">${banners}</div>${pageCount>1?`<button id="cq-next" type="button" aria-label="Next banners" ${page===pageCount-1?'disabled':''}>›</button>`:''}</div><div class="cq-map-footer" ${pageCount===1?'hidden':''}><span class="cq-page">${page+1} / ${pageCount}</span><label class="cq-jump"><span class="cq-jump-label">Territory</span><select id="cq-territory-select" aria-label="Select territory">${choices.map(c=>`<option value="${esc(c.id)}" ${c.id===selected?'selected':''}>${esc(c.name)} · ${status[state(c.id)]}</option>`).join('')}</select></label></div></section><aside class="cq-side" style="--territory:${selectedColor}" aria-label="Selected territory"><div class="cq-side-head"><span class="cq-side-status">${status[state(selected)]}</span><h2>${esc(label)}</h2></div>${ch&&state(selected)!=='unpublished'?`${stageProgress}<div class="cq-encounters" role="list" aria-label="Stage order"><h3>STAGE ORDER</h3>${entries}</div>`:'<div class="cq-empty">Coming soon.</div>'}<div class="cq-actions">${lockHint}<button id="conquest-start" class="story-start" type="button" ${canStart?'':'disabled'}>${actionLabel} <span>${canStart?'››':''}</span></button></div></aside></div></div>`);
  view='map';
  const list=box.querySelector('.cq-encounters'),currentRow=box.querySelector('.cq-stage-current');
- if(list?.getBoundingClientRect&&currentRow?.getBoundingClientRect){const a=list.getBoundingClientRect(),b=currentRow.getBoundingClientRect();if(b.bottom>a.bottom)list.scrollTop+=b.bottom-a.bottom;}
+ if(list?.getBoundingClientRect&&currentRow?.getBoundingClientRect){const a=__uiBox(list),b=__uiBox(currentRow);if(b.bottom>a.bottom)list.scrollTop+=b.bottom-a.bottom;}
  box.querySelector('#story-close').onclick=activeRun?intermission.back:leaveStoryToModes;
  box.querySelectorAll('[data-territory]').forEach(el=>{el.onclick=()=>{
    const id=el.dataset.territory,i=regions.findIndex(c=>String(c.id)===id);
@@ -172,7 +173,7 @@ function openChapter(chIndex,preferred=null,focusTarget=''){
  if(!visible.some(s=>s.id===selectedId))selectedId=visible.at(-1)?.id;
  const st=visible.find(s=>s.id===selectedId)||visible[0];
  // Path nodes are only created for revealed stages. Future nodes are not in the DOM.
- const mobile=window.innerWidth<=700;
+ const mobile=__uiW()<=700;
  const positions=visible.map((_,i)=>({x:150+214*i,y:(mobile?[170,122,192,132,178,145]:[300,224,306,194,286,228])[i%6]}));
  const w=Math.max(780,positions.at(-1).x+175);
  const mapHeight=mobile?310:520;

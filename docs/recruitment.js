@@ -1,3 +1,4 @@
+var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (() => {
  'use strict';
  const $=id=>document.getElementById(id);
@@ -15,9 +16,9 @@
  if(guided){
   document.documentElement.style.overflow='hidden';
   document.body.style.overflow='hidden';
-  document.body.style.height='100dvh';
+  document.body.style.height='calc(100 * var(--vh, 1dvh))';
   const main=document.getElementById('recruitmentApp');
-  if(main){main.style.height='100dvh';main.style.minHeight='0';main.style.overflowY='auto';main.style.overflowX='hidden';}
+  if(main){main.style.height='calc(100 * var(--vh, 1dvh))';main.style.minHeight='0';main.style.overflowY='auto';main.style.overflowX='hidden';}
  }
  let tutorialState=null;
 
@@ -31,7 +32,7 @@
   if(!guided || !spotlightCtx){return;}
   if(timestamp-spotLast<130){spotFrame=requestAnimationFrame(drawRecruitmentSpotlight);return;}
   spotLast=timestamp;
-  const vw=innerWidth,vh=innerHeight;
+  const vw=__uiW(),vh=__uiH();
   if(spotlight.width!==vw || spotlight.height!==vh){spotlight.width=vw;spotlight.height=vh;}
   spotlightCtx.clearRect(0,0,vw,vh);
   // Results and dialogs have their own modal treatment. Do not darken them.
@@ -44,7 +45,7 @@
    for(const [selector,pad] of [['[data-pull="10"]',7],['#recruitmentTutorialGuide',7]]){
     const el=document.querySelector(selector);
     if(!el||!el.getClientRects().length)continue;
-    const r=el.getBoundingClientRect();
+    const r=__uiBox(el);
     const x=Math.max(0,r.left-pad),y=Math.max(0,r.top-pad);
     const right=Math.min(vw,r.right+pad),bottom=Math.min(vh,r.bottom+pad);
     if(right>x && bottom>y)cutouts.push({x,y,w:right-x,h:bottom-y,action:selector.includes('data-pull')});
@@ -58,7 +59,7 @@
  function startRecruitmentSpotlight(){
   if(!guided||!spotlightCtx||window.RPG_TUTORIAL_GUIDE)return; // v148.9: tutorial-guide.js replaces this veil
   // The HTML canvas is outside main: explicit fixed styles prevent an extra page.
-  Object.assign(spotlight.style,{position:'fixed',top:'0',left:'0',right:'0',bottom:'0',width:'100vw',height:'100dvh',display:'block',zIndex:'7000',pointerEvents:'none'});
+  Object.assign(spotlight.style,{position:'fixed',top:'0',left:'0',right:'0',bottom:'0',width:'calc(100 * var(--vw, 1vw))',height:'calc(100 * var(--vh, 1dvh))',display:'block',zIndex:'7000',pointerEvents:'none'});
   spotlight.hidden=false;
   if(spotFrame===null)spotFrame=requestAnimationFrame(drawRecruitmentSpotlight);
  }
@@ -198,12 +199,12 @@
    document.body.append(coach);}
   // Inline critical styles survive a failed/stale recruitment-tutorial.css request.
   Object.assign(coach.style,{
-   position:'fixed',top:innerWidth<=650?'clamp(75px,14vh,125px)':'clamp(86px,19vh,190px)',
-   bottom:'auto',left:innerWidth<=650?'12px':'clamp(12px,2.5vw,38px)',
-   right:innerWidth<=650?'12px':'auto',width:innerWidth<=650?'auto':'min(375px, calc(100vw - 24px))',
-   maxHeight:innerWidth<=650?'26vh':'min(45vh,350px)',overflow:'auto',
+   position:'fixed',top:__uiW()<=650?'clamp(75px,calc(14 * var(--vh, 1vh)),125px)':'clamp(86px,calc(19 * var(--vh, 1vh)),190px)',
+   bottom:'auto',left:__uiW()<=650?'12px':'clamp(12px,calc(2.5 * var(--vw, 1vw)),38px)',
+   right:__uiW()<=650?'12px':'auto',width:__uiW()<=650?'auto':'min(375px, calc(calc(100 * var(--vw, 1vw)) - 24px))',
+   maxHeight:__uiW()<=650?'calc(26 * var(--vh, 1vh))':'min(calc(45 * var(--vh, 1vh)),350px)',overflow:'auto',
    zIndex:'8000',background:'#f5f5ef',color:'#202123',borderLeft:'7px solid #fff200',
-   padding:innerWidth<=650?'10px 12px':'14px 17px',boxShadow:'0 14px 36px #000b',
+   padding:__uiW()<=650?'10px 12px':'14px 17px',boxShadow:'0 14px 36px #000b',
    boxSizing:'border-box',fontFamily:'Arial, Helvetica, sans-serif'
   });
   coach.replaceChildren();

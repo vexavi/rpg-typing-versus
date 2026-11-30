@@ -136,7 +136,7 @@ body.adventure-client #storyRoot .story-modal{
   width:min(100%,1160px);padding:20px
 }
 body.adventure-client #storyRoot .story-head{border-bottom:1px solid #d2d3d0;padding-bottom:13px}
-body.adventure-client #storyRoot h1{color:#1f2224;font:900 clamp(23px,4vw,32px) ui-monospace,Consolas,monospace;letter-spacing:-.03em}
+body.adventure-client #storyRoot h1{color:#1f2224;font:900 clamp(23px,calc(4 * var(--vw, 1vw)),32px) ui-monospace,Consolas,monospace;letter-spacing:-.03em}
 body.adventure-client #storyRoot h2{color:#282a2d;font-size:20px;font-weight:850}
 body.adventure-client #storyRoot .story-eyebrow{color:#606366;letter-spacing:.07em}
 body.adventure-client #storyRoot .story-chapter{border-color:#dedfdb;padding:15px 0}
@@ -189,7 +189,7 @@ body.tournament-client:not(.teacher-mode):not(.projector-mode) select{
 }
 body.tournament-client:not(.teacher-mode):not(.projector-mode) input:focus{border-color:#9fa600}
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .student-shell{
-  min-height:100dvh;background:transparent
+  min-height:calc(100 * var(--vh, 1dvh));background:transparent
 }
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .student-card{
   border:1px solid #aeb1b0;border-top:7px solid var(--signal);
@@ -204,7 +204,7 @@ body.tournament-client:not(.teacher-mode):not(.projector-mode) .adventure-entry 
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .adventure-entry .student-card:before,
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .adventure-entry .student-card:after{display:none}
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .adventure-entry .student-card h1{
-  font:900 clamp(26px,4vw,36px) ui-monospace,Consolas,monospace;
+  font:900 clamp(26px,calc(4 * var(--vw, 1vw)),36px) ui-monospace,Consolas,monospace;
   color:#222426;letter-spacing:-.035em
 }
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .adventure-entry .adventure-field-label,
@@ -295,7 +295,7 @@ body.tournament-client:not(.teacher-mode):not(.projector-mode) .battle-bottom .l
 
 /* Overrides for older tournament rules with !important declarations. */
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .adventure-entry .student-card h1{
-  font:900 clamp(23px,4vw,32px) ui-monospace,Consolas,monospace!important;
+  font:900 clamp(23px,calc(4 * var(--vw, 1vw)),32px) ui-monospace,Consolas,monospace!important;
   letter-spacing:-.035em!important;color:#242729!important;margin:4px 0 18px!important
 }
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .adventure-entry .adventure-launch{
@@ -306,7 +306,7 @@ body.tournament-client:not(.teacher-mode):not(.projector-mode) .adventure-entry 
 }
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .student-wait .lobby-wait-title,
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .student-wait .student-round-label{
-  font:900 clamp(21px,3vw,34px) ui-monospace,Consolas,monospace!important;
+  font:900 clamp(21px,calc(3 * var(--vw, 1vw)),34px) ui-monospace,Consolas,monospace!important;
   color:#252728!important;letter-spacing:-.025em
 }
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .student-results .result-versus{
@@ -336,7 +336,7 @@ body.adventure-client .uiRow .panelHeader>span.muted:last-child{display:none}
 body.adventure-client #storyRoot .story-caption:empty{display:none}
 body.adventure-client .uiRow .playerExp:empty{display:none}
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .adventure-entry .entry-only{
-  padding:clamp(16px,2.5vw,24px);min-height:0
+  padding:clamp(16px,calc(2.5 * var(--vw, 1vw)),24px);min-height:0
 }
 body.tournament-client:not(.teacher-mode):not(.projector-mode) .adventure-entry .entry-only form{gap:12px}
 /* Dialog instructions are functional; show them only when gameplay provides text. */
@@ -389,9 +389,9 @@ body.adventure-client:has(#overlay.defeat-active) .uiRow {
   visibility:hidden;
 }
 body.adventure-client #overlay.defeat-active .overlayBox.defeat-card{
-  width:min(550px,calc(100vw - 24px));
-  max-height:calc(100dvh - 30px);
-  padding:clamp(25px,4vw,48px) clamp(18px,4vw,36px);
+  width:min(550px,calc(calc(100 * var(--vw, 1vw)) - 24px));
+  max-height:calc(calc(100 * var(--vh, 1dvh)) - 30px);
+  padding:clamp(25px,calc(4 * var(--vw, 1vw)),48px) clamp(18px,calc(4 * var(--vw, 1vw)),36px);
   overflow:visible;
   border:0;
   border-top:6px solid var(--signal);
@@ -404,7 +404,7 @@ body.adventure-client #overlay.defeat-active .overlayBox.defeat-card{
 @keyframes defeatCardEnter {from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 body.adventure-client #overlay.defeat-active .defeat-card h2{
   margin:0;
-  font-size:clamp(36px,7.5vw,66px);
+  font-size:clamp(36px,calc(7.5 * var(--vw, 1vw)),66px);
   line-height:1.1;
   letter-spacing:.035em;
   text-align:center;
@@ -417,7 +417,7 @@ body.adventure-client #overlay.defeat-active .defeat-card .overlayChoices{
   display:grid;
   grid-template-columns:1fr 1fr;
   gap:14px;
-  margin-top:clamp(24px,4.5vw,38px);
+  margin-top:clamp(24px,calc(4.5 * var(--vw, 1vw)),38px);
   align-items:center;
 }
 body.adventure-client #overlay.defeat-active .defeat-answer,
@@ -427,7 +427,7 @@ body.adventure-client #overlay.defeat-active .defeat-okay{
   border:1px solid #9fa4a5;
   background:#fff;
   color:#242729;
-  font-size:clamp(20px,4vw,27px);
+  font-size:clamp(20px,calc(4 * var(--vw, 1vw)),27px);
   font-weight:900;
   font-family:inherit;
   letter-spacing:.07em;
@@ -449,7 +449,7 @@ body.adventure-client #overlay.defeat-active .defeat-okay:focus-visible{
 body.adventure-client #overlay.defeat-active .defeat-card .countdown{
   margin:19px 0 0;
   color:#1e2022;
-  font-size:clamp(45px,7vw,62px);
+  font-size:clamp(45px,calc(7 * var(--vw, 1vw)),62px);
   font-weight:900;
   line-height:1;
   font-variant-numeric:tabular-nums;
@@ -462,15 +462,15 @@ body.adventure-client #overlay.defeat-active .defeat-hearts{
   display:flex;
   align-items:center;
   justify-content:center;
-  gap:clamp(13px,2.6vw,25px);
+  gap:clamp(13px,calc(2.6 * var(--vw, 1vw)),25px);
   min-height:90px;
   margin:0 auto;
   animation:defeatHeartsIn .46s ease-out both;
 }
 @keyframes defeatHeartsIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
 body.adventure-client #overlay.defeat-active .defeat-heart{
-  width:clamp(63px,9vw,91px);
-  height:clamp(63px,9vw,91px);
+  width:clamp(63px,calc(9 * var(--vw, 1vw)),91px);
+  height:clamp(63px,calc(9 * var(--vw, 1vw)),91px);
   display:grid;
   place-items:center;
   transition:opacity .7s ease,transform .7s ease;
@@ -510,7 +510,7 @@ body.adventure-client #overlay.defeat-active .defeat-okay{
 
 /* v63 — Normal / Extra rankings in the shared Profile style. */
 body.adventure-client .overlayBox.rankings-card{
-  width:min(740px,calc(100vw - 28px));max-height:calc(100dvh - 36px);
+  width:min(740px,calc(calc(100 * var(--vw, 1vw)) - 28px));max-height:calc(calc(100 * var(--vh, 1dvh)) - 36px);
   padding:20px 22px;overflow-y:auto;
 }
 body.adventure-client .rankings-card .overlayChoices{gap:12px}
@@ -531,7 +531,7 @@ body.adventure-client .ranking-tab.active,
 body.adventure-client .ranking-action.primary{
   border-color:#1f2122;background:var(--signal);color:#17191b;
 }
-body.adventure-client .ranking-list{display:grid;gap:6px;max-height:min(49vh,460px);overflow-y:auto}
+body.adventure-client .ranking-list{display:grid;gap:6px;max-height:min(calc(49 * var(--vh, 1vh)),460px);overflow-y:auto}
 body.adventure-client .ranking-row,
 body.adventure-client .ranking-own{
   display:grid;grid-template-columns:63px minmax(0,1fr) minmax(75px,max-content);
@@ -563,13 +563,13 @@ body.adventure-client .ranking-actions{display:grid;grid-template-columns:repeat
 
 /* v86.2: clean, one-column Mode Select. Recruitment retains its own special UI. */
 body.adventure-client .overlayBox.modeSelectMenu{
-  width:min(510px,calc(100vw - 20px));
-  max-height:calc(100dvh - 24px);overflow-y:auto;padding:15px 17px;
+  width:min(510px,calc(calc(100 * var(--vw, 1vw)) - 20px));
+  max-height:calc(calc(100 * var(--vh, 1dvh)) - 24px);overflow-y:auto;padding:15px 17px;
 }
 body.adventure-client .overlayBox.modeSelectMenu>h2{
   position:sticky;top:-15px;z-index:1;margin:-15px -17px 10px;
   padding:15px 17px 11px;background:#f3f3f0;border-bottom:1px solid #d0d2cf;
-  font-size:clamp(20px,3vw,27px)
+  font-size:clamp(20px,calc(3 * var(--vw, 1vw)),27px)
 }
 body.adventure-client .overlayBox.modeSelectMenu .overlayChoices{
   display:flex;flex-direction:column;gap:7px;margin-top:0;
@@ -593,7 +593,7 @@ body.adventure-client .uiRow button:focus-visible{
 body.adventure-client .overlayBox.modeSelectMenu #overlayHint{display:none!important}
 @media(max-width:700px){
  body.adventure-client .overlayBox.modeSelectMenu{
-   width:calc(100vw - 18px);padding:12px;max-height:calc(100dvh - 16px);
+   width:calc(calc(100 * var(--vw, 1vw)) - 18px);padding:12px;max-height:calc(calc(100 * var(--vh, 1dvh)) - 16px);
  }
  body.adventure-client .overlayBox.modeSelectMenu>h2{
    top:-12px;margin:-12px -12px 9px;padding:12px;
@@ -617,8 +617,8 @@ body.adventure-client .overlayBox .choiceBtn:disabled{cursor:not-allowed}
 
 /* v86.35 — Selected operator's full-body art at LEFT; compact modes at RIGHT. */
 body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu{
-  width:min(1160px,calc(100vw - 34px)); height:min(820px,calc(100dvh - 26px));
-  max-height:calc(100dvh - 26px);padding:0;border:0;background:transparent;
+  width:min(1160px,calc(calc(100 * var(--vw, 1vw)) - 34px)); height:min(820px,calc(calc(100 * var(--vh, 1dvh)) - 26px));
+  max-height:calc(calc(100 * var(--vh, 1dvh)) - 26px);padding:0;border:0;background:transparent;
   box-shadow:none;overflow:visible;display:grid;min-width:0;
   grid-template-columns:minmax(0,1.12fr) minmax(350px,.9fr);
   grid-template-rows:auto minmax(0,1fr);column-gap:22px;align-items:stretch;
@@ -630,7 +630,7 @@ body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu::be
 }
 body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu>h2{
   grid-column:2;grid-row:1;position:relative;z-index:1;top:auto;
-  margin:0;padding:18px 20px 14px;font:900 clamp(21px,2.2vw,27px) ui-monospace,Consolas,monospace;
+  margin:0;padding:18px 20px 14px;font:900 clamp(21px,calc(2.2 * var(--vw, 1vw)),27px) ui-monospace,Consolas,monospace;
   background:transparent;color:#222629;border-bottom:1px solid #d0d2cf;
 }
 body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu>.overlayChoices{
@@ -650,7 +650,7 @@ body.adventure-client #overlay.mode-select-active .operator-showcase{
 }
 body.adventure-client .operator-hero-heading{min-height:68px;display:flex;flex-direction:column;align-items:center;gap:3px}
 body.adventure-client .operator-hero-kicker{font:800 11px ui-monospace,Consolas,monospace;letter-spacing:.12em;color:#bfc3c4}
-body.adventure-client .operator-hero-name{font:900 clamp(21px,2.8vw,36px) ui-monospace,Consolas,monospace;color:#fff;line-height:1.08;overflow-wrap:anywhere}
+body.adventure-client .operator-hero-name{font:900 clamp(21px,calc(2.8 * var(--vw, 1vw)),36px) ui-monospace,Consolas,monospace;color:#fff;line-height:1.08;overflow-wrap:anywhere}
 body.adventure-client .operator-hero-rarity{font-size:16px;letter-spacing:.14em;color:#e9c675}
 body.adventure-client .operator-hero-art{
   border:0!important;box-shadow:none!important;background:transparent!important;
@@ -683,7 +683,7 @@ body.adventure-client #overlay .operator-selection-backdrop{
   background:rgba(12,14,16,.88);padding:15px;box-sizing:border-box;cursor:default;
 }
 body.adventure-client .operator-selection-dialog{
-  display:flex;flex-direction:column;width:min(890px,100%);height:min(690px,calc(100dvh - 30px));
+  display:flex;flex-direction:column;width:min(890px,100%);height:min(690px,calc(calc(100 * var(--vh, 1dvh)) - 30px));
   min-height:0;overflow:hidden;background:#f3f3f0;color:#222729;border-top:6px solid #f0f500;
   box-shadow:0 20px 65px #000b;
 }
@@ -721,7 +721,7 @@ body.adventure-client .operator-selection-equip{
 body.adventure-client .operator-selection-equip:hover{background:#f3f88b}
 @media(max-width:800px){
  body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu{
-   width:calc(100vw - 20px);height:calc(100dvh - 20px);max-height:calc(100dvh - 20px);
+   width:calc(calc(100 * var(--vw, 1vw)) - 20px);height:calc(calc(100 * var(--vh, 1dvh)) - 20px);max-height:calc(calc(100 * var(--vh, 1dvh)) - 20px);
    grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(170px,36%) auto minmax(0,1fr);
    column-gap:0;overflow:hidden;
  }
@@ -778,7 +778,7 @@ body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu .st
 /* v115 — Chapter 1/2 compact story HUD. Keep the student UI's light style,
    but let the three bottom boxes fit their information instead of reserving
    a fixed 158–164px height. The liberated height goes back to the battlefield. */
-body.adventure-client.story-squad-layout{box-sizing:border-box;width:100%;min-height:100dvh;overflow-x:clip}
+body.adventure-client.story-squad-layout{box-sizing:border-box;width:100%;min-height:calc(100 * var(--vh, 1dvh));overflow-x:clip}
 body.adventure-client.story-squad-layout .uiRow{
   flex:0 0 auto;
   height:auto;
@@ -901,7 +901,7 @@ body.adventure-client.story-squad-layout .storyEnemyPanel{display:block}
 /* v140 translation legibility across Adventure, Conquest, Challenge and Tutorial. */
 body.adventure-client .word .right,body.tutorial-client .word .right{flex:1 1 57%;max-width:68%;min-width:0;gap:5px}
 body.adventure-client .word .prompt,body.tutorial-client .word .prompt{flex:1 1 40%;min-width:0}
-body.adventure-client .word .answer,body.tutorial-client .word .tag.translation{font-family:Arial,"Noto Sans",sans-serif;font-size:clamp(15px,1.65vw,21px);font-weight:800;letter-spacing:.15px;color:#fff5b5;text-shadow:0 1px 2px #000;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-ligatures:none;will-change:auto}
+body.adventure-client .word .answer,body.tutorial-client .word .tag.translation{font-family:Arial,"Noto Sans",sans-serif;font-size:clamp(15px,calc(1.65 * var(--vw, 1vw)),21px);font-weight:800;letter-spacing:.15px;color:#fff5b5;text-shadow:0 1px 2px #000;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-ligatures:none;will-change:auto}
 body.adventure-client .word.obscured .answer{color:#b1b1b1;letter-spacing:0}
 body.adventure-client .word.ex2Hacked .answer{color:#b4f5ff}
 body.adventure-client .word.valcrest-fortification .tag,body.adventure-client .word.valcrest-siege .tag,body.adventure-client .word.valcrest-duel .tag{display:inline-block}

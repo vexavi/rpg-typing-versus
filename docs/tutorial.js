@@ -6,6 +6,7 @@
    Saved checkpoints (Firestore tutorial.step): 2 after Lesson 2, 3 after Lesson 3,
    4 after Lesson 4. Training never awards HP, XP, Guild Coins or rankings.
 */
+var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
 // A preview must never change the live student's sessionStorage card credentials.
@@ -72,7 +73,7 @@ function placeArrows(){
   const el=arrowEls[i],t=document.querySelector(a.sel);
   if(!el)return;
   if(!t||!t.getClientRects().length){el.style.visibility='hidden';return;}
-  const r=t.getBoundingClientRect(),S=a.mark?56:66,g=a.gap??10;
+  const r=__uiBox(t),S=a.mark?56:66,g=a.gap??10;
   let x,y;
   if(a.mark){x=r.right-S-(a.inset??14);y=r.top+r.height/2-S/2;}
   else if(a.dir==='up'){x=r.left+r.width/2-S/2;y=r.bottom+g;}
@@ -94,7 +95,7 @@ function drawSpotlight(timestamp=0){
  const interval=frameId===null?140:42;
  if(timestamp-lastSpotlightPaint<interval){spotlightFrame=requestAnimationFrame(drawSpotlight);return;}
  lastSpotlightPaint=timestamp;
- const vw=window.innerWidth,vh=window.innerHeight;
+ const vw=__uiW(),vh=__uiH();
  if(spotlightCanvas.width!==vw||spotlightCanvas.height!==vh){spotlightCanvas.width=vw;spotlightCanvas.height=vh;}
  spotlightContext.clearRect(0,0,vw,vh);
  spotlightContext.fillStyle='rgba(5, 8, 12, 0.64)';
@@ -103,7 +104,7 @@ function drawSpotlight(timestamp=0){
  for(const selector of ['#trainingCoach',...focusSel]){
   for(const element of document.querySelectorAll(selector)){
    if(!element.getClientRects().length||element.hidden)continue;
-   const r=element.getBoundingClientRect(),pad=selector==='#trainingWord .answer'?6:4;
+   const r=__uiBox(element),pad=selector==='#trainingWord .answer'?6:4;
    const left=Math.max(0,r.left-pad),top=Math.max(0,r.top-pad),right=Math.min(vw,r.right+pad),bottom=Math.min(vh,r.bottom+pad);
    if(right<=left||bottom<=top)continue;
    targets.push({x:left,y:top,w:right-left,h:bottom-top,outline:OUTLINED.has(selector)});
@@ -153,7 +154,7 @@ function spawnWord(record,{falling=false}={}){
  let landed=false;
  function tick(ts){
   if(busy||!word.isConnected){frameId=null;return;}
-  const distance=Math.max(10,lane.clientHeight-word.getBoundingClientRect().height-20);
+  const distance=Math.max(10,lane.clientHeight-__uiBox(word).height-20);
   const y=18+Math.min(1,(ts-startMs)/travel)*Math.max(0,distance-18);
   word.style.setProperty('--y',`${y}px`);
   if(!landed&&ts-startMs>=travel){

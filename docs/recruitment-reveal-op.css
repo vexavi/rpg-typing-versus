@@ -9,7 +9,7 @@
 
 /* ---------- shared background: haze, light shafts, drifting triangles, floor glow */
 .rv .rk-bg{background:radial-gradient(120% 80% at 50% 0%,#3a3d44 0%,#1a1c20 45%,#07080a 100%)}
-.rv .rk-shafts i{position:absolute;bottom:22%;width:clamp(8px,1.2vw,18px);height:46%;left:var(--x);
+.rv .rk-shafts i{position:absolute;bottom:22%;width:clamp(8px,calc(1.2 * var(--vw, 1vw)),18px);height:46%;left:var(--x);
  background:linear-gradient(to top,color-mix(in srgb,var(--glow) 70%,transparent),transparent);opacity:.18;animation:rkPulse var(--s) ease-in-out var(--d) infinite alternate}
 .rv .rk-bits i{position:absolute;left:var(--x);bottom:-4%;width:var(--z);height:var(--z);background:var(--c);opacity:0;
  clip-path:polygon(50% 0,100% 100%,0 100%);transform:rotate(var(--r));animation:rkRise var(--s) linear var(--d) infinite}
@@ -18,10 +18,10 @@
 
 /* ---------- 1. dark stage */
 .rv .rk-dark{animation:rkHide .01s linear var(--t-r) both}
-.rv .rk-sil{position:absolute;left:50%;bottom:-2vh;height:96vh;width:auto;max-width:none;transform:translate(-50%,3%);opacity:0;filter:brightness(0);
+.rv .rk-sil{position:absolute;left:50%;bottom:calc(-2 * var(--vh, 1vh));height:calc(96 * var(--vh, 1vh));width:auto;max-width:none;transform:translate(-50%,3%);opacity:0;filter:brightness(0);
  animation:rkSil .55s cubic-bezier(.2,.8,.2,1) .15s both}
-.rv .rk-stars-a{position:absolute;left:50%;top:64%;transform:translateX(-50%);display:flex;gap:.4vh}
-.rv .rk-star{position:relative;width:7vh;height:7vh;max-width:64px;max-height:64px;opacity:0;transform:scale(2.2) rotate(-25deg)}
+.rv .rk-stars-a{position:absolute;left:50%;top:64%;transform:translateX(-50%);display:flex;gap:calc(.4 * var(--vh, 1vh))}
+.rv .rk-star{position:relative;width:calc(7 * var(--vh, 1vh));height:calc(7 * var(--vh, 1vh));max-width:64px;max-height:64px;opacity:0;transform:scale(2.2) rotate(-25deg)}
 .rv .rk-star svg{width:100%;height:100%;fill:#fff;stroke:#0006;stroke-width:3}
 .rv .rk-stars-a .rk-star{animation:rkStar .26s cubic-bezier(.2,.9,.3,1.25) calc(.45s + var(--i)*var(--t-star)) both}
 .rv .rk-star::after{content:"";position:absolute;inset:-60%;background:radial-gradient(circle,#fff 0,#ffffffaa 18%,transparent 55%);opacity:0}
@@ -37,16 +37,16 @@
 .rv .rk-hex i{position:absolute;left:var(--x);top:var(--y);width:var(--z);aspect-ratio:1.1;opacity:.16;
  background:radial-gradient(circle at 40% 40%,color-mix(in srgb,var(--glow) 70%,#fff),transparent 75%);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);
  animation:rkDrift 9s ease-in-out var(--d) infinite alternate}
-.rv .rk-art{position:absolute;left:58%;bottom:-6vh;height:108vh;width:auto;max-width:none;transform:translate(-50%,0) scale(1.06);opacity:0;
+.rv .rk-art{position:absolute;left:58%;bottom:calc(-6 * var(--vh, 1vh));height:calc(108 * var(--vh, 1vh));width:auto;max-width:none;transform:translate(-50%,0) scale(1.06);opacity:0;
  animation:rkArt .7s cubic-bezier(.2,.8,.2,1) calc(var(--t-r) - .05s) both}
 .rv .rk-shade{background:linear-gradient(to top,#000c 0%,#0006 20%,transparent 42%),linear-gradient(to right,#0008,transparent 40%)}
-.rv .rk-streak{position:absolute;left:0;right:0;top:62.5vh;height:2px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--glow) 60%,#fff) 30%,#fff 58%,color-mix(in srgb,var(--glow) 60%,#fff) 80%,transparent);
+.rv .rk-streak{position:absolute;left:0;right:0;top:calc(62.5 * var(--vh, 1vh));height:2px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--glow) 60%,#fff) 30%,#fff 58%,color-mix(in srgb,var(--glow) 60%,#fff) 80%,transparent);
  box-shadow:0 0 18px 4px color-mix(in srgb,var(--glow) 50%,transparent);transform:scaleX(0);opacity:0;animation:rkStreak .9s ease-out calc(var(--t-r) + .05s) both}
-.rv .rk-stars-b{position:absolute;left:7vw;top:33vh;display:flex;gap:.6vh}
-.rv .rk-stars-b .rk-star{width:10.5vh;height:10.5vh;max-width:none;max-height:none;animation:rkStar .24s cubic-bezier(.2,.9,.3,1.25) calc(var(--t-r) + .1s + var(--i)*.06s) both}
-.rv .rk-name{position:absolute;left:7vw;top:45vh;margin:0;max-width:52vw;overflow:hidden;text-overflow:ellipsis;font:900 clamp(48px,17vh,150px)/1 var(--disp);font-stretch:82%;letter-spacing:.005em;color:#fff;white-space:nowrap;
- text-shadow:0 2px 0 #0008,0 0 24px #000a;opacity:0;transform:translateX(-3vw);animation:rkName .45s cubic-bezier(.2,.8,.2,1) calc(var(--t-r) + .25s) both}
-.rv .rk-reward{position:absolute;right:clamp(12px,2.6vw,40px);top:44vh;display:grid;gap:10px;opacity:0;transform:translateX(3vw);
+.rv .rk-stars-b{position:absolute;left:calc(7 * var(--vw, 1vw));top:calc(33 * var(--vh, 1vh));display:flex;gap:calc(.6 * var(--vh, 1vh))}
+.rv .rk-stars-b .rk-star{width:calc(10.5 * var(--vh, 1vh));height:calc(10.5 * var(--vh, 1vh));max-width:none;max-height:none;animation:rkStar .24s cubic-bezier(.2,.9,.3,1.25) calc(var(--t-r) + .1s + var(--i)*.06s) both}
+.rv .rk-name{position:absolute;left:calc(7 * var(--vw, 1vw));top:calc(45 * var(--vh, 1vh));margin:0;max-width:calc(52 * var(--vw, 1vw));overflow:hidden;text-overflow:ellipsis;font:900 clamp(48px,calc(17 * var(--vh, 1vh)),150px)/1 var(--disp);font-stretch:82%;letter-spacing:.005em;color:#fff;white-space:nowrap;
+ text-shadow:0 2px 0 #0008,0 0 24px #000a;opacity:0;transform:translateX(calc(-3 * var(--vw, 1vw)));animation:rkName .45s cubic-bezier(.2,.8,.2,1) calc(var(--t-r) + .25s) both}
+.rv .rk-reward{position:absolute;right:clamp(12px,calc(2.6 * var(--vw, 1vw)),40px);top:calc(44 * var(--vh, 1vh));display:grid;gap:10px;opacity:0;transform:translateX(calc(3 * var(--vw, 1vw)));
  animation:rkName .45s cubic-bezier(.2,.8,.2,1) calc(var(--t-r) + .4s) both}
 .rv .rk-item{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;min-width:210px;padding:8px 14px 8px 8px;background:linear-gradient(90deg,#000a,#0006);border-left:3px solid var(--rc)}
 .rv .rk-item .rk-gem{width:46px;height:46px;display:grid;place-items:center;position:relative}
@@ -82,13 +82,13 @@
 @keyframes rkPop{to{opacity:1;transform:none}}
 @keyframes rkName{to{opacity:1;transform:none}}
 @keyframes rkStreak{0%{opacity:0;transform:scaleX(0)}30%{opacity:1}100%{opacity:.55;transform:scaleX(1)}}
-@keyframes rkRise{0%{opacity:0;transform:translateY(0) rotate(var(--r))}15%{opacity:var(--o)}85%{opacity:var(--o)}100%{opacity:0;transform:translateY(-95vh) rotate(var(--r))}}
+@keyframes rkRise{0%{opacity:0;transform:translateY(0) rotate(var(--r))}15%{opacity:var(--o)}85%{opacity:var(--o)}100%{opacity:0;transform:translateY(calc(-95 * var(--vh, 1vh))) rotate(var(--r))}}
 @keyframes rkPulse{from{opacity:.08}to{opacity:.3}}
-@keyframes rkDrift{to{transform:translate(2vw,-2vh)}}
+@keyframes rkDrift{to{transform:translate(calc(2 * var(--vw, 1vw)),calc(-2 * var(--vh, 1vh)))}}
 
 @media (max-width:760px){
- .rv .rk-stars-b{left:5vw;top:36vh}.rv .rk-stars-b .rk-star{width:7vh;height:7vh}
- .rv .rk-name{left:5vw;top:45vh;max-width:90vw;font-size:clamp(40px,11vh,90px)}
+ .rv .rk-stars-b{left:calc(5 * var(--vw, 1vw));top:calc(36 * var(--vh, 1vh))}.rv .rk-stars-b .rk-star{width:calc(7 * var(--vh, 1vh));height:calc(7 * var(--vh, 1vh))}
+ .rv .rk-name{left:calc(5 * var(--vw, 1vw));top:calc(45 * var(--vh, 1vh));max-width:calc(90 * var(--vw, 1vw));font-size:clamp(40px,calc(11 * var(--vh, 1vh)),90px)}
  .rv .rk-reward{top:auto;bottom:90px;right:10px}.rv .rk-item{min-width:170px}
  .rv .rk-art{left:62%}
 }

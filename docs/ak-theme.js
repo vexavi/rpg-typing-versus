@@ -3,6 +3,7 @@
  * (tile codes, Japanese sublabels, icons, lock reasons) and adds a status bar.
  * It never creates or removes game buttons and never changes their handlers.
  */
+var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (()=>{
   'use strict';
   const NS='http://www.w3.org/2000/svg';
@@ -121,7 +122,7 @@
   function measureHud(){
     const row=document.querySelector('.uiRow');
     let h=0;
-    if(row&&getComputedStyle(row).display!=='none'){const r=row.getBoundingClientRect();h=Math.max(0,Math.round(window.innerHeight-r.top));}
+    if(row&&getComputedStyle(row).display!=='none'){const r=__uiBox(row);h=Math.max(0,Math.round(__uiH()-r.top));}
     const v=h+'px';
     if(document.documentElement.style.getPropertyValue('--ak-hud-h')!==v)document.documentElement.style.setProperty('--ak-hud-h',v);
   }

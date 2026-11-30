@@ -4,6 +4,7 @@
  * the target or the coach card. RPG_TUTORIAL_GUIDE.clear() removes everything.
  * Presentation + input filtering only: it never moves or restyles game elements.
  */
+var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (()=>{
  'use strict';
  let cur=null;
@@ -42,7 +43,7 @@
  function pulse(){if(!cur)return;cur.coach.animate?.([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:260});}
  function place(){
   if(!cur)return;
-  const {veil,coach,arrow}=cur,ctx=veil.getContext('2d'),vw=innerWidth,vh=innerHeight;
+  const {veil,coach,arrow}=cur,ctx=veil.getContext('2d'),vw=__uiW(),vh=__uiH();
   if(veil.width!==vw||veil.height!==vh){veil.width=vw;veil.height=vh;}
   ctx.clearRect(0,0,vw,vh);
   if(cur.dim){ctx.fillStyle='rgba(4,6,12,.72)';ctx.fillRect(0,0,vw,vh);}
@@ -53,7 +54,7 @@
   const pad=6;let r={left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
   ctx.strokeStyle='#fff200';ctx.lineWidth=4;
   for(const el of els){
-   const q=el.getBoundingClientRect();
+   const q=__uiBox(el);
    const x=Math.max(0,q.left-pad),y=Math.max(0,q.top-pad),w=Math.min(vw,q.right+pad)-x,h=Math.min(vh,q.bottom+pad)-y;
    ctx.clearRect(x,y,w,h);ctx.strokeRect(x+2,y+2,w-4,h-4);
    r={left:Math.min(r.left,q.left),top:Math.min(r.top,q.top),right:Math.max(r.right,q.right),bottom:Math.max(r.bottom,q.bottom)};

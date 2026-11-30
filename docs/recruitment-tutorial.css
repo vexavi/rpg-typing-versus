@@ -2,18 +2,18 @@
 body.tutorial-recruitment .backlink,body.tutorial-recruitment .close,body.tutorial-recruitment .workshop-link{visibility:hidden;pointer-events:none}
 body.tutorial-recruitment [data-pull="1"]{opacity:.36;cursor:not-allowed;pointer-events:none}
 body.tutorial-recruitment [data-pull="10"]{outline:4px solid #fff;outline-offset:2px;box-shadow:0 0 0 7px #edff005c;animation:tutorial-pull-pulse 1.5s ease-in-out infinite alternate}
-.recruitment-tutorial-guide{position:fixed;z-index:7;left:clamp(14px,3vw,45px);bottom:clamp(178px,25vh,245px);width:min(375px,42vw);padding:15px 18px;background:#f5f5ee;color:#202123;border-left:7px solid #eeeb00;box-shadow:0 14px 38px #0008;font-family:Arial,Helvetica,sans-serif}
+.recruitment-tutorial-guide{position:fixed;z-index:7;left:clamp(14px,calc(3 * var(--vw, 1vw)),45px);bottom:clamp(178px,calc(25 * var(--vh, 1vh)),245px);width:min(375px,calc(42 * var(--vw, 1vw)));padding:15px 18px;background:#f5f5ee;color:#202123;border-left:7px solid #eeeb00;box-shadow:0 14px 38px #0008;font-family:Arial,Helvetica,sans-serif}
 .recruitment-tutorial-guide strong{font-size:11px;letter-spacing:.12em}
 .recruitment-tutorial-guide p{font-size:15px;font-weight:800;line-height:1.4;margin:6px 0 0}
 .recruitment-tutorial-guide button{font-size:12px;font-weight:900;margin-top:12px;border:0;background:#eff000;color:#151515;padding:10px}
 @keyframes tutorial-pull-pulse{from{box-shadow:0 0 0 3px #efff0044}to{box-shadow:0 0 0 11px #efff0022}}
-@media(max-width:650px){.recruitment-tutorial-guide{width:auto;left:12px;right:12px;bottom:190px;padding:10px 13px}.recruitment-tutorial-guide p{font-size:12px}body.tutorial-recruitment .banner-copy{margin-top:2vh}}
+@media(max-width:650px){.recruitment-tutorial-guide{width:auto;left:12px;right:12px;bottom:190px;padding:10px 13px}.recruitment-tutorial-guide p{font-size:12px}body.tutorial-recruitment .banner-copy{margin-top:calc(2 * var(--vh, 1vh))}}
 @media(prefers-reduced-motion:reduce){body.tutorial-recruitment [data-pull="10"]{animation:none}}
 
 /* v86.6 Guided Recruitment: spotlight is a paint-only veil, never catches input. */
 body.tutorial-recruitment #recruitmentTutorialSpotlight{
   display:block;position:fixed;inset:0;
-  width:100vw;height:100dvh;z-index:7000;pointer-events:none;
+  width:calc(100 * var(--vw, 1vw));height:calc(100 * var(--vh, 1dvh));z-index:7000;pointer-events:none;
 }
 #recruitmentTutorialSpotlight[hidden]{display:none!important}
 body.tutorial-recruitment .recruitment-tutorial-guide{z-index:8000}
@@ -25,12 +25,12 @@ body.tutorial-recruitment .banner-actions{pointer-events:none}
 body.tutorial-recruitment .banner-actions button{cursor:not-allowed}
 @media(max-width:650px){
  body.tutorial-recruitment .recruitment-tutorial-guide{
-   bottom:clamp(168px,23vh,210px);max-height:30vh;overflow:auto;
+   bottom:clamp(168px,calc(23 * var(--vh, 1vh)),210px);max-height:calc(30 * var(--vh, 1vh));overflow:auto;
  }
 }
 
 /* v86.7: Never let the guide or canvas add page height. A viewport scroll belongs to main only. */
-body.tutorial-recruitment{height:100dvh;overflow:hidden!important}
-body.tutorial-recruitment main.recruit{height:100dvh;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
-body.tutorial-recruitment .recruitment-tutorial-guide{top:clamp(86px,19vh,190px);bottom:auto!important;left:clamp(12px,2.5vw,38px);right:auto;z-index:8000!important;width:min(375px,calc(100vw - 24px));max-height:min(45vh,350px);overflow:auto}
-@media(max-width:650px){body.tutorial-recruitment .recruitment-tutorial-guide{top:clamp(75px,14vh,125px);bottom:auto!important;left:12px;right:12px;width:auto;max-height:26vh}}
+body.tutorial-recruitment{height:calc(100 * var(--vh, 1dvh));overflow:hidden!important}
+body.tutorial-recruitment main.recruit{height:calc(100 * var(--vh, 1dvh));min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+body.tutorial-recruitment .recruitment-tutorial-guide{top:clamp(86px,calc(19 * var(--vh, 1vh)),190px);bottom:auto!important;left:clamp(12px,calc(2.5 * var(--vw, 1vw)),38px);right:auto;z-index:8000!important;width:min(375px,calc(calc(100 * var(--vw, 1vw)) - 24px));max-height:min(calc(45 * var(--vh, 1vh)),350px);overflow:auto}
+@media(max-width:650px){body.tutorial-recruitment .recruitment-tutorial-guide{top:clamp(75px,calc(14 * var(--vh, 1vh)),125px);bottom:auto!important;left:12px;right:12px;width:auto;max-height:calc(26 * var(--vh, 1vh))}}

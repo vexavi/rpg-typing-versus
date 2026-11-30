@@ -2,9 +2,9 @@
 body.tutorial-client{overflow-x:hidden}
 #loading{position:fixed;inset:0;z-index:2147483647;background:#17191b;display:grid;place-items:center;color:#f5f4e8;text-align:center;font:800 19px system-ui;padding:18px}
 #loading[hidden],#tutorialApp[hidden]{display:none!important}
-.tutorial-client .frame{min-height:min(590px,calc(100dvh - 18px))}
+.tutorial-client .frame{min-height:min(590px,calc(calc(100 * var(--vh, 1dvh)) - 18px))}
 .tutorial-client #wordLane{overflow:hidden}
-.tutorial-client .word .prompt{font-size:clamp(18px,2vw,25px)}
+.tutorial-client .word .prompt{font-size:clamp(18px,calc(2 * var(--vw, 1vw)),25px)}
 .tutorial-client .word .tag{font-size:12px}
 .tutorial-client #bossImg{display:block;opacity:.9;max-height:95%;max-width:100%;width:100%;height:100%}
 .tutorial-client #bossFallback{display:none}
@@ -20,7 +20,7 @@ body.tutorial-client{overflow-x:hidden}
 .tutorial-client .tutorial-finish-btn{margin-top:24px;display:block;width:100%;text-align:center;cursor:pointer}
 @keyframes tutorial-pulse{from{box-shadow:0 0 0 0 #e6ed0063}to{box-shadow:0 0 0 5px #e6ed0066}}
 .tutorial-client #bossHP{background:linear-gradient(90deg,#ff745b,#ffc07c);transition:width .2s}
-@media(max-width:680px){.tutorial-client .training-coach{top:9px;right:8px;font-size:11px;padding:7px 9px;max-width:52%}.tutorial-client .uiRow{min-height:190px}.tutorial-client .uiRow .panel{font-size:12px}.tutorial-client .frame{min-height:100dvh}.tutorial-client .wordLane{width:50%;left:12px}.tutorial-client .inputBar{width:50%;left:12px}.tutorial-client .bossWrap{width:45%;right:1%}.tutorial-client .word .prompt{font-size:16px}.tutorial-client #tutorialModeOverlay .overlayBox{max-height:94dvh}}
+@media(max-width:680px){.tutorial-client .training-coach{top:9px;right:8px;font-size:11px;padding:7px 9px;max-width:52%}.tutorial-client .uiRow{min-height:190px}.tutorial-client .uiRow .panel{font-size:12px}.tutorial-client .frame{min-height:calc(100 * var(--vh, 1dvh))}.tutorial-client .wordLane{width:50%;left:12px}.tutorial-client .inputBar{width:50%;left:12px}.tutorial-client .bossWrap{width:45%;right:1%}.tutorial-client .word .prompt{font-size:16px}.tutorial-client #tutorialModeOverlay .overlayBox{max-height:calc(94 * var(--vh, 1dvh))}}
 @media(prefers-reduced-motion:reduce){.tutorial-client #tutorialModeOverlay .choiceBtn.tutorial-target{animation:none}}
 
 /* The actual game uses a two-panel compact HUD; match that layout. */
@@ -41,7 +41,7 @@ body.tutorial-client .uiRow .barLine .meter{background:#e0e2e1;opacity:1!importa
 .tutorial-client .tutorial-retry-save[hidden]{display:none!important}
 
 /* v86.2: tutor Step 4 uses the same one-column Mode Select as Adventure. */
-.tutorial-client #tutorialModeOverlay .overlayBox.modeSelectMenu{width:min(510px,calc(100vw - 20px))}
+.tutorial-client #tutorialModeOverlay .overlayBox.modeSelectMenu{width:min(510px,calc(calc(100 * var(--vw, 1vw)) - 20px))}
 .tutorial-client #tutorialModeOverlay .overlayChoices{display:flex;flex-direction:column;gap:7px}
 .tutorial-client #tutorialModeOverlay .choiceBtn.tutorial-target:focus-visible{
  outline:3px solid #767d00;outline-offset:2px;
@@ -83,8 +83,8 @@ body.tutorial-client .uiRow .barLine .meter{background:#e0e2e1;opacity:1!importa
 .tutorial-client #tutorialSpotlight{
  position:fixed;
  inset:0;
- width:100vw;
- height:100dvh;
+ width:calc(100 * var(--vw, 1vw));
+ height:calc(100 * var(--vh, 1dvh));
  pointer-events:none;
  z-index:4000;
  display:block;
@@ -95,7 +95,7 @@ body.tutorial-client .uiRow .barLine .meter{background:#e0e2e1;opacity:1!importa
 .tutorial-client .word .tag.translation{
  color:#fff200;
  font-weight:900;
- font-size:clamp(15px,1.65vw,21px);
+ font-size:clamp(15px,calc(1.65 * var(--vw, 1vw)),21px);
  text-transform:none;
  letter-spacing:0;
 }
@@ -106,12 +106,12 @@ body.tutorial-client #tutorialModeOverlay .tutorial-mode-stage{
   grid-template-columns:minmax(0,510px) minmax(220px,320px);
   align-items:start;
   gap:18px;
-  width:min(870px,calc(100vw - 32px));
-  max-height:calc(100dvh - 30px);
+  width:min(870px,calc(calc(100 * var(--vw, 1vw)) - 32px));
+  max-height:calc(calc(100 * var(--vh, 1dvh)) - 30px);
 }
 body.tutorial-client #tutorialModeOverlay .overlayBox.modeSelectMenu{
   width:100%;max-width:none;
-  max-height:calc(100dvh - 30px);
+  max-height:calc(calc(100 * var(--vh, 1dvh)) - 30px);
   min-width:0;
 }
 body.tutorial-client #tutorialModeOverlay .tutorial-lesson-guide{
@@ -132,7 +132,7 @@ body.tutorial-client #tutorialModeOverlay .tutorial-lesson-guide p{
 @media(max-width:880px){
  body.tutorial-client #tutorialModeOverlay .tutorial-mode-stage{
    display:flex; flex-direction:column; gap:10px;
-   align-items:stretch; width:min(510px,calc(100vw - 24px));
+   align-items:stretch; width:min(510px,calc(calc(100 * var(--vw, 1vw)) - 24px));
    overflow-y:auto;overscroll-behavior:contain;
  }
  body.tutorial-client #tutorialModeOverlay .tutorial-lesson-guide{order:-1;padding:10px 13px;flex-shrink:0}
@@ -142,10 +142,10 @@ body.tutorial-client #tutorialModeOverlay .tutorial-lesson-guide p{
  }
 }
 
-.tutorial-client .word .tag.translation{font-family:Arial,"Noto Sans",sans-serif;color:#fff5b5;font-weight:800;font-size:clamp(15px,1.65vw,21px);letter-spacing:.15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px #000}
+.tutorial-client .word .tag.translation{font-family:Arial,"Noto Sans",sans-serif;color:#fff5b5;font-weight:800;font-size:clamp(15px,calc(1.65 * var(--vw, 1vw)),21px);letter-spacing:.15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px #000}
 
 /* v148.9: lesson 4 mirrors the real Mode Select tiles (two columns, codes, ??? locks). */
-.tutorial-client #tutorialModeOverlay .overlayBox.modeSelectMenu{width:min(640px,calc(100vw - 20px))}
+.tutorial-client #tutorialModeOverlay .overlayBox.modeSelectMenu{width:min(640px,calc(calc(100 * var(--vw, 1vw)) - 20px))}
 .tutorial-client #tutorialModeOverlay .overlayChoices.tutorial-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tutorial-client .tutorial-mode-grid .choiceBtn{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:64px;padding:8px 12px 8px 44px;text-align:left}
 .tutorial-client .tutorial-mode-grid .choiceBtn:last-child:nth-child(odd){grid-column:1/-1}

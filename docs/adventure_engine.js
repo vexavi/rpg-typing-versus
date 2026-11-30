@@ -1,3 +1,4 @@
+var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 
 (() => {
   "use strict";
@@ -166,7 +167,7 @@ function fitAnswerToRight(wordEl){
       offlineBadge.id='offlineRunBadge';
       offlineBadge.setAttribute('role','status');
       offlineBadge.textContent='CACHED VOCAB · UNRANKED · NOT SAVED';
-      offlineBadge.style.cssText='position:fixed;z-index:6000;top:5px;left:50%;transform:translateX(-50%);max-width:94vw;padding:6px 12px;background:#fff4b3;color:#171717;border:3px solid #ffe100;font:800 12px/1.3 system-ui;text-align:center;pointer-events:none;box-shadow:0 2px 12px #0007';
+      offlineBadge.style.cssText='position:fixed;z-index:6000;top:5px;left:50%;transform:translateX(-50%);max-width:calc(94 * var(--vw, 1vw));padding:6px 12px;background:#fff4b3;color:#171717;border:3px solid #ffe100;font:800 12px/1.3 system-ui;text-align:center;pointer-events:none;box-shadow:0 2px 12px #0007';
       document.body.appendChild(offlineBadge);
     }
     offlineBadge.hidden=!runLocalOnly;
@@ -2976,7 +2977,7 @@ async function startNormalWithOperatorSelect(){
     picked=await chooseStorySquad(undefined,{slots:1,preselect:guided?null:getSelectedOperator(),
       onOpen:({roster})=>{
         if(!guided)return;
-        g.show({target:()=>{const box=roster.getBoundingClientRect();return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=c.getBoundingClientRect();return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,kicker:K,title:'Operator Select',
+        g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,kicker:K,title:'Operator Select',
           text:'Pick your character for this battle. Tap one!'});
       },
       onPick:(id,ready)=>{
@@ -4032,7 +4033,7 @@ async function debugJumpTo(mode, idx){
   function kuroneReact(kind,text=''){
     if(!kuroneLiveEl||kuroneLiveEl.hidden)return;
     if(document.querySelectorAll('.kurone-react').length>8)return;
-    const r=kuroneLiveEl.getBoundingClientRect();if(!r.width)return;
+    const r=__uiBox(kuroneLiveEl);if(!r.width)return;
     const el=document.createElement('div');
     const list=kind==='sad'?KURONE_SAD:KURONE_HAPPY;
     el.className=`kurone-react${kind==='sad'?' sad':''}${kind==='tier'?' big':''}`;
@@ -5752,7 +5753,7 @@ if(state === "landed"){
 
     if(currentMode !== 'shared') mechanicEvent('onCorrect',best);
     // Battle effects need the word's screen position before it leaves the field.
-    const fxRect=best.el?.getBoundingClientRect?.(),fxClasses=best.el?.className||'';
+    const fxRect=__uiBox(best.el),fxClasses=best.el?.className||'';
     removeWord(best.id);
     const passiveEffect=operatorOnCorrect(best);
     let bonusDamage=0;

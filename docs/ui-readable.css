@@ -1,0 +1,18 @@
+/* v148.15 Readability floor (student pages). Measured on a Chromebook window (1366x657):
+   the smallest labels that carry information were 7-10px. These are raised so they stay readable on
+   a Chromebook and, because every screen shows the same scaled layout (ui-scale.js), everywhere else.
+   Purely decorative micro-labels (terminal codes, dates) are left as they are. */
+.ak-theme .student-mode-card .ak-tile-sub small{font-size:10px!important}
+.ak-hud-exp em{font-size:11px!important}
+#playerHpText,#bossHpText{font-size:12px!important}
+.bars>.barLine>span:first-child{font-size:11px!important}
+.storySquadCell small,.storySquadCell span{font-size:10.5px!important}
+.wallet .currency-label{font-size:10px!important}
+.pull .pull-small{font-size:11px!important}
+.bottom-right .pity-note,#featuredOperatorName{font-size:11px!important}
+.rv-lu-info .rv-tag{font-size:10.5px!important}
+.rv-lu-saved,.rv-lu-tip{font-size:11px!important}
+.cl-card-copies small{font-size:9px!important}
+.cl-card .cl-card-aura{font-size:9.5px!important}
+/* Title screen: "Switch player" sat on top of the game title; it now sits under the Start button. */
+:root.ak-theme body.adventure-client .introContinueBar .introSwitchPlayer{position:absolute;right:18px;top:calc(100% + 16px);min-height:36px}

@@ -1,4 +1,5 @@
 /* v127: Story squad onboarding. Presentation only, no rewards or progress unlocks. */
+var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (()=>{
  'use strict';
  const keys=['squadAssembly','squadKnockout'];
@@ -23,8 +24,8 @@
  function spotlight(host){
   const canvas=el('canvas','squadGuideVeil');canvas.setAttribute('aria-hidden','true');host.append(canvas);
   const ctx=canvas.getContext('2d');let targets=[],frame=0,closed=false;
-  function paint(){frame=0;if(closed||!ctx)return;const w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.ceil(w*scale);canvas.height=Math.ceil(h*scale);ctx.setTransform(scale,0,0,scale,0,0);ctx.fillStyle='rgba(5,8,12,.73)';ctx.fillRect(0,0,w,h);
-   const holes=[];for(const [node,outline] of targets){if(!node?.isConnected)continue;const r=node.getBoundingClientRect();if(r.width<=0||r.height<=0)continue;const x=Math.max(0,r.left-3),y=Math.max(0,r.top-3),right=Math.min(w,r.right+3),bottom=Math.min(h,r.bottom+3);if(right<=x||bottom<=y)continue;holes.push({x,y,w:right-x,h:bottom-y,outline});}
+  function paint(){frame=0;if(closed||!ctx)return;const w=__uiW(),h=__uiH(),scale=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.ceil(w*scale);canvas.height=Math.ceil(h*scale);ctx.setTransform(scale,0,0,scale,0,0);ctx.fillStyle='rgba(5,8,12,.73)';ctx.fillRect(0,0,w,h);
+   const holes=[];for(const [node,outline] of targets){if(!node?.isConnected)continue;const r=__uiBox(node);if(r.width<=0||r.height<=0)continue;const x=Math.max(0,r.left-3),y=Math.max(0,r.top-3),right=Math.min(w,r.right+3),bottom=Math.min(h,r.bottom+3);if(right<=x||bottom<=y)continue;holes.push({x,y,w:right-x,h:bottom-y,outline});}
    for(const r of holes)ctx.clearRect(r.x,r.y,r.w,r.h);
    ctx.strokeStyle='#fff200';ctx.lineWidth=3;for(const r of holes)if(r.outline)ctx.strokeRect(r.x+1.5,r.y+1.5,Math.max(0,r.w-3),Math.max(0,r.h-3));
   }

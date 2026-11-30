@@ -4,6 +4,7 @@
    time earns Guild Coins once per operator (mode 'whoami' in /api/guild/claim).
    Open: who-am-i.html?op=<id>[&from=guide]
 */
+var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 const opId=String(params.get('op')||'').toLowerCase();
@@ -148,7 +149,7 @@ function setArrows(list){
 function placeArrows(){
  arrowSpecs.forEach((a,i)=>{const el=arrowEls[i];const t=typeof a.sel==='function'?a.sel():document.querySelector(a.sel);
   if(!el)return;if(!t||!t.getClientRects().length){el.style.visibility='hidden';return;}
-  const r=t.getBoundingClientRect(),Sz=66,g=10;let x,y;
+  const r=__uiBox(t),Sz=66,g=10;let x,y;
   if(a.dir==='up'){x=r.left+r.width/2-Sz/2;y=r.bottom+g;}else if(a.dir==='down'){x=r.left+r.width/2-Sz/2;y=r.top-Sz-g;}
   else if(a.dir==='left'){x=r.right+g;y=r.top+r.height/2-Sz/2;}else{x=r.left-Sz-g;y=r.top+r.height/2-Sz/2;}
   el.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;el.style.visibility='visible';});
@@ -157,11 +158,11 @@ const canvas=$('tutorialSpotlight'),ctx=canvas?.getContext('2d');let spotRaf=0,s
 function drawSpot(ts=0){
  spotRaf=requestAnimationFrame(drawSpot);
  if(ts-spotLast<60)return;spotLast=ts;
- const vw=innerWidth,vh=innerHeight;if(canvas.width!==vw||canvas.height!==vh){canvas.width=vw;canvas.height=vh;}
+ const vw=__uiW(),vh=__uiH();if(canvas.width!==vw||canvas.height!==vh){canvas.width=vw;canvas.height=vh;}
  ctx.clearRect(0,0,vw,vh);ctx.fillStyle='rgba(5,8,12,.55)';ctx.fillRect(0,0,vw,vh);
  for(const sel of ['#trainingCoach','#passiveChip',...focusSel]){
   const list=typeof sel==='function'?[sel()].flat():[...document.querySelectorAll(sel)];
-  for(const el of list){if(!el||!el.getClientRects().length||el.hidden)continue;const r=el.getBoundingClientRect();ctx.clearRect(r.left-5,r.top-5,r.width+10,r.height+10);}
+  for(const el of list){if(!el||!el.getClientRects().length||el.hidden)continue;const r=__uiBox(el);ctx.clearRect(r.left-5,r.top-5,r.width+10,r.height+10);}
  }
  placeArrows();
 }
@@ -215,7 +216,7 @@ $('answerForm').addEventListener('submit',e=>{
  const w=pool.find(x=>x.answer===v);
  if(!w){log(`MISS: ${v}`);onMiss();return;}
  // One strike per word, like the real battle: the passive bonus rides on the same hit.
- const rect=w.el.getBoundingClientRect(),classes=w.el.className;
+ const rect=__uiBox(w.el),classes=w.el.className;
  let bonus=typeof w.bonus==='function'?w.bonus():w.bonus;
  if(!bonus&&S.nextBonus){bonus=S.nextBonus;S.nextBonus=null;}
  const chat=S.kurone?S.kurone.onCorrect([],performance.now()/1000,{}):null;
@@ -252,7 +253,7 @@ function kuroneHud(){
  $('kuroneHype').hidden=!(S.hype>0);$('kuroneHypeLeft').textContent=String(S.hype||0);
 }
 function kuroneReact(kind,text=''){
- const host=$('kuroneLive');if(host.hidden)return;const r=host.getBoundingClientRect();
+ const host=$('kuroneLive');if(host.hidden)return;const r=__uiBox(host);
  const el=document.createElement('div');el.className=`kurone-react${kind==='sad'?' sad':''}${kind==='tier'?' big':''}`;
  const list=kind==='sad'?['😢','💔','😭','😞']:['😆','❤️','👍','🔥','✨','😂','💖'];
  el.innerHTML=`${kind==='tier'?'🎉':list[Math.floor(Math.random()*list.length)]}${text?`<small>${esc(text)}</small>`:''}`;

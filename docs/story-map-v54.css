@@ -1,7 +1,7 @@
 /* Progressive story map (v54). Replaces the chapter grid only, not the slideshow. */
 body.adventure-client #storyRoot{background:#c8cecb;color:#222629;overflow:hidden;font-family:system-ui,"Segoe UI","Noto Sans JP",sans-serif}
 body.adventure-client #storyRoot .story-screen{padding:0;display:block;min-height:100%;height:100%;}
-body.adventure-client #storyRoot .story-world{display:flex;flex-direction:column;height:100dvh;min-height:450px;width:100%;background:#d7deda}
+body.adventure-client #storyRoot .story-world{display:flex;flex-direction:column;height:calc(100 * var(--vh, 1dvh));min-height:450px;width:100%;background:#d7deda}
 body.adventure-client #storyRoot .story-world-top{height:59px;min-height:59px;display:flex;align-items:center;gap:14px;padding:0 18px;background:linear-gradient(105deg,#222526 0 38%,#343839 38% 100%);color:#fff;border-bottom:3px solid #c7cc00;position:relative;z-index:3}
 body.adventure-client #storyRoot button.story-map-back{background:transparent;color:#f2f2f1;border:0;border-right:1px solid #656a69;min-width:82px;text-align:left;font-size:29px;line-height:1;padding:4px 15px 4px 3px;display:flex;align-items:center;gap:7px}
 body.adventure-client #storyRoot .story-map-back span{font-size:11px;font-weight:850;letter-spacing:.08em}
@@ -46,7 +46,7 @@ body.adventure-client #storyRoot .story-side-spacer{flex:1;min-height:18px}
 body.adventure-client #storyRoot button.story-start{width:100%;min-height:54px;border:0;color:#15191a;background:#cdd800;display:flex;align-items:center;justify-content:space-between;font:950 18px ui-monospace,Consolas,monospace;padding:13px 18px;letter-spacing:.07em}
 body.adventure-client #storyRoot button.story-start span{font-size:23px}
 body.adventure-client #storyRoot button.story-start:hover{background:#f1f900}
-body.adventure-client #storyRoot .story-result{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#252b2e;color:#fff;border-top:7px solid #cbd600;box-shadow:0 15px 75px #0009;padding:35px 30px;min-width:min(90vw,450px);text-align:center}
+body.adventure-client #storyRoot .story-result{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#252b2e;color:#fff;border-top:7px solid #cbd600;box-shadow:0 15px 75px #0009;padding:35px 30px;min-width:min(calc(90 * var(--vw, 1vw)),450px);text-align:center}
 body.adventure-client #storyRoot .story-result h2{color:#fff;font-size:25px;margin:12px 0 28px}
 body.adventure-client #storyRoot .story-result-label{color:#cbd600;font-weight:850;letter-spacing:.12em;font-size:13px}
 body.adventure-client #storyRoot .story-result .story-stars{font-size:46px;margin-bottom:14px}
@@ -54,13 +54,13 @@ body.adventure-client #storyRoot .story-result p{color:#ccd3d1;font-weight:750;m
 body.adventure-client #storyRoot .story-result small{color:#9ec6d2;display:block}
 body.adventure-client #storyRoot .story-result button{display:block;width:100%;margin-top:25px;background:#cbd600;color:#191d1d;border:0;min-height:49px}
 @media(max-width:920px){body.adventure-client #storyRoot .story-world-main{grid-template-columns:minmax(0,1fr) 285px}body.adventure-client #storyRoot .story-side{padding:20px 16px}}
-@media(max-width:700px){body.adventure-client #storyRoot{overflow:auto}body.adventure-client #storyRoot .story-world{height:auto;min-height:100dvh}body.adventure-client #storyRoot .story-world-main{display:flex;flex-direction:column;flex:1}body.adventure-client #storyRoot .story-world-top{padding:0 10px;gap:7px;min-height:53px;height:53px}body.adventure-client #storyRoot button.story-map-back{min-width:42px;border-right:0;padding-right:6px}body.adventure-client #storyRoot .story-map-back span{display:none}body.adventure-client #storyRoot .story-map-title{font-size:11px}body.adventure-client #storyRoot button.story-chapter-tab{min-height:36px;padding:7px 9px;font-size:10px}body.adventure-client #storyRoot .story-landscape{height:48dvh;min-height:280px;flex:none;border-right:0;border-bottom:2px solid #5c6160}body.adventure-client #storyRoot .story-map-canvas{min-height:500px}body.adventure-client #storyRoot .story-side{flex:1;min-height:310px;overflow:visible;padding:15px 18px}body.adventure-client #storyRoot .story-side h2{font-size:22px;margin-top:5px}body.adventure-client #storyRoot .story-side-rule{margin:12px 0}body.adventure-client #storyRoot .story-side h3{font-size:17px;margin:5px 0}body.adventure-client #storyRoot .story-side-stars{margin-top:8px}body.adventure-client #storyRoot p.story-stage-description{margin:12px 0;min-height:20px}body.adventure-client #storyRoot .story-side-spacer{min-height:10px}body.adventure-client #storyRoot button.story-start{min-height:45px;font-size:15px}body.adventure-client #storyRoot .story-map-corner{bottom:10px;left:10px;font-size:10px}}
+@media(max-width:700px){body.adventure-client #storyRoot{overflow:auto}body.adventure-client #storyRoot .story-world{height:auto;min-height:calc(100 * var(--vh, 1dvh))}body.adventure-client #storyRoot .story-world-main{display:flex;flex-direction:column;flex:1}body.adventure-client #storyRoot .story-world-top{padding:0 10px;gap:7px;min-height:53px;height:53px}body.adventure-client #storyRoot button.story-map-back{min-width:42px;border-right:0;padding-right:6px}body.adventure-client #storyRoot .story-map-back span{display:none}body.adventure-client #storyRoot .story-map-title{font-size:11px}body.adventure-client #storyRoot button.story-chapter-tab{min-height:36px;padding:7px 9px;font-size:10px}body.adventure-client #storyRoot .story-landscape{height:calc(48 * var(--vh, 1dvh));min-height:280px;flex:none;border-right:0;border-bottom:2px solid #5c6160}body.adventure-client #storyRoot .story-map-canvas{min-height:500px}body.adventure-client #storyRoot .story-side{flex:1;min-height:310px;overflow:visible;padding:15px 18px}body.adventure-client #storyRoot .story-side h2{font-size:22px;margin-top:5px}body.adventure-client #storyRoot .story-side-rule{margin:12px 0}body.adventure-client #storyRoot .story-side h3{font-size:17px;margin:5px 0}body.adventure-client #storyRoot .story-side-stars{margin-top:8px}body.adventure-client #storyRoot p.story-stage-description{margin:12px 0;min-height:20px}body.adventure-client #storyRoot .story-side-spacer{min-height:10px}body.adventure-client #storyRoot button.story-start{min-height:45px;font-size:15px}body.adventure-client #storyRoot .story-map-corner{bottom:10px;left:10px;font-size:10px}}
 
 body.adventure-client #storyRoot .story-screen:has(.story-reader),body.adventure-client #storyRoot .story-screen:has(.story-modal){display:grid;place-items:center;padding:16px;min-height:100%}
 @media(max-width:700px){body.adventure-client #storyRoot .story-map-canvas{min-height:310px}body.adventure-client #storyRoot .story-lines{height:310px}}
 
 /* v129: terrain atlas, accessible territory hit areas and live operation panel. */
-body.adventure-client #storyRoot .cq-atlas{background:#101c26;color:#f4f6f8;min-height:0;height:100dvh;overflow:hidden}
+body.adventure-client #storyRoot .cq-atlas{background:#101c26;color:#f4f6f8;min-height:0;height:calc(100 * var(--vh, 1dvh));overflow:hidden}
 body.adventure-client #storyRoot .cq-atlas .story-world-top{background:#202932;border-bottom:2px solid #b8c3cc;min-height:54px;height:54px;flex:none}
 body.adventure-client #storyRoot .cq-atlas .story-map-title{font-size:22px;letter-spacing:.08em}
 #storyRoot .cq-progress{margin-left:auto;font-size:12px;font-weight:800;white-space:nowrap;color:#e0e7eb}
@@ -92,7 +92,7 @@ body.adventure-client #storyRoot .cq-atlas .story-map-title{font-size:22px;lette
 #storyRoot .cq-side{min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px;background:#202b35;border:1px solid #52626e;padding:12px;overflow:hidden}
 #storyRoot .cq-side-head{border-left:5px solid var(--territory);background:#101c25;padding:12px;flex:none}
 #storyRoot .cq-side-status{font:800 11px ui-monospace,monospace;letter-spacing:.1em;color:var(--territory)}
-body.adventure-client #storyRoot .cq-side h2{font:950 clamp(20px,2.4vw,32px)/1.05 system-ui,sans-serif;color:white;text-transform:uppercase;margin:6px 0;overflow-wrap:anywhere}
+body.adventure-client #storyRoot .cq-side h2{font:950 clamp(20px,calc(2.4 * var(--vw, 1vw)),32px)/1.05 system-ui,sans-serif;color:white;text-transform:uppercase;margin:6px 0;overflow-wrap:anywhere}
 #storyRoot .cq-side-head p{font-size:12px;line-height:1.35;color:#bdc9d2;overflow-wrap:anywhere}
 #storyRoot .cq-summary{display:grid;gap:4px;flex:none}
 #storyRoot .cq-summary span{background:#293741;padding:7px 9px;font-size:11px;font-weight:800;color:#d9e2e8;display:flex;align-items:center;gap:8px}
@@ -108,14 +108,14 @@ body.adventure-client #storyRoot .cq-side h2{font:950 clamp(20px,2.4vw,32px)/1.0
 #storyRoot .cq-actions{margin-top:auto;flex:none}
 body.adventure-client #storyRoot .cq-actions button.story-start{background:#edf500;color:#15191a;font-size:20px;min-height:50px}
 body.adventure-client #storyRoot .cq-actions button.story-start:disabled{background:#45505a;color:#c0c8ce;opacity:1;cursor:not-allowed;font-size:15px}
-@media(max-width:700px){body.adventure-client #storyRoot .cq-atlas{height:auto;min-height:100dvh;overflow:visible}body.adventure-client #storyRoot .cq-atlas .story-map-title{font-size:16px}#storyRoot .cq-progress{font-size:10px}#storyRoot .cq-progress strong{font-size:15px;margin-left:4px}#storyRoot .cq-main{grid-template-columns:1fr;padding:6px;gap:6px}#storyRoot .cq-map-frame{flex:none;aspect-ratio:1.6}#storyRoot .cq-map-footer{padding:6px;gap:6px}#storyRoot .cq-legend{gap:7px;font-size:10px}#storyRoot .cq-jump{width:100%}#storyRoot .cq-jump select{width:100%}#storyRoot .cq-side{padding:8px;gap:6px}#storyRoot .cq-summary{grid-template-columns:repeat(3,minmax(0,1fr))}#storyRoot .cq-summary span{flex-direction:column;text-align:center;gap:1px;padding:6px;font-size:9px}#storyRoot .cq-encounters{max-height:160px}#storyRoot .cq-empty{padding:15px}}
+@media(max-width:700px){body.adventure-client #storyRoot .cq-atlas{height:auto;min-height:calc(100 * var(--vh, 1dvh));overflow:visible}body.adventure-client #storyRoot .cq-atlas .story-map-title{font-size:16px}#storyRoot .cq-progress{font-size:10px}#storyRoot .cq-progress strong{font-size:15px;margin-left:4px}#storyRoot .cq-main{grid-template-columns:1fr;padding:6px;gap:6px}#storyRoot .cq-map-frame{flex:none;aspect-ratio:1.6}#storyRoot .cq-map-footer{padding:6px;gap:6px}#storyRoot .cq-legend{gap:7px;font-size:10px}#storyRoot .cq-jump{width:100%}#storyRoot .cq-jump select{width:100%}#storyRoot .cq-side{padding:8px;gap:6px}#storyRoot .cq-summary{grid-template-columns:repeat(3,minmax(0,1fr))}#storyRoot .cq-summary span{flex-direction:column;text-align:center;gap:1px;padding:6px;font-size:9px}#storyRoot .cq-encounters{max-height:160px}#storyRoot .cq-empty{padding:15px}}
 @media(min-width:701px) and (max-height:550px){#storyRoot .cq-main{padding:5px;gap:5px}#storyRoot .cq-side{padding:7px;gap:5px}#storyRoot .cq-summary{grid-template-columns:repeat(3,minmax(0,1fr))}#storyRoot .cq-summary span{flex-direction:column;gap:0;text-align:center;font-size:9px;padding:4px}}
 
 /* v131 Hall of Banners — vector cloth, no raster atlas or animation loop. */
 body.adventure-client #storyRoot .cq-hall{background:#101318;color:#f7f8fa;font-family:system-ui,sans-serif}
 body.adventure-client #storyRoot .cq-hall .story-world-top{background:linear-gradient(110deg,#242a32,#11151b);border-bottom-color:#68737e}
 #storyRoot .cq-hall .cq-banner-panel{background:radial-gradient(ellipse at 50% 20%,#323b47,#14191f 70%);border-color:#4b5561;position:relative}
-#storyRoot .cq-hall-heading{font-size:clamp(14px,2vw,24px);font-weight:900;letter-spacing:.12em;padding:14px 16px 0;color:#d6dde5}
+#storyRoot .cq-hall-heading{font-size:clamp(14px,calc(2 * var(--vw, 1vw)),24px);font-weight:900;letter-spacing:.12em;padding:14px 16px 0;color:#d6dde5}
 #storyRoot .cq-banner-row{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;align-items:center;gap:5px;flex:1;min-height:0;padding:8px 5px}
 #storyRoot .cq-banner-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:6px;min-width:0;min-height:0;height:100%;max-height:520px}
 #storyRoot .cq-banner-row>button{padding:8px 0;font:800 32px/1 system-ui;background:#2b3541;border:1px solid #66717b;color:white;min-width:0}
@@ -126,22 +126,22 @@ body.adventure-client #storyRoot .cq-hall .story-world-top{background:linear-gra
 #storyRoot .cq-banner .cq-banner-art{width:100%;flex:1;max-height:calc(100% - 48px);object-fit:contain}
 #storyRoot .cq-banner:is(.locked,.disabled,.unpublished) .cq-banner-art{opacity:.48;filter:saturate(.55)}
 #storyRoot .cq-banner.unpublished .cq-banner-art{filter:grayscale(1)}
-#storyRoot .cq-banner-name{font-weight:950;font-size:clamp(11px,1.45vw,20px);text-align:center;text-transform:uppercase;line-height:1.12;overflow-wrap:anywhere}
-#storyRoot .cq-banner-state{font-size:clamp(9px,.9vw,13px);font-weight:800;letter-spacing:.04em;color:#abb5bf;text-align:center}
+#storyRoot .cq-banner-name{font-weight:950;font-size:clamp(11px,calc(1.45 * var(--vw, 1vw)),20px);text-align:center;text-transform:uppercase;line-height:1.12;overflow-wrap:anywhere}
+#storyRoot .cq-banner-state{font-size:clamp(9px,calc(.9 * var(--vw, 1vw)),13px);font-weight:800;letter-spacing:.04em;color:#abb5bf;text-align:center}
 #storyRoot .cq-banner.available .cq-banner-state{color:#eaf179}#storyRoot .cq-banner.captured .cq-banner-state{color:#f4d477}
 #storyRoot .cq-page{font-size:12px;color:#d3dce4;font-weight:800}
 #storyRoot .cq-hall .cq-side{background:#20262d;border-color:#525d69}#storyRoot .cq-hall .cq-side-head{background:#13191f}
 #storyRoot .cq-hall .conquest-encounter:has(small){border-left:4px solid #bf5366;background:#39232b}
-body.adventure-client #storyRoot .cq-banner-result{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(12px,3vw,40px);width:min(94vw,1000px);max-height:94dvh;overflow:auto;padding:clamp(14px,3vw,36px);border:1px solid #606d7c;border-top:5px solid #b2c1ce;background:linear-gradient(125deg,#1a2028,#303842);text-align:left;box-sizing:border-box;font-family:system-ui,sans-serif}
+body.adventure-client #storyRoot .cq-banner-result{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(12px,calc(3 * var(--vw, 1vw)),40px);width:min(calc(94 * var(--vw, 1vw)),1000px);max-height:calc(94 * var(--vh, 1dvh));overflow:auto;padding:clamp(14px,calc(3 * var(--vw, 1vw)),36px);border:1px solid #606d7c;border-top:5px solid #b2c1ce;background:linear-gradient(125deg,#1a2028,#303842);text-align:left;box-sizing:border-box;font-family:system-ui,sans-serif}
 .cq-result-banner{grid-row:1;grid-column:1;min-width:0;display:flex;justify-content:center;align-items:center;overflow:hidden;padding:0 0 8px}
-.cq-result-banner .cq-banner-art{width:min(100%,330px);max-height:70dvh}
+.cq-result-banner .cq-banner-art{width:min(100%,330px);max-height:calc(70 * var(--vh, 1dvh))}
 #storyRoot .cq-result-info{grid-column:2;grid-row:1;min-width:0}
-body.adventure-client #storyRoot .cq-result-info h2{font-size:clamp(20px,3vw,34px);margin:8px 0 12px;text-transform:uppercase;overflow-wrap:anywhere}
-#storyRoot .cq-result-count{font-size:clamp(38px,6vw,76px);font-weight:950;line-height:1.05;letter-spacing:-.05em}
+body.adventure-client #storyRoot .cq-result-info h2{font-size:clamp(20px,calc(3 * var(--vw, 1vw)),34px);margin:8px 0 12px;text-transform:uppercase;overflow-wrap:anywhere}
+#storyRoot .cq-result-count{font-size:clamp(38px,calc(6 * var(--vw, 1vw)),76px);font-weight:950;line-height:1.05;letter-spacing:-.05em}
 #storyRoot .cq-result-meter{height:8px;margin:12px 0;background:#10151c}#storyRoot .cq-result-meter i{display:block;height:100%;background:#e5c369}
 #storyRoot .cq-reward-box{border:1px solid #6f7b89;padding:10px 14px;background:#141920;margin:14px 0}
 body.adventure-client #storyRoot .cq-reward-box h2{font-size:18px;margin:5px 0}
-body.adventure-client #storyRoot .cq-banner-result .conquest-reward-stat{color:#f9e0a0;font-size:clamp(20px,3vw,36px);padding:0}
+body.adventure-client #storyRoot .cq-banner-result .conquest-reward-stat{color:#f9e0a0;font-size:clamp(20px,calc(3 * var(--vw, 1vw)),36px);padding:0}
 body.adventure-client #storyRoot .cq-banner-result button{margin-top:15px;background:#e3e8ee;color:#13181e;border:0;font:900 22px system-ui;min-height:48px}
 .cq-cloth-fall{animation:cq-cloth-fall .7s ease-in forwards;transform-box:fill-box;transform-origin:center;pointer-events:none}
 @keyframes cq-cloth-fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(70px) rotate(13deg)}}
@@ -180,7 +180,7 @@ body.adventure-client #storyRoot .cq-hall button.story-map-back:hover:not(:disab
   background:#343638;color:#fff;
 }
 body.adventure-client #storyRoot .cq-hall .story-map-title{
-  font:900 clamp(17px,2vw,23px) ui-monospace,Consolas,monospace;
+  font:900 clamp(17px,calc(2 * var(--vw, 1vw)),23px) ui-monospace,Consolas,monospace;
   letter-spacing:-.03em;color:#202226;
   background:#f3f3f0;padding:4px 9px;
 }
@@ -192,7 +192,7 @@ body.adventure-client #storyRoot .cq-hall .cq-banner-panel{
   border:1px solid #686c6f;box-shadow:none;
 }
 body.adventure-client #storyRoot .cq-hall .cq-hall-heading{
-  font:900 clamp(14px,1.8vw,21px) ui-monospace,Consolas,monospace;
+  font:900 clamp(14px,calc(1.8 * var(--vw, 1vw)),21px) ui-monospace,Consolas,monospace;
   letter-spacing:.02em;color:#f3f3f0;padding:13px 14px;
   border-bottom:1px solid #55595b;
 }
@@ -210,7 +210,7 @@ body.adventure-client #storyRoot .cq-hall button.cq-banner:focus-visible{outline
 body.adventure-client #storyRoot .cq-hall button.cq-banner.selected .cq-banner-art{filter:none}
 body.adventure-client #storyRoot .cq-hall button.cq-banner:is(.locked,.disabled,.unpublished) .cq-banner-art{opacity:.48;filter:saturate(.5)}
 body.adventure-client #storyRoot .cq-hall button.cq-banner.unpublished .cq-banner-art{filter:grayscale(1)}
-body.adventure-client #storyRoot .cq-hall .cq-banner-name{font:900 clamp(11px,1.3vw,18px)/1.15 ui-monospace,Consolas,monospace;letter-spacing:-.02em}
+body.adventure-client #storyRoot .cq-hall .cq-banner-name{font:900 clamp(11px,calc(1.3 * var(--vw, 1vw)),18px)/1.15 ui-monospace,Consolas,monospace;letter-spacing:-.02em}
 body.adventure-client #storyRoot .cq-hall .cq-banner-state{color:#b4b7b7;letter-spacing:.03em}
 body.adventure-client #storyRoot .cq-hall .cq-banner.available .cq-banner-state{color:var(--signal,#f0f500)}
 body.adventure-client #storyRoot .cq-hall .cq-banner.captured .cq-banner-state{color:#e9c675}
@@ -229,7 +229,7 @@ body.adventure-client #storyRoot .cq-hall .cq-side{
 }
 body.adventure-client #storyRoot .cq-hall .cq-side-head{background:#fff;border:1px solid #bcbfbe;border-left:5px solid var(--territory,#bcbfbe);padding:12px}
 body.adventure-client #storyRoot .cq-hall .cq-side-status{color:#55595b;font-weight:850;letter-spacing:.04em}
-body.adventure-client #storyRoot .cq-hall .cq-side h2{color:#202226;font:900 clamp(19px,2.2vw,29px)/1.12 ui-monospace,Consolas,monospace;letter-spacing:-.035em}
+body.adventure-client #storyRoot .cq-hall .cq-side h2{color:#202226;font:900 clamp(19px,calc(2.2 * var(--vw, 1vw)),29px)/1.12 ui-monospace,Consolas,monospace;letter-spacing:-.035em}
 body.adventure-client #storyRoot .cq-hall .cq-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 body.adventure-client #storyRoot .cq-hall .cq-summary span{background:#e5e6e3;border:1px solid #c9cbc8;color:#4d5052;flex-direction:column;text-align:center;gap:2px;padding:7px 2px;font:800 10px/1.15 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 body.adventure-client #storyRoot .cq-hall .cq-summary b{color:#252728;font-size:20px}
@@ -259,19 +259,19 @@ body.adventure-client #storyRoot .cq-banner-result{
   padding:0;width:min(100%,880px);overflow:hidden;box-shadow:0 18px 65px #0008;
 }
 body.adventure-client #storyRoot .cq-result-banner{background:#292c2e;padding:16px;align-self:stretch;min-height:0}
-body.adventure-client #storyRoot .cq-result-banner .cq-banner-art{width:min(100%,300px);max-height: min(65dvh,420px)}
+body.adventure-client #storyRoot .cq-result-banner .cq-banner-art{width:min(100%,300px);max-height: min(calc(65 * var(--vh, 1dvh)),420px)}
 body.adventure-client #storyRoot .cq-gold-reveal{align-self:stretch;display:grid}
 body.adventure-client #storyRoot .cq-gold-reveal .cq-result-banner{background:transparent}
-body.adventure-client #storyRoot .cq-result-info{padding:clamp(15px,3vw,28px)}
+body.adventure-client #storyRoot .cq-result-info{padding:clamp(15px,calc(3 * var(--vw, 1vw)),28px)}
 body.adventure-client #storyRoot .cq-banner-result .story-result-label{color:#55595b;font:900 12px ui-monospace,Consolas,monospace;letter-spacing:.04em}
-body.adventure-client #storyRoot .cq-result-info h2{color:#202226;font:900 clamp(20px,2.8vw,30px)/1.1 ui-monospace,Consolas,monospace;letter-spacing:-.03em}
-body.adventure-client #storyRoot .cq-result-count{color:#202226;font:900 clamp(32px,5vw,58px)/1 ui-monospace,Consolas,monospace;letter-spacing:-.04em}
+body.adventure-client #storyRoot .cq-result-info h2{color:#202226;font:900 clamp(20px,calc(2.8 * var(--vw, 1vw)),30px)/1.1 ui-monospace,Consolas,monospace;letter-spacing:-.03em}
+body.adventure-client #storyRoot .cq-result-count{color:#202226;font:900 clamp(32px,calc(5 * var(--vw, 1vw)),58px)/1 ui-monospace,Consolas,monospace;letter-spacing:-.04em}
 body.adventure-client #storyRoot .cq-result-meter{background:#d1d3d1;border:1px solid #a8aba9;height:9px}
 body.adventure-client #storyRoot .cq-result-meter i{background:var(--signal,#f0f500)}
 body.adventure-client #storyRoot .cq-reward-box{background:#fff;border:1px solid #bcbfbe;border-left:4px solid #b6b8b8;margin:12px 0;padding:10px 12px}
 body.adventure-client #storyRoot .cq-reward-box h2{font-size:18px;margin:5px 0;color:#202226}
 body.adventure-client #storyRoot .cq-banner-result .conquest-rarity{color:#946700;font-size:18px}
-body.adventure-client #storyRoot .cq-banner-result .conquest-reward-stat{color:#252728;font:900 clamp(19px,2.5vw,28px)/1.2 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+body.adventure-client #storyRoot .cq-banner-result .conquest-reward-stat{color:#252728;font:900 clamp(19px,calc(2.5 * var(--vw, 1vw)),28px)/1.2 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 body.adventure-client #storyRoot .cq-banner-result p{color:#55595b;font-size:13px;margin:10px 0;overflow-wrap:anywhere}
 @media(max-width:700px){
   body.adventure-client #storyRoot .cq-hall .story-world-top{gap:6px;padding:0 8px;background:linear-gradient(108deg,#454749 0 45px,#e8e8e7 75px,#d2d3d1)}
@@ -285,7 +285,7 @@ body.adventure-client #storyRoot .cq-banner-result p{color:#55595b;font-size:13p
   body.adventure-client #storyRoot:has(.cq-banner-result){overflow-y:auto}
   body.adventure-client #storyRoot .cq-banner-result{grid-template-columns:minmax(0,1fr)}
   body.adventure-client #storyRoot .cq-result-banner{padding:8px}
-  body.adventure-client #storyRoot .cq-result-banner .cq-banner-art{max-height:30dvh}
+  body.adventure-client #storyRoot .cq-result-banner .cq-banner-art{max-height:calc(30 * var(--vh, 1dvh))}
   body.adventure-client #storyRoot .cq-result-info{grid-column:1;grid-row:2;padding:15px}
 }
 @media(min-width:701px) and (max-height:550px){
@@ -333,7 +333,7 @@ body.adventure-client #storyRoot .cq-hall .cq-stage-locked{background:#e5e6e3;bo
 body.adventure-client #storyRoot .cq-hall .cq-stage-locked strong{color:#666a6c}
 body.adventure-client #storyRoot .cq-hall .cq-stage-cleared{background:#f3f5f1;border-left-color:#637e69}
 body.adventure-client #storyRoot .cq-hall .cq-stage-cleared strong,body.adventure-client #storyRoot .cq-hall .cq-stage-cleared .cq-stage-status{color:#365d40}
-body.adventure-client #storyRoot .cq-hall .cq-actions button.story-start{font-size:clamp(13px,1.6vw,18px);gap:6px}
+body.adventure-client #storyRoot .cq-hall .cq-actions button.story-start{font-size:clamp(13px,calc(1.6 * var(--vw, 1vw)),18px);gap:6px}
 body.adventure-client #storyRoot .cq-next-stage{display:grid;gap:5px;background:#fbfdd7;border:1px solid #a1a500;border-left:5px solid #b7be00;padding:10px;margin:10px 0;color:#202226;overflow-wrap:anywhere}
 body.adventure-client #storyRoot .cq-next-stage span{font:800 11px ui-monospace,Consolas,monospace;color:#424600}
 body.adventure-client #storyRoot .cq-next-stage strong{font:850 15px/1.25 system-ui,sans-serif}

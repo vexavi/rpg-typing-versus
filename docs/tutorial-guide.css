@@ -2,7 +2,7 @@
    adventure.html (Lesson 4 on the real Mode Select) and recruitment.html. */
 .tutorial-loading{position:fixed;inset:0;display:grid;place-items:center;background:#0d0f14;color:#e8e6df;font:800 16px/1.4 system-ui,sans-serif;letter-spacing:.12em;z-index:10}
 .tutorial-loading[hidden],#tutorialSpotlight[hidden]{display:none}
-#tutorialSpotlight{position:fixed;inset:0;width:100vw;height:100dvh;z-index:60;pointer-events:none}
+#tutorialSpotlight{position:fixed;inset:0;width:calc(100 * var(--vw, 1vw));height:calc(100 * var(--vh, 1dvh));z-index:60;pointer-events:none}
 
 /* Coach inside the tutorial battle (sits over the empty sky between the word lane and boss). */
 .tutorial-coach{position:absolute;z-index:70;top:18px;left:calc(30% + 24px);width:min(400px,36%);
@@ -25,8 +25,8 @@
 .tutorial-overlay-instruction{font-weight:800}
 
 /* Guard-rail layer used on the real Mode Select and Recruitment pages. */
-.rpg-guide-veil{position:fixed;inset:0;width:100vw;height:100dvh;z-index:2147483645;pointer-events:none}
-.rpg-guide-coach{position:fixed;z-index:2147483646;width:min(360px,calc(100vw - 24px));box-sizing:border-box;
+.rpg-guide-veil{position:fixed;inset:0;width:calc(100 * var(--vw, 1vw));height:calc(100 * var(--vh, 1dvh));z-index:2147483645;pointer-events:none}
+.rpg-guide-coach{position:fixed;z-index:2147483646;width:min(360px,calc(calc(100 * var(--vw, 1vw)) - 24px));box-sizing:border-box;
   background:#f3f2ec;color:#1b1c20;border-left:7px solid #fff200;padding:12px 16px 14px;
   box-shadow:0 14px 34px rgba(0,0,0,.6);font-family:var(--ak-sans,'Roboto',system-ui,sans-serif);
   animation:rpgGuideIn .22s ease-out}
@@ -60,22 +60,22 @@ body.tutorial-recruitment.tutorial-exit a.close{visibility:visible!important;poi
 .ti-root{position:fixed;inset:0;z-index:2147483600;background:#0e0f12;overflow:hidden;color:#f4f4f2;
   font-family:var(--ak-sans,'Roboto',system-ui,sans-serif);transition:opacity .6s ease,transform .6s ease}
 .ti-root.is-out{opacity:0;transform:scale(1.04)}
-.ti-glow{position:absolute;left:50%;top:-22vh;width:60vw;height:50vh;transform:translateX(-50%);
+.ti-glow{position:absolute;left:50%;top:calc(-22 * var(--vh, 1vh));width:calc(60 * var(--vw, 1vw));height:calc(50 * var(--vh, 1vh));transform:translateX(-50%);
   background:radial-gradient(closest-side,rgba(255,255,255,.16),rgba(255,255,255,.04) 60%,transparent);pointer-events:none}
 .ti-foot{position:absolute;left:14px;bottom:10px;font:600 10px/1 var(--ak-mono,ui-monospace,monospace);letter-spacing:.18em;color:rgba(255,255,255,.35);display:flex;gap:8px;align-items:center}
 .ti-foot i{width:6px;height:6px;background:#fff200}
 .ti-stage,.ti-card{position:absolute;inset:0}
 .ti-card{display:grid;place-items:center;--dur:2.8s}
-.ti-art{position:absolute;left:50%;top:50%;width:min(980px,92vw);transform:translate(-50%,-50%);opacity:0}
-.ti-bar{position:absolute;left:50%;top:50%;width:min(780px,84vw);height:clamp(12px,1.6vw,18px);margin:calc(clamp(12px,1.6vw,18px)/-2) 0 0 calc(min(780px,84vw)/-2);
+.ti-art{position:absolute;left:50%;top:50%;width:min(980px,calc(92 * var(--vw, 1vw)));transform:translate(-50%,-50%);opacity:0}
+.ti-bar{position:absolute;left:50%;top:50%;width:min(780px,calc(84 * var(--vw, 1vw)));height:clamp(12px,calc(1.6 * var(--vw, 1vw)),18px);margin:calc(clamp(12px,calc(1.6 * var(--vw, 1vw)),18px)/-2) 0 0 calc(min(780px,calc(84 * var(--vw, 1vw)))/-2);
   background:#f4f4f2;transform:scaleX(0);transform-origin:center;opacity:0}
-.ti-label{position:relative;display:flex;align-items:center;gap:clamp(8px,1.2vw,16px);opacity:0;white-space:nowrap}
-.ti-title{position:relative;z-index:1;font-weight:700;font-size:clamp(28px,3.7vw,56px);letter-spacing:.05em;line-height:1;text-shadow:0 0 18px rgba(255,255,255,.18),0 2px 10px #0e0f12,0 0 4px #0e0f12}
-.ti-brk{width:2px;height:clamp(28px,3.4vw,50px);background:rgba(255,255,255,.75)}
-.ti-hatch{width:clamp(48px,6vw,92px);height:clamp(14px,1.6vw,22px);
+.ti-label{position:relative;display:flex;align-items:center;gap:clamp(8px,calc(1.2 * var(--vw, 1vw)),16px);opacity:0;white-space:nowrap}
+.ti-title{position:relative;z-index:1;font-weight:700;font-size:clamp(28px,calc(3.7 * var(--vw, 1vw)),56px);letter-spacing:.05em;line-height:1;text-shadow:0 0 18px rgba(255,255,255,.18),0 2px 10px #0e0f12,0 0 4px #0e0f12}
+.ti-brk{width:2px;height:clamp(28px,calc(3.4 * var(--vw, 1vw)),50px);background:rgba(255,255,255,.75)}
+.ti-hatch{width:clamp(48px,calc(6 * var(--vw, 1vw)),92px);height:clamp(14px,calc(1.6 * var(--vw, 1vw)),22px);
   background:repeating-linear-gradient(-55deg,rgba(255,255,255,.75) 0 3px,transparent 3px 8px);background-size:22px 100%}
-.ti-sub{position:absolute;left:50%;top:calc(50% + clamp(26px,3vw,44px));transform:translateX(-50%);
-  font:600 clamp(10px,.95vw,13px)/1 var(--ak-mono,ui-monospace,monospace);letter-spacing:.5em;color:rgba(255,255,255,.6);opacity:0}
+.ti-sub{position:absolute;left:50%;top:calc(50% + clamp(26px,calc(3 * var(--vw, 1vw)),44px));transform:translateX(-50%);
+  font:600 clamp(10px,calc(.95 * var(--vw, 1vw)),13px)/1 var(--ak-mono,ui-monospace,monospace);letter-spacing:.5em;color:rgba(255,255,255,.6);opacity:0}
 .ti-disc,.ti-hex{transform-box:fill-box;transform-origin:center;transform:scale(0)}
 .ti-hex{opacity:0}
 
@@ -115,7 +115,7 @@ body.tutorial-recruitment.tutorial-exit a.close{visibility:visible!important;poi
 @media (prefers-reduced-motion:reduce){.tut-arrow svg,.tut-q span{animation:none}}
 
 /* Picture formula at the top of a coach box (tutorial + Who Am I?). */
-.wai-formula{font:900 clamp(20px,2.2vw,28px)/1.1 var(--ak-sans,'Roboto',system-ui,sans-serif);margin:2px 0 6px;letter-spacing:.02em;color:#1b1c20}
+.wai-formula{font:900 clamp(20px,calc(2.2 * var(--vw, 1vw)),28px)/1.1 var(--ak-sans,'Roboto',system-ui,sans-serif);margin:2px 0 6px;letter-spacing:.02em;color:#1b1c20}
 .wai-formula[hidden]{display:none}
 .wai-formula.pop{animation:waiFormula .4s cubic-bezier(.2,1.4,.4,1)}
 @keyframes waiFormula{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}

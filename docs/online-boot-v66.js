@@ -44,16 +44,16 @@ style.textContent=`
   #adventureGate [hidden]{display:none!important}
   #adventureGate .ag-background{position:absolute;inset:0;z-index:-3;background:repeating-linear-gradient(0deg,rgba(20,25,32,.035) 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 38%,#fff 5%,#e8ecf0 95%)}
   #adventureGate .ag-background:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 96%,rgba(0,0,0,.085) 1px,transparent 2px) 0 0/34px 34px;mask-image:linear-gradient(transparent 40%,black 100%);opacity:.5}
-  #adventureGate .ag-mc{position:absolute;z-index:-2;pointer-events:none;bottom:-7%;left:50%;width:min(460px,55vw);max-height:110vh;object-fit:contain;transform:translateX(-50%);filter:grayscale(1) contrast(1.12) brightness(.85);opacity:.17}
+  #adventureGate .ag-mc{position:absolute;z-index:-2;pointer-events:none;bottom:-7%;left:50%;width:min(460px,calc(55 * var(--vw, 1vw)));max-height:calc(110 * var(--vh, 1vh));object-fit:contain;transform:translateX(-50%);filter:grayscale(1) contrast(1.12) brightness(.85);opacity:.17}
   #adventureGate .ag-line{position:absolute;z-index:-1;left:0;right:0;top:53%;height:16px;background:#e7d915;opacity:.93}
-  #adventureGate .ag-brand{position:absolute;top:max(18px,4vh);left:30px;display:flex;flex-direction:column;gap:6px;line-height:1}
+  #adventureGate .ag-brand{position:absolute;top:max(18px,calc(4 * var(--vh, 1vh)));left:30px;display:flex;flex-direction:column;gap:6px;line-height:1}
   #adventureGate .ag-brand span{font-size:12px;letter-spacing:.36em;font-weight:900;color:#565d65}
-  #adventureGate .ag-brand strong{font-size:clamp(27px,4.3vw,55px);letter-spacing:.04em;font-weight:1000}
+  #adventureGate .ag-brand strong{font-size:clamp(27px,calc(4.3 * var(--vw, 1vw)),55px);letter-spacing:.04em;font-weight:1000}
   #adventureGate .ag-card{position:relative;max-width:440px;width:100%;margin:75px 0 0;background:rgba(255,255,255,.92);border:1px solid rgba(0,0,0,.25);box-shadow:0 18px 44px rgba(21,24,31,.16);padding:32px 34px 30px;backdrop-filter:blur(10px)}
   #adventureGate .ag-card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:#e7d915}
   #adventureGate .ag-kicker:empty,#adventureGate .ag-message:empty{display:none}
   #adventureGate .ag-kicker{color:#69707a;font-size:12px;font-weight:900;letter-spacing:.28em;margin-bottom:12px}
-  #adventureGate h1{font-size:clamp(26px,4vw,36px);margin:0 0 10px;letter-spacing:.01em;font-weight:1000;line-height:1.05}
+  #adventureGate h1{font-size:clamp(26px,calc(4 * var(--vw, 1vw)),36px);margin:0 0 10px;letter-spacing:.01em;font-weight:1000;line-height:1.05}
   #adventureGate .ag-message{margin:0 0 24px;min-height:24px;color:#555b65;font-size:14px;line-height:1.45}
   #adventureGate form{display:grid;gap:11px}
   #adventureGate label{font-size:11px;letter-spacing:.15em;font-weight:900;color:#555a64}
@@ -67,7 +67,7 @@ style.textContent=`
   #adventureGate .ag-secondary{border:1px solid #555;background:#fff;color:#171717;min-height:43px;padding:10px 18px;font-size:13px}
   #adventureGate .ag-footer{position:absolute;bottom:24px;font-size:11px;letter-spacing:.2em;font-weight:700;color:#71757c;text-align:center}
   #adventureGate .ag-footer span{color:#d2bd00;padding:0 8px}
-  @media(max-width:580px){#adventureGate{padding:14px}#adventureGate .ag-brand{left:17px;top:22px}#adventureGate .ag-brand strong{font-size:30px}#adventureGate .ag-brand span{font-size:9px}#adventureGate .ag-mc{width:92vw;bottom:1%;max-height:75vh}#adventureGate .ag-card{padding:24px 23px 22px;margin-top:60px}#adventureGate .ag-line{top:54%}#adventureGate .ag-footer{font-size:9px;bottom:13px}}
+  @media(max-width:580px){#adventureGate{padding:14px}#adventureGate .ag-brand{left:17px;top:22px}#adventureGate .ag-brand strong{font-size:30px}#adventureGate .ag-brand span{font-size:9px}#adventureGate .ag-mc{width:calc(92 * var(--vw, 1vw));bottom:1%;max-height:calc(75 * var(--vh, 1vh))}#adventureGate .ag-card{padding:24px 23px 22px;margin-top:60px}#adventureGate .ag-line{top:54%}#adventureGate .ag-footer{font-size:9px;bottom:13px}}
 `;
 document.head.append(style);
 document.body.append(gate);

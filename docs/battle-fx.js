@@ -4,6 +4,7 @@
  * scoring, damage, timers or which words exist. Every effect is a short-lived
  * element animated with transform/opacity and removed when it finishes.
  */
+var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (()=>{
   'use strict';
   const $=id=>document.getElementById(id);
@@ -57,11 +58,11 @@
     return bf;
   }
   function rel(r){
-    const b=$('battlefield')?.getBoundingClientRect();
+    const b=__uiBox($('battlefield'));
     if(!r||!b)return null;
     return {x:r.left-b.left,y:r.top-b.top,w:r.width,h:r.height};
   }
-  function relEl(e){return e?rel(e.getBoundingClientRect()):null;}
+  function relEl(e){return e?rel(__uiBox(e)):null;}
   function px(v){return typeof v==='number'?`${Math.round(v*10)/10}px`:v;}
   function node(cls,parent,vars,html){
     const e=document.createElement('div');e.className=cls;
@@ -121,7 +122,7 @@
   }
   function hudNumber(text,meterId,kind){
     ensure();const m=$(meterId);if(!m||!hud)return;
-    const r=m.getBoundingClientRect();
+    const r=__uiBox(m);
     const n=node(`fx-hudnum fx-hudnum--${kind}`,hud,{x:r.left+r.width*(0.55+Math.random()*.3),y:r.top-4});
     n.textContent=text;life(n,1150);
   }
@@ -317,7 +318,7 @@
     }else if(kind==='lupa'){
       life(node('fx-claws fx-claws--lane',layer,{x:lane.x+lane.w/2,y:lane.y+lane.h*.5,c1:THEMES.lupa.c1,c2:THEMES.lupa.c2},'<i></i><i></i><i></i>'),800);
     }else if(kind==='poison'){
-      const m=$('playerMeter')?.getBoundingClientRect();
+      const m=__uiBox($('playerMeter'));
       if(m&&hud)for(let i=0;i<6;i++)life(node('fx-bubble',hud,{x:m.left+m.width*Math.random(),y:m.top,d:`${i*60}ms`}),1000);
     }
   }
@@ -343,7 +344,7 @@
   // Damage prevented: invulnerability, Kade's evade, Nitrate's Wrath Shield.
   function guard(kind,amount){
     if(!ensure())return;
-    const m=$('playerMeter')?.getBoundingClientRect();
+    const m=__uiBox($('playerMeter'));
     if(kind==='evade'){
       const ib=relEl($('inputBar'));
       if(ib&&!reduced())life(node('fx-stamp fx-stamp--evade',layer,{x:ib.x+ib.w*0.62,y:ib.y+ib.h/2},'EVADE'),900);
@@ -394,7 +395,7 @@
     life(node(`fx-ping ${cls}`,layer,{x:r.x,y:r.y,w:r.w,h:r.h}),ms);
   }
   function healFx(amount){
-    const m=$('playerMeter')?.getBoundingClientRect();if(!m||!hud)return;
+    const m=__uiBox($('playerMeter'));if(!m||!hud)return;
     hudNumber(`+${amount}`,'playerMeter','heal');
     if(!reduced())for(let i=0;i<7;i++)life(node('fx-heal',hud,{x:m.left+m.width*Math.random(),y:m.top+m.height/2,d:`${i*70}ms`}),1100);
   }

@@ -18,7 +18,7 @@
 :root.aw-theme .startup{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--paper);font:800 14px/1.4 var(--display);letter-spacing:.3em;text-align:center}
 :root.aw-theme .startup p{letter-spacing:0;color:var(--dim);font-weight:500}
 
-.aw-app{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;height:100dvh;padding:12px 18px 16px;animation:aw-in .5s cubic-bezier(.2,.8,.2,1) both}
+.aw-app{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;height:calc(100 * var(--vh, 1dvh));padding:12px 18px 16px;animation:aw-in .5s cubic-bezier(.2,.8,.2,1) both}
 @keyframes aw-in{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
 
 /* ---------- top bar ---------- */
@@ -134,10 +134,10 @@
   .aw-stage-meta h2{font-size:34px}
 }
 @media (max-width:820px),(max-height:560px){
-  .aw-app{height:auto;min-height:100dvh}
+  .aw-app{height:auto;min-height:calc(100 * var(--vh, 1dvh))}
   .aw-top{grid-template-columns:1fr;gap:10px}
   .aw-main{grid-template-columns:1fr;grid-template-rows:auto}
-  .aw-stage{height:min(52vh,440px);order:-1}
+  .aw-stage{height:min(calc(52 * var(--vh, 1vh)),440px);order:-1}
   .aw-roster{max-height:none}
   .aw-list{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));max-height:330px}
 }

@@ -15,9 +15,9 @@
 
 .wai-coins{font-weight:900;color:#c9a400;font-size:18px}
 .wai-done-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.wai-page #waiDone .overlayBox{max-width:min(560px,92vw)}
+.wai-page #waiDone .overlayBox{max-width:min(560px,calc(92 * var(--vw, 1vw)))}
 
-.wai-formula{font:900 clamp(20px,2.2vw,28px)/1.1 var(--ak-sans,'Roboto',system-ui,sans-serif);margin:2px 0 6px;letter-spacing:.02em;color:#1b1c20}
+.wai-formula{font:900 clamp(20px,calc(2.2 * var(--vw, 1vw)),28px)/1.1 var(--ak-sans,'Roboto',system-ui,sans-serif);margin:2px 0 6px;letter-spacing:.02em;color:#1b1c20}
 .wai-formula[hidden]{display:none}
 .wai-formula.pop{animation:waiFormula .4s cubic-bezier(.2,1.4,.4,1)}
 @keyframes waiFormula{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
