@@ -6509,8 +6509,13 @@ function storyIncomingDamage(key,fallback){
     baseHitDamage = currentMode === 'shared' ? stage.hitDamage : (window.RPG_BALANCE?.get('hitDamage',stage.hitDamage) ?? stage.hitDamage);
 
     // Let already-prefetched artwork decode; never stall gameplay indefinitely for art.
+    // v148.14: if this stage's pictures/music are not saved yet and take more than 0.65 s,
+    // the loading screen covers the download (later stages are usually prefetched during play).
     const artReady=window.RPG_MEDIA?.stage(stage,true);
-    if(artReady){
+    if(window.RPG_LOADING){
+      await window.RPG_LOADING.assets(battleAssets(stage),{label:battleLoadingLabel(),delay:650});
+      if(!isUiFlow(flow)) return;
+    }else if(artReady){
       await Promise.race([artReady,new Promise(resolve=>setTimeout(resolve,650))]);
       if(!isUiFlow(flow)) return;
     }
@@ -6571,7 +6576,24 @@ function storyIncomingDamage(key,fallback){
   // Invalidate that pending launch before any stale continuation reopens battle UI.
   let pendingRunSerial=0;
   const cancelPendingRun=()=>{pendingRunSerial++;};
+  // v148.14 Loading screen. Every battle start checks which pictures and music it needs; files the
+  // Chromebook does not have yet download while a random illustration is shown (loading-screen.js).
+  // If the checks are quick and everything is saved, no loading screen appears.
+  function battleLoadingLabel(){
+    if(currentMode==='story')return `ADVENTURE · ${storySelectedStage?.id||''}`.replace(/ · $/,'');
+    return ({normal:'NORMAL MODE',practice:'PRACTICE',shared:'ALL GRADES CHALLENGE',challenge:'CHALLENGE'})[currentMode]||'PREPARING BATTLE';
+  }
+  function battleAssets(stage){
+    const list=[stage?.bgFile,stage?.bossFile,stage?.bossFile2,stage?.bossFile3,stage?.playBgmFile];
+    // Adventure squads: each operator's battle art and icon.
+    if(currentMode==='story')for(const id of storySquad?.ids||[])if(/^[a-z][a-z0-9_]{0,39}$/.test(id))list.push(id==='mc'?'assets/characters/mc.webp':`assets/recruitment/${id}.webp`,`assets/profile-icons/${id}.webp`);
+    return list.filter(Boolean);
+  }
   async function startGame(){
+    const loading=window.RPG_LOADING?.begin({label:battleLoadingLabel()});
+    try{return await startGameInner(loading);}finally{loading?.end();}
+  }
+  async function startGameInner(loading){
     const thisRun=++pendingRunSerial;
     const stillStarting=()=>thisRun===pendingRunSerial;
     window.RPG_PERF?.begin('Start run (cloud + art)');
@@ -6608,7 +6630,7 @@ function storyIncomingDamage(key,fallback){
         const reason=vocabServerRejected?vocabLastError:
           (!connectionOkay?'No verified class vocabulary is stored on this Chromebook. Reconnect and sign in once.':
           (vocabLastError||'Class vocabulary has not downloaded. Check your class assignment in the Teacher Dashboard and try again.'));
-        alert(reason);
+        loading?.end(true);alert(reason);
         return;
       }
       setLocalOnlyRun(true);
@@ -6617,7 +6639,7 @@ function storyIncomingDamage(key,fallback){
     if(currentMode==='shared'?SHARED_WORDS.length===0:WORDS.length===0){
       setLocalOnlyRun(false);
       resetGame(false);
-      alert('No active vocabulary in this group. Ask your teacher to add words in Vocabulary Manager.');
+      loading?.end(true);alert('No active vocabulary in this group. Ask your teacher to add words in Vocabulary Manager.');
       return;
     }
     // Do not pretend a cached/unverified snapshot is an official ranked game.
@@ -6625,7 +6647,7 @@ function storyIncomingDamage(key,fallback){
       try{await window.RPG_V66.prepareBalanceRun(currentMode,currentMode==='challenge'?['1']:['1','2','3','4','5']);if(!stillStarting())return;}
       catch(e){
         if(supportsCache&&restoreVerifiedVocab())setLocalOnlyRun(true);
-        else{resetGame(false);alert('Cannot load game settings. '+String(e.message||e));return;}
+        else{resetGame(false);loading?.end(true);alert('Cannot load game settings. '+String(e.message||e));return;}
       }
     }
     if(['practice','story'].includes(currentMode)&&!runLocalOnly){
@@ -6655,6 +6677,11 @@ function storyIncomingDamage(key,fallback){
     }
     if(storySquad.enabled)renderStorySquad();
 
+    // Download anything the first stage still needs while the loading picture shows.
+    await loading?.assets(battleAssets(STAGES[0]));
+    if(!stillStarting())return;
+    await loading?.end();
+    if(!stillStarting())return;
     showOverlay(false);
     if(runLocalOnly)pushMsg('CACHED VOCAB · UNRANKED · NOT SAVED',true);
     await startStage(0);

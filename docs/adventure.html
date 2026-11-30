@@ -2011,7 +2011,7 @@ width:min(600px, calc(100% - 30px));
   </div>
 
 <script src="asset-manifest.js?v=135.0"></script>
-<script src="media-loader.js?v=137.0"></script>
+<script src="media-loader.js?v=137.0"></script><script src="loading-screen.js?v=1"></script>
 <script src="performance-meter.js?v=69"></script>
 <script src="game-mechanics.js?v=147.0"></script>
 <script src="operator-passives.js?v=147.0"></script>
@@ -2028,8 +2028,9 @@ if('serviceWorker' in navigator) {
   //    this page already downloaded ('adopt') instead of downloading the game a second time.
   //  - Background downloading depends on whether this Chromebook keeps its data:
   //      kept from an earlier session (6+ hours ago) -> the full art library, once (missing files only);
-  //      new or wiped                                 -> only the next likely screens (~1.5 MB):
-  //                                                      territory banners + featured operator art.
+  //      new or wiped                                 -> only the next likely screens (~1.6 MB):
+  //                                                      territory banners, featured operator art and
+  //                                                      the picture for the next loading screen.
   //    Recruitment music and art are also fetched when a student points at the Recruitment button.
   //  - Nothing is downloaded in the background on data-saver or 2G connections, during a battle,
   //    or while the tab is hidden. Each Chromebook waits a random 20–60 s so a class is staggered.
@@ -2058,7 +2059,9 @@ if('serviceWorker' in navigator) {
         urls=Object.entries(list).map(([path,e])=>path+'?v='+e.hash);
         try{localStorage.setItem('rpgWarmAt',String(Date.now()));}catch(_){}
       }else{
-        urls=Object.entries(list).filter(([path])=>/^story\/images\/banner-/.test(path)).map(([path,e])=>path+'?v='+e.hash);
+        // + the picture for the next loading screen (about 0.2 MB).
+        const next=window.RPG_LOADING?.warmNext?.();
+        urls=Object.entries(list).filter(([path])=>/^story\/images\/banner-/.test(path)||path===next).map(([path,e])=>path+'?v='+e.hash);
         window.RPG_RECRUIT_INTRO?.prefetch?.({music:false});
       }
       sw.postMessage({type:'warm',urls});

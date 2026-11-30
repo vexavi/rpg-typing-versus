@@ -680,6 +680,8 @@ async function start(){
   if(!prof?.collection?.owned?.includes(opId))throw Error('Recruit this operator first to unlock their Who Am I?.');
  }catch(e){loading.textContent=e?.message||String(e);loading.insertAdjacentHTML('beforeend','<p><a href="collection.html" style="color:#fff200">‹ Back to Collection</a></p>');return;}
  FX()?.prepare?.(opId);window.RPG_AURA?.setPlayer?.(prof);
+ // v148.14: download the boss, background and operator art behind the loading screen if needed.
+ await window.RPG_LOADING?.assets(['assets/bosses/tutorial.webp','assets/bosses/tutorial-bg.webp',cat.art||`assets/recruitment/${opId}.webp`,`assets/profile-icons/${opId}.webp`],{label:`WHO AM I? · ${rule.name||cat.name}`,delay:300});
  $('playerLabel').textContent=rule.name||cat.name;$('playerIcon').src=`assets/profile-icons/${opId}.webp`;
  // Adventure layout: the operator stands between the words and the boss.
  const art=$('storySquadArt');art.onload=()=>art.classList.toggle('storySquadArtWide',art.naturalWidth/art.naturalHeight>=.78);
