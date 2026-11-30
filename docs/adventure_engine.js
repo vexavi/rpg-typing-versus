@@ -2900,6 +2900,7 @@ async function completeConquestEncounter(){
         for(const rec of run.records){
           if(core.run!==run)return;
           try{const reward=await window.RPG_GUILD.claim({mode:'story',stageId:rec.stageId,attemptId:rec.attemptId,firstClear:result.firstClears.includes(rec.stageId),correct:rec.correct,incorrect:rec.incorrect});coins+=Number(reward.awarded)||0;}catch(e){console.warn('Conquest Guild Coins:',e);}
+          try{await window.RPG_PASS?.afterRun?.({mode:'story',stageId:rec.stageId,attemptId:rec.attemptId,correct:rec.correct,incorrect:rec.incorrect,quiet:true});}catch(e){console.warn('Conquest Guild Coins:',e);}
         }
       }
     }catch(e){console.warn('Conquest progress:',e);}
@@ -2927,6 +2928,7 @@ async function completeStoryStage(stage,damage=null){
       const award=await window.RPG_GUILD.claim({mode:'story',stageId:stage.id,attemptId:guildStoryAttemptId,firstClear:result.firstClear,correct:guildCorrectThisRun,incorrect:mistakes});
       result.guildCoins=award.awarded;result.guildDuplicate=!!award.duplicate;
     }catch(e){result.guildError='COINS NOT SAVED';console.warn('Story Guild Coins:',e)}
+    void window.RPG_PASS?.afterRun?.({mode:'story',stageId:stage.id,attemptId:guildStoryAttemptId,correct:guildCorrectThisRun,incorrect:mistakes});
   }
   try{ await window.RPG_STORY.showResult(stage.id,result,damage??0); }catch(e){console.warn(e)}
   const completedId=stage.id;
@@ -6906,7 +6908,13 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(!ranked?.ok || window.RPG_V66_DISCONNECTED)return {awarded:0,error:'RANK NOT VERIFIED'};
     try{return await window.RPG_GUILD.claim({mode:guildMode,runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses});}
     catch(e){console.warn('Guild Coin claim:',e);return {awarded:0,error:'COINS NOT SAVED'};}
-  })() : submitRankedCompletion();
+    finally{void window.RPG_PASS?.afterRun?.({mode:guildMode,runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses});} // v148.16 Battle Pass
+  })() : (async()=>{
+    const ranked=await submitRankedCompletion();
+    // v148.16: All Grades Challenge clears also earn Battle Pass points.
+    if(ranked?.ok&&ranked.mode==='shared'&&!runLocalOnly&&!window.RPG_V66_DISCONNECTED)void window.RPG_PASS?.afterRun?.({mode:'shared',runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses});
+    return ranked;
+  })();
 
   // Keep first-clear unlocks, but never change victory navigation based on them.
   const firstNormalClear = currentMode === "normal" && !normalCleared;

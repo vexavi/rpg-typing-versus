@@ -44,9 +44,20 @@ body{margin:0}.wrap{max-width:1120px;margin:22px auto;padding:0 16px 40px}header
 </form></section>
 <section class="panel"><h2>Live preview</h2><div class="preview"><img id="previewOperatorArt" alt="Featured operator preview" style="display:block;float:right;width:37%;height:265px;object-fit:contain;object-position:center bottom;margin:-10px -8px 0 12px"/><div id="previewOperatorName" style="font-size:12px;color:#ffe2a2;letter-spacing:.1em;font-weight:800"></div><div id="previewKicker" class="eyebrow"></div><h3 id="previewTitle"></h3><div id="previewSubtitle" class="sub"></div><p id="previewDescription" class="desc"></p><div id="previewTab" class="tab"></div></div><p class="muted">Students see saved changes the next time they open Recruitment.</p></section>
 </section>
+</section>
+<section class="panel" id="passPanel"><h2>Battle Pass</h2>
+<p class="muted">Students earn Pass Points by finishing Normal Mode, All Grades Challenge and Adventure stages (not Practice). Every 2,000 points is a tier worth 1,000 Guild Coins (a 10-pull). Tiers never run out; a new season starts everyone at tier 0 (coins and operators are kept). Light play (2 days a week) is about 3 tiers = 30 pulls a week.</p>
+<form id="passForm" class="row" style="align-items:end;gap:14px;flex-wrap:wrap">
+<label>Season<br><input id="passSeason" type="number" min="1" max="999" step="1" style="width:90px"></label>
+<label>Limited 6★ operator<br><select id="passLimited"><option value="">Not announced yet</option></select></label>
+<label>Unlocks at tier<br><input id="passTier" type="number" min="1" max="500" step="1" style="width:90px"></label>
+<button type="submit" class="primary" id="passSave">Save Battle Pass</button></form>
+<p class="muted" style="margin-top:8px">The limited operator should be one that is <b>not</b> in Recruitment (marked <code>"limited": true</code> in the operator catalog). Changing the season number resets everyone's tiers — do it only when a new season begins.</p>
+<p role="status" id="passStatus" class="status"></p>
+</section>
 </main>
 <script src="recruitment-banner-config.js?v=148.9"></script>
 <script src="recruitment-bgm.js?v=3"></script>
 <script src="recruit-intro.js?v=2"></script>
-<script type="module" src="recruitment-admin.js?v=148.11"></script>
+<script type="module" src="recruitment-admin.js?v=148.16"></script>
 </body></html>

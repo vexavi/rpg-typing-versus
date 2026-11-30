@@ -11,7 +11,7 @@ async function loadFeaturedOptions(){
  const response=await fetch('gacha_catalog.json',{cache:'no-cache'});
  if(!response.ok)throw Error('Character catalog missing. Upload the new GitHub files.');
  const data=await response.json();
- sixStars=(data.characters||[]).filter(c=>c&&c.rarity===6&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id)&&/^assets\/recruitment\/[a-z0-9_-]+\.webp$/.test(c.art));
+ sixStars=(data.characters||[]).filter(c=>c&&c.rarity===6&&!c.limited&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id)&&/^assets\/recruitment\/[a-z0-9_-]+\.webp$/.test(c.art));
  if(!sixStars.length)throw Error('The catalog must contain at least one 6★ operator.');
  $('featured_character_id').innerHTML=sixStars.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
 }
@@ -59,3 +59,18 @@ $('featured_character_id').addEventListener('change',collect);
 $('editor').addEventListener('submit',e=>{e.preventDefault();void save()});
 $('reload').addEventListener('click',()=>{if(!busy&&confirm('Discard unsaved changes and reload the saved banner?'))void load()});
 void load();
+// v148.16 Battle Pass season settings (passConfig/current).
+async function passApi(data={}){const cloud=window.RPG_V66;const ready=await cloud?.ready;if(!ready)throw Error('Firebase and authorized teacher sign-in required.');return cloud.call('/api/pass/admin',data);}
+function passStatus(m,k=''){$('passStatus').textContent=m;$('passStatus').className='status '+k;}
+let passSaved=null;
+async function passLoad(){try{const r=await passApi({action:'load'});passSaved=r.config;
+ $('passSeason').value=r.config.season;$('passTier').value=r.config.limitedTier;
+ $('passLimited').innerHTML='<option value="">Not announced yet</option>'+r.catalog.map(c=>`<option value="${c.id}">${c.name||c.id}${c.limited?' · limited':' · also in Recruitment'}</option>`).join('');
+ $('passLimited').value=r.config.limitedId||'';passStatus('Battle Pass settings loaded.','good');}catch(e){passStatus(e.message||String(e),'error');}}
+$('passForm').addEventListener('submit',async e=>{e.preventDefault();
+ const season=Number($('passSeason').value),limitedTier=Number($('passTier').value),limitedId=$('passLimited').value;
+ if(passSaved&&season!==passSaved.season&&!confirm(`Start season ${season}? Every student's Battle Pass goes back to tier 0 (coins and operators stay).`))return;
+ $('passSave').disabled=true;passStatus('Saving…');
+ try{const r=await passApi({action:'save',season,limitedTier,limitedId});passSaved=r.config;passStatus('Saved. Students see it within a few minutes.','good');}
+ catch(err){passStatus(err.message||String(err),'error');}finally{$('passSave').disabled=false;}});
+void passLoad();

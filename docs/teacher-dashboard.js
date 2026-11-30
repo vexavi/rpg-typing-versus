@@ -31,7 +31,7 @@ async function loadStudents(){
   return {id:c.publicId,code:c.code,name:c.username||'',grade,registered:!!c.username,disabled:!!c.disabled||!!p?.disabled,hasPlayer:!!p,
    coins:count(r.coins),s4:count(r.shards),s5:count(r.shards5),s6:count(r.shards6),operators:Object.keys(r.owned||{}).length,
    xp:count(p?.adventure?.xp),best:count(p?.adventure?.best_normal),normalClear:!!p?.adventure?.normal_clear,
-   conquest:Array.isArray(p?.story?.completed)?p.story.completed.length:0,tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1};
+   conquest:Array.isArray(p?.story?.completed)?p.story.completed.length:0,passSeason:count(p?.pass?.season),passTier:count(p?.pass?.tier),passPP:count(p?.pass?.pp),tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1};
  }).sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1)));
 }
 function statusOf(s){return s.disabled?'disabled':s.registered?'active':'blank';}
@@ -63,7 +63,7 @@ function openDrawer(id){
  $('drawer').hidden=false;document.body.classList.add('td-drawer-open');
  $('dName').textContent=s.name||'(no name yet)';
  $('dSub').textContent=`${s.id} · ${s.grade?GRADES[s.grade]:'no grade'} · ${statusOf(s)==='active'?'playing':statusOf(s)==='blank'?'card not registered yet':'card disabled'}`;
- $('dStats').innerHTML=[['Coins',fmt(s.coins)],['Shards 4★/5★/6★',`${s.s4} / ${s.s5} / ${s.s6}`],['Operators',s.operators],['XP',fmt(s.xp)],['Best Normal score',fmt(s.best)],['Adventure stages',s.conquest]]
+ $('dStats').innerHTML=[['Coins',fmt(s.coins)],['Shards 4★/5★/6★',`${s.s4} / ${s.s5} / ${s.s6}`],['Operators',s.operators],['XP',fmt(s.xp)],['Best Normal score',fmt(s.best)],['Adventure stages',s.conquest],['Battle Pass',s.passSeason?`S${s.passSeason} · tier ${s.passTier} (${fmt(s.passPP)} PP)`:'not started']]
   .map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
  $('dGrade').value=s.grade||'';
  $('dToggle').textContent=s.disabled?'Enable card':'Disable card';

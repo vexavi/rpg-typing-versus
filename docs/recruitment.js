@@ -86,10 +86,12 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  function updateWallet(){
   if(!playerState)return;
   $('walletPermits').textContent='—';$('walletCoins').textContent=Number(playerState.coins||0).toLocaleString();$('walletPity').textContent=Number(playerState.pity_six||0);
-  const free=playerState.dailyEligible&&!playerState.dailyClaimed;
+  // v148.16: the daily free 10-pull is replaced by the beginner bonus (free 10-pulls at account
+  // levels 2–20) and by Battle Pass tiers, which pay Guild Coins.
+  const b=playerState.beginner||{},free=!guided&&b.ready>0;
   const ten=document.querySelector('[data-pull="10"]');
-  if(ten)ten.querySelector('span:last-child').textContent=free?'FREE DAILY ×10':'1,000 COINS';
-  const note=document.querySelector('.pity-note');if(note)note.textContent=guided?'YOUR FIRST RECRUITMENT · FREE ×10':free?'FREE DAILY 10-PULL AVAILABLE':playerState.dailyClaimed?'DAILY FREE 10-PULL CLAIMED':'COMPLETE A RUN TODAY TO UNLOCK FREE ×10';
+  if(ten)ten.querySelector('span:last-child').textContent=free?'BEGINNER FREE':'1,000 COINS';
+  const note=document.querySelector('.pity-note');if(note)note.textContent=guided?'YOUR FIRST RECRUITMENT · FREE ×10':free?`BEGINNER BONUS · ${b.ready} FREE 10-PULL${b.ready>1?'S':''} READY`:b.nextLevel?`NEXT FREE 10-PULL AT LV.${b.nextLevel} · EARN COINS IN THE BATTLE PASS`:'EARN COINS FROM BATTLE PASS TIERS';
   if(guided&&ten)ten.querySelector('span:last-child').textContent='FREE ×10';
  }
  async function showPull(n){
@@ -126,9 +128,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   }
   dismiss();
   if(!playerCode){modal({eyebrow:'ADVENTURE CARD',title:'SIGN IN FIRST',body:'<p>Scan your Adventure Card QR code before using Recruitment.</p>'});return;}
-  const free=n===10&&playerState?.dailyEligible&&!playerState?.dailyClaimed;
-  const mode=free?'daily':'paid';const cost=free?0:n*100;
-  if(!window.confirm(`${free?'Use today’s free 10-pull':`Spend ${cost} Guild Coins for ${n} pull${n>1?'s':''}`}?`))return;
+  const free=n===10&&(playerState?.beginner?.ready||0)>0;
+  const mode=free?'beginner':'paid';const cost=free?0:n*100;
+  if(!window.confirm(`${free?'Use a beginner bonus free 10-pull':`Spend ${cost} Guild Coins for ${n} pull${n>1?'s':''}`}?`))return;
   pullBusy=true;
   try{
    let requestId='';
@@ -160,7 +162,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  function guideCoins(){
   const g=G();if(!g){tutorialGuide('Select RECRUIT ×10 below. Your first pull costs 0 Guild Coins.');return;}
   g.show({target:()=>$('walletCoins')?.closest('.wallet-item')||$('walletCoins'),kicker:KICK,title:'Guild Coins',
-   text:'These are your COINS. Play games to get more. 10 characters = 1,000 coins.',
+   text:'These are your COINS. Finish games to fill your BATTLE PASS: every tier gives 1,000 coins = 10 characters. Levelling up early also gives free 10-pulls.',
    button:{label:'NEXT ▸',onClick:guidePull}});
  }
  function guidePull(){

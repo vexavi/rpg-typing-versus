@@ -6,6 +6,7 @@ import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=86.30
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
+import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS,DAILY,WEEKLY} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
 import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,onSnapshot,setDoc,updateDoc as fsUpdateDoc,serverTimestamp as fsServerTimestamp,runTransaction as fsRunTransaction,deleteDoc,writeBatch} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
@@ -266,8 +267,8 @@ async function recruitmentBannersAdmin(body={}){
   // Older rules (v148.9) do not know the new optional fields: save the banner text anyway.
   result=await write(false);
   warning=safe[0].intro_theme
-   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V148_11_COMPLETE.txt (Firebase setup page), then save again.'
-   :'Banner text saved. Publish FIRESTORE_RULES_V148_11_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
+   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V148_16_COMPLETE.txt (Firebase setup page), then save again.'
+   :'Banner text saved. Publish FIRESTORE_RULES_V148_16_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
  }
  return {ok:true,revision:result.revision,banners:result.rows,warning};
 }
@@ -615,22 +616,25 @@ async function recruitmentState(b={}){
   try{const claim=await read('guildClaims',last);const ts=claim?.createdAt?.toDate?.();eligible=!!ts&&getJstDate(ts)===date;}catch(_){}
  }
  return {ok:true,coins:Math.max(0,Math.trunc(Number(r.coins)||0)),...shardWallet(r),pity_six:Number(r.pity_six)||0,pity_five:Number(r.pity_five)||0,featured_guarantee:!!r.featured_guarantee,
-   dailyClaimed:r.lastDailyDate===date,dailyEligible:eligible, tutorialClaimed:!!r.tutorialClaimed,
+   // v148.16: the daily free 10-pull was replaced by the Battle Pass (coins per tier) and the beginner bonus.
+   dailyClaimed:false,dailyEligible:false,beginner:beginnerReady(p.player.adventure?.xp,r.beginnerClaims),tutorialClaimed:!!r.tutorialClaimed,
    lastDrawId:r.lastDrawId||null,lastDrawMode:r.lastDrawMode||null,lastDrawResults:r.lastDrawResults||[]};
 }
 async function recruitmentPull(b={}){
  const p=await currentPlayer(b);
  const count=Number(b.count);if(![1,10].includes(count))err('Use single or ten pulls.');
- const mode=String(b.mode||'paid');if(!['paid','daily','tutorial'].includes(mode))err('Unknown recruitment mode.');
+ const mode=String(b.mode||'paid');if(!['paid','tutorial','beginner'].includes(mode))err('Unknown recruitment mode.');
  if(mode!=='paid'&&count!==10)err('Only ten-pulls are free.');
  const roster=await rosterCatalog();
- const pool=(roster.characters||[]).filter(c=>[4,5,6].includes(c.rarity)&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id));
+ // Limited (Battle Pass) operators are never in the recruitment pool.
+ const pool=(roster.characters||[]).filter(c=>[4,5,6].includes(c.rarity)&&!c.limited&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id));
  const config=await recruitmentBanners();
  const featured=String(config.banners?.[0]?.featured_character_id||roster.featured_character_id||'tavi');
  if(!pool.some(c=>c.id===featured&&c.rarity===6))err('The featured 6-star operator is missing from the roster.');
  const date=getJstDate(),now=Date.now();
  const clientId=String(b.request_id||'');
- const drawId=(mode==='paid'&&/^p[a-z0-9-]{10,55}$/.test(clientId)?clientId:mode==='paid'?`p${now.toString(36)}${Math.random().toString(36).slice(2,11)}`:`daily-${date}`);
+ const beginnerNo=Math.max(0,Math.trunc(Number(p.player.recruitment?.beginnerClaims)||0))+1;
+ const drawId=(mode==='paid'&&/^p[a-z0-9-]{10,55}$/.test(clientId)?clientId:mode==='paid'?`p${now.toString(36)}${Math.random().toString(36).slice(2,11)}`:mode==='beginner'?`beginner-${beginnerNo}`:`daily-${date}`);
  const receiptId=`${p.id}__${drawId}`;
  const receiptRef=ref('recruitmentDraws',receiptId);
  // The transaction handles race conditions and duplicate free claims across devices.
@@ -646,14 +650,15 @@ async function recruitmentPull(b={}){
    if(saved.publicId!==p.id||saved.mode!==mode||saved.count!==count)err('This request belongs to another recruitment. Please retry the original pull.');
    return {ok:true,replayed:true,results:saved.results||[],coins:r.coins,pity_six:r.pity_six,...shardWallet(r),drawId:receiptId};
   }
-  let guildClaim=null;
-  if(mode==='daily'&&typeof r.lastClaimId==='string'&&r.lastClaimId.startsWith(p.id+'__')){
-   guildClaim=await tx.get(ref('guildClaims',r.lastClaimId));
-  }
   if(mode==='tutorial'&&(Number(t.version)>=1||Number(t.step)!==4||r.tutorialClaimed))err('Complete the tutorial boss before the free 10-pull.');
   if(mode!=='tutorial'&&Number(t.version)<1)err('Complete your first-time tutorial before normal Recruitment.');
-  if(mode==='daily'&&(Number(t.version)<1||!guildClaim?.exists()||getJstDate(guildClaim.data()?.createdAt?.toDate?.()||new Date(0))!==date))err('Complete a qualifying game run today to claim your free 10-pull.');
-  if(mode!=='paid'&&r.lastDailyDate===date)err('Your free 10-pull was already claimed today.');
+  if(mode==='tutorial'&&r.lastDailyDate===date)err('Your free 10-pull was already claimed today.');
+  const claimedBeginner=Math.max(0,Math.trunc(Number(r.beginnerClaims)||0));
+  if(mode==='beginner'){
+   if(claimedBeginner>=BEGINNER_XP.length)err('All beginner bonus pulls have been claimed.');
+   if(claimedBeginner+1!==beginnerNo)err('Your beginner bonus changed on another device. Please reopen Recruitment.');
+   if(!(Number(d.adventure?.xp)>=BEGINNER_XP[claimedBeginner]))err(`Reach Lv.${BEGINNER_LEVELS[claimedBeginner]} for your next free 10-pull.`);
+  }
   const spent=mode==='paid'?count*100:0,coins=Math.max(0,Math.trunc(Number(r.coins)||0));
   if(coins<spent)err(`Need ${spent-coins} more Guild Coins.`);
   const roll=makePull({count,owned:r.owned||{},pitySix:r.pity_six,pityFive:r.pity_five,featuredGuarantee:r.featured_guarantee,featuredId:featured,catalog:pool});
@@ -668,8 +673,8 @@ async function recruitmentPull(b={}){
    if(roll.shardsByRarity[n]>0||k in r)next[k]=shardCount(r[k])+roll.shardsByRarity[n];
    if(roll.shardsByRarity[n]>0){extra['shardsEarned'+n]=roll.shardsByRarity[n];pullMeta.dupHigh=true;}
   }
-  if(mode!=='paid')next.lastDailyDate=date;
-  if(mode==='tutorial')next.tutorialClaimed=true;
+  if(mode==='tutorial'){next.lastDailyDate=date;next.tutorialClaimed=true;}
+  if(mode==='beginner')next.beginnerClaims=claimedBeginner+1;
   tx.update(p.playerRef,{recruitment:next});
   tx.set(receiptRef,{publicId:p.id,mode,count,spent,coinsBefore:coins,coinsAfter:next.coins,results,shardsEarned:roll.shardsByRarity[4],...extra,featuredId:featured,dateJst:date,createdAt:serverTimestamp()});
   return {ok:true,replayed:false,results,coins:next.coins,pity_six:next.pity_six,...shardWallet(next),drawId:receiptId};
@@ -680,6 +685,80 @@ async function recruitmentPull(b={}){
  });
  // Merge display metadata from versioned roster, never from user content.
  return {...out,results:(out.results||[]).map(x=>({...x,...(pool.find(c=>c.id===x.id)||{})}))};
+}
+/* v148.16 Battle Pass. Points come from finished runs (Normal / All Grades clears, Adventure
+ * stage clears); every tier pays Guild Coins. One receipt per run, so a run can only count once.
+ * Season settings (season number, limited 6★ and its tier) are teacher-edited in passConfig/current. */
+let passConfigCache=null;
+async function passConfig(fresh=false){
+ if(!fresh&&passConfigCache&&Date.now()-passConfigCache.at<300000)return passConfigCache.data;
+ let c=null;try{c=await read('passConfig','current');}catch(_){c=null;}
+ const data={season:Number.isInteger(c?.season)&&c.season>=1?c.season:1,limitedId:typeof c?.limitedId==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(c.limitedId)?c.limitedId:'',
+  limitedTier:Number.isInteger(c?.limitedTier)&&c.limitedTier>=1?c.limitedTier:PASS.limitedTier};
+ passConfigCache={at:Date.now(),data};return data;
+}
+async function passLimitedInfo(cfg){
+ if(!cfg.limitedId)return null;
+ const c=((await rosterCatalog()).characters||[]).find(x=>x.id===cfg.limitedId);
+ return c?{id:c.id,name:c.name||c.id,rarity:c.rarity,art:c.art||`assets/recruitment/${c.id}.webp`}:null;
+}
+async function passState(b={}){
+ const p=await currentPlayer(b),cfg=await passConfig(),date=getJstDate();
+ const pass=passCurrent(p.player.pass,cfg.season,date);
+ return {ok:true,pass,missions:missionProgress(pass),rules:PASS,config:cfg,limited:await passLimitedInfo(cfg),
+  limitedOwned:!!p.player.recruitment?.owned?.[cfg.limitedId],beginner:beginnerReady(p.player.adventure?.xp,p.player.recruitment?.beginnerClaims),
+  coins:Math.max(0,Math.trunc(Number(p.player.recruitment?.coins)||0))};
+}
+async function passClaim(b={}){
+ const p=await currentPlayer(b),mode=String(b.mode||'');
+ if(!['normal','shared','story'].includes(mode))err('This mode does not earn Battle Pass points.');
+ const correct=Math.trunc(Number(b.correct)),incorrect=Math.trunc(Number(b.incorrect));
+ if(!Number.isSafeInteger(correct)||!Number.isSafeInteger(incorrect)||correct<0||incorrect<0||correct>5000||incorrect>5000)err('Invalid run answer counts.');
+ let key='',stageId='',runToken='';
+ if(mode==='story'){stageId=String(b.stage_id||'');const attempt=String(b.attempt_id||'');if(!validStageId(stageId)||!guildUUID(attempt))err('Invalid Adventure stage or attempt.');key=`story-${stageId}-${attempt}`;}
+ else{runToken=String(b.run_token||'');if(!guildUUID(runToken))err('Invalid run token.');key=`run-${runToken}`;}
+ const cfg=await passConfig(),date=getJstDate(),receiptId=`${p.id}__${key}`,receiptRef=ref('passClaims',receiptId);
+ return runTransaction(db,async tx=>{
+  const [snap,prior]=await Promise.all([tx.get(p.playerRef),tx.get(receiptRef)]);
+  if(!snap.exists()||snap.data().disabled)err('Player no longer active.');
+  const d=snap.data(),oldCoins=Number(d.recruitment?.coins);
+  if(!Number.isSafeInteger(oldCoins)||oldCoins<0)err('Guild Coin wallet is invalid.');
+  if(prior.exists())return {ok:true,duplicate:true,gained:0,tiers:0,coins:oldCoins,pass:passCurrent(d.pass,cfg.season,date)};
+  if(mode==='story'){
+   if(!hasClear(d.story,stageId)){const progress=await tx.get(territoryRef(p.id,territoryOf(stageId)));if(!hasClear(d.story,stageId,progress.data()?.stages))err('Adventure clear not saved.');}
+  }else{
+   const run=await tx.get(ref('sparkRuns',uid()));
+   if(!run.exists()||run.data().status!=='submitted'||run.data().token!==runToken||run.data().mode!==mode||run.data().publicId!==p.id)err('Finish and submit the run before claiming Battle Pass points.');
+  }
+  const r=applyRun(d.pass,{season:cfg.season,date,correct,incorrect});
+  const before=passCurrent(d.pass,cfg.season,date);
+  tx.set(receiptRef,{publicId:p.id,key,mode,season:cfg.season,gained:r.gained,ppBefore:before.pp,ppAfter:r.pass.pp,tierBefore:before.tier,tierAfter:r.pass.tier,coins:r.coins,correct,incorrect,dateJst:date,createdAt:serverTimestamp()});
+  tx.update(p.playerRef,{pass:r.pass,'recruitment.coins':oldCoins+r.coins,'recruitment.lastPassClaim':receiptId});
+  return {ok:true,duplicate:false,gained:r.gained,tiers:r.tiers,coinsAwarded:r.coins,coins:oldCoins+r.coins,parts:r.parts,pass:r.pass,missions:missionProgress(r.pass)};
+ });
+}
+async function passLimited(b={}){
+ const p=await currentPlayer(b),cfg=await passConfig(true),date=getJstDate();
+ const info=await passLimitedInfo(cfg);if(!info)err('The limited operator for this season has not been announced yet.');
+ return runTransaction(db,async tx=>{
+  const snap=await tx.get(p.playerRef);if(!snap.exists()||snap.data().disabled)err('Player no longer active.');
+  const d=snap.data(),pass=passCurrent(d.pass,cfg.season,date),owned=d.recruitment?.owned||{};
+  if(pass.limited||owned[cfg.limitedId])return {ok:true,already:true,operator:info};
+  if(pass.tier<cfg.limitedTier)err(`Reach Battle Pass tier ${cfg.limitedTier} to unlock ${info.name}.`);
+  if(d.pass?.season!==cfg.season)err('Finish a run this season first.');
+  tx.update(p.playerRef,{'pass.limited':true,'recruitment.owned':{...owned,[cfg.limitedId]:1}});
+  return {ok:true,already:false,operator:info};
+ });
+}
+async function passConfigAdmin(body={}){
+ await teacher();
+ if(body.action!=='save')return {ok:true,config:await passConfig(true),catalog:((await rosterCatalog()).characters||[]).filter(c=>c.rarity===6).map(c=>({id:c.id,name:c.name,limited:!!c.limited}))};
+ const season=Math.trunc(Number(body.season)),limitedTier=Math.trunc(Number(body.limitedTier)),limitedId=String(body.limitedId||'');
+ if(!(season>=1&&season<=999))err('Season must be 1–999.');
+ if(!(limitedTier>=1&&limitedTier<=500))err('Limited tier must be 1–500.');
+ if(limitedId&&!/^[a-z][a-z0-9_]{0,39}$/.test(limitedId))err('Invalid operator.');
+ await setDoc(ref('passConfig','current'),{season,limitedId,limitedTier,updatedAt:serverTimestamp()});
+ passConfigCache=null;return {ok:true,config:await passConfig(true)};
 }
 // Read only this player's most recent saved tutorial receipt if a legacy or interrupted
 // profile no longer has the ten display results cached. No new write permissions needed.
@@ -758,7 +837,7 @@ async function storyProgress(b){
   delete out._stages;return out;
  },e=>{try{localStorage.removeItem(TERRITORY_KEY);}catch(_){}throw e;});
 }
-const READ_ONLY_PATHS=new Set(['ping','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
+const READ_ONLY_PATHS=new Set(['ping','/api/pass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
 const readOnly=(path,body)=>READ_ONLY_PATHS.has(path)||(path==='/api/rankings/icon'&&body?.action!=='set')||(path==='/api/adventure/progress'&&body?.action==='load');
 async function call(path,body={}){
  if(readOnly(path,body))return route(path,body);
@@ -785,6 +864,10 @@ async function route(path,body={}){
  if(path==='/api/profile/customize')return profileCustom(body);
  if(path==='/api/story/progress')return storyProgress(body);
  if(path==='/api/guild/claim')return guildClaim(body);
+ if(path==='/api/pass/state')return passState(body);
+ if(path==='/api/pass/claim')return passClaim(body);
+ if(path==='/api/pass/limited')return passLimited(body);
+ if(path==='/api/pass/admin')return passConfigAdmin(body);
  if(path==='/api/aura/change')return auraChange(body);
  if(path==='/api/vocab/load')return vocab(body);
  if(path==='/api/vocab/admin')return vocabAdmin(body);

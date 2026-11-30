@@ -106,13 +106,14 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   }
   function buildHud(){
     const hud=document.createElement('div');
-    hud.className='ak-home-hud';hud.setAttribute('aria-hidden','true');
+    hud.className='ak-home-hud'; // v148.16: not aria-hidden as a whole: it holds the Battle Pass button
     hud.innerHTML=`<div class="ak-hud-brand"><b>RPG TYPING VERSUS</b><small>ADVENTURE TERMINAL</small></div>
       <div class="ak-hud-player"><img class="ak-hud-avatar" alt="" decoding="async"><div class="ak-hud-id">
         <div class="ak-hud-name"><span class="ak-hud-name-text"></span><span class="ak-hud-lv"></span></div>
         <div class="ak-hud-exp"><i></i><em></em></div></div></div>
       <div class="ak-hud-spacer"></div><div class="ak-hud-link">ONLINE</div>
       <div class="ak-hud-clock"><b>--:--</b><small></small></div>`;
+    for(const el of hud.querySelectorAll('.ak-hud-brand,.ak-hud-player,.ak-hud-link,.ak-hud-clock'))el.setAttribute('aria-hidden','true');
     hud.querySelector('.ak-hud-exp em').style.fontStyle='normal';
     return hud;
   }
