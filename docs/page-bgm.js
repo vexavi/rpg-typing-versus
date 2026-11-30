@@ -17,4 +17,20 @@
  document.addEventListener('visibilitychange',()=>{if(document.hidden)a.pause();else start();});
  start();
  window.RPG_PAGE_BGM=a;
+ // v148.23: leaving the page fades the music out first.
+ function leave(url,ms=450){
+  if(a.paused){location.assign(url);return;}
+  const from=a.volume,t0=performance.now();
+  const iv=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/ms);a.volume=Math.max(0,from*(1-k));if(k>=1){clearInterval(iv);a.pause();location.assign(url);}},30);
+ }
+ window.RPG_MUSIC_LEAVE=url=>{leave(url);return true;};
+ // Recruitment's intro cover (recruit-intro.js) hands over to Recruitment's own music.
+ window.RPG_MENU_BGM_STOP=()=>{if(a.paused)return;const from=a.volume,t0=performance.now();const iv=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/600);a.volume=Math.max(0,from*(1-k));if(k>=1){clearInterval(iv);a.pause();}},30);};
+ document.addEventListener('click',e=>{
+  if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  const link=e.target.closest?.('a[href]');if(!link||link.target&&link.target!=='_self'||link.hasAttribute('download'))return;
+  const href=link.getAttribute('href')||'';
+  if(!/^[\w-]+\.html(?:[?#].*)?$/.test(href)||/^recruitment\.html/.test(href)||a.paused)return;
+  e.preventDefault();leave(href);
+ });
 })();

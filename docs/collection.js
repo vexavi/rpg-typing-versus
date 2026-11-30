@@ -238,7 +238,7 @@
  // Hovering an aura previews it on the art without saving.
  $('dAuras').addEventListener('pointerover',e=>{const b=e.target.closest('[data-tier]');if(!b||armed>=0)return;const i=Number(b.dataset.tier);if(hover!==i){hover=i;showAura(i);}});
  $('dAuras').addEventListener('pointerleave',()=>{if(hover===null||armed>=0)return;hover=null;showAura(null);});
- $('dWho').addEventListener('click',()=>{if(!openId)return;location.href=`who-am-i.html?op=${encodeURIComponent(openId)}${guideStep==='who'?'&from=guide':''}`;});
+ $('dWho').addEventListener('click',()=>{if(!openId)return;{const u=`who-am-i.html?op=${encodeURIComponent(openId)}${guideStep==='who'?'&from=guide':''}`;if(!window.RPG_MUSIC_LEAVE?.(u))location.href=u;}});
  $('dImg').addEventListener('error',e=>{const img=e.currentTarget;if(img.dataset.fallback&&!img.dataset.used){img.dataset.used='1';img.src=img.dataset.fallback;}});
  document.addEventListener('keydown',e=>{
   if($('detail').hidden)return;

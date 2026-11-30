@@ -2428,6 +2428,17 @@ let bgm = new Audio();
       if(bgmFadeGain>=1){clearInterval(bgmFadeTimer);bgmFadeTimer=0;}
     },40);
   }
+  // v148.23: fade the current track down, then pause it (game pause). Resuming fades it back in.
+  function fadeOutAndPauseBgm(ms=350){
+    clearInterval(bgmFadeTimer);
+    if(bgm.paused){bgmFadeTimer=0;return;}
+    const el=bgm,from=bgmFadeGain,start=performance.now();
+    bgmFadeTimer=setInterval(()=>{
+      if(bgm!==el){clearInterval(bgmFadeTimer);bgmFadeTimer=0;return;}
+      bgmFadeGain=Math.max(0,from*(1-(performance.now()-start)/ms));syncBgmVolume();
+      if(bgmFadeGain<=0){clearInterval(bgmFadeTimer);bgmFadeTimer=0;try{el.pause();}catch(_){}}
+    },30);
+  }
   // Fade the playing element out on its own and continue with a fresh element.
   function retireBgm(){
     const old=bgm;
@@ -2489,6 +2500,7 @@ let bgm = new Audio();
     if(!isMuted) tryPlayBgm();
   }
   async function tryPlayBgm(){
+    if((bgm.paused||bgmFadeGain<1)&&bgm.getAttribute?.('src'))fadeInBgm(); // v148.23: (re)starting music always fades in (and cancels a fade-out)
     try{
       // If the track ended (non-loop), rewind so play() can restart.
       try{
@@ -2548,6 +2560,7 @@ let bgm = new Audio();
   // iOS/iPad Safari sometimes treats later async BGM starts as "autoplay" and forces mute.
   // When we have a REAL user gesture (tap/click), use this helper to start BGM with sound.
   function tryPlayBgmFromGesture(){
+    if((bgm.paused||bgmFadeGain<1)&&bgm.getAttribute?.('src'))fadeInBgm(); // v148.23
     // Explicit user intent: default to unmuted.
     isMuted = false;
     bgmMuteBtn.textContent = "MUTE";
@@ -2611,6 +2624,7 @@ function setBgm(src, loop=true, autoplay=true){
     for(const k of kinds)document.addEventListener(k,go,true);
   }
   function quietPlayBgm(){
+    if(bgm.paused||bgmFadeGain<1)fadeInBgm(); // v148.23
     try{
       bgm.muted=!!isMuted;syncBgmVolume();
       const p=bgm.play();
@@ -2630,6 +2644,21 @@ function setBgm(src, loop=true, autoplay=true){
   window.addEventListener('pageshow',e=>{if(e.persisted&&gameState==='modeselect')playMenuBgm('modeSelect');});
   // Recruitment brings its own music: stop the menu track first.
   window.RPG_MENU_BGM_STOP=()=>{if(isMenuTrack(currentBgm))stopBgm();};
+  // v148.23: leaving for another page (Collection, Tutorial, Who Am I?…) fades the music out first.
+  function leaveWithMusicFade(url,ms=450){
+    if(bgm.paused||!bgm.getAttribute?.('src')){location.assign(url);return;}
+    fadeOutAndPauseBgm(ms);setTimeout(()=>location.assign(url),ms+30);
+  }
+  window.RPG_MUSIC_LEAVE=url=>{leaveWithMusicFade(url);return true;};
+  // Same for ordinary links to other pages (Recruitment links are handled by its intro cover).
+  document.addEventListener('click',e=>{
+    if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+    const a=e.target.closest?.('a[href]');if(!a||a.target&&a.target!=='_self'||a.hasAttribute('download'))return;
+    const href=a.getAttribute('href')||'';
+    if(!/^[\w-]+\.html(?:[?#].*)?$/.test(href)||/^recruitment\.html/.test(href))return;
+    if(bgm.paused||!bgm.getAttribute?.('src'))return;
+    e.preventDefault();leaveWithMusicFade(href);
+  });
   function stopBgm(){
     setSleepyBgmGain(1);
     currentBgm = "";
@@ -2846,7 +2875,7 @@ function setBgm(src, loop=true, autoplay=true){
       if(Number(window.ADVENTURE_PLAYER?.tutorial?.version)===0&&Number(window.ADVENTURE_PLAYER?.tutorial?.step||1)<4){
         // First-time accounts complete Lessons 1–3 on the tutorial battle screen.
         // Lesson 4 (step 4) happens right here on the real Mode Select, with guard rails.
-        window.location.assign('tutorial.html');
+        leaveWithMusicFade('tutorial.html');
         return;
       }
       try{ showModeSelectScreen(); }catch(_){ /* ignore */ }
@@ -3354,7 +3383,7 @@ function showModeSelectScreen(){
   // v148.9: the Aura Workshop now lives inside Collection (each operator page has an Aura row).
   addMode('Collection', {disabled:!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,
     lockedReason:'Needs internet',onClick:()=>{
-      window.location.assign('collection.html');
+      leaveWithMusicFade('collection.html');
     }});
   addMode('Rankings', {disabled:!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,lockedReason:'Needs internet',onClick:()=>{
     void openRankings('normal');
@@ -6161,7 +6190,7 @@ if(state === "landed"){
       loop: !!bgm.loop,
       wasPlaying: !bgm.paused
     };
-    try{ bgm.pause(); }catch(_){/* ignore */}
+    fadeOutAndPauseBgm(); // v148.23 (was an instant pause)
 
     // Disable input but keep what the user already typed.
     setInputsEnabledSoft(false);
