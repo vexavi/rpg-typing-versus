@@ -1373,8 +1373,11 @@ const achOverlay = document.getElementById("achOverlay");
         best_normal:loadHighScore("normal"),
         normal_clear:loadNormalCleared()
       };
-      try{const res=await fetch("/api/adventure/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-        if(res.ok&&!unverifiedRun()){const confirmed=await res.json();if(confirmed?.ok)void window.RPG_LOCAL_PRACTICE?.confirmedProgress?.(confirmed);}
+      // v148.36: nothing changed since the last confirmed save → no Firebase write.
+      const sig=JSON.stringify(payload),sigKey='rpgProgressSaved:'+card;
+      try{if(localStorage.getItem(sigKey)===sig)return;}catch(_){}
+      try{const res=await fetch("/api/adventure/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:sig});
+        if(res.ok&&!unverifiedRun()){const confirmed=await res.json();if(confirmed?.ok){try{localStorage.setItem(sigKey,sig);}catch(_){}void window.RPG_LOCAL_PRACTICE?.confirmedProgress?.(confirmed);}}
       }catch(_){}
     },12000);
   }

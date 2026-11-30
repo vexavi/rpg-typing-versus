@@ -16,7 +16,7 @@ export const RANKED=Object.freeze({
  // share of placed players in each tier, bottom → top (adds up to 1)
  curve:Object.freeze([0.30,0.25,0.20,0.15,0.10]),
  divisions:Object.freeze(['III','II','I']),
- snapshotMs:10*60*1000,maxEntries:500
+ snapshotMs:20*60*1000,maxEntries:500 // v148.36: shared board rebuilt at most every 20 min (own results update locally)
 });
 const int=v=>Math.trunc(Number(v)||0);
 

@@ -6,7 +6,7 @@ import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=86.30
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
-import {RANKED,applyRanked,softRP,standings as rankedStandings,outcome as rankedOutcome} from './ranked-core.mjs?v=3';
+import {RANKED,applyRanked,softRP,standings as rankedStandings,outcome as rankedOutcome} from './ranked-core.mjs?v=4';
 import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS,DAILY,WEEKLY} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
@@ -183,7 +183,7 @@ async function openCard(b){
 // (load words → start → rankings), so one read serves 60 seconds on this page.
 // Ranked writes are still checked against the live revisions by the Firestore rules;
 // if a teacher edit lands inside the window, the write is refused and retried fresh.
-const META_MS=60000,metaCache=new Map();
+const META_MS=10*60000,metaCache=new Map(); // v148.36: 10 min (was 60 s); a teacher edit is still caught by the rules and retried fresh
 function sharedRead(c,id,fresh=false){const key=c+'/'+id,hit=metaCache.get(key);
  if(!fresh&&hit&&Date.now()-hit.at<META_MS)return hit.promise;
  const entry={at:Date.now(),promise:read(c,id)};metaCache.set(key,entry);entry.promise.catch(()=>{if(metaCache.get(key)===entry)metaCache.delete(key);});return entry.promise;}
@@ -413,8 +413,12 @@ async function rankSubmit(b){const p=await currentPlayer(b);if(!b.completed||!Nu
  const id=p.id+'_'+b.mode,scoreRef=ref('rankEntries',id),runRef=ref('sparkRuns',uid());let run=null;
  // v148.25 Ranked ladder: the other players' form comes from the Ranked screen's board.
  let ladderPrep=null,ladderResult=null;
- if(b.mode==='shared'){try{const lad=await rankedLadder({...b,fresh:true}); /* v148.35 fresh season: a teacher may have reset */ladderPrep={season:lad.season,others:lad.entries.filter(e=>e.id!==p.id),entries:lad.entries};}catch(_){ladderPrep=null;}}
- try{await runTransaction(db,async tx=>{const [r,prior,ladSnap]=await Promise.all([tx.get(runRef),tx.get(scoreRef),b.mode==='shared'&&ladderPrep?tx.get(ref('rankLadder',p.id)):Promise.resolve(null)]); // reads before writes
+ if(b.mode==='shared'){try{
+  // v148.36: read only the season fresh (a teacher may have reset); reuse the Ranked menu's board.
+  const season=await rankedSeason(true),c=ladderCache();
+  const lad=c&&c.season===season&&c.me_id===p.id&&Date.now()-c.at<RANKED.snapshotMs?c:await rankedLadder(b);
+  ladderPrep={season:lad.season,others:lad.entries.filter(e=>e.id!==p.id),entries:lad.entries};}catch(_){ladderPrep=null;}}
+ try{await runTransaction(db,async tx=>{const [r,prior,ladSnap]=await Promise.all([tx.get(runRef),b.mode==='shared'?Promise.resolve({exists:()=>false,data:()=>null}):tx.get(scoreRef),b.mode==='shared'&&ladderPrep?tx.get(ref('rankLadder',p.id)):Promise.resolve(null)]); // reads before writes
   run=r.data();
   if(!r.exists()||!run||!['normal','challenge','shared'].includes(run.mode)||run.mode!==b.mode||run.status!=='active'||run.token!==b.run_token)err('Run missing or already completed.');
   if(b.grade!==run.grade||b.vocab_pool!==run.pool||b.vocab_revision!==run.vocabRevision)err('Run config mismatch.');
@@ -431,7 +435,7 @@ async function rankSubmit(b){const p=await currentPlayer(b);if(!b.completed||!Nu
    ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,icon_id:rankedLeadIcon(p,b,ladSnap)}),delta:next.delta};
    tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,updatedAt:serverTimestamp()});
   }
-  if(!old||old.vocabRevision!==fields.vocabRevision||old.configRevision!==fields.configRevision||old.grade!==fields.grade||b.score>old.score)tx.set(scoreRef,fields);
+  if(run.mode!=='shared'&&(!old||old.vocabRevision!==fields.vocabRevision||old.configRevision!==fields.configRevision||old.grade!==fields.grade||b.score>old.score))tx.set(scoreRef,fields); // v148.36: Ranked keeps its best on the ladder
  });}catch(e){
   if(run&&/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||''))){forgetMeta();
    const [c,v]=await Promise.all([currentConfig(run.mode),sharedRead('vocabPools',run.pool)]); // fresh: forgetMeta() above
@@ -743,7 +747,7 @@ async function ladderBoard(season,force=false){
 async function rankedLadder(b={}){
  const p=await currentPlayer(b),season=await rankedSeason(!!b.fresh);
  const cached=ladderCache();
- if(!b.fresh&&cached&&cached.season===season&&cached.me_id===p.id&&Date.now()-cached.at<60000)return cached;
+ if(!b.fresh&&cached&&cached.season===season&&cached.me_id===p.id&&Date.now()-cached.at<180000)return cached; // v148.36: 3 min (own results update it right away)
  const [board,mine]=await Promise.all([ladderBoard(season,!!b.rebuild),read('rankLadder',p.id).catch(()=>null)]);
  const entries=board.entries.filter(e=>e.id!==p.id);
  const me=mine&&mine.season===season?ladderEntry(p.id,mine):null;
@@ -878,8 +882,10 @@ async function passConfigAdmin(body={}){
 // so it does not replay on Chromebooks that clear browsing data at sign-out).
 async function passIntro(b={}){
  const p=await currentPlayer(b),cfg=await passConfig(),r=doc(db,'players',p.id,'seen','passIntro');
- if(b.action==='seen'){await setDoc(r,{season:cfg.season,at:serverTimestamp()});return {ok:true,seen:true,season:cfg.season};}
+ if(b.action==='seen'){await setDoc(r,{season:cfg.season,at:serverTimestamp()});try{localStorage.setItem(`rpgPassIntroSeen:${p.id}`,String(cfg.season));}catch(_){}return {ok:true,seen:true,season:cfg.season};}
+ const k=`rpgPassIntroSeen:${p.id}`;try{if(Number(localStorage.getItem(k))===cfg.season)return {ok:true,seen:true,season:cfg.season};}catch(_){}
  let d=null;try{const snap=await getDocFromServer(r);d=snap.exists()?snap.data():null;}catch(_){d=null;}
+ if(d?.season===cfg.season){try{localStorage.setItem(k,String(cfg.season));}catch(_){}}
  return {ok:true,seen:d?.season===cfg.season,season:cfg.season};
 }
 // Read only this player's most recent saved tutorial receipt if a legacy or interrupted
