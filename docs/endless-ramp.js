@@ -5,7 +5,8 @@
 (function(){
  'use strict';
  const E=Object.freeze({
-  levelSec:30,capSec:0,healPerLevel:0, // capSec 0 = no time capmaxFalling:14,
+  levelSec:30,capSec:0,healPerLevel:0, // capSec 0 = no time cap
+  maxFalling:14,
   baseSpawnMs:1600,minSpawnFactor:0.42,spawnStep:0.06,
   baseFall:53,maxFallFactor:2.2,fallStep:0.07,
   scoreStep:0.1,maxScoreMult:3,
