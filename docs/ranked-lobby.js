@@ -2,68 +2,76 @@
  *   RPG_RANKED.open({onPlay})       – rank screen: my rank, everyone's rank, PLAY RANKED
  *   RPG_RANKED.result(promise,opts)  – window after a ranked run: score, RP, tier / division change
  *   RPG_RANKED.consumeReturn()       – true once after a ranked run, so Mode Select reopens this screen
- * Tier emblems: put assets/ranks/bronze.webp … diamond.webp in the repo (listed in the asset
- * manifest) and they replace the built-in placeholder badges automatically. */
+ * Tier emblems: assets/ranks/bronze.webp … diamond.webp + challenger.webp (v148.28, art by the
+ * project owner). Missing files fall back to the built-in placeholder badges. */
 (function(){
  'use strict';
- const TIER_COLORS={Bronze:'#d08a55',Silver:'#c9d3de',Gold:'#ffc94a',Platinum:'#45e0c6',Diamond:'#8fb6ff'};
+ const TIER_COLORS={Bronze:'#d08a55',Silver:'#c9d3de',Gold:'#ffc94a',Platinum:'#45e0c6',Diamond:'#8fb6ff',Challenger:'#ff3d9a'};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmt=n=>Math.max(0,Math.trunc(Number(n)||0)).toLocaleString();
  const media=p=>window.RPG_MEDIA?.url?.(p)||p;
  const iconSrc=id=>{id=String(id||'');if(!/^[a-z0-9_]{1,40}$/i.test(id))return 'icon01.webp';const op=`assets/profile-icons/${id}.webp`;return window.RPG_ASSET_MANIFEST?.[op]?media(op):`${id}.webp`;};
  const call=(path,body={})=>window.RPG_V66.call(path,{card_code:window.ADVENTURE_PLAYER?.card_code,...body});
  const pick=a=>a[Math.floor(Math.random()*a.length)];
- const KURONE={
-  lobby:['Chat, we climb today. No excuses.','Ranked queue? Ranked queue. ( •̀ᴗ•́ )و','Top 10% or I uninstall. (jk… unless?)','Warm up your fingers, chat is watching.','Every RP counts. Every. Single. One.'],
-  placement:['Placement games! First impressions matter, chat.','Show them what you’ve got (≧▽≦)'],
-  promoted:['LET’S GOOO! Clip that! ٩(ˊᗜˋ*)و','New tier unlocked. Chat is going wild!!'],
-  up:['Division up! The climb continues ↗','Ooh, smooth. Keep the streak going!'],
-  held:['Holding the line. Next one’s ours.','Not bad! Run it back?'],
-  down:['Pfft, lag. Definitely lag. (｡•́︿•̀｡)','Unlucky… we bounce back next game.'],
-  placed:['Placements done! Welcome to the ladder ✧','You’re officially on the board!']
+ // v148.29 Kurone stickers: the picture is random and her line matches its mood.
+ const STICKERS={
+  hype:{file:'assets/ranked/kurone-hype.webp',lines:['Chat, we climb today. No excuses!','Ranked queue? Ranked queue!','Warm up those fingers. Let’s GO!','Top 10% or bust!','Every RP counts. Every. Single. One.']},
+  confused:{file:'assets/ranked/kurone-confused.webp',lines:['Wait… who’s above me on the board???','Chat, why are you typing “skill issue”?','Hold on. How did they score THAT?','Lag. It was definitely lag… right?','Hmm? My rank looks different today…']},
+  excited:{file:'assets/ranked/kurone-excited.webp',lines:['Did you see that?! Chat is going wild!','Eh?! We’re actually climbing!','Clip it! Clip it NOW!','New personal best incoming, I can feel it!','The ladder is SO close. Let’s go!']}
  };
+ const MOODS=Object.keys(STICKERS);
+ // result window: mood by outcome, line by outcome
+ const KURONE={
+  placement:['Placement games! First impressions matter, chat.','Show them what you’ve got!'],
+  promoted:['LET’S GOOO! Clip that!','New tier unlocked. Chat is going wild!!'],
+  up:['Division up! The climb continues!','Ooh, smooth. Keep the streak going!'],
+  held:['Holding the line. Next one’s ours.','Not bad! Run it back?'],
+  down:['Wait… what happened there???','Pfft, lag. Definitely lag.'],
+  placed:['Placements done! You’re on the ladder!','You’re officially on the board!']
+ };
+ const RESULT_MOOD={placement:'hype',promoted:'excited',up:'excited',placed:'excited',held:'hype',down:'confused'};
  let opts={},root=null,returnPending=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=1';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=3';document.head.appendChild(l);
  }
+ const tierKey=e=>e?.challenger?'Challenger':e?.tier;
  function emblem(e,size='l'){
   if(!e||!e.tier)return `<span class="rk-emblem rk-emblem--${size} is-unranked" aria-hidden="true"><b>?</b></span>`;
-  const file=`assets/ranks/${e.tier.toLowerCase()}.webp`;
-  if(window.RPG_ASSET_MANIFEST?.[file])return `<span class="rk-emblem rk-emblem--${size} has-art" aria-hidden="true"><img src="${esc(media(file))}" alt=""><i>${esc(e.division)}</i></span>`;
-  return `<span class="rk-emblem rk-emblem--${size}" style="--tier:${TIER_COLORS[e.tier]||'#ccc'}" aria-hidden="true"><b>${esc(e.tier[0])}</b><i>${esc(e.division)}</i></span>`;
+  const t=tierKey(e),file=`assets/ranks/${t.toLowerCase()}.webp`,div=e.challenger?'#1':e.division;
+  if(window.RPG_ASSET_MANIFEST?.[file])return `<span class="rk-emblem rk-emblem--${size} has-art" style="--tier:${TIER_COLORS[t]}" aria-hidden="true"><img src="${esc(media(file))}" alt="" decoding="async"><i>${esc(div)}</i></span>`;
+  return `<span class="rk-emblem rk-emblem--${size}" style="--tier:${TIER_COLORS[t]||'#ccc'}" aria-hidden="true"><b>${esc(t[0])}</b><i>${esc(div)}</i></span>`;
  }
- const tierName=e=>e&&e.tier?`${e.tier} ${e.division}`:'Unranked';
+ const tierName=e=>e&&e.tier?(e.challenger?'Challenger':`${e.tier} ${e.division}`):'Unranked';
  const placementText=(e,need)=>`PLACEMENT ${Math.min(need,e?.games||0)}/${need}`;
- function ago(ms){const m=Math.max(0,Math.round((Date.now()-ms)/60000));return m<1?'just now':m===1?'1 min ago':`${m} min ago`;}
 
  function rowHtml(e,meId,need){
   const mine=e.id===meId;
-  const tag=e.tier?`<span class="rk-pill" style="--tier:${TIER_COLORS[e.tier]}">${esc(tierName(e))}</span>`:`<span class="rk-pill is-placing">${esc(placementText(e,need))}</span>`;
+  const tag=e.tier?`<span class="rk-pill" style="--tier:${TIER_COLORS[tierKey(e)]}">${emblem(e,'s')}${esc(tierName(e))}</span>`:`<span class="rk-pill is-placing">${esc(placementText(e,need))}</span>`;
   return `<li class="rk-row${mine?' is-me':''}"><span class="rk-pos">${e.position?`#${e.position}`:'—'}</span>
    <img class="rk-ava" src="${esc(iconSrc(e.icon_id))}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='icon01.webp'">
-   <span class="rk-name">${esc(e.name||'Player')}${mine?' <em>YOU</em>':''}</span>${tag}<span class="rk-rp">${fmt(e.rp)} RP</span></li>`;
+   <span class="rk-name">${esc(e.name||'Player')}</span>${tag}<span class="rk-rp">${fmt(e.rp)} RP</span></li>`;
  }
  function render(data,msg=''){
   if(!root)return;
-  const body=root.querySelector('.rk-body');
-  if(!data){body.querySelector('.rk-me').innerHTML=`<p class="rk-wait">${esc(msg||'Loading the ladder…')}</p>`;body.querySelector('.rk-list').innerHTML='';return;}
-  const need=data.rules?.placementGames||3,me=data.me||{},placed=(data.entries||[]).filter(e=>e.tier).length;
-  const top=me.tier?Math.max(1,Math.round((1-me.percentile)*100)):null;
-  body.querySelector('.rk-me').innerHTML=`<div class="rk-win-bar"><span>MY_RANK.exe</span><i>— □ ×</i></div>
-   <div class="rk-me-in">${emblem(me,'l')}
-    <div class="rk-me-txt"><small>SEASON ${fmt(data.season)} · ALL GRADES CHALLENGE</small>
-     <b class="rk-tier" ${me.tier?`style="--tier:${TIER_COLORS[me.tier]}"`:''}>${esc(me.tier?tierName(me):placementText(me,need))}</b>
-     <span>${me.tier?`#${me.position} of ${placed} · top ${top}%`:`Finish ${need-Math.min(need,me.games||0)} more ranked run${need-(me.games||0)===1?'':'s'} to get your rank`}</span>
-     <span class="rk-stats"><b>${fmt(me.rp??1000)}</b> RP · <b>${fmt(me.games)}</b> games · best <b>${fmt(me.best)}</b></span></div></div>
-   <button type="button" class="rk-play">PLAY RANKED <span aria-hidden="true">▶</span></button>
-   <p class="rk-note">Curved ladder: bottom 30% Bronze · 25% Silver · 20% Gold · 15% Platinum · top 10% Diamond. Endless: pick 2 operators and survive as long as you can (Level up every 30 s). Every run counts when it ends.</p>`;
-  body.querySelector('.rk-play').addEventListener('click',play);
-  const list=[...(data.entries||[])];
-  if(data.me&&!list.some(e=>e.id===data.me_id))list.push({...data.me,id:data.me_id,games:0}); // not played yet this season
-  body.querySelector('.rk-list').innerHTML=list.length?list.map(e=>rowHtml(e,data.me_id,need)).join(''):'<li class="rk-empty">No ranked runs yet this season. Be the first on the board!</li>';
-  root.querySelector('.rk-updated').textContent=`${list.length} player${list.length===1?'':'s'} · updated ${ago(data.builtAt||Date.now())}`;
-  root.querySelector('.rk-chat-line').textContent=pick(me.tier||me.games>=need?KURONE.lobby:KURONE.placement);
+  const card=root.querySelector('.rk-card'),list=root.querySelector('.rk-list'),bar=root.querySelector('.rk-bar-stats');
+  if(!data){card.innerHTML=`<p class="rk-wait">${esc(msg||'Loading…')}</p>`;list.innerHTML='';bar.innerHTML='';return;}
+  const need=data.rules?.placementGames||3,me=data.me||{};
+  const rows=[...(data.entries||[])];
+  if(data.me&&!rows.some(e=>e.id===data.me_id))rows.push({...data.me,id:data.me_id,games:0}); // not played yet this season
+  const placed=rows.filter(e=>e.tier).length,left=need-Math.min(need,me.games||0);
+  card.innerHTML=`${emblem(me,'l')}
+   <b class="rk-tier" ${me.tier?`style="--tier:${TIER_COLORS[tierKey(me)]}"`:''}>${esc(me.tier?tierName(me):placementText(me,need))}</b>
+   <span class="rk-sub-line">${me.tier?`#${me.position} of ${placed}`:`${left} run${left===1?'':'s'} to rank`}</span>
+   <button type="button" class="rk-play">PLAY RANKED <span aria-hidden="true">▶</span></button>`;
+  card.querySelector('.rk-play').addEventListener('click',play);
+  list.innerHTML=rows.length?rows.map(e=>rowHtml(e,data.me_id,need)).join(''):'<li class="rk-empty">No ranked runs yet.</li>';
+  bar.innerHTML=`<span class="rk-bar-box">Season ${fmt(data.season)}</span>
+   <span class="rk-bar-box"><i aria-hidden="true">♥</i><b>${fmt(me.rp??1000)}</b> RP</span>
+   <span class="rk-bar-box"><i aria-hidden="true">👤</i><b>${fmt(rows.length)}</b></span>
+   <span class="rk-bar-box"><i aria-hidden="true">▶</i><b>${fmt(me.games)}</b> games</span>
+   <span class="rk-bar-box"><i aria-hidden="true">★</i>best <b>${fmt(me.best)}</b></span>`;
+  root.querySelector('.rk-bar-pos').textContent=me.tier?`#${me.position}`:'--';
   root.querySelector('.rk-list .is-me')?.scrollIntoView?.({block:'nearest'});
  }
  async function load(fresh=false){
@@ -77,23 +85,57 @@
   const go=opts.onPlay;close();go(); // the game calls markReturn() once the run really starts
  }
  function open(o){
+  const withIntro=!!o;
   if(o)opts=o;ensureCss();root?.remove();
+  const mood=pick(MOODS),st=STICKERS[mood];
   root=document.createElement('div');root.className='rk';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Ranked');
   root.innerHTML=`<div class="rk-bg" aria-hidden="true"></div>
-   <header class="rk-top"><span class="rk-live"><i></i>LIVE</span><h2>RANKED <small>ALL GRADES CHALLENGE</small></h2>
-    <button type="button" class="rk-close" aria-label="Back to Mode Select">✕</button></header>
-   <div class="rk-body">
-    <aside class="rk-streamer" aria-hidden="true"><img src="${esc(media('assets/recruitment/kurone.webp'))}" alt="" decoding="async">
-     <div class="rk-chat"><div class="rk-win-bar"><span>kurone_live · chat</span><i>×</i></div><p><b>Kurone</b> <span class="rk-chat-line"></span></p></div></aside>
-    <section class="rk-me" aria-label="My rank"></section>
-    <section class="rk-board" aria-label="Ladder"><div class="rk-win-bar"><span>LEADERBOARD.exe</span><i>— □ ×</i></div>
-     <ol class="rk-list"></ol><p class="rk-updated"></p></section>
-   </div>`;
+   <div class="rk-logo" aria-hidden="true"><b>KURO</b><span>RANKED · LIVE</span></div>
+   <button type="button" class="rk-close" aria-label="Back to Mode Select">✕</button>
+   <div class="rk-stage">
+    <section class="rk-screen" aria-label="My rank"><div class="rk-screen-in">
+     <span class="rk-livenow" aria-hidden="true">L<i>●</i>VE NOW</span>
+     <div class="rk-kurone rk-mood-${mood}" aria-hidden="true"><img src="${esc(media(st.file))}" alt="" decoding="async"></div>
+     <p class="rk-say"><b>Kurone</b><span>${esc(pick(st.lines))}</span></p>
+     <div class="rk-card"></div>
+    </div></section>
+    <section class="rk-comments" aria-label="Leaderboard"><header><i aria-hidden="true">💬</i>LEADERBOARD</header><ol class="rk-list"></ol></section>
+   </div>
+   <footer class="rk-bar"><span class="rk-bar-tag">RANKED</span><span class="rk-bar-stats"></span><span class="rk-bar-pos"></span></footer>`;
   document.body.appendChild(root);
   root.querySelector('.rk-close').addEventListener('click',close);
   document.addEventListener('keydown',onKey,true);
   window.RPG_MENU_BGM?.('ranked');
   render(null);void load();
+  if(withIntro)intro();
+ }
+
+ // ---- v148.29 entry animation (stream "NOW LOADING" → burst), skippable --------------------
+ const DANMAKU=['GO GO GO!','わこつ','ranked time!!','前列確保！','LET’S GOOO','クロちゃんの配信だ','88888','first!','がんばれー','climb climb climb','今日こそダイヤ！','typing god incoming','初見です','W streamer','ランク戦きた！','skill issue lol','神回の予感','LESS TALKING MORE TYPING','すごい！','who’s ready?','応援してる！','GG','チャレンジャー目指せ','here we go!!'];
+ function intro(){
+  const reduce=matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const el=document.createElement('div');el.className='rki'+(reduce?' is-reduced':'');el.setAttribute('aria-hidden','true');
+  const rows=12,chat=[];
+  for(let k=0;k<26;k++){
+   const t=DANMAKU[k%DANMAKU.length],row=k%rows,dur=3.2+Math.random()*2.6,del=-Math.random()*dur;
+   chat.push(`<span class="rki-c rki-c${k%5}" style="top:${4+row*7.6}%;animation-duration:${dur.toFixed(2)}s;animation-delay:${del.toFixed(2)}s">${esc(t)}</span>`);
+  }
+  const segs=Array.from({length:24},(_,k)=>`<i style="animation-delay:${(0.15+k*0.055).toFixed(3)}s"></i>`).join('');
+  const img=m=>`<img src="${esc(media(STICKERS[m].file))}" alt="">`;
+  el.innerHTML=`<div class="rki-bg"></div><div class="rki-chat">${chat.join('')}</div>
+   <span class="rki-live">LIVE</span>
+   <div class="rki-stage"><div class="rki-k rki-k1">${img('confused')}</div><div class="rki-k rki-k0">${img('hype')}</div><div class="rki-k rki-k2">${img('excited')}</div>
+    <span class="rki-ring"></span></div>
+   <div class="rki-load"><b>NOW LOADING<em>...</em></b><div class="rki-bar">${segs}</div></div>
+   <div class="rki-rays"></div>
+   <span class="rki-pop rki-p1">LET’S GO!!!</span><span class="rki-pop rki-p2">いくよ！</span><span class="rki-pop rki-p3">EVERYONE LOOK HERE!</span><span class="rki-pop rki-p4">みんな見てー！</span>
+   <div class="rki-flash"></div>`;
+  document.body.appendChild(el);
+  let done=false;
+  const end=()=>{if(done)return;done=true;el.classList.add('is-out');setTimeout(()=>el.remove(),320);removeEventListener('keydown',skip,true);};
+  const skip=e=>{if(e.type==='keydown'&&!['Enter',' ','Escape'].includes(e.key))return;e.preventDefault?.();e.stopPropagation?.();end();};
+  el.addEventListener('pointerdown',skip);addEventListener('keydown',skip,true);
+  setTimeout(end,reduce?900:2750);
  }
 
  // ---- result window ------------------------------------------------------------------------
@@ -119,7 +161,7 @@
     <div class="rk-res-tiers">${before?.tier?`<span>${emblem(before,'m')}<b>${esc(tierName(before))}</b></span><i aria-hidden="true">➜</i>`:''}
      <span class="is-now">${emblem(after,'m')}<b>${esc(after?.tier?tierName(after):placementText({games:r.games},need))}</b></span></div>
     <p class="rk-res-change is-${kind}">${esc(label)}</p>
-    <p class="rk-res-line"><b>Kurone:</b> ${esc(line)}</p>`;
+    <p class="rk-res-line"><img class="rk-res-kurone" src="${esc(media(STICKERS[RESULT_MOOD[r.change==='promoted'?'promoted':r.change==='placed'?'placed':r.change==='placement'?'placement':kind]||'hype'].file))}" alt="" aria-hidden="true"><span><b>Kurone:</b> ${esc(line)}</span></p>`;
   }).catch(()=>{box.innerHTML='<p class="rk-res-change is-held">RANK NOT SAVED</p>';}).finally(()=>{btn.disabled=false;btn.focus();});
  }
  // v148.27: pink in-game confirm for Ranked (replaces the browser's plain confirm box).

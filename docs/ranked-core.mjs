@@ -70,6 +70,10 @@ export function standings(entries,season){
  }
  list.sort((a,b)=>(b.games>=RANKED.placementGames)-(a.games>=RANKED.placementGames)||b.rp-a.rp||b.games-a.games||String(a.name).localeCompare(String(b.name)));
  let pos=0;for(const e of list)e.position=e.games>=RANKED.placementGames?++pos:null;
+ // v148.28 Challenger: the #1 placed player, once at least 2 players are in Diamond
+ // (so a small class still sees Diamond; about 15+ placed players).
+ const top=list[0],diamonds=placed.filter(e=>e.tier==='Diamond').length;
+ if(top&&top.position===1&&top.tier==='Diamond'&&diamonds>=2){top.challenger=true;top.tierIndex=RANKED.tiers.length;top.step=RANKED.tiers.length*3;}
  return list;
 }
 
