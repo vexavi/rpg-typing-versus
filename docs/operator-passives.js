@@ -74,7 +74,10 @@
   const lowestWord=words=>(Array.isArray(words)?words:[]).filter(fallingWord).reduce((best,w)=>!best||w.y>best.y?w:best,null);
 
   const readableWord=(w,height=Infinity)=>window.RPG_WORD_READABLE?window.RPG_WORD_READABLE(w,height):!!w&&w.y>=0&&w.y+30*(w.valcrestRows||1)<=height&&!w.foxfireHidden&&!w.el?.classList?.contains?.('rift-repressed');
-  const houndTarget=(words,visibleOnly=false,height=Infinity)=>{const eligible=(Array.isArray(words)?words:[]).filter(w=>fallingWord(w)&&!w.foxfireHidden);const visible=eligible.filter(w=>readableWord(w,height));return lowestWord(visible.length||visibleOnly?visible:eligible);};
+  // v148.11: Rift Panic words explode at the floor within ~2 s, so a Prey / Phantom mark on one was
+  // almost always wasted. Prefer a readable, non-Panic word; fall back to the old choice.
+  const houndTarget=(words,visibleOnly=false,height=Infinity)=>{const eligible=(Array.isArray(words)?words:[]).filter(w=>fallingWord(w)&&!w.foxfireHidden);const visible=eligible.filter(w=>readableWord(w,height));const calm=visible.filter(w=>!w.chapterPanic);return lowestWord(calm.length?calm:visible.length||visibleOnly?visible:eligible);};
+  const markTarget=words=>houndTarget(words)||lowestWord(words);
 
   function create(characterId,mode,random=Math.random,preciseHp=false){
     const rule=ALLOWED_MODES.has(mode)?RULES[characterId]||null:null;
@@ -774,7 +777,7 @@
         }
         if(marked&&!words.some(w=>w.id===marked.id))releaseMark();
         if(correct%rule.every===0&&!marked&&!awaitingMark){
-          const next=lowestWord(words);
+          const next=markTarget(words);
           if(next)return applyMark(next);
           awaitingMark=true;
           return {type:'mark-pending',characterId:rule.id};
@@ -878,7 +881,7 @@
         if(target){executionPendingUntil=0;return {type:'auto-eliminate',wordId:target.id,characterId:rule.id};}
       }
       if(awaitingMark&&!marked){
-        const target=lowestWord(words);
+        const target=markTarget(words);
         if(target)return applyMark(target);
       }
       return null;

@@ -370,7 +370,7 @@ window.RPG_WORD_READABLE=(w,height=Infinity)=>!!w&&Number.isFinite(w.y)&&w.y>=0&
  const display=(el,key,text)=>{if(el?.getAttribute?.(key)!==text)el?.setAttribute?.(key,text);};
  const markTime=(w,text)=>{display(w.el,'data-vesper-time',text);display(w.tagEl,'data-vesper-time',text);};
  function refreshLocks(words=fieldWords){for(const w of words){if(lock||has(w,'vesper-locked'))klass(w,'vesper-locked',locked(w));}}
- function locked(w){return !!(active&&lock&&!execution&&w?.state==='landed'&&!w.vesperKind&&!w.vesperExecution&&!weakPoints.has(w.id)&&!has(w,'operator-lupa-weakpoint')&&!has(w,'operator-hound-prey')&&!has(w,'operator-phantom-mark')&&!has(w,'operator-nitrate-wrath')&&!has(w,'operator-crossbow-bullseye'));}
+ function locked(w){return !!(active&&lock&&!execution&&w?.state==='landed'&&!w.vesperKind&&!w.vesperExecution&&!weakPoints.has(w.id)&&!has(w,'operator-lupa-weakpoint')&&!has(w,'operator-hound-prey')&&!has(w,'operator-phantom-mark')&&!has(w,'operator-nitrate-wrath')&&!has(w,'operator-crossbow-bullseye')&&!w.chainHexed);}
  function clearExecution(t){if(!execution)return;for(const w of fieldWords){delete w.vesperExecution;klass(w,'vesper-execution-target',false);}execution=null;due=t+settings.moonlit_execution.intervalSec;lane?.removeAttribute?.('data-vesper-execution');refreshLocks();}
  function reset(){for(const w of fieldWords){delete w.vesperExecution;klass(w,'vesper-execution-target',false);klass(w,'vesper-locked',false);}lane?.removeAttribute?.('data-vesper-execution');lane=null;active=false;settings={};lastTime=0;lastInfil=-Infinity;due=Infinity;execution=poison=lock=null;fieldWords=[];weakPoints=new Set();lupaPending=false;}
  function start(mode,id,t=0){reset();if(mode!=='story'||!/^3-[1-9]\d*$/.test(String(id)))return;
@@ -399,12 +399,12 @@ window.RPG_WORD_READABLE=(w,height=Infinity)=>!!w&&Number.isFinite(w.y)&&w.y>=0&
   else if(w.vesperKind==='infiltration'){lock={id:w.id,remaining:settings.infiltration.lockSec,clock:t};w.ignoreCollision=false;w.vesperBottom=true;refreshLocks();}
  }
  function removed(w,t=lastTime){if(!active||!w)return;if(poison?.id===w.id)poison=null;if(lock?.id===w.id){lock=null;refreshLocks();}if(execution?.ids.delete(w.id)&&!execution.ids.size)clearExecution(t);}
- function frame(t,{words=[],field=null,height=Infinity,lupaActive=false,lupaTargets=[],paused=false,grace=false,damage=()=>{},notify=()=>{}}={}){
+ function frame(t,{words=[],field=null,height=Infinity,lupaActive=false,lupaTargets=[],paused=false,grace=false,hold=false,damage=()=>{},notify=()=>{}}={}){
   if(!active)return false;fieldWords=words;lane=field||lane;const dt=Math.max(0,t-lastTime);lastTime=t;weakPoints=new Set(lupaTargets);let hits=0,executionHit=0;
   const wasExecution=!!execution;
   if(execution){for(const id of execution.ids)if(!words.some(w=>w.id===id&&window.RPG_WORD_READABLE(w,height))){execution.ids.delete(id);const w=words.find(v=>v.id===id);if(w){delete w.vesperExecution;klass(w,'vesper-execution-target',false);}}
    if(!execution.ids.size)clearExecution(t);
-   else {execution.remaining=Math.max(0,execution.remaining-(grace?0:dt));if(execution.remaining<=0){executionHit=Math.min(settings.moonlit_execution.maxDamage,execution.ids.size*settings.moonlit_execution.damage);clearExecution(t);}
+   else {execution.remaining=Math.max(0,execution.remaining-(grace||hold?0:dt));if(execution.remaining<=0){executionHit=Math.min(settings.moonlit_execution.maxDamage,execution.ids.size*settings.moonlit_execution.damage);clearExecution(t);}
     else display(lane,'data-vesper-execution',`MOONLIT EXECUTION · ${execution.remaining.toFixed(1)}s · ${execution.ids.size}`);}
   }
   // Resolve a due execution before ticking other threats; no concurrent deadline damage.
@@ -412,7 +412,13 @@ window.RPG_WORD_READABLE=(w,height=Infinity)=>!!w&&Number.isFinite(w.y)&&w.y>=0&
    const candidates=words.filter(w=>normal(w)&&(w.state==='landed'||w.state==='falling')&&window.RPG_WORD_READABLE(w,height)&&!has(w,'operator-hound-prey')&&!has(w,'operator-phantom-mark')).sort((a,b)=>(b.state==='landed')-(a.state==='landed')||b.y-a.y).slice(0,settings.moonlit_execution.count);
    if(candidates.length){execution={ids:new Set(candidates.map(w=>w.id)),remaining:settings.moonlit_execution.durationSec};for(const w of candidates){w.vesperExecution=true;klass(w,'vesper-execution-target',true);}display(lane,'data-vesper-execution',`MOONLIT EXECUTION · ${execution.remaining.toFixed(1)}s · ${execution.ids.size}`);notify('MOONLIT EXECUTION');}
   }
-  const suspended=wasExecution||!!execution||grace;
+  // v148.11: an operator field hold (Isolde's Frozen Domain, Kurone's DANGER pause) stops every
+  // Vesper countdown too; before, Poison / Death Mark / lockdown kept running while the field was frozen.
+  const suspended=wasExecution||!!execution||grace||hold;
+  // v148.11: a landed Poison / Infiltration word that is lifted back off the stack (Tavi's Foxfire
+  // Rewind) is spent. Before, it kept its mark forever, counted toward "Maximum words" and never
+  // re-applied (Infiltration has a maximum of 1, so it stopped appearing for the rest of the stage).
+  for(const w of words){if(!w.vesperLanded||w.state==='landed')continue;if(poison?.id===w.id)poison=null;if(lock?.id===w.id)lock=null;delete w.vesperBottom;demote(w);}
   if(lock){const w=words.find(v=>v.id===lock.id&&v.state==='landed');if(!w)lock=null;else {if(!suspended)lock.remaining-=Math.max(0,t-Math.max(t-dt,lock.clock));if(lock.remaining<=0){lock=null;demote(w);}}}
   if(poison){const w=words.find(v=>v.id===poison.id&&v.state==='landed');if(!w){if(words.some(v=>v.id===poison.id))klass(words.find(v=>v.id===poison.id),'vesper-poison-active',false);poison=null;}
    else if(!suspended){const d=Math.min(poison.remaining,Math.max(0,t-Math.max(t-dt,poison.clock)));poison.remaining-=d;poison.acc+=d;const ticks=Math.floor(poison.acc+1e-8);poison.acc-=ticks;hits+=ticks*settings.poison.damage;if(poison.remaining<=1e-8){poison=null;demote(w);}}

@@ -7074,7 +7074,7 @@ if(gameState === "paused"){
       const overflowSpawnPaused = overflow || (ts < overflowSpawnGraceUntilMs);
       const operatorPause = operatorSpawnPaused(elapsed);
       const vesperDebug=window.RPG_VESPER?.active()?operatorPassive?.debug?.():null;
-      const vesperEvent=window.RPG_VESPER?.frame(elapsed,{words:wordsOnField,field:wordLane,height:readableHeight,lupaActive:!!vesperDebug?.lupaActive,lupaTargets:vesperDebug?.lupaTargets||[],paused:elapsed<storySquadGraceUntil||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),grace:elapsed<storySquadGraceUntil,damage:damagePlayer,notify:text=>pushMsg(text,true)})??false;
+      const vesperEvent=window.RPG_VESPER?.frame(elapsed,{words:wordsOnField,field:wordLane,height:readableHeight,lupaActive:!!vesperDebug?.lupaActive,lupaTargets:vesperDebug?.lupaTargets||[],paused:elapsed<storySquadGraceUntil||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),grace:elapsed<storySquadGraceUntil,hold:!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),damage:damagePlayer,notify:text=>pushMsg(text,true)})??false;
       if(gameState!=='playing'){scheduleTick(true);return;}
       if(window.RPG_VESPER?.takeLupa()&&operatorPassive?.rule?.id==='lupa')operatorStartLupa();
       const valcrestEvent=window.RPG_VALCREST?.frame(elapsed,{words:wordsOnField,height:laneHeight(),fallSpeed:(window.RPG_BALANCE?.get('fallSpeedPxPerSec',stage.fallSpeedPxPerSec)??stage.fallSpeedPxPerSec)*(operatorPassive?.getFallMultiplier(elapsed)||1),paused:overflowSpawnPaused||operatorPause||chapterBlackout||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),lupaActive:!!operatorPassive?.debug?.().lupaActive,spawn:spawnOneWord,notify:text=>pushMsg(text,true),field:wordLane})??false;
@@ -7379,7 +7379,12 @@ runCmd.addEventListener("click", () => {
         return launchStoryStage(simStage);
       },
       stop(){simStage=null;try{stopDefeatUI();}catch(_){}idle();}
-      ,state(){return {gameState,bossHp,bossMaxHp,elapsed:stageElapsedSec(),words:wordsOnField.length,run:!!window.RPG_CONQUEST?.run};}
+      ,state(){const e=stageElapsedSec();return {gameState,bossHp,bossMaxHp,playerHp,elapsed:e,words:wordsOnField.length,run:!!window.RPG_CONQUEST?.run,
+        op:operatorPassive?.rule?.id||'',acts:operatorPassive?.debug?.()?.activations||0,squadIndex:storySquad?.index,knockedOut:[...(storySquad?.knockedOut||[])],
+        spawnPaused:!!operatorPassive?.isSpawnPaused?.(e),fieldFrozen:!!operatorPassive?.isFieldFrozen?.(e),dangerHold:!!operatorPassive?.isDangerHold?.(e),
+        valcrestBusy:!!window.RPG_VALCREST?.busy?.(),vesperExec:!!window.RPG_VESPER?.executing?.(),inputDisabled:!!document.getElementById('answerInput')?.disabled,
+        badWords:wordsOnField.filter(w=>!Number.isFinite(w.y)||w.y>LANE_LOGICAL+60||(!w.el||!w.el.isConnected)).length,
+        frozenWords:wordsOnField.filter(w=>w.state==='falling'&&(operatorPassive?.isWordFrozen?.(w,e))).length};}
     };
   }
   bootGame();
