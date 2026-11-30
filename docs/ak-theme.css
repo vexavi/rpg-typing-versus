@@ -531,7 +531,7 @@
 :root.ak-theme body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu>.overlayChoices{
   grid-column:2;grid-row:3;z-index:1;margin:0;min-height:0;min-width:0;overflow:auto;
   display:grid;grid-template-columns:repeat(12,minmax(0,1fr));
-  grid-template-rows:minmax(118px,1.55fr) repeat(3,minmax(78px,1fr)) auto;gap:10px;
+  grid-template-rows:minmax(128px,1.35fr) repeat(2,minmax(96px,1fr)) auto auto;gap:10px; /* v148.31: 3 rows fill the space (Rankings removed); row 4 only for Reconnect */
   padding:4px clamp(16px,calc(2.4 * var(--vw, 1vw)),32px) clamp(16px,calc(2.6 * var(--vh, 1vh)),28px);
   scrollbar-width:thin;scrollbar-color:var(--ak-iron) transparent;
 }
@@ -656,7 +656,7 @@
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="collection"]{grid-column:8 / 13;grid-row:3}
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="rankings"]{grid-column:1 / 7;grid-row:4}
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="tournament"]{grid-column:5 / 9;grid-row:4}
-:root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="reconnect"]{grid-column:7 / 13;grid-row:4}
+:root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="reconnect"]{grid-column:1 / 13;grid-row:4;min-height:78px}
 :root.ak-theme body.adventure-client #overlay.mode-select-active .ak-no-reconnect .student-mode-card[data-ak-tile="rankings"]{grid-column:1 / 13}
 :root.ak-theme body.adventure-client #overlay.mode-select-active .ak-no-reconnect .student-mode-card[data-ak-tile="tournament"]{grid-column:7 / 13}
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card:not([data-ak-tile]){grid-column:span 4}
@@ -1069,3 +1069,6 @@
 
 /* v148.9: modes locked until Normal Mode is cleared read only "???" */
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card.ak-mystery .title{letter-spacing:.12em}
+
+/* v148.32 Recruitment tile keeps its light look on hover (the generic tile hover rule was more specific) */
+:root.ak-theme body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu .student-mode-card[data-ak-tile="recruit"]:not(:disabled):hover{background:linear-gradient(90deg,transparent 0 62%,rgba(255,207,31,.7) 62% 63%,transparent 63%),linear-gradient(155deg,#fff 0%,#e8e9e5 100%);color:#15161a}

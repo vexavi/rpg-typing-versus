@@ -806,7 +806,7 @@ const SHARED_STAGE = [{
   ...STAGES_NORMAL[0],stageName:'All Grades',bossName:'Ranked Endless',
   bossDialogue:'Ready?',midFightDialogue:'',bossInvulnerable:true,
   bossMaxHp:999,hitDamage:1,spawnEveryMs:1600,fallSpeedPxPerSec:53,
-  bgFile:'',bossFile:'',bossFile2:'',playBgmFile:'',playBgmLoop:false,
+  bgFile:'',bossFile:'assets/bosses/ranked-scarecrow.webp',bossFile2:'',playBgmFile:'',playBgmLoop:false, // v148.32 Kurone scarecrow
   words:SHARED_WORDS
 }];
 // Cycle through short/medium/long *answer* lengths equally regardless of grade.
