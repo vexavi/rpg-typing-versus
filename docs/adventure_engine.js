@@ -1655,7 +1655,8 @@ const achOverlay = document.getElementById("achOverlay");
          vocabRevision:currentMode==='shared'?Number(SHARED_RULESET.match(/-r(\d+)-/)?.[1]||0):assignedVocabRevision,
          sharedRuleset:SHARED_RULESET,
          stages:[],invalid:!!DEV_CHEATS_ENABLED||!vocabLastServerSuccess,
-         submitted:false,lastAuditSec:-1,run_token:null,startPromise:null} : null;
+         submitted:false,lastAuditSec:-1,run_token:null,startPromise:null,
+         lead:currentMode==='shared'?(storySquad.ids?.[0]||null):null} : null; // v148.33 leaderboard picture = first squad operator
     window.RPG_V66_COMPETITIVE_ACTIVE=!!rankedRun;
     if(rankedRun){const target=rankedRun;target.startPromise=flushRankedPending().then(()=>fetch('/api/rankings/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:target.mode})})).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Run not registered.');target.run_token=d.token;if(d.revision!==target.vocabRevision||d.grade!==target.grade || (['normal','challenge'].includes(target.mode)&&Number(d.configVersion)!==Number(window.RPG_V66_PREPARED_REVISION))){target.invalid=true;}return d;}).catch(e=>{target.invalid=true;console.error('Online ranked start failed:',e);});}
   }
@@ -1691,7 +1692,7 @@ const achOverlay = document.getElementById("achOverlay");
     const sec=endlessEndAt||stageElapsedSec(),score=getActiveScore();
     if(sec<10||!Number.isInteger(score)||score<=0){rankedPendingClear();return;}
     try{localStorage.setItem(RANKED_PENDING_KEY,JSON.stringify({v:1,card:ADVENTURE_CONTEXT.card_code,grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,
-      run_token:run.run_token,ruleset:run.sharedRuleset,score,level:endlessLevelReached,sec:Math.floor(sec),at:Date.now()}));}catch(_){}
+      run_token:run.run_token,ruleset:run.sharedRuleset,lead:run.lead,score,level:endlessLevelReached,sec:Math.floor(sec),at:Date.now()}));}catch(_){}
   }
   let rankedFlushing=null;
   function flushRankedPending(){
@@ -1702,7 +1703,7 @@ const achOverlay = document.getElementById("achOverlay");
     rankedFlushing=(async()=>{
       try{
         const r=await fetch('/api/rankings/submit',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({card_code:p.card,mode:'shared',grade:p.grade,vocab_pool:p.vocab_pool,vocab_revision:p.vocab_revision,run_token:p.run_token,ruleset:p.ruleset,score:p.score,completed:true})});
+          body:JSON.stringify({card_code:p.card,mode:'shared',grade:p.grade,vocab_pool:p.vocab_pool,vocab_revision:p.vocab_revision,run_token:p.run_token,ruleset:p.ruleset,lead:p.lead||undefined,score:p.score,completed:true})});
         const d=await r.json().catch(()=>({}));
         rankedPendingClear(); // answered (saved, or the run is no longer valid): never retry
         if(r.ok&&d.ok){pushMsg(`LAST RANKED RUN COUNTED · ${p.score}`,true);return d.ranked||null;}
@@ -1728,7 +1729,7 @@ const achOverlay = document.getElementById("achOverlay");
     try{
       const r=await fetch('/api/rankings/submit',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:run.mode,
-          grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,run_token:run.run_token,ruleset,score,completed:true})});
+          grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,run_token:run.run_token,ruleset,score,completed:true,lead:run.lead||undefined})});
       const data=await r.json();if(run.mode==='shared')rankedPendingClear();if(!r.ok||!data.ok)throw Error(data.error||'Ranking save failed.');
       if(gameState==='victory')pushMsg('RANK SAVED');
       return {ok:true,token:run.run_token,mode:run.mode,ranked:data.ranked||null};
@@ -2402,7 +2403,8 @@ const iconDef = PROFILE_ICON_PRESETS.find(x=>x.id===iconId) || PROFILE_ICON_PRES
     if(muted) div.className = "muted";
     msgBox.appendChild(div);
     while(msgBox.children.length > 8) msgBox.removeChild(msgBox.firstChild);
-    msgBox.scrollTop = msgBox.scrollHeight;
+    // v148.34: scroll once per frame instead of forcing a layout for every message.
+    if(!pushMsg.raf)pushMsg.raf=requestAnimationFrame(()=>{pushMsg.raf=0;msgBox.scrollTop=msgBox.scrollHeight;});
   }
 
   function showStage5Timer(show){
@@ -4222,7 +4224,7 @@ async function debugJumpTo(mode, idx){
     el.style.left=`${r.left+r.width*(0.15+Math.random()*0.35)}px`;el.style.top=`${r.top-8}px`;
     el.style.setProperty('--dx',`${Math.round((Math.random()-.5)*24)}px`);
     el.setAttribute('aria-hidden','true');document.body.appendChild(el);setTimeout(()=>el.remove(),1300);
-    const c=kuroneViewersEl;if(c){c.classList.remove('bump','drop');void c.offsetWidth;c.classList.add(kind==='sad'?'drop':'bump');}
+    replayClass(kuroneViewersEl,kind==='sad'?'drop':'bump',['bump','drop']);
   }
   function kuroneOnChat(effect){
     if(effect.type==='kurone-chat'){
@@ -5327,11 +5329,12 @@ function updateUI(){
     kuroneHud();
   }
 
-  function flashPlayerDamage(){
-    damageFlash.classList.remove("show");
-    void damageFlash.offsetWidth;
-    damageFlash.classList.add("show");
+  // v148.34: restart a CSS animation class without forcing a layout (re-added next frame).
+  function replayClass(el,add,remove=[add]){
+    if(!el)return;el.classList.remove(...remove);cancelAnimationFrame(el._replayRaf);
+    el._replayRaf=requestAnimationFrame(()=>{el._replayRaf=0;el.classList.add(add);});
   }
+  function flashPlayerDamage(){ replayClass(damageFlash,"show"); }
 
   function resetField(opts = {}){
     window.RPG_CH1_SPECIAL?.reset();
@@ -5954,9 +5957,10 @@ if(state === "landed"){
     if(bossImg.style.display !== "block") return;
 
     // Flash once brightly (no sprite swapping).
+    // v148.34: restart the flash next frame instead of forcing a layout.
     bossImg.classList.remove("bossFlash");
-    void bossImg.offsetWidth;
-    bossImg.classList.add("bossFlash");
+    cancelAnimationFrame(showBossDamagedBriefly.raf);
+    showBossDamagedBriefly.raf=requestAnimationFrame(()=>bossImg.classList.add("bossFlash"));
   }
 
   async function setStageArt(stage,opts={}){
@@ -6391,9 +6395,7 @@ function nitrateReleaseVisual(){
   }
   function nitrateBlockVisual(blocked){
     if(!nitrateShieldEl)return;
-    nitrateShieldEl.classList.remove('nitrate-block-impact');
-    void nitrateShieldEl.offsetWidth;
-    nitrateShieldEl.classList.add('nitrate-block-impact');
+    replayClass(nitrateShieldEl,'nitrate-block-impact');
     pushMsg(`NITRATE · SHIELD BLOCKED ${blocked} DAMAGE`,true);
   }
 // Story-only incoming damage, independent of operator damage and other modes.

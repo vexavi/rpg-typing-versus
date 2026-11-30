@@ -74,9 +74,16 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   function life(e,ms){setTimeout(()=>e.remove(),ms);return e;}
   function busy(){return !layer||layer.childElementCount>MAX_NODES;}
   function colors(th){return {c1:th.c1,c2:th.c2,c3:th.c3,bg:th.bg||'#06202c',band:th.band||th.bg||'#06202c'};}
-  function restart(e,cls){if(!e)return;e.classList.remove(cls);void e.offsetWidth;e.classList.add(cls);}
+  // v148.34: restart a CSS animation without forcing a layout (remove now, re-add next frame).
+  function restart(e,cls){if(!e)return;if(!e.classList.contains(cls)){e.classList.add(cls);return;}e.classList.remove(cls);cancelAnimationFrame(e._fxRaf);e._fxRaf=requestAnimationFrame(()=>e.classList.add(cls));}
 
+  // v148.34: the boss doesn't move, so its position is measured at most twice a second.
+  let bossPointCache={t:0,v:null};
   function bossPoint(){
+    const now=performance.now();if(now-bossPointCache.t<500&&bossPointCache.v)return bossPointCache.v;
+    const v=bossPointRaw();bossPointCache={t:now,v};return v;
+  }
+  function bossPointRaw(){
     const img=$('bossImg'),fb=$('bossFallback');
     const target=img&&img.style.display==='block'&&img.naturalWidth?img:(fb&&fb.offsetParent?fb:document.querySelector('.bossWrap'));
     const r=relEl(target);if(!r||!r.w)return null;
@@ -182,7 +189,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   function shakeField(level){
     if(reduced())return;
     const bf=$('battlefield');if(!bf)return;
-    bf.classList.remove('fx-shake-1','fx-shake-2','fx-shake-3');void bf.offsetWidth;bf.classList.add(`fx-shake-${level}`);
+    bf.classList.remove('fx-shake-1','fx-shake-2','fx-shake-3');cancelAnimationFrame(bf._fxRaf);bf._fxRaf=requestAnimationFrame(()=>bf.classList.add(`fx-shake-${level}`)); // v148.34 no forced layout
     clearTimeout(bf._fxShake);bf._fxShake=setTimeout(()=>bf.classList.remove(`fx-shake-${level}`),460);
   }
   function radial(cls,at,count,th,dist,ms){

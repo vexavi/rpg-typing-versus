@@ -10,7 +10,8 @@
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmt=n=>Math.max(0,Math.trunc(Number(n)||0)).toLocaleString();
  const media=p=>window.RPG_MEDIA?.url?.(p)||p;
- const iconSrc=id=>{id=String(id||'');if(!/^[a-z0-9_]{1,40}$/i.test(id))return 'icon01.webp';const op=`assets/profile-icons/${id}.webp`;return window.RPG_ASSET_MANIFEST?.[op]?media(op):`${id}.webp`;};
+ // v148.33: the picture is an operator (first of the squad last played); anything else shows the default operator.
+ const iconSrc=id=>{id=String(id||'');const op=`assets/profile-icons/${/^[a-z][a-z0-9_]{0,39}$/.test(id)?id:'mc'}.webp`;return media(window.RPG_ASSET_MANIFEST?.[op]?op:'assets/profile-icons/mc.webp');};
  const call=(path,body={})=>window.RPG_V66.call(path,{card_code:window.ADVENTURE_PLAYER?.card_code,...body});
  const pick=a=>a[Math.floor(Math.random()*a.length)];
  // v148.29 Kurone stickers: the picture is random and her line matches its mood.
@@ -49,7 +50,7 @@
   const mine=e.id===meId;
   const tag=e.tier?`<span class="rk-pill" style="--tier:${TIER_COLORS[tierKey(e)]}">${emblem(e,'s')}${esc(tierName(e))}</span>`:`<span class="rk-pill is-placing">${esc(placementText(e,need))}</span>`;
   return `<li class="rk-row${mine?' is-me':''}"><span class="rk-pos">${e.position?`#${e.position}`:'—'}</span>
-   <img class="rk-ava" src="${esc(iconSrc(e.icon_id))}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='icon01.webp'">
+   <img class="rk-ava" src="${esc(iconSrc(e.icon_id))}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'">
    <span class="rk-who"><span class="rk-name" title="${esc(e.name||'Player')}">${esc(e.name||'Player')}</span>${tag}</span><span class="rk-rp">${fmt(e.rp)} RP</span></li>`; // v148.31 name on its own line
  }
  function render(data,msg=''){

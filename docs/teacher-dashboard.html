@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Teacher Dashboard | Typing Adventure</title>
 <link rel="stylesheet" href="teacher-nav.css?v=148.9"><script defer src="teacher-nav.js?v=149.0"></script>
-<link rel="stylesheet" href="teacher-dashboard.css?v=148.8">
+<link rel="stylesheet" href="teacher-dashboard.css?v=148.35">
 </head><body>
 <div id="v66Startup" class="td-startup"><div>Connecting to Firebase…<p>Checking your teacher sign-in.</p></div></div>
 <main class="td">
@@ -44,6 +44,20 @@
   </form>
  </section>
 
+ <section class="td-card td-ranked" aria-labelledby="rankedTitle">
+  <div class="td-card-head"><div><h2 id="rankedTitle">Ranked (All Grades Challenge)</h2><p class="td-sub" id="rankedInfo">Loading…</p></div>
+   <div class="td-inline"><button class="td-btn" type="button" id="rankedRefresh">Refresh</button><button class="td-btn" type="button" id="rankedCsv" disabled>Download CSV</button></div></div>
+  <div class="td-table-wrap td-ranked-wrap"><table class="td-table" aria-describedby="rankedInfo">
+   <thead><tr><th>#</th><th>Student</th><th>Rank</th><th>RP</th><th>Games</th><th>Best</th><th>Last</th><th>Average</th><th>Last played</th></tr></thead>
+   <tbody id="rankedRows"><tr><td colspan="9" class="td-empty">Loading…</td></tr></tbody>
+  </table></div>
+  <div class="td-card-foot td-inline">
+   <button class="td-btn primary" type="button" id="rankedReset">Next Season</button>
+   <button class="td-btn danger" type="button" id="rankedHard">Hard Reset (testing)</button>
+   <span class="td-sub" id="rankedStatus" role="status"><b>Next Season</b>: RP moves halfway back to 1000 and everyone plays 3 placement games. <b>Hard Reset</b>: deletes all ranked results and starts again at Season 1. Neither touches the Battle Pass, operators or coins.</span>
+  </div>
+ </section>
+
  <section class="td-grid" aria-label="Game content">
   <a class="tool" href="vocabulary-admin.html"><strong>Word lists</strong><span class="description">Add, edit or turn off the words each grade types.</span><span class="td-meta" id="metaWords"></span></a>
   <a class="tool" href="game-settings.html"><strong>Difficulty</strong><span class="description">Word speed, spawn rate and boss HP for Normal and Practice.</span></a>
@@ -76,5 +90,5 @@
  </div>
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script type="module" src="teacher-dashboard.js?v=148.18"></script>
+<script type="module" src="teacher-dashboard.js?v=148.35"></script>
 </body></html>

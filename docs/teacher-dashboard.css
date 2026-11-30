@@ -90,3 +90,9 @@ body.td-busy .td-btn.primary{opacity:.6}
 .td-toast.bad{background:var(--bad)}
 @media(max-width:900px){.td-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.td-tools input[type=search]{width:100%}}
 @media(max-width:600px){.td-grid{grid-template-columns:1fr}.td{padding:12px}.td-table th:nth-child(5),.td-table td:nth-child(5),.td-table th:nth-child(6),.td-table td:nth-child(6){display:none}}
+
+/* v148.35 Ranked card */
+.td-ranked .td-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.td-ranked-wrap{max-height:min(48vh,480px)}
+.td-btn.danger{background:#b42335;border-color:#b42335;color:#fff}
+.td-btn.danger:hover{background:#8f1828}

@@ -35,9 +35,13 @@ export function rpDelta(score,me,others){
 }
 
 /** The ladder entry after a run (season change starts fresh). */
-export function applyRanked(prev,score,season,others){
+/** v148.35 Next Season (soft reset): RP moves halfway back to the start, placement games again. */
+export function softRP(rp){return Math.round((RANKED.startRP+int(rp))/2);}
+/** opts.carry: the season was started with Next Season, so last season's entry carries over. */
+export function applyRanked(prev,score,season,others,opts={}){
  const fresh=!prev||int(prev.season)!==int(season);
- const base=fresh?{rp:RANKED.startRP,games:0,avg:0,best:0}:prev;
+ const carried=fresh&&!!opts.carry&&prev&&int(prev.season)===int(season)-1;
+ const base=carried?{rp:softRP(prev.rp),games:0,avg:int(prev.avg),best:0}:fresh?{rp:RANKED.startRP,games:0,avg:0,best:0}:prev;
  const delta=rpDelta(score,base,others);
  const games=int(base.games)+1;
  const avg=int(base.games)>0&&int(base.avg)>0?Math.round(int(base.avg)*(1-RANKED.avgWeight)+score*RANKED.avgWeight):int(score);
