@@ -1,11 +1,11 @@
 /* v148.26 All Grades Challenge = ENDLESS ranked run.
- * No timer: words keep falling until the player is knocked out (or the 10-minute class cap).
- * Every 30 s is a new Level: words appear faster, fall faster and get longer, each Level-up
- * restores 1 HP, and words are worth more. The ramp is the same for every player. */
+ * No timer and no time cap: words keep falling until the squad (2 operators) is knocked out.
+ * Every 30 s is a new Level: words appear faster, fall faster and get longer, and words are
+ * worth more. No healing between Levels. The ramp is the same for every player. */
 (function(){
  'use strict';
  const E=Object.freeze({
-  levelSec:30,capSec:600,healPerLevel:1,maxFalling:14,
+  levelSec:30,capSec:0,healPerLevel:0, // capSec 0 = no time capmaxFalling:14,
   baseSpawnMs:1600,minSpawnFactor:0.42,spawnStep:0.06,
   baseFall:53,maxFallFactor:2.2,fallStep:0.07,
   scoreStep:0.1,maxScoreMult:3,

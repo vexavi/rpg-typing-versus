@@ -1,0 +1,82 @@
+/* v148.27 Ranked theme for the battle, pause, run-over, squad picker and confirm.
+ * Kurone's ranked-climb stream look (black, hot pink, violet). Active only while
+ * body has .ranked-run (set by the game for Ranked / All Grades endless). */
+:root.ak-theme body.adventure-client.ranked-run{
+  --ak-yellow:#ff3d9a;--ak-yellow-2:#ff7dbb;--ak-cyan:#b07cff;--ak-cyan-2:#7a2cff;
+  --ak-void:#0b0510;--ak-ink:#120816;--ak-coal:#1a0c1e;--ak-slate:#241128;--ak-steel:#33173a;--ak-iron:#4a2350;
+  --ak-line:rgba(255,125,187,.14);--ak-line-2:rgba(255,125,187,.28);--ak-line-3:rgba(255,125,187,.5);
+  --ak-text:#f6eaf1;--ak-dim:#c7a9bb;--ak-faint:#8a6b7e;
+  --ak-hazard:repeating-linear-gradient(-45deg,#ff3d9a 0 6px,#7a2cff 6px 12px);
+  --signal:#ff3d9a;--gold:#ff3d9a;
+}
+/* top bar: LIVE badge */
+:root.ak-theme body.adventure-client.ranked-run .adventure-topbar{background:linear-gradient(90deg,#0b0510 0%,#2a0f2c 45%,#0b0510 100%)}
+:root.ak-theme body.adventure-client.ranked-run .adventure-topbar::after{width:min(320px,40%);background:linear-gradient(90deg,#ff3d9a,#7a2cff)}
+:root.ak-theme body.adventure-client.ranked-run .adventure-brand::after{content:"● LIVE · RANKED";margin-left:12px;padding:3px 8px;border-radius:3px;background:#ff3d9a;color:#fff;font:900 11px/1 var(--ak-display);letter-spacing:.16em}
+:root.ak-theme body.adventure-client.ranked-run .adventure-mode-tag #stageName,
+:root.ak-theme body.adventure-client.ranked-run .adventure-mode-tag #bossName{color:#ff7dbb}
+/* battlefield */
+:root.ak-theme body.adventure-client.ranked-run .battlefield{background:
+  radial-gradient(60% 70% at 15% 85%,rgba(255,61,154,.16),transparent 70%),
+  radial-gradient(50% 60% at 85% 15%,rgba(122,44,255,.2),transparent 70%),
+  linear-gradient(135deg,#0b0510,#170a1c)}
+:root.ak-theme body.adventure-client.ranked-run .bgFallback{background:
+  repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px),
+  radial-gradient(60% 70% at 15% 85%,rgba(255,61,154,.16),transparent 70%),
+  radial-gradient(50% 60% at 85% 15%,rgba(122,44,255,.2),transparent 70%),#0f0712}
+:root.ak-theme body.adventure-client.ranked-run .bgImg{opacity:0!important}
+:root.ak-theme body.adventure-client.ranked-run .battlefield::before{content:"RANKED  RANKED  RANKED";position:absolute;left:30%;bottom:2%;z-index:0;pointer-events:none;
+  font:900 calc(13 * var(--vh, 1vh))/1 var(--ak-display);letter-spacing:.04em;color:transparent;-webkit-text-stroke:1px rgba(255,61,154,.12);white-space:nowrap}
+:where(:root.ak-theme) body.adventure-client.ranked-run .wordLane{
+  background:
+    linear-gradient(#ff3d9a,#ff3d9a) top left/22px 2px no-repeat,linear-gradient(#ff3d9a,#ff3d9a) top left/2px 22px no-repeat,
+    linear-gradient(#7a2cff,#7a2cff) bottom right/22px 2px no-repeat,linear-gradient(#7a2cff,#7a2cff) bottom right/2px 22px no-repeat,
+    linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px) 0 0/100% 34px,
+    linear-gradient(180deg,rgba(24,9,24,.9),rgba(12,5,14,.94));
+  border:1px solid rgba(255,61,154,.35)}
+:where(:root.ak-theme) body.adventure-client.ranked-run .word{background:linear-gradient(90deg,rgba(52,22,52,.97),rgba(30,12,32,.97));border-color:rgba(255,125,187,.2);border-left-color:#ff3d9a}
+:root.ak-theme body.adventure-client.ranked-run .inputBar{background:linear-gradient(90deg,rgba(14,5,16,.96),rgba(30,11,30,.94));border-color:rgba(255,61,154,.4);border-bottom-color:#ff3d9a}
+:root.ak-theme body.adventure-client.ranked-run .inputBar:focus-within{border-color:rgba(255,61,154,.75);border-bottom-color:#ff7dbb;box-shadow:0 0 0 1px rgba(255,61,154,.25) inset,0 0 26px rgba(255,61,154,.22),0 12px 26px rgba(0,0,0,.45)}
+/* squad column */
+:root.ak-theme body.adventure-client.ranked-run .storySquadVisual{background:linear-gradient(180deg,rgba(30,10,30,.94),rgba(14,5,16,.94));border:2px solid #ff3d9a;box-shadow:6px 6px 0 rgba(122,44,255,.55)}
+:root.ak-theme body.adventure-client.ranked-run .storySquadHeading{color:#ff7dbb;border-bottom-color:rgba(255,61,154,.35)}
+:root.ak-theme body.adventure-client.ranked-run .storySquadHeroName{text-shadow:2px 0 0 rgba(255,61,154,.6),-2px 0 0 rgba(122,44,255,.6)}
+/* bottom HUD */
+:root.ak-theme body.adventure-client.ranked-run .uiRow{background:linear-gradient(180deg,#160818,#0b0510)}
+:root.ak-theme body.adventure-client.ranked-run .uiRow>.panel{background:linear-gradient(180deg,rgba(38,14,38,.96),rgba(22,8,24,.96))}
+:root.ak-theme body.adventure-client.ranked-run .uiRow>.panel::before{width:44px;height:3px;background:linear-gradient(90deg,#ff3d9a,#7a2cff)}
+:root.ak-theme body.adventure-client.ranked-run .uiRow .menuItem:hover:not(:disabled){background:rgba(255,61,154,.14);border-color:rgba(255,61,154,.6)}
+:root.ak-theme body.adventure-client.ranked-run #storyEnemyPanel .panelHeader span{font-size:0}
+:root.ak-theme body.adventure-client.ranked-run #storyEnemyPanel .panelHeader span::after{content:"STREAM";font-size:11px}
+:where(:root.ak-theme) body.adventure-client.ranked-run .fillHP{background:linear-gradient(90deg,#7a2cff,#ff3d9a 70%,#ff9fcf)}
+/* overlays: pause, countdown, run over */
+:root.ak-theme body.adventure-client.ranked-run .overlay{background:radial-gradient(ellipse at center,rgba(20,5,22,.6),rgba(8,2,10,.9))}
+:root.ak-theme body.adventure-client.ranked-run #overlay:is([data-state="countdown"],[data-state="paused"],[data-state="stageclear"],[data-state="victory"]):not(.mode-select-active):not(.defeat-active) .overlayBox{
+  background:
+    linear-gradient(90deg,#ff3d9a,#7a2cff) top/100% 3px no-repeat,
+    linear-gradient(90deg,#7a2cff,#ff3d9a) bottom/100% 3px no-repeat,
+    linear-gradient(90deg,rgba(14,4,16,.55) 0%,rgba(24,8,26,.97) 14%,rgba(24,8,26,.97) 86%,rgba(14,4,16,.55) 100%)}
+:root.ak-theme body.adventure-client.ranked-run #overlay h2{text-shadow:4px 0 0 rgba(255,61,154,.55),-4px 0 0 rgba(122,44,255,.55)}
+:root.ak-theme body.adventure-client.ranked-run #overlay:is([data-state="stageclear"],[data-state="victory"]) h2{color:#fff}
+:root.ak-theme body.adventure-client.ranked-run #overlay[data-state="paused"] .overlayChoices .choiceBtn[data-act="resume"],
+:root.ak-theme body.adventure-client.ranked-run .overlayBox .choiceBtn.victory-continue,
+:root.ak-theme body.adventure-client.ranked-run .overlayBox .uiBtn.primary{background:#ff3d9a;color:#fff;border-color:#ff3d9a}
+:root.ak-theme body.adventure-client.ranked-run .overlayBox .choiceBtn:hover:not(:disabled){background:rgba(255,61,154,.16);border-color:rgba(255,61,154,.65);border-left-color:#ff3d9a}
+:root.ak-theme body.adventure-client.ranked-run #overlay .countdown{text-shadow:4px 0 0 rgba(122,44,255,.6),0 0 40px rgba(255,61,154,.35)}
+/* squad picker (2 operators) */
+body.ranked-run .storySquadSelectScreen{background:
+  radial-gradient(60% 70% at 18% 80%,rgba(255,61,154,.2),transparent 70%),
+  radial-gradient(50% 60% at 85% 15%,rgba(122,44,255,.24),transparent 70%),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 4px),linear-gradient(135deg,#0b0510,#170a1c)!important}
+body.ranked-run .storySquadSelectScreen #storySquadSelectTitle{text-shadow:3px 0 0 rgba(255,61,154,.55),-3px 0 0 rgba(122,44,255,.55)}
+body.ranked-run .storySquadSelectScreen .storySquadSelectEyebrow{color:#ff7dbb!important}
+body.ranked-run .storySquadSelectScreen .storySquadSelectEyebrow::before{content:"● LIVE ";color:#ff3d9a}
+/* squad tutorial coach + battle pass toast follow the theme */
+body.ranked-run .squadGuideBattleCoach{border-left-color:#ff3d9a!important}
+/* band labels (match the base rule's specificity) */
+:root.ak-theme body.adventure-client.ranked-run #overlay:is([data-state="countdown"],[data-state="paused"],[data-state="stageclear"],[data-state="victory"]):not(.mode-select-active):not(.defeat-active) .overlayBox::before{content:"● LIVE · RANKED";color:#ff3d9a}
+:root.ak-theme body.adventure-client.ranked-run #overlay:is([data-state="countdown"],[data-state="paused"],[data-state="stageclear"],[data-state="victory"]):not(.mode-select-active):not(.defeat-active)[data-state="countdown"] .overlayBox::before{content:"● LIVE · RANKED RUN STARTING"}
+:root.ak-theme body.adventure-client.ranked-run #overlay:is([data-state="countdown"],[data-state="paused"],[data-state="stageclear"],[data-state="victory"]):not(.mode-select-active):not(.defeat-active)[data-state="paused"] .overlayBox::before{content:"● STREAM PAUSED · RANKED"}
+:root.ak-theme body.adventure-client.ranked-run #overlay:is([data-state="countdown"],[data-state="paused"],[data-state="stageclear"],[data-state="victory"]):not(.mode-select-active):not(.defeat-active)[data-state="victory"] .overlayBox::before{content:"● RANKED · RUN REPORT"}
+/* battle pass toast on the result screen */
+body.ranked-run .bp-toast,body.ranked-run .battle-pass-toast{border-color:#ff3d9a!important;color:#ff7dbb!important}

@@ -99,3 +99,10 @@
  .rk-top h2{font-size:22px}.rk-tier{font-size:26px}
 }
 @media (prefers-reduced-motion:reduce){.rk-live i,.rk-res-win,.rk-res-change.is-up{animation:none}}
+
+/* v148.27 ranked confirm */
+.rk-confirm .rk-confirm-text{margin:14px 0 18px;font:700 18px/1.4 var(--ak-display,inherit);letter-spacing:.03em;color:var(--ink)}
+.rk-confirm-btns{display:grid;grid-template-columns:1fr 1.2fr;gap:12px}
+.rk-confirm-no{min-height:52px;border:2px solid var(--pink);background:transparent;color:#fff;font:800 16px/1 var(--ak-display,inherit);letter-spacing:.12em;cursor:pointer}
+.rk-confirm-no:hover,.rk-confirm-no:focus-visible{background:rgba(255,61,154,.18);outline:none}
+.rk-confirm .rk-confirm-yes{margin:0}

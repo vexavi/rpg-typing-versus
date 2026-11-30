@@ -57,7 +57,7 @@
      <span>${me.tier?`#${me.position} of ${placed} · top ${top}%`:`Finish ${need-Math.min(need,me.games||0)} more ranked run${need-(me.games||0)===1?'':'s'} to get your rank`}</span>
      <span class="rk-stats"><b>${fmt(me.rp??1000)}</b> RP · <b>${fmt(me.games)}</b> games · best <b>${fmt(me.best)}</b></span></div></div>
    <button type="button" class="rk-play">PLAY RANKED <span aria-hidden="true">▶</span></button>
-   <p class="rk-note">Curved ladder: bottom 30% Bronze · 25% Silver · 20% Gold · 15% Platinum · top 10% Diamond. Endless: survive as long as you can (Level up every 30 s, 10-minute cap). Every run counts when it ends.</p>`;
+   <p class="rk-note">Curved ladder: bottom 30% Bronze · 25% Silver · 20% Gold · 15% Platinum · top 10% Diamond. Endless: pick 2 operators and survive as long as you can (Level up every 30 s). Every run counts when it ends.</p>`;
   body.querySelector('.rk-play').addEventListener('click',play);
   const list=[...(data.entries||[])];
   if(data.me&&!list.some(e=>e.id===data.me_id))list.push({...data.me,id:data.me_id,games:0}); // not played yet this season
@@ -74,7 +74,7 @@
  function onKey(e){if(e.key==='Escape'&&root){e.preventDefault();e.stopPropagation();close();}}
  function play(){
   if(!opts.onPlay)return;
-  returnPending=true;const go=opts.onPlay;close();go();
+  const go=opts.onPlay;close();go(); // the game calls markReturn() once the run really starts
  }
  function open(o){
   if(o)opts=o;ensureCss();root?.remove();
@@ -122,5 +122,20 @@
     <p class="rk-res-line"><b>Kurone:</b> ${esc(line)}</p>`;
   }).catch(()=>{box.innerHTML='<p class="rk-res-change is-held">RANK NOT SAVED</p>';}).finally(()=>{btn.disabled=false;btn.focus();});
  }
- window.RPG_RANKED=Object.freeze({open,result,consumeReturn:()=>{const r=returnPending;returnPending=false;return r;},TIER_COLORS});
+ // v148.27: pink in-game confirm for Ranked (replaces the browser's plain confirm box).
+ function confirmBox(text,o={}){
+  ensureCss();
+  return new Promise(res=>{
+   const w=document.createElement('div');w.className='rk-result rk-confirm';w.setAttribute('role','alertdialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label',o.title||'Confirm');
+   w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>${esc(o.title||'END_RUN.exe')}</span><i>— □ ×</i></div>
+    <div class="rk-res-in"><small>RANKED · ALL GRADES ENDLESS</small><p class="rk-confirm-text">${esc(text)}</p>
+    <div class="rk-confirm-btns"><button type="button" class="rk-confirm-no">${esc(o.no||'KEEP PLAYING')}</button><button type="button" class="rk-play rk-confirm-yes">${esc(o.yes||'END RUN')} <span aria-hidden="true">▶</span></button></div></div></div>`;
+   const end=v=>{document.removeEventListener('keydown',key,true);w.remove();res(v);};
+   const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(false);}};
+   w.querySelector('.rk-confirm-no').addEventListener('click',()=>end(false));
+   w.querySelector('.rk-confirm-yes').addEventListener('click',()=>end(true));
+   document.addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-confirm-no').focus();
+  });
+ }
+ window.RPG_RANKED=Object.freeze({open,result,confirm:confirmBox,markReturn:()=>{returnPending=true;},consumeReturn:()=>{const r=returnPending;returnPending=false;return r;},TIER_COLORS});
 })();

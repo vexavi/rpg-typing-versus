@@ -1189,3 +1189,6 @@ body.adventure-client.operator-lupa-focus #wordLane .word:is(.chapter-panic-word
 /* v143: show the stack and overflow warning whenever it is a damage source. */
 body.adventure-client.operator-lupa-focus #wordLane.operator-overflow-readable .word.landed{opacity:1!important;filter:none!important}
 body.operator-lupa-focus .overflowBadge.show{opacity:1!important;filter:none!important}
+
+/* v148.27 Ranked: two-operator squad */
+.storySquadSelectScreen.duo-select .storySquadStages{grid-template-columns:repeat(2,minmax(0,1fr));max-width:68%;margin:0 auto;width:100%}
