@@ -268,8 +268,8 @@ async function recruitmentBannersAdmin(body={}){
   // Older rules (v148.9) do not know the new optional fields: save the banner text anyway.
   result=await write(false);
   warning=safe[0].intro_theme
-   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V148_25_COMPLETE.txt (Firebase setup page), then save again.'
-   :'Banner text saved. Publish FIRESTORE_RULES_V148_25_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
+   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V148_26_COMPLETE.txt (Firebase setup page), then save again.'
+   :'Banner text saved. Publish FIRESTORE_RULES_V148_26_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
  }
  return {ok:true,revision:result.revision,banners:result.rows,warning};
 }
@@ -410,7 +410,9 @@ async function rankSubmit(b){const p=await currentPlayer(b);if(!b.completed||!Nu
   run=r.data();
   if(!r.exists()||!run||!['normal','challenge','shared'].includes(run.mode)||run.mode!==b.mode||run.status!=='active'||run.token!==b.run_token)err('Run missing or already completed.');
   if(b.grade!==run.grade||b.vocab_pool!==run.pool||b.vocab_revision!==run.vocabRevision)err('Run config mismatch.');
-  if(!run.startedAt||Date.now()-run.startedAt.toMillis()<(['shared','challenge'].includes(run.mode)?115000:15000))err('Run completed too quickly.');
+  if(!run.startedAt||Date.now()-run.startedAt.toMillis()<(run.mode==='challenge'?115000:run.mode==='shared'?10000:15000))err('Run completed too quickly.');
+  // v148.26 Endless All Grades: the score must fit the time actually played.
+  if(run.mode==='shared'&&b.score>((Date.now()-run.startedAt.toMillis())/1000+5)*1500)err('Score does not fit the run time.');
   const old=prior.exists()?prior.data():null;
   const fields={uid:uid(),public_id:p.id,name:p.player.username,icon_id:p.player.rankIconId||'icon01',mode:run.mode,grade:run.grade,score:b.score,
    vocabRevision:run.vocabRevision,configRevision:run.configRevision,updatedAt:serverTimestamp()};

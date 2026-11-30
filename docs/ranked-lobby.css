@@ -78,6 +78,7 @@
 .rk-res-score{margin:0;display:flex;flex-direction:column;gap:4px}
 .rk-res-score span{font-size:12px;letter-spacing:.3em;color:#cbb7c4}
 .rk-res-score b{font:900 46px/1 var(--ak-display,inherit)}
+.rk-res-lv{margin:-4px 0 0;font:800 14px/1 var(--ak-display,inherit);letter-spacing:.16em;color:var(--pink2)}
 .rk-res-rank{display:flex;flex-direction:column;align-items:center;gap:10px;min-height:150px;justify-content:center}
 .rk-res-rp{margin:0;font:900 30px/1 var(--ak-display,inherit)}
 .rk-res-rp.is-up{color:#5ff0a8}.rk-res-rp.is-down{color:#ff6b7f}

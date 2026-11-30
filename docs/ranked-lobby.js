@@ -57,7 +57,7 @@
      <span>${me.tier?`#${me.position} of ${placed} · top ${top}%`:`Finish ${need-Math.min(need,me.games||0)} more ranked run${need-(me.games||0)===1?'':'s'} to get your rank`}</span>
      <span class="rk-stats"><b>${fmt(me.rp??1000)}</b> RP · <b>${fmt(me.games)}</b> games · best <b>${fmt(me.best)}</b></span></div></div>
    <button type="button" class="rk-play">PLAY RANKED <span aria-hidden="true">▶</span></button>
-   <p class="rk-note">Curved ladder: bottom 30% Bronze · 25% Silver · 20% Gold · 15% Platinum · top 10% Diamond. Only cleared 2-minute runs count.</p>`;
+   <p class="rk-note">Curved ladder: bottom 30% Bronze · 25% Silver · 20% Gold · 15% Platinum · top 10% Diamond. Endless: survive as long as you can (Level up every 30 s, 10-minute cap). Every run counts when it ends.</p>`;
   body.querySelector('.rk-play').addEventListener('click',play);
   const list=[...(data.entries||[])];
   if(data.me&&!list.some(e=>e.id===data.me_id))list.push({...data.me,id:data.me_id,games:0}); // not played yet this season
@@ -102,7 +102,7 @@
   ensureCss();
   const w=document.createElement('div');w.className='rk-result';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Ranked result');
   w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>RESULT.exe</span><i>— □ ×</i></div>
-   <div class="rk-res-in"><small>RANKED · ALL GRADES CHALLENGE</small><p class="rk-res-score"><span>SCORE</span><b>${fmt(o.score)}</b></p>
+   <div class="rk-res-in"><small>RANKED · ALL GRADES ENDLESS</small><p class="rk-res-score"><span>SCORE</span><b>${fmt(o.score)}</b></p>${o.level?`<p class="rk-res-lv">LEVEL ${fmt(o.level)} · ${esc(o.time||'')}${o.reason==='cap'?' · TIME CAP':o.reason==='quit'?' · ENDED EARLY':''}</p>`:''}
     <div class="rk-res-rank"><p class="rk-wait"><span class="rk-spin" aria-hidden="true"></span>Calculating rank…</p></div>
     <button type="button" class="rk-play rk-continue" disabled>CONTINUE <span aria-hidden="true">▶</span></button></div></div>`;
   document.body.appendChild(w);

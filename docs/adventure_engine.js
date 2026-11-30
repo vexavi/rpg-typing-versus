@@ -780,7 +780,7 @@ const STAGES_CHALLENGE = [
 
 // v65 All Grades: the classroom server supplies the active shared vocabulary.
 // This bundled list cannot be used for online competitive runs; Firebase supplies active words.
-let SHARED_RULESET = 'v65-shared-r1-fixed-120s';
+let SHARED_RULESET = 'v148-shared-r1-endless'; // v148.26 endless (was fixed 120 s)
 let SHARED_WORDS = [
  {prompt:'ねこ',answer:'cat'},{prompt:'いぬ',answer:'dog'},{prompt:'本',answer:'book'},
  {prompt:'魚',answer:'fish'},{prompt:'鳥',answer:'bird'},{prompt:'木',answer:'tree'},
@@ -817,7 +817,13 @@ function sharedWordForSpawn(){
   const buckets=[SHARED_WORDS.filter(w=>w.answer.length<=5),SHARED_WORDS.filter(w=>w.answer.length>=6&&w.answer.length<=8),SHARED_WORDS.filter(w=>w.answer.length>=9)];
   const available=[0,1,2].filter(i=>buckets[i].length);
   if(!available.length)return null;
-  const bucketIndex=available[sharedSpawnCount++%available.length];
+  // v148.26 Endless: longer words become more common as the Level rises.
+  let bucketIndex=available[sharedSpawnCount++%available.length];
+  const E=window.RPG_ENDLESS;
+  if(E&&typeof endlessLevelNow==='function'){
+    const wts=E.lengthWeights(endlessLevelNow());let total=0;for(const i of available)total+=wts[i];
+    if(total>0){let r=Math.random()*total;for(const i of available){r-=wts[i];if(r<=0){bucketIndex=i;break;}}}
+  }
   let pool=sharedPools[bucketIndex];
   if(!pool.length){pool=buckets[bucketIndex].map((_,i)=>i);for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}sharedPools[bucketIndex]=pool;}
   const item=buckets[bucketIndex][pool.pop()];
@@ -3518,7 +3524,8 @@ function showModeSelectScreen(){
   }
 
   function scoreModeMultiplier(){
-    // Mode score multiplier
+    // Mode score multiplier (v148.26: Endless words are worth more at higher Levels)
+    if(currentMode==='shared'&&window.RPG_ENDLESS)return window.RPG_ENDLESS.scoreMult(endlessLevelNow());
     return 1;
   }
   function resetRunScoring(){
@@ -5827,6 +5834,8 @@ if(state === "landed"){
   }
 
   function spawnWord(){
+    // v148.26 Endless: keep Chromebooks smooth late in a run (no new words while the field is full).
+    if(currentMode==='shared'&&window.RPG_ENDLESS&&wordsOnField.filter(w=>w.state==='falling').length>=window.RPG_ENDLESS.maxFalling)return;
     if(gameState === "playing") spawnOneWord();
   }
 
@@ -6168,6 +6177,7 @@ if(state === "landed"){
       if(act === "resume") resumeGame(true);
       if(act === "modes"){
         // Leave from pause deliberately; cancel must keep the current battle paused.
+        if(endlessQuitCounts()){ if(window.confirm('End this ranked run now? It counts with your current score.')){cleanupPauseListeners();endlessFinish('quit');} return; }
         if(window.confirm('Leave this run and return to Mode Select?')) resetGame(false);
       }
     };
@@ -6597,6 +6607,7 @@ function storyIncomingDamage(key,fallback){
       hardLoseNoContinues();return;
     }
     if(activeOperatorId==='kurone')operatorPassive?.setViewers?.(0); // knocked out: the stream crashes
+    if(currentMode==='shared'){ endlessFinish('knockout'); return; } // v148.26: a knockout ends the Endless run (it still counts)
     if(continuesLeft > 0){ showContinuePrompt(); return; }
     hardLoseNoContinues();
   }
@@ -6876,6 +6887,7 @@ function storyIncomingDamage(key,fallback){
     // Overlap the first stage's static assets with the required Firebase data request.
     void window.RPG_MEDIA?.stage(STAGES[0],true);
     window.__adventureChallengeClearing = false;
+    endlessReset();
     cleanupContinueListeners();
     resetField();
     hideBossBubble();
@@ -7164,6 +7176,42 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     })();
   }
 
+  // ---- v148.26 Endless All Grades Challenge -------------------------------------------------
+  let endlessLevel=1,endlessLevelReached=1,endlessEndReason='',endlessEndAt=0,endlessHudEl=null,endlessHudText='';
+  function endlessLevelNow(){return currentMode==='shared'&&window.RPG_ENDLESS?window.RPG_ENDLESS.level(stageElapsedSec()):1;}
+  function endlessClock(sec){sec=Math.max(0,Math.floor(sec));return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;}
+  function endlessReset(){endlessLevel=1;endlessLevelReached=1;endlessEndReason='';endlessEndAt=0;endlessHudEl?.remove();endlessHudEl=null;endlessHudText='';}
+  function renderEndlessHud(t){
+    if(currentMode!=='shared'){endlessHudEl?.remove();endlessHudEl=null;return;}
+    if(!endlessHudEl||!endlessHudEl.isConnected){endlessHudEl=document.createElement('div');endlessHudEl.className='endless-hud';endlessHudEl.setAttribute('aria-live','off');wordLane?.appendChild(endlessHudEl);endlessHudText='';}
+    const E=window.RPG_ENDLESS,next=E?E.levelSec-(t%E.levelSec):0;
+    const text=`LV ${endlessLevel} · ${endlessClock(t)} · NEXT ${Math.ceil(next)}s`;
+    if(text!==endlessHudText){endlessHudEl.textContent=text;endlessHudText=text;}
+  }
+  // Called each playing frame in All Grades. Returns true when the run just ended.
+  function endlessFrame(t){
+    const E=window.RPG_ENDLESS;if(!E)return false;
+    const lv=E.level(t);
+    if(lv>endlessLevel){
+      endlessLevel=lv;endlessLevelReached=Math.max(endlessLevelReached,lv);
+      playerHp=Math.min(playerMaxHp,playerHp+E.healPerLevel);
+      pushMsg(`LEVEL ${lv}! FASTER WORDS · +${E.healPerLevel} HP`,true);
+      updateUI();
+    }
+    renderEndlessHud(t);
+    if(t>=E.capSec&&!window.__adventureChallengeClearing){endlessFinish('cap');return true;}
+    return false;
+  }
+  function endlessQuitCounts(){return currentMode==='shared'&&['playing','paused'].includes(gameState)&&!runLocalOnly&&!!rankedRun&&!rankedRun.submitted&&stageElapsedSec()>=10;}
+  function endlessFinish(reason){
+    if(window.__adventureChallengeClearing)return;
+    window.__adventureChallengeClearing=true;
+    endlessEndReason=reason;endlessEndAt=stageElapsedSec();endlessLevelReached=Math.max(endlessLevelReached,endlessLevel);
+    pauseStageClock();
+    setInputsEnabled(false);
+    onVictory();
+  }
+
   function onVictory(){
   if(window.RPG_V66_DISCONNECTED||!navigator.onLine||!ADVENTURE_CONTEXT.online)setLocalOnlyRun(true);
   if(runLocalOnly){try{window.RPG_LOCAL_PRACTICE?.record({mode:currentMode,score:getActiveScore()});}catch(_){}}
@@ -7207,10 +7255,15 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
 
   const clearedCount = STAGES.length;
   const unlocked = firstNormalClear ? " · CHALLENGE UNLOCKED" : "";
-  const desc = runLocalOnly?`${clearedCount} STAGES CLEARED · UNRANKED · NOT SAVED`:`${clearedCount} STAGES CLEARED${unlocked}`;
+  let desc = runLocalOnly?`${clearedCount} STAGES CLEARED · UNRANKED · NOT SAVED`:`${clearedCount} STAGES CLEARED${unlocked}`;
+  let title = "VICTORY!";
+  if(currentMode==='shared'){ // v148.26 Endless
+    title = endlessEndReason==='cap' ? "TIME CAP!" : "RUN OVER";
+    desc = `LEVEL ${endlessLevelReached} · ${endlessClock(endlessEndAt)}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`;
+  }
 
   showOverlay(true);
-  setOverlayText("VICTORY!", desc, "");
+  setOverlayText(title, desc, "");
   // The old instruction pointed to a Reset control underneath this modal.
   // Place the real action inside the modal so it works on Chromebooks and touchscreens.
   overlay.style.cursor = "default";
@@ -7226,7 +7279,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   pushMsg("🏆 VICTORY!");
   // v148.25 Ranked result window (All Grades Challenge), then back to the Ranked screen.
   if(currentMode==='shared'&&window.RPG_RANKED?.result){
-    window.RPG_RANKED.result(Promise.resolve(guildSync).then(r=>r?.ranked||null),{score:getActiveScore(),onDone:()=>{if(gameState==='victory')resetGame(false);}});
+    window.RPG_RANKED.result(Promise.resolve(guildSync).then(r=>r?.ranked||null),{score:getActiveScore(),level:endlessLevelReached,time:endlessClock(endlessEndAt),reason:endlessEndReason,onDone:()=>{if(gameState==='victory')resetGame(false);}});
   }
 }
 
@@ -7352,7 +7405,8 @@ if(gameState === "paused"){
       }
       // The original Challenge ended with the BGM; the combined game has no bundled songs.
       // A 120-second survival clear replaces the BGM-end trigger.
-      if((currentMode === "challenge" || currentMode === "shared") && elapsed >= 120 && !window.__adventureChallengeClearing){
+      if(currentMode === "shared" && endlessFrame(elapsed)){ scheduleTick(true); return; }
+      if(currentMode === "challenge" && elapsed >= 120 && !window.__adventureChallengeClearing){
         window.__adventureChallengeClearing = true;
         gameState = "stageClearing";
         setInputsEnabled(false);
@@ -7404,7 +7458,7 @@ if(gameState === "paused"){
       }else{
         spawnAccMs = 0;
       }
-      let spawnMs = currentMode === 'shared' ? stage.spawnEveryMs : (window.RPG_BALANCE?.get('spawnEveryMs',stage.spawnEveryMs) ?? stage.spawnEveryMs);
+      let spawnMs = currentMode === 'shared' ? (window.RPG_ENDLESS?.spawnMs(endlessLevelNow()) ?? stage.spawnEveryMs) : (window.RPG_BALANCE?.get('spawnEveryMs',stage.spawnEveryMs) ?? stage.spawnEveryMs);
       if(stageIndex === 4){
         spawnMs = stage5CurrentSpawnMs(elapsed);
       }
@@ -7461,7 +7515,7 @@ if(gameState === "paused"){
       const h = frameLaneHeight;
       let fallSpeed = (stageIndex === 4)
         ? stage5CurrentFallSpeed(elapsed)
-        : (currentMode === 'shared' ? stage.fallSpeedPxPerSec : (window.RPG_BALANCE?.get('fallSpeedPxPerSec',stage.fallSpeedPxPerSec) ?? stage.fallSpeedPxPerSec));
+        : (currentMode === 'shared' ? (window.RPG_ENDLESS?.fallSpeed(endlessLevelNow()) ?? stage.fallSpeedPxPerSec) : (window.RPG_BALANCE?.get('fallSpeedPxPerSec',stage.fallSpeedPxPerSec) ?? stage.fallSpeedPxPerSec));
 
       if(currentMode === "challenge"){
         fallSpeed *= challengeRampMultiplier(elapsed);
@@ -7626,6 +7680,8 @@ window.addEventListener("keydown", (e) => {
     resetGame(false);
   });
 runCmd.addEventListener("click", () => {
+    // v148.26 Endless: leaving a ranked run ends it with the current score (no dodging a loss).
+    if(endlessQuitCounts()){ if(window.confirm('End this ranked run now? It counts with your current score.'))endlessFinish('quit'); return; }
     if(gameState === 'playing' && !window.RPG_TUTORIAL_GUIDE?.active?.() && !window.confirm('Leave this run and return to Mode Select?')) return;
     resetGame(false);
   });

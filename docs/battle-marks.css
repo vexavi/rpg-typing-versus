@@ -284,3 +284,7 @@ body.adventure-client #wordLane[data-vesper-execution]>.fx-lane{background:radia
 .word.operator-heart-returned .tag::before{content:"🎩";margin-right:4px}
 .word.operator-heart-held{box-shadow:0 0 0 2px #c9a24a,0 10px 18px -8px rgba(201,162,74,.7)!important}
 @media (prefers-reduced-motion:reduce){.word.operator-heart-escorting{animation-duration:.01s}}
+
+/* ---- v148.26 Endless All Grades Challenge: level / time badge ---- */
+.endless-hud{position:absolute;top:9px;left:12px;z-index:45;padding:6px 12px;border:2px solid #ff3d9a;border-radius:6px;background:rgba(20,9,18,.9);
+ color:#f6eaf1;font:800 14px/1.15 var(--ak-display,system-ui,sans-serif);letter-spacing:.06em;pointer-events:none;white-space:nowrap}
