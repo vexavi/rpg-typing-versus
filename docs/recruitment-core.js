@@ -1,4 +1,4 @@
-/* RPG Typing Versus v83 — classroom-grade recruitment RNG and state transitions.
+/* Typing Adventure v83 — classroom-grade recruitment RNG and state transitions.
  * Client-side RNG is not authoritative. No payments or real-world value.
  * Persistent state is committed by the Firebase bridge in one transaction. */
 (function(global){

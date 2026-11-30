@@ -1,4 +1,4 @@
-/* RPG Typing Versus — "Tactical Terminal" theme helpers (v1).
+/* Typing Adventure — "Tactical Terminal" theme helpers (v1).
  * Purely presentational: decorates the Mode Select menu the engine builds
  * (tile codes, Japanese sublabels, icons, lock reasons) and adds a status bar.
  * It never creates or removes game buttons and never changes their handlers.
@@ -107,7 +107,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   function buildHud(){
     const hud=document.createElement('div');
     hud.className='ak-home-hud'; // v148.16: not aria-hidden as a whole: it holds the Battle Pass button
-    hud.innerHTML=`<div class="ak-hud-brand"><b>RPG TYPING VERSUS</b><small>ADVENTURE TERMINAL</small></div>
+    hud.innerHTML=`<div class="ak-hud-brand"><b>TYPING ADVENTURE</b><small>ADVENTURE TERMINAL</small></div>
       <div class="ak-hud-player"><img class="ak-hud-avatar" alt="" decoding="async"><div class="ak-hud-id">
         <div class="ak-hud-name"><span class="ak-hud-name-text"></span><span class="ak-hud-lv"></span></div>
         <div class="ak-hud-exp"><i></i><em></em></div></div></div>
@@ -156,7 +156,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   // Plays when the player moves between major screens. The new screen is already
   // rendered underneath; the shutter covers it on the first frame, holds briefly,
   // then sweeps away diagonally. It never intercepts clicks or keys.
-  const LABELS={home:'MODE SELECT',conquest:'ADVENTURE',squad:'SQUAD ASSEMBLY',battle:'OPERATION START',intro:'RPG TYPING VERSUS',rankings:'RANKINGS',result:''};
+  const LABELS={home:'MODE SELECT',conquest:'ADVENTURE',squad:'SQUAD ASSEMBLY',battle:'OPERATION START',intro:'TYPING ADVENTURE',rankings:'RANKINGS',result:''};
   const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let shutter=null,lastScreen=null,shutterTimer=0;
   function currentScreen(){

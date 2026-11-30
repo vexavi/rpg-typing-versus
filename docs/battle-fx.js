@@ -1,4 +1,4 @@
-/* RPG Typing Versus — battle effects (v148.5).
+/* Typing Adventure — battle effects (v148.5).
  * Presentation only. The engine calls RPG_FX at a few points (correct word,
  * player damage, operator passives, special impacts); nothing here changes
  * scoring, damage, timers or which words exist. Every effect is a short-lived

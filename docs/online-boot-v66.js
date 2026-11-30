@@ -12,7 +12,7 @@ gate.innerHTML=`
   <div class="ag-background" aria-hidden="true"></div>
   <img class="ag-mc" src="assets/characters/mc.webp?v=c2e8b1f629ab" alt="" aria-hidden="true" />
   <div class="ag-line" aria-hidden="true"></div>
-  <div class="ag-brand"><span>RPG TYPING VERSUS</span><strong>ADVENTURE</strong></div>
+  <div class="ag-brand"><span>TYPING</span><strong>ADVENTURE</strong></div>
   <main class="ag-card">
     <div class="ag-kicker" id="ag-kicker">ADVENTURE CARD</div>
     <h1 id="ag-title">CONNECTING</h1>
@@ -37,7 +37,7 @@ gate.innerHTML=`
     </form>
     <button class="ag-secondary" id="ag-retry" type="button" hidden>RETRY</button>
   </main>
-  <div class="ag-footer">RPG TYPING VERSUS <span>·</span> ADVENTURE</div>`;
+  <div class="ag-footer">TYPING ADVENTURE</div>`;
 const style=document.createElement('style');
 style.textContent=`
   #adventureGate{position:fixed;inset:0;z-index:99999;overflow:auto;background:#f3f4f5;color:#141518;display:flex;align-items:center;justify-content:center;font-family:Arial,Helvetica,sans-serif;padding:24px;isolation:isolate}
@@ -135,6 +135,9 @@ function view(mode,title,message){
  $('ag-retry').hidden=mode!=='error';
  $('ag-kicker').textContent=mode==='register'?'':mode==='manual'?'MANUAL CARD ENTRY':mode==='error'?'CONNECTION ERROR':'ADVENTURE CARD';
  status(message);
+ // v148.17: while a new student types a username (or a card code), quietly download the
+ // title-screen illustrations so the title screen appears instantly afterwards.
+ if(mode==='register'||mode==='manual'){try{void window.RPG_LOADING?.preloadPictures?.();}catch(_){}}
 }
 async function onlineReady(){
  if(!navigator.onLine)throw Error('You are offline.');

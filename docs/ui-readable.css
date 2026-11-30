@@ -15,4 +15,4 @@
 .cl-card-copies small{font-size:9px!important}
 .cl-card .cl-card-aura{font-size:9.5px!important}
 /* Title screen: "Switch player" sat on top of the game title; it now sits under the Start button. */
-:root.ak-theme body.adventure-client .introContinueBar .introSwitchPlayer{position:absolute;right:18px;top:calc(100% + 16px);min-height:36px}
+:root.ak-theme body.adventure-client .introOverlay .introSwitchPlayer{min-height:36px} /* v148.17: positioned by title-screen.css */

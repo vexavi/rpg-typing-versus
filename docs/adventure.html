@@ -3,7 +3,7 @@
 <head><script src="ui-scale.js?v=1"></script><meta name="referrer" content="no-referrer">
   <meta charset="utf-8" /><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin><link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>RPG Typing Versus — Adventure Mode</title>
+  <title>Typing Adventure — Adventure Mode</title>
   <style>
     :root{
       --bg:#0a0c13;
@@ -1777,11 +1777,12 @@ width:min(600px, calc(100% - 30px));
 <script src="aura-fx.js?v=2" defer></script>
 <link rel="preload" as="image" href="assets/backgrounds/mode-select.webp">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ak-roboto-var.woff2" crossorigin>
+<link rel="stylesheet" href="title-screen.css?v=1">
 <link rel="stylesheet" href="ui-readable.css?v=1"></head>
 <body class="adventure-client"><div id="v66Startup" style="position:fixed;inset:0;z-index:2147483646;background:#111225;color:#ffecc0;display:grid;place-items:center;padding:20px;font:800 18px system-ui;text-align:center"><div>OPENING ADVENTURE…<p style="font:400 14px system-ui;color:#e3def3">Previously verified cards may use local practice when Firebase is unavailable.</p></div></div>
   <div class="frame pixel">
     <header class="adventure-topbar">
-      <span class="adventure-brand">RPG TYPING VERSUS</span>
+      <span class="adventure-brand">TYPING ADVENTURE</span>
       <span class="adventure-mode-tag">ADVENTURE <span class="top-stage-name" id="stageName">—</span><span class="top-stage-separator">·</span><span id="bossName">—</span></span>
     </header>
     <div class="battlefield" id="battlefield">
@@ -1972,26 +1973,19 @@ width:min(600px, calc(100% - 30px));
        - intro_master_bgm.m4a
   -->
 
-  <div class="introOverlay" id="introOverlay" aria-hidden="true">
+  <div class="introOverlay introTitle" id="introOverlay" aria-hidden="true" data-state="loading">
+    <!-- v148.17 Title screen: random full-screen illustration (assets/loading), logo top-left,
+         SWITCH PLAYER top-right, GAME START bottom-centre, live status + spinner bottom-right. -->
     <div class="introBg" id="introBg"></div>
     <div class="introBlackout" id="introBlackout"></div>
     <div class="introShade"></div>
-    <div class="introGhostMark"></div>
-    <div class="introCross a"></div>
-    <div class="introCross b"></div>
-    <div class="introCross c"></div>
-    <div class="introCross d"></div>
-
-    <div class="introCharacterWrap" aria-hidden="true">
-      <img class="introCharacterFigure" id="introCharacterFigure" src="assets/characters/mc.webp?v=c2e8b1f629ab" alt="" decoding="async" fetchpriority="high" />
-    </div>
 
     <div class="introBrand">
-      <div class="introSmallBrand">ADVENTURE</div>
-      <div class="introBadge" id="introBadge">RPG TYPING VERSUS</div>
+      <div class="introSmallBrand">TYPING</div>
+      <div class="introBadge" id="introBadge">ADVENTURE</div>
     </div>
-    <div class="introYellowBar" aria-hidden="true"></div>
 
+    <button class="introSwitchPlayer" id="introSwitchPlayer" type="button">SWITCH PLAYER</button>
 
     <div class="introProfileCard" id="introProfileCard" aria-hidden="true">
       <img class="introProfileIcon" id="introProfileIcon" src="assets/profile-icons/mc.webp?v=a54fd159b470" alt="icon" decoding="async" fetchpriority="high" />
@@ -2004,14 +1998,19 @@ width:min(600px, calc(100% - 30px));
     </div>
 
     <div class="introContinueBar">
-      <button class="introSwitchPlayer" id="introSwitchPlayer" type="button">SWITCH PLAYER</button>
+      <button class="introStartBtn" id="introStartBtn" type="button" disabled>GAME START</button>
+      <div class="introTapHint" aria-hidden="true">TAP ANYWHERE TO START</div>
       <div class="introNote" id="introNote"></div>
-      <button class="introStartBtn" id="introStartBtn" type="button">Start <span class="introStartArrow">▶</span></button>
+    </div>
+
+    <div class="introStatus" id="introStatus" role="status" aria-live="polite">
+      <span class="introStatusText" id="introStatusText">Starting user info analysis</span>
+      <span class="introSpinner" aria-hidden="true"></span>
     </div>
   </div>
 
 <script src="asset-manifest.js?v=135.0"></script>
-<script src="media-loader.js?v=137.0"></script><script src="loading-screen.js?v=1"></script>
+<script src="media-loader.js?v=137.0"></script><script src="loading-screen.js?v=2"></script>
 <script src="performance-meter.js?v=69"></script>
 <script src="game-mechanics.js?v=147.0"></script>
 <script src="operator-passives.js?v=147.0"></script>

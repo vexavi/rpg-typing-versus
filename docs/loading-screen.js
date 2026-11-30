@@ -119,5 +119,23 @@
   const h=begin({label,delay});
   try{return await h.assets(need);}finally{await h.end();}
  }
- window.RPG_LOADING=Object.freeze({begin,assets,missing,warmNext,pictures:PICTURES.slice()});
+ // v148.17 Title screen: a random illustration (never the one shown last in this tab).
+ // Resolves {path,url,ready}; `ready` settles true/false once the picture has downloaded.
+ async function title(){
+  const p=await pick();ss.set(LAST_KEY,p);if(ss.get(NEXT_KEY)===p)ss.set(NEXT_KEY,'');
+  return {path:p,url:url(p),ready:Promise.race([download(p),wait(MAX_WAIT_MS).then(()=>false)])};
+ }
+ // v148.17 Idle-time preload (e.g. while a new student thinks of a username): fetch the picture
+ // the title screen will show first, then the other illustrations, one at a time so the
+ // sign-in request is never starved. Skips files already saved and Data Saver connections.
+ let preloading=null;
+ function preloadPictures(){
+  if(preloading)return preloading;
+  if(navigator.connection?.saveData)return Promise.resolve(0);
+  const first=warmNext();
+  const order=[first,...PICTURES.filter(p=>p!==first)];
+  preloading=(async()=>{let n=0;for(const p of order){if(await saved(p))continue;if(await download(p))n++;}return n;})();
+  return preloading;
+ }
+ window.RPG_LOADING=Object.freeze({begin,assets,missing,warmNext,title,preloadPictures,pictures:PICTURES.slice()});
 })();

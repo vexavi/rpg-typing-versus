@@ -2666,66 +2666,75 @@ function setBgm(src, loop=true, autoplay=true){
   }
 
 
+  // v148.17 Title screen states: "loading" (picture + player data) -> "ready" (GAME START).
+  const introStatusText = document.getElementById("introStatusText");
+  function setIntroStatus(text){ if(introStatusText) introStatusText.textContent = String(text||""); }
   function setIntroState(state){
     introState = state;
     try{ introOverlay.dataset.state = state; }catch(_){ }
-    if(state === "idle"){
-      introStartBtn.disabled = false;
-      introStartBtn.innerHTML = `Load <span class="introStartArrow">▶</span>`;
-      introNote.textContent = introNote.textContent || "Press LOAD";
-    }else if(state === "loading"){
-      introStartBtn.disabled = true;
-      introStartBtn.textContent = "Loading…";
-    }else if(state === "ready"){
-      introStartBtn.disabled = false;
-      introStartBtn.innerHTML = `Start <span class="introStartArrow">▶</span>`;
-      introNote.textContent = "";
-    }
+    introStartBtn.textContent = "GAME START";
+    introStartBtn.disabled = state !== "ready";
+    if(state === "ready") introNote.textContent = introNote.textContent || "";
+  }
+
+  // Random title illustration. The screen waits for it at most INTRO_ART_WAIT_MS so a slow
+  // connection never blocks GAME START; the picture fades in whenever it arrives.
+  const INTRO_ART_WAIT_MS = 1600;
+  let introArtToken = 0;
+  async function loadIntroTitleArt(){
+    const token = ++introArtToken;
+    introBg.classList.remove("introArtReady");
+    setIntroStatus("Loading title illustration");
+    let art = null;
+    try{ art = await window.RPG_LOADING?.title?.(); }catch(_){ art = null; }
+    if(token !== introArtToken) return;
+    if(!art){ return; }
+    introBg.dataset.art = art.path;
+    const reveal = ok => {
+      if(token !== introArtToken || !ok) return;
+      introBg.style.setProperty("--introBg", `url("${art.url}")`);
+      introBg.style.backgroundImage = `url("${art.url}")`;
+      introBg.classList.add("introArtReady");
+    };
+    const ready = Promise.resolve(art.ready).then(ok => { reveal(ok); return ok; }, () => false);
+    await Promise.race([ready, new Promise(r => setTimeout(r, INTRO_ART_WAIT_MS))]);
+  }
+
+  async function runIntroTitleSequence(){
+    setIntroState("loading");
+    const token = introArtToken + 1;
+    await loadIntroTitleArt();
+    if(token !== introArtToken || !introOverlay.classList.contains("show")) return;
+    setIntroStatus("Starting user info analysis");
+    await new Promise(r => setTimeout(r, 350));
+    if(token !== introArtToken || !introOverlay.classList.contains("show")) return;
+    let name = "";
+    try{ name = String(adventurePlayerDisplayName() || "").trim(); }catch(_){ name = ""; }
+    const offline = !!window.RPG_OFFLINE_SESSION || window.RPG_V66_DISCONNECTED === true;
+    setIntroStatus(offline ? "Offline session ready" : (name ? `Welcome back, ${name}` : "User data ready"));
+    setIntroState("ready");
   }
 
   function showIntroStartScreen(force=false){
     if(introShownOnce && !force) return;
     introShownOnce = true;
 
-    setIntroState("ready");
-
     const normalDone = loadNormalCleared();
-
-    introIsUnlocked = !!normalDone; // any Normal clear unlocks the "LOAD->reveal" behavior
+    introIsUnlocked = !!normalDone;
     stopIntroBgGlitch();
-    // Unlocked/Master intro bg starts invisible until LOAD is pressed.
-    setIntroBgHidden(introIsUnlocked);
+    introBg.classList.remove("introHidden");
+    introBg.style.opacity = "";
 
-
-    const bgFile = normalDone ? INTRO_BG_UNLOCKED : INTRO_BG_LOCKED;
     const bgmFile = normalDone ? INTRO_BGM_UNLOCKED : INTRO_BGM_LOCKED;
-// Background: set directly (more robust) + keep CSS var for fallback.
-    const introArt=window.RPG_MEDIA?.classify(bgFile);
-    const introBackground=introArt ? introArt.url : bgFile;
-    introBg.style.setProperty("--introBg",introBackground ? `url("${introBackground}")` : 'none');
-    introBg.style.backgroundImage=introBackground ? `url("${introBackground}")` : 'none';
 
     // Badge text (optional)
-    introBadge.textContent = "RPG TYPING VERSUS";
-
-    // Diagnostics / guidance
+    introBadge.textContent = "ADVENTURE";
     introNote.textContent = "";
     try{ renderIntroProfileCard(); }catch(_){/* ignore */}
-// Preload background to detect missing file / wrong path
-    try{
-      const img = new Image();
-      img.onload = () => {
-        // background loaded
-      };
-      img.onerror = () => {
-        introNote.textContent = 'BACKGROUND UNAVAILABLE'; console.warn('Missing intro background:', bgFile);
-      };
-      // The same versioned URL is shared with the CSS background; no duplicate cache-busting fetch.
-      if(introBackground) img.src = introBackground;
-    }catch(_){}
 
     introOverlay.classList.add("show");
     introOverlay.setAttribute("aria-hidden", "false");
+    void runIntroTitleSequence();
 
     // Audio: set the track now, but DO NOT start until the user presses LOAD.
     stopBgm();
@@ -2749,6 +2758,7 @@ function setBgm(src, loop=true, autoplay=true){
     introTimer = null;
 
     stopIntroBgGlitch();
+    introArtToken++;
 
     introOverlay.classList.remove("show");
     introOverlay.setAttribute("aria-hidden", "true");
@@ -2778,6 +2788,21 @@ function setBgm(src, loop=true, autoplay=true){
   });
 
 
+
+  // Like a gacha title screen: tap/click anywhere (except Switch Player / the player card) or
+  // press Enter / Space to start once the screen is ready.
+  introOverlay.addEventListener("click", (e) => {
+    if(introState !== "ready" || !introOverlay.classList.contains("show")) return;
+    if(e.target.closest?.(".introSwitchPlayer, .introProfileCard, .introStartBtn")) return;
+    introStartBtn.click();
+  });
+  document.addEventListener("keydown", (e) => {
+    if(!introOverlay.classList.contains("show") || introState !== "ready" || e.repeat) return;
+    if(e.key !== "Enter" && e.key !== " ") return;
+    if(document.activeElement?.closest?.(".introSwitchPlayer")) return;
+    e.preventDefault(); e.stopPropagation();
+    introStartBtn.click();
+  }, true);
 
   const sfxPool = { bossHit: [], bossIdx: 0, playerHit: [], playerIdx: 0 };
   function initSfxPool(){

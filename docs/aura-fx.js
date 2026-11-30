@@ -1,4 +1,4 @@
-/* RPG Typing Versus — operator auras everywhere (v148.6).
+/* Typing Adventure — operator auras everywhere (v148.6).
  * Shows each operator's equipped aura wherever their art or icon appears:
  * Mode Select, the operator picker, Conquest squad screens, battle cut-ins,
  * the Recruitment reveal and the Aura Workshop. Presentation only: the equipped

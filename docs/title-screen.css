@@ -1,0 +1,137 @@
+/* v148.17 Title screen (gacha-style):
+ *  - a random full-screen illustration from assets/loading (never the same twice in a row)
+ *  - logo top-left, SWITCH PLAYER top-right
+ *  - faded, pulsing GAME START near the bottom centre (tap anywhere / Enter / Space)
+ *  - live status text + spinner bottom-right while the picture and player data load
+ * Selectors are deliberately specific so they win over the older intro rules in
+ * adventure.html / adventure-core.css and ak-theme.css. Only opacity/transform animate. */
+
+:root.ak-theme body.adventure-client .introOverlay.introTitle{
+  --tt-accent:#a9e35c;
+  --tt-pad-x:clamp(16px, calc(3 * var(--vw, 1vw)), 48px);
+  --tt-pad-y:clamp(14px, calc(3.4 * var(--vh, 1vh)), 36px);
+  background:#05070a;color:#fff;font-family:var(--ak-display, "Roboto Condensed", system-ui, sans-serif);
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle[data-state="ready"]{cursor:pointer}
+
+/* ---- picture ---- */
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introBg{
+  background:#05070a center/cover no-repeat;
+  filter:none;opacity:0;transform:scale(1.07);
+  transition:opacity .7s ease;will-change:auto;
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introBg.introArtReady{
+  opacity:1;animation:tt-drift 22s ease-out forwards;
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introBg::before{opacity:.35}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introBg::after{display:none}
+@keyframes tt-drift{from{transform:scale(1.07) translate3d(0,0,0)}to{transform:scale(1.0) translate3d(-.8%,-.5%,0)}}
+/* before the picture arrives: dark field with faint diagonal lines */
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introBlackout{
+  background:repeating-linear-gradient(-45deg,rgba(255,255,255,.022) 0 2px,transparent 2px 18px),radial-gradient(circle at 30% 30%,#18202a,#05070a 70%);
+  transition:opacity .7s ease;
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introBg.introArtReady + .introBlackout{opacity:0}
+/* readability: darken the top (logo / switch) and the bottom (start / status) bands only */
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introShade,
+:root.ak-theme body.adventure-client .introOverlay.introTitle[data-state="ready"] .introShade{
+  opacity:1;
+  background:
+    linear-gradient(180deg,rgba(3,5,8,.78) 0,rgba(3,5,8,.38) 13%,rgba(3,5,8,0) 27%,rgba(3,5,8,0) 55%,rgba(3,5,8,.5) 72%,rgba(3,5,8,.9) 100%);
+}
+
+/* ---- logo, top-left ---- */
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introBrand{
+  left:var(--tt-pad-x);top:var(--tt-pad-y);right:auto;transform:none;width:auto;max-width:calc(100% - 2 * var(--tt-pad-x) - 170px);
+  text-align:left;
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introSmallBrand{
+  font-size:clamp(14px, calc(1.45 * var(--vw, 1vw)), 22px);font-weight:900;letter-spacing:.5em;margin:0 0 2px 3px;color:var(--ak-yellow,#ffcf1f);text-shadow:0 1px 6px rgba(0,0,0,.7);
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introBadge{
+  display:block;padding:0 0 10px;background:none;box-shadow:none;color:#fff;
+  font-size:clamp(26px, calc(3.3 * var(--vw, 1vw)), 50px);font-weight:900;font-stretch:80%;letter-spacing:.02em;line-height:1;
+  text-shadow:0 2px 14px rgba(0,0,0,.65);position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introBadge::after{
+  content:"";position:absolute;left:2px;bottom:0;width:min(180px,60%);height:5px;
+  background:var(--ak-hazard,repeating-linear-gradient(-45deg,#ffcf1f 0 6px,#121212 6px 12px));
+}
+
+/* ---- switch player, top-right ---- */
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introSwitchPlayer{
+  position:absolute;right:var(--tt-pad-x);top:var(--tt-pad-y);bottom:auto;left:auto;z-index:2;
+  min-height:38px;padding:8px 16px;font-size:12px;letter-spacing:.18em;font-weight:800;
+  background:rgba(8,10,14,.55);color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:0;
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introSwitchPlayer:hover{background:rgba(255,255,255,.92);color:#0b0c0e;border-color:#fff}
+
+/* ---- GAME START, bottom-centre ---- */
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introContinueBar{
+  left:50%;right:auto;top:auto;bottom:clamp(54px, calc(13 * var(--vh, 1vh)), 120px);transform:translateX(-50%);
+  flex-direction:column;justify-content:center;gap:8px;padding:0;width:max-content;max-width:calc(100% - 24px);
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introStartBtn{
+  height:auto;min-width:0;padding:6px 22px;border:0;background:none;box-shadow:none;clip-path:none;
+  color:#fff;font-family:inherit;font-size:clamp(30px, calc(3.5 * var(--vw, 1vw)), 54px);font-weight:800;font-stretch:85%;
+  letter-spacing:.34em;text-indent:.34em;line-height:1;text-shadow:0 2px 18px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.9);
+  animation:tt-pulse 2.6s ease-in-out infinite;transition:opacity .4s ease;
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introStartBtn:hover{transform:none;background:none;filter:none}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introStartBtn:focus-visible{outline:2px solid var(--ak-yellow,#ffcf1f);outline-offset:6px}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introStartBtn[disabled]{animation:none;opacity:.22;filter:none;cursor:progress}
+@keyframes tt-pulse{0%,100%{opacity:.42}50%{opacity:1}}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introTapHint{
+  font-size:12px;letter-spacing:.3em;text-indent:.3em;font-weight:700;color:rgba(255,255,255,.78);text-shadow:0 1px 6px rgba(0,0,0,.8);
+  opacity:0;transition:opacity .4s ease;
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle[data-state="ready"] .introTapHint{opacity:1}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introNote{
+  min-width:0;text-align:center;font-size:12px;color:var(--ak-orange,#ff9a3c);letter-spacing:.2em;
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introNote:empty{display:none}
+
+/* ---- status + spinner, bottom-right ---- */
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introStatus{
+  position:absolute;right:var(--tt-pad-x);bottom:var(--tt-pad-y);display:flex;align-items:center;gap:12px;
+  max-width:min(46%, 460px);pointer-events:none;
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introStatusText{
+  font-size:14px;font-weight:700;letter-spacing:.06em;color:var(--tt-accent);text-shadow:0 1px 6px rgba(0,0,0,.85);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introSpinner{
+  flex:0 0 auto;width:28px;height:28px;border-radius:50%;
+  border:3px solid rgba(255,255,255,.22);border-top-color:var(--tt-accent);border-right-color:var(--tt-accent);
+  animation:tt-spin .9s linear infinite;transition:opacity .3s ease;
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle[data-state="ready"] .introSpinner{animation:none;opacity:0;width:0;border-width:0;margin-left:-12px}
+@keyframes tt-spin{to{transform:rotate(360deg)}}
+
+/* ---- player card, bottom-left (compact) ---- */
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introProfileCard{
+  left:var(--tt-pad-x);bottom:var(--tt-pad-y);right:auto;max-width:min(300px, 30%);
+  padding:8px 12px 8px 8px;gap:10px;background:rgba(8,10,14,.62);border:1px solid rgba(255,255,255,.16);border-left:3px solid var(--ak-yellow,#ffcf1f);
+  box-shadow:none;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introProfileIcon{width:52px;height:52px}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introProfileText{gap:3px}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introProfileName{font-size:18px;max-width:200px}
+:root.ak-theme body.adventure-client .introOverlay.introTitle .introProfileLevel{font-size:13px}
+:root.ak-theme body.adventure-client .introOverlay.introTitle :is(.introProfileExp,.introProfileSelected){font-size:12px;max-width:200px}
+
+/* ---- small / portrait screens (no UI zoom below 900px) ---- */
+@media (max-width:900px){
+  :root.ak-theme body.adventure-client .introOverlay.introTitle .introBrand{max-width:calc(100% - 2 * var(--tt-pad-x) - 140px)}
+  :root.ak-theme body.adventure-client .introOverlay.introTitle .introSwitchPlayer{font-size:11px;letter-spacing:.12em;padding:7px 10px;min-height:36px}
+  :root.ak-theme body.adventure-client .introOverlay.introTitle .introContinueBar{bottom:clamp(120px, calc(22 * var(--vh, 1vh)), 200px)}
+  :root.ak-theme body.adventure-client .introOverlay.introTitle .introStartBtn{font-size:clamp(24px, calc(7 * var(--vw, 1vw)), 40px);letter-spacing:.22em;text-indent:.22em}
+  :root.ak-theme body.adventure-client .introOverlay.introTitle .introProfileCard{max-width:calc(100% - 2 * var(--tt-pad-x));right:auto;bottom:calc(var(--tt-pad-y) + 40px)}
+  :root.ak-theme body.adventure-client .introOverlay.introTitle .introStatus{max-width:calc(100% - 2 * var(--tt-pad-x))}
+}
+@media (prefers-reduced-motion:reduce){
+  :root.ak-theme body.adventure-client .introOverlay.introTitle :is(.introBg.introArtReady,.introStartBtn){animation:none}
+  :root.ak-theme body.adventure-client .introOverlay.introTitle .introBg{transform:none}
+  :root.ak-theme body.adventure-client .introOverlay.introTitle .introSpinner{animation-duration:2.4s}
+}

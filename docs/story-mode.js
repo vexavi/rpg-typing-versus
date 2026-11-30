@@ -1,4 +1,4 @@
-/* RPG Typing Versus — progressive Story Map & damage-based stars.
+/* Typing Adventure — progressive Story Map & damage-based stars.
    Published chapters load from Firestore; static JSON is the initial fallback. Ratings are never currency/rewards. */
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (function(){

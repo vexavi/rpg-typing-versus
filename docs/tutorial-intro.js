@@ -50,7 +50,7 @@
   const who=String(name||'Operator').trim().slice(0,16)||'Operator';
   const root=document.createElement('div');root.className='ti-root';root.setAttribute('role','status');
   root.setAttribute('aria-label',`Welcome, ${who}. Tutorial.`);
-  root.innerHTML='<div class="ti-glow"></div><div class="ti-stage"></div><div class="ti-foot"><i></i>RPG TYPING VERSUS · TRAINING TERMINAL</div>';
+  root.innerHTML='<div class="ti-glow"></div><div class="ti-stage"></div><div class="ti-foot"><i></i>TYPING ADVENTURE · TRAINING TERMINAL</div>';
   document.body.append(root);
   if(reduce){
    card(root,`WELCOME, ${who.toUpperCase()}`,'OPERATOR VERIFIED').classList.add('is-static');await wait(1600);

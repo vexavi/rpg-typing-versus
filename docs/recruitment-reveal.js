@@ -50,7 +50,7 @@
   root.innerHTML=`
    <div class="rv-view" id="rvView"></div>
    <header class="rv-top">
-    <div class="rv-brand"><strong>RPG TYPING VERSUS</strong><span>RECRUITMENT // ${esc(session.banner)}${session.real?'':' // PREVIEW'}</span></div>
+    <div class="rv-brand"><strong>TYPING ADVENTURE</strong><span>RECRUITMENT // ${esc(session.banner)}${session.real?'':' // PREVIEW'}</span></div>
     <div class="rv-top-actions">
      <button type="button" class="rv-btn rv-btn-ghost" id="rvSkip" data-reveal="skip">SKIP <span aria-hidden="true">▸▸</span></button>
      <button type="button" class="rv-btn rv-btn-ghost rv-close" id="rvClose" data-reveal="close" ${session.lockUntilResults?'disabled title="View all results to finish the tutorial"':''}>× CLOSE</button>
