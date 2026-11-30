@@ -26,7 +26,7 @@ ol.steps{margin:0;padding-left:20px}ol.steps li{margin:6px 0}code{background:#ee
  <pre id="log" role="status" aria-live="polite"></pre>
 </section>
 <section class="card"><h2>Firestore rules (one-time, after each update that changes them)</h2>
- <ol class="steps"><li>Open <b>Firebase Console → Firestore Database → Rules</b>.</li><li>Replace everything with the contents of <code>FIRESTORE_RULES_V148_18_COMPLETE.txt</code> from the game files.</li><li>Press <b>Publish</b>.</li></ol>
+ <ol class="steps"><li>Open <b>Firebase Console → Firestore Database → Rules</b>.</li><li>Replace everything with the contents of <code>FIRESTORE_RULES_V148_19_COMPLETE.txt</code> from the game files.</li><li>Press <b>Publish</b>.</li></ol>
  <p class="lead" style="margin:10px 0 0">This page can't check the rules. If students see “Missing or insufficient permissions”, the rules are usually out of date.</p>
 </section>
 </main><script type="module">
@@ -55,6 +55,9 @@ async function check(){
    items.push(n<20?row('warn',`Word list ${label}: ${n} active words`,'Fewer than 20 words — the game works, but words repeat a lot.','<a href="vocabulary-admin.html">Edit ›</a>'):row('ok',`Word list ${label}`,`${n} active words`,'<a href="vocabulary-admin.html">Edit ›</a>'));});
   const story=await get('storyContent','published');
   items.push(story?row('ok','Adventure','Published from the Adventure Editor.','<a href="story-editor.html">Open ›</a>'):row('warn','Adventure uses the built-in stages','Optional: publish from the Adventure Editor to customise.','<a href="story-editor.html">Open ›</a>'));
+  const pass=await get('passConfig','current');
+  if(!pass)missing++;
+  items.push(pass?row(pass.limitedId?'ok':'warn','Battle Pass',pass.limitedId?`Season ${pass.season} · exclusive ${pass.limitedId} at level ${pass.limitedTier}`:'No exclusive operator chosen yet.','<a href="recruitment-admin.html#passPanel">Open ›</a>'):row('bad','Battle Pass settings are missing','“Create missing items” adds Season 1 with Heart at pass level 15.'));
   const banner=await get('recruitmentConfig','banners');
   items.push(banner?row('ok','Recruitment banner','Saved banner text is in use.','<a href="recruitment-admin.html">Open ›</a>'):row('warn','Recruitment banner uses the default text','Optional.','<a href="recruitment-admin.html">Open ›</a>'));
   $('checks').innerHTML=items.join('');
@@ -75,6 +78,8 @@ $('init').onclick=async()=>{if(busy||!teacher)return;busy=true;$('init').disable
  try{
   const config=doc(db,'systemConfig','current');
   if(!(await getDocFromServer(config)).exists()){await setDoc(config,{revision:1,updatedAt:serverTimestamp()});logs.push('✓ Created the game settings record');}
+  const passRef=doc(db,'passConfig','current');
+  if(!(await getDocFromServer(passRef)).exists()){await setDoc(passRef,{season:1,limitedId:'heart',limitedTier:15,showTimeLeft:false,endsAt:'',updatedAt:serverTimestamp()});logs.push('✓ Created Battle Pass settings (Season 1 · Heart at level 15)');}
   let seed=null;
   for(const [id,label] of POOLS){const r=doc(db,'vocabPools',id);if((await getDocFromServer(r)).exists())continue;
    seed||=await fetch('seed-vocab.json').then(x=>{if(!x.ok)throw Error('seed-vocab.json is missing from the game files.');return x.json();});

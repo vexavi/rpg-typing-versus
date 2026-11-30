@@ -264,12 +264,21 @@ window.RPG_MECHANICS?.register({
   }
   markRepression(word,elapsed);return false;
  }
+ // v148.19 Heart's Omertà: strip every Chapter 1 effect (eyelids open, mist and Panic gone) and hold
+ // the mechanic clocks while it lasts, so nothing new starts until it ends.
+ function neutralize(t,words=[]){
+  if(blink){blink=null;nextBlink=t+rollInterval();}
+  fullyClosed=false;eyelidClosure=0;setClosure(0);showPhase('normal');
+  for(const word of [...repressed.keys()])clearRepression(word);
+  for(const w of words){if(!w?.chapterPanic)continue;delete w.chapterPanic;w.ignoreCollision=false;w.el?.classList?.remove('chapter-panic-word');}
+ }
+ function hold(t,dt){if(!active)return;const d=Math.max(0,Number(dt)||0);nextBlink+=d;disorientStart+=d;lastPanicAt+=d;disorientLastElapsed=t;}
  function panicDamage(){return settings.panic.damage;}
  function suspend(){eyelidClosure=0;setClosure(0);}
  // Multiplier follows the visual eyelids, including both groggy partial reopenings.
  // At the default 45% dip, full closure retains 55% of the user's chosen BGM volume.
  function bgmGain(){return active&&settings.sleepy.enabled?1-(settings.sleepy.bgmDipPct/100)*eyelidClosure:1;}
- const api=Object.freeze({start,reset,suspend,frame,markSpawn,clearRepression,motionMultiplier,panicDamage,bgmGain,isFullyClosed:()=>fullyClosed,blackoutSeconds:()=>lastBlackoutSeconds,inspect:()=>({active,stageId,fullyClosed,eyelidClosure,nextBlink,blinkStart:blink?.start??null,settings:JSON.parse(JSON.stringify(settings))})});
+ const api=Object.freeze({start,reset,suspend,neutralize,hold,frame,markSpawn,clearRepression,motionMultiplier,panicDamage,bgmGain,isFullyClosed:()=>fullyClosed,blackoutSeconds:()=>lastBlackoutSeconds,inspect:()=>({active,stageId,fullyClosed,eyelidClosure,nextBlink,blinkStart:blink?.start??null,settings:JSON.parse(JSON.stringify(settings))})});
  window.RPG_CH1_SPECIAL=api;
 })();
 
@@ -341,8 +350,19 @@ window.RPG_MECHANICS?.register({
   if(id==='encirclement'){w.valcrestEntryUntil=t+s.entrySec;w.el?.style?.setProperty('--valcrest-entry',`${s.entrySec}s`);w.el?.style?.setProperty('--valcrest-side',`${side*105}%`);lane?.setAttribute?.('data-valcrest-side',side>0?'right':'left');side=-side;event.entryUntil=t+s.entrySec;w.el?.classList?.add('valcrest-entering');}
   event.remaining--;event.retries=0;if(event.remaining<=0&&id!=='encirclement'){finish(t);return true;}event.next=t+(id==='reinforcements'?s.gapSec:Math.max(0.5,s.entrySec));return true;
  }
+ // v148.19 Heart's Omertà: end the current event, turn every Valcrest word into a plain word and
+ // pause the event timers while it lasts.
+ function neutralize(t,words=[]){
+  if(event)finish(t);
+  for(const w of words){if(!w?.valcrestKind&&!w?.valcrestEntryUntil&&!(w?.valcrestArmor>0))continue;
+   if(w.valcrestKind){w.el?.classList?.remove('valcrest-'+w.valcrestKind);delete w.valcrestKind;}
+   if(w.valcrestKind===undefined&&w.valcrestRows){delete w.valcrestRows;w.el?.style?.removeProperty?.('--valcrest-height');}
+   delete w.valcrestArmor;w.el?.removeAttribute?.('data-armor');w.el?.classList?.remove('valcrest-fortification','valcrest-entering');
+   delete w.valcrestEntryUntil;delete w.valcrestDuelDamage;delete w.valcrestMiss;w.ignoreCollision=false;}
+ }
+ function hold(t,dt){if(!active)return;const d=Math.max(0,Number(dt)||0);for(const k of Object.keys(due))due[k]+=d;recovery+=d;lastTime=t;}
  function motion(w,t){if(!active)return 1;if(event?.id==='duel'&&event.wordId!=null&&w.id!==event.wordId)return 0;if(w.valcrestEntryUntil){if(t<w.valcrestEntryUntil)return 0;delete w.valcrestEntryUntil;w.el?.classList?.remove('valcrest-entering');}return 1;}
- window.RPG_VALCREST=Object.freeze({start,reset,markSpawn,armorHit,frame,motion,removed,rows,active:()=>active,busy:()=>!!event,dueling:()=>event?.id==='duel',inspect:()=>({active,event:event?{...event}:null,recovery,due:{...due}})});
+ window.RPG_VALCREST=Object.freeze({start,reset,markSpawn,armorHit,frame,motion,neutralize,hold,removed,rows,active:()=>active,busy:()=>!!event,dueling:()=>event?.id==='duel',inspect:()=>({active,event:event?{...event}:null,recovery,due:{...due}})});
 })();
 
 /* Shared readable-region check: no per-word layout reads. Height is supplied by the battle loop. */
@@ -430,9 +450,22 @@ window.RPG_WORD_READABLE=(w,height=Infinity)=>!!w&&Number.isFinite(w.y)&&w.y>=0&
   if(executionHit>0)damage(executionHit/10,'Moonlit Execution');else if(hits>0)damage(hits/10,'Vesper');
   return !!execution;
  }
+ // v148.19 Heart's Omertà: cancel Moonlit Execution, Poison and lockdown, turn every Vesper word
+ // plain, and pause the Vesper timers while it lasts.
+ function neutralize(t,words=[]){
+  fieldWords=words;if(execution)clearExecution(t);poison=null;lock=null;
+  for(const w of words){
+   if(w.vesperKind==='death_mark'){w.el?.removeAttribute?.('data-vesper-time');w.tagEl?.removeAttribute?.('data-vesper-time');}
+   if(w.vesperKind==='infiltration')w.ignoreCollision=false;
+   demote(w);delete w.vesperExecution;delete w.vesperBottom;delete w.vesperRemaining;delete w.vesperClock;
+   klass(w,'vesper-execution-target',false);klass(w,'vesper-locked',false);
+  }
+  lane?.removeAttribute?.('data-vesper-execution');
+ }
+ function hold(t,dt){if(!active)return;const d=Math.max(0,Number(dt)||0);due+=d;lastInfil+=d;lastTime=t;}
  function motion(){return execution?0:1;}
  function deferLupa(){if(!execution)return false;lupaPending=true;return true;}
  function takeLupa(){if(execution||!lupaPending)return false;lupaPending=false;return true;}
  function retireLupa(){lupaPending=false;weakPoints.clear();}
- window.RPG_VESPER=Object.freeze({start,reset,markSpawn,land,removed,frame,motion,locked,deferLupa,takeLupa,retireLupa,active:()=>active,executing:()=>!!execution,inspect:()=>({active,lock:lock?{...lock}:null,poison:poison?{...poison}:null,execution:execution?{remaining:execution.remaining,ids:[...execution.ids]}:null,lupaPending})});
+ window.RPG_VESPER=Object.freeze({start,reset,markSpawn,land,removed,frame,motion,neutralize,hold,locked,deferLupa,takeLupa,retireLupa,active:()=>active,executing:()=>!!execution,inspect:()=>({active,lock:lock?{...lock}:null,poison:poison?{...poison}:null,execution:execution?{remaining:execution.remaining,ids:[...execution.ids]}:null,lupaPending})});
 })();

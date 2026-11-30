@@ -28,7 +28,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  const THEME_RE=/^#[0-9a-f]{6},#[0-9a-f]{6},#[0-9a-f]{6}$/;
  // Face position (% of assets/recruitment art) so the close-up lands on the face. Banner
  // operators are 6★; measured on the current art. Unknown IDs fall back to the upper middle.
- const FACE={cassian:[53.5,8.0],hound:[61.0,34.0],tavi:[50.0,22.0],lupa:[63.5,23.0],nitrate:[49.5,23.0],kurone:[53.5,21.5]};
+ const FACE={heart:[51.0,35.0],cassian:[53.5,8.0],hound:[61.0,34.0],tavi:[50.0,22.0],lupa:[63.5,23.0],nitrate:[49.5,23.0],kurone:[53.5,21.5]};
  const reduce=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const wait=ms=>new Promise(r=>setTimeout(r,ms));

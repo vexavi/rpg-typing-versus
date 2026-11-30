@@ -44,6 +44,12 @@
       description:'After 4 consecutive correct words, type the marked Prey within 6 seconds to start Blood Hunt: complete up to 3 timed Prey (3 seconds each) for +2 boss damage apiece.'}),
     cassian: Object.freeze({id:'cassian',name:'Cassian',rarity:6,title:"Sovereign’s Decree",every:6,maxEliminations:3,invulnerableSec:5,
       description:'Every 6 correct words, instantly eliminate up to 3 falling words. Missing eliminations deal 1 boss damage each; 4+ available words grant 5 seconds of invulnerability.'}),
+    // v148.19 Heart (Battle Pass exclusive). Easiest 6★ for beginners: nothing to charge, mistakes never
+    // reset anything, and he NEVER adds damage or score. The engine runs his effects (adventure_engine.js).
+    heart: Object.freeze({id:'heart',name:'Heart',rarity:6,title:'Omertà / Made Men / Tip of the Hat',
+      omertaHpPct:30,omertaSec:15,guards:3,guardDepthPct:72,
+      escortEverySec:6,escortOmertaEverySec:3,escortCount:2,escortMax:3,escortAwaySec:7,returnSpeedPct:80,
+      description:'Omertà: once per run, dropping below 30% HP nullifies every stage and enemy effect for 15 seconds (special words turn plain, nothing special spawns). Made Men: 3 bodyguards per stage push a special word back to the top when it gets close to the bottom. Tip of the Hat: every 6 seconds (3 during Omertà) his men escort up to 2 of the lowest plain words off the field (at most 3 away at once); each returns at the top 7 seconds later and falls 20% slower. Heart never adds damage or score.'}),
     // v148.10 Kurone (glass cannon). Viewers belong to the run (they carry across stages)
     // and have no cap. Past 30 every 10 viewers adds damage, damage TAKEN and (from 50) speed.
     kurone: Object.freeze({id:'kurone',name:'Kurone',rarity:6,title:'Live Chat / Shoutout / Rage Quit',maxHpBonus:-2,

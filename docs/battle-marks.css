@@ -269,3 +269,18 @@ body.adventure-client #wordLane[data-vesper-execution]>.fx-lane{background:radia
 @media (prefers-reduced-motion:reduce){
   .fx-on #wordLane .word,.fx-on #wordLane .word *,.fx-on #wordLane .word::before,.fx-on #wordLane .word::after,.fx-on #wordLane .word .right::before,.fx-lane{animation:none!important}
 }
+
+/* ---- v148.19 Heart (Battle Pass exclusive) ---- */
+.operator-heart-status{position:absolute;top:40px;right:12px;z-index:45;padding:7px 12px;border:2px solid #c9a24a;border-radius:6px;
+ background:rgba(31,10,14,.9);color:#f4ede4;font:800 14px/1.15 var(--ak-display,system-ui,sans-serif);letter-spacing:.06em;pointer-events:none;white-space:nowrap}
+.operator-heart-status.is-omerta{border-color:#f4ede4;background:rgba(122,12,31,.94);color:#fff}
+.operator-heart-status.is-used{color:#cdbfb3}
+/* Omertà: a calm ivory frame around the lane (no full-lane filters: cheap on Chromebooks) */
+#wordLane.operator-heart-omerta{box-shadow:inset 0 0 0 3px rgba(244,237,228,.85),inset 0 0 60px rgba(201,162,74,.28)}
+/* escorted word walks off to the side */
+.word.operator-heart-escorting{pointer-events:none;animation:heart-escort .5s ease-in forwards}
+@keyframes heart-escort{to{opacity:0;translate:140px 0;scale:.9}}
+/* a word that came back: small hat tag, falls 20% slower */
+.word.operator-heart-returned .tag::before{content:"🎩";margin-right:4px}
+.word.operator-heart-held{box-shadow:0 0 0 2px #c9a24a,0 10px 18px -8px rgba(201,162,74,.7)!important}
+@media (prefers-reduced-motion:reduce){.word.operator-heart-escorting{animation-duration:.01s}}

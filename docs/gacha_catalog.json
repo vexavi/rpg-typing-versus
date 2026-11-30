@@ -133,6 +133,13 @@
       "name": "Kurone",
       "rarity": 6,
       "art": "assets/recruitment/kurone.webp"
+    },
+    {
+      "id": "heart",
+      "name": "Heart",
+      "rarity": 6,
+      "art": "assets/recruitment/heart.webp",
+      "limited": true
     }
   ]
 }

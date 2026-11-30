@@ -66,7 +66,10 @@ let passSaved=null;
 async function passLoad(){try{const r=await passApi({action:'load'});passSaved=r.config;
  $('passSeason').value=r.config.season;$('passTier').value=r.config.limitedTier;
  $('passLimited').innerHTML='<option value="">Not announced yet</option>'+r.catalog.map(c=>`<option value="${c.id}">${c.name||c.id}${c.limited?' · limited':' · also in Recruitment'}</option>`).join('');
- $('passLimited').value=r.config.limitedId||'';passStatus('Battle Pass settings loaded.','good');}catch(e){passStatus(e.message||String(e),'error');}}
+ $('passLimited').value=r.config.limitedId||'';
+ // v148.19: suggest Heart (the Season 1 exclusive) at level 15 when nothing is chosen yet.
+ if(!r.config.limitedId&&r.catalog.some(c=>c.id==='heart')){$('passLimited').value='heart';$('passTier').value=15;passStatus('Heart is suggested as the Season 1 exclusive (level 15). Press Save Battle Pass to use it.','');return;}
+ passStatus('Battle Pass settings loaded.','good');}catch(e){passStatus(e.message||String(e),'error');}}
 $('passForm').addEventListener('submit',async e=>{e.preventDefault();
  const season=Number($('passSeason').value),limitedTier=Number($('passTier').value),limitedId=$('passLimited').value;
  if(passSaved&&season!==passSaved.season&&!confirm(`Start season ${season}? Every student's Battle Pass goes back to tier 0 (coins and operators stay).`))return;

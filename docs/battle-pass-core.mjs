@@ -16,7 +16,7 @@
  */
 export const PASS=Object.freeze({
  tierPP:2000,tierCoins:1000,firstRunPP:500,wordPP:2,wordCapPP:400,runPP:100,accPP:100,runsPerDay:4,weekCap:12000,
- accuracy:90,minWordsForAccuracy:10,maxClaimPP:4100,limitedTier:30
+ accuracy:90,minWordsForAccuracy:10,maxClaimPP:4100,limitedTier:15
 });
 export const DAILY=Object.freeze([
  Object.freeze({id:'d1',text:'Finish 2 runs',key:'runs',need:2,pp:200}),

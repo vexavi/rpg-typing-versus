@@ -11,7 +11,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const RULES=()=>window.RPG_OPERATOR_PASSIVES?.RULES||{};
   // Face points (percent of deployment art) used to frame 6★ cut-ins.
-  const FACE={alden:[45.2,10.7],anodyne:[46.7,9.0],aveline:[59.8,10.2],cassian:[59.4,19.9],crossbow:[51.2,10.7],elise:[48.5,12.2],hexaxe:[51.7,10.0],hound:[65.2,33.7],isolde:[50.6,14.3],kade:[49.4,10.0],livia:[44.2,14.7],lupa:[79.2,20.0],mira:[51.7,10.2],nitrate:[40.8,19.7],nora:[48.1,12.4],seraphine:[57.3,9.9],shield:[38.5,12.2],tavi:[52.5,21.3],vern:[39.8,15.9],vex:[56.2,9.7],kurone:[55.0,22.8]};
+  const FACE={heart:[51.0,35.0],alden:[45.2,10.7],anodyne:[46.7,9.0],aveline:[59.8,10.2],cassian:[59.4,19.9],crossbow:[51.2,10.7],elise:[48.5,12.2],hexaxe:[51.7,10.0],hound:[65.2,33.7],isolde:[50.6,14.3],kade:[49.4,10.0],livia:[44.2,14.7],lupa:[79.2,20.0],mira:[51.7,10.2],nitrate:[40.8,19.7],nora:[48.1,12.4],seraphine:[57.3,9.9],shield:[38.5,12.2],tavi:[52.5,21.3],vern:[39.8,15.9],vex:[56.2,9.7],kurone:[55.0,22.8]};
   // 4★ operators (and the default character) share the standard strike.
   const THEMES={
     std:      {kind:'std',     c1:'#2cc5f6',c2:'#eafcff',c3:'#0b5f86',bg:'#06202c',band:'#06202c'},
@@ -27,6 +27,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     nitrate:  {kind:'blast',   c1:'#ffd21a',c2:'#ff6a1a',c3:'#141414',bg:'#141414',band:'#1a1a1a',skill:'WRATH'},
     hound:    {kind:'fang',    c1:'#e3122f',c2:'#ffb3bd',c3:'#26050a',bg:'#1c0306',band:'#5a0611',skill:'BLOOD HUNT'},
     kurone:   {kind:'glitch',  c1:'#ff3d9a',c2:'#ffe3f1',c3:'#7a2cff',bg:'#16070f',band:'#ff2e86',skill:'LIVE CHAT'},
+    heart:    {kind:'thrust',  c1:'#d0213c',c2:'#f4ede4',c3:'#c9a24a',bg:'#1f0a0e',band:'#7a0c1f',skill:'OMERTÀ'},
     cassian:  {kind:'decree',  c1:'#f6c84c',c2:'#fff6d6',c3:'#1e2d74',bg:'#121c4f',band:'#1a2a78',skill:'SOVEREIGN’S DECREE'}
   };
   const rarityOf=id=>Number(RULES()[id]?.rarity)||0;
@@ -448,6 +449,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
       case 'kurone-chat':if(effect.tierUp)banner(id,'LIVE CHAT',th,`${effect.viewers} VIEWERS`);break;
       case 'kurone-shoutout':cutin(id,'SHOUTOUT!',th,`PARTING POST · HYPE ×${effect.hype||0}`);break;
       case 'kurone-ragequit':cutin(id,'RAGE QUIT',th,`PARTING POST · HYPE ×${effect.hype||0}`);break;
+      case 'heart-omerta':cutin(id,'OMERTÀ',th,`ALL STAGE EFFECTS OFF · ${effect.seconds||15}s`);laneFlash('fx-laneflash--frost',1100);break;
+      case 'heart-guard':toast(`${name} · MADE MEN · HOLD THE LINE`,th);wordPing(elFor(effect.wordId),'fx-ping--shadow',900);break;
+      case 'heart-escort':break; // frequent: the walk-off animation and the 🎩 status are enough
       case 'cassian-decree':
         cutin(id,'SOVEREIGN’S DECREE',th,effect.invulnerable?'ROYAL AUTHORITY · 5s':'');
         (effect.wordIds||[]).forEach(w=>{const e=elFor(w);if(e)autoClear(e,'cassian');});

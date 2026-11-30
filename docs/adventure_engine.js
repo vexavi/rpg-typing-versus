@@ -3962,6 +3962,7 @@ async function debugJumpTo(mode, idx){
         window.RPG_CH1_SPECIAL?.start(currentMode,storySelectedStage?.id||'',stageElapsedSec());
         const stageEffect=operatorPassive?.onStageStart?.(playerHp,stageElapsedSec(),wordsOnField);
         if(stageEffect?.type==='fletcher-last-stand')renderFletcherStatus(stageElapsedSec());
+        if(typeof heartDeployed==='function')heartDeployed(stageElapsedSec());
         gameState='playing';setInputsEnabled(true);renderStorySquad();renderProfileHeader();
         updateUI();answerInput.focus();
         if(exit&&typeof kuroneApplyExit==='function')kuroneApplyExit(exit,kind);
@@ -4279,6 +4280,7 @@ async function debugJumpTo(mode, idx){
     }
     operatorPassive=window.RPG_OPERATOR_PASSIVES?.create(activeOperatorId,currentMode,undefined,!!operation)||null;
     globalThis.RPG_FX?.prepare?.(activeOperatorId);
+    heartResetRun();
     kuroneRestore();kuroneHudKey='';
     renderStorySquad();
   }
@@ -4310,6 +4312,148 @@ async function debugJumpTo(mode, idx){
         :`OVERDRIVE · ${Math.min(3,fletcherState.adrenalineMomentumStreak||0)}/3 WORDS`;
     if(text!==fletcherStatusLastText){fletcherStatusEl.textContent=text;fletcherStatusLastText=text;}
   }
+  // ---- v148.19 Heart (Battle Pass exclusive 6★) ------------------------------------------------
+  // Omertà: once per RUN, below 30% HP every stage / enemy effect is nullified for 15 s (the game
+  //   becomes neutral: special words turn plain, nothing special spawns, mechanic clocks hold).
+  // Made Men: 3 bodyguards per stage push a SPECIAL word back to the top when it nears the bottom.
+  // Tip of the Hat: his men escort the lowest plain words off the field; they return later.
+  // Heart never adds damage or score: escorted words give nothing, returned words must be typed.
+  const HEART_RULE=()=>window.RPG_OPERATOR_PASSIVES?.RULES?.heart||null;
+  let heartOmertaSpent=false,heartOmertaUntil=0,heartGuards=0,heartNextEscortAt=0,heartEscorts=[];
+  let heartStatusEl=null,heartStatusText='',heartStatusAt=0;
+  const heartActive=()=>operatorPassive?.rule?.id==='heart';
+  function heartNeutral(t=stageElapsedSec()){return heartOmertaUntil>0&&t<heartOmertaUntil;}
+  window.RPG_HEART_NEUTRAL=()=>gameState==='playing'&&heartNeutral();
+  window.RPG_HEART_DEBUG=()=>({active:heartActive(),spent:heartOmertaSpent,neutral:heartNeutral(),left:Math.max(0,heartOmertaUntil-stageElapsedSec()),guards:heartGuards,away:heartEscorts.length,next:heartNextEscortAt,t:stageElapsedSec()});
+  // Words carrying any stage / enemy / Challenge effect.
+  function heartSpecial(w){
+    if(!w)return false;
+    const cl=w.el?.classList;
+    return !!(w.chapterPanic||w.valcrestKind||w.valcrestArmor>0||w.vesperKind||w.vesperExecution||w.ex1Highlighted||w.challengeComet||w.challengeStarStruck||w.ex5StarStruck
+      ||cl?.contains?.('rift-repressed')||cl?.contains?.('story-drifting-word'));
+  }
+  const HEART_OPERATOR_MARKS=['operator-phantom-mark','operator-hound-prey','operator-hound-chain','operator-lupa-weakpoint','operator-nitrate-wrath','operator-crossbow-bullseye'];
+  function heartPlain(w,h){
+    return !!w&&w.state==='falling'&&!heartSpecial(w)&&!w.heartReturned&&!w.foxfireHidden&&!w.operatorHexSummoned&&!w.chainHexed
+      &&!w.ex2Hacked&&!w.ex3ExpiredGhost&&!w.s5Permafrost&&Number.isFinite(w.y)&&w.y>=0&&window.RPG_WORD_READABLE?.(w,h)!==false
+      &&!HEART_OPERATOR_MARKS.some(c=>w.el?.classList?.contains?.(c));
+  }
+  // Strip the effects that live in the engine itself (Shooting Star, Comet, Sunspot, Drifting Words).
+  function heartStripWord(w){
+    if(w.ex1Highlighted){ex1ClearShootingStarGlow(w);w.ex1Highlighted=false;w.ex1DamageArmed=false;w.ex1DeadlineMs=0;w.el?.classList?.remove('ex1Target','ex1ShootingStar','ex1StarArmed');if(w.tagEl)w.tagEl.textContent='';}
+    if(w.challengeComet){w.challengeComet=false;w.ignoreCollision=false;w.el?.classList?.remove('challengeComet');if(w.tagEl)w.tagEl.textContent='';}
+    if(w.challengeStarStruck||w.ex5StarStruck){w.challengeStarStruck=false;w.ex5StarStruck=false;w.el?.classList?.remove('ex5StarStruck');if(w.tagEl)w.tagEl.textContent='';}
+    w.el?.classList?.remove('story-drifting-word');
+    w.fallMult=w.heartReturned?(HEART_RULE()?.returnSpeedPct??80)/100:1;
+  }
+  function heartStartOmerta(t){
+    const rule=HEART_RULE();if(!rule)return;
+    heartOmertaSpent=true;if(window.RPG_CONQUEST?.run)window.RPG_CONQUEST.run.heartOmerta=true;
+    heartOmertaUntil=t+rule.omertaSec;
+    window.RPG_CH1_SPECIAL?.neutralize?.(t,wordsOnField);setSleepyBgmGain(1);
+    window.RPG_VALCREST?.neutralize?.(t,wordsOnField);
+    window.RPG_VESPER?.neutralize?.(t,wordsOnField);
+    ex5ClearSunSpots();
+    for(const w of wordsOnField)heartStripWord(w);
+    restackDirty=true;spawnAccMs=0;
+    wordLane?.classList?.add('operator-heart-omerta');
+    globalThis.RPG_FX?.passive?.({type:'heart-omerta',characterId:'heart',seconds:rule.omertaSec});
+    pushMsg(`HEART · OMERTÀ — ALL STAGE EFFECTS OFF FOR ${rule.omertaSec}s`,true);
+  }
+  function heartEndOmerta(){
+    heartOmertaUntil=0;wordLane?.classList?.remove('operator-heart-omerta');
+    pushMsg('HEART · OMERTÀ ENDED',true);
+  }
+  // Called every playing frame BEFORE the stage mechanics. Returns true while the game is neutral.
+  function heartFrame(t,dt){
+    if(heartOmertaUntil>0){
+      if(t>=heartOmertaUntil)heartEndOmerta();
+      else{
+        window.RPG_CH1_SPECIAL?.hold?.(t,dt);window.RPG_VALCREST?.hold?.(t,dt);window.RPG_VESPER?.hold?.(t,dt);
+        return true;
+      }
+    }
+    const rule=HEART_RULE();
+    if(rule&&heartActive()&&!heartOmertaSpent&&playerHp>0&&playerHp<playerMaxHp*rule.omertaHpPct/100){heartStartOmerta(t);return true;}
+    return false;
+  }
+  // Called every playing frame AFTER spawns: bodyguards, escorts and returns.
+  function heartField(t,h){
+    const rule=HEART_RULE();if(!rule)return;
+    // Returns happen even if Heart was swapped out: the words belong to the field.
+    if(heartEscorts.length){
+      const topBusy=wordsOnField.some(w=>w.state==='falling'&&!w.foxfireHidden&&Number.isFinite(w.y)&&w.y<12);
+      for(const e of heartEscorts){
+        if(e.returnAt>t||topBusy)continue;
+        const w=spawnOneWord({prompt:e.prompt,answer:e.answer,countSpawn:false,skipMechanicHooks:true,forceOperatorSpawn:true,heartReturn:true,y:-30});
+        if(!w)continue; // a restricted event (Duel / Execution) is running: try again next frame
+        w.heartReturned=true;w.fallMult=(w.fallMult||1)*rule.returnSpeedPct/100;w.el?.classList?.add('operator-heart-returned');
+        e.done=true;break; // one per frame keeps them from overlapping
+      }
+      heartEscorts=heartEscorts.filter(e=>!e.done);
+    }
+    if(!heartActive())return;
+    const neutral=heartNeutral(t);
+    // Made Men: special words only (none exist while Omertà is active).
+    if(heartGuards>0&&!neutral){
+      for(const w of wordsOnField){
+        if(heartGuards<=0)break;
+        if(w.state!=='falling'||w.heartHeld||w.foxfireHidden||!heartSpecial(w)||!Number.isFinite(w.y))continue;
+        const rows=wordRows(w);
+        if(w.y+30*rows<h*rule.guardDepthPct/100)continue;
+        heartGuards--;w.heartHeld=true;
+        const before=w.y;w.y=Math.max(-30*rows,Math.round(h*0.05));
+        w.el?.classList?.remove('operator-shield-pushing');
+        w.el?.style?.setProperty('--mara-shield-push-distance',`${Math.max(0,before-w.y)}px`);
+        setWordY(w.el,w.y);void w.el?.offsetWidth;w.el?.classList?.add('operator-shield-pushing','operator-heart-held');
+        globalThis.RPG_FX?.passive?.({type:'heart-guard',characterId:'heart',wordId:w.id,left:heartGuards},id=>wordsOnField.find(x=>x.id===id)?.el);
+        pushMsg(`HEART · MADE MEN HOLD THE LINE (${heartGuards} LEFT)`,true);
+      }
+    }
+    // Tip of the Hat.
+    if(t>=heartNextEscortAt&&!operatorEventRestricted()){
+      const room=Math.min(rule.escortCount,rule.escortMax-heartEscorts.length);
+      if(room>0){
+        // Never walk away with the word the player is typing right now.
+        const typing=normalizeAnswer(answerInput?.value||'');
+        const picks=wordsOnField.filter(w=>heartPlain(w,h)&&!(typing&&String(w.answerNorm||'').startsWith(typing))).sort((a,b)=>b.y-a.y).slice(0,room);
+        if(picks.length){
+          for(const w of picks){
+            heartEscorts.push({prompt:w.prompt,answer:w.answer,returnAt:t+rule.escortAwaySec});
+            heartEscortFx(w);removeWord(w.id);
+          }
+          heartNextEscortAt=t+(neutral?rule.escortOmertaEverySec:rule.escortEverySec);
+          globalThis.RPG_FX?.passive?.({type:'heart-escort',characterId:'heart',count:picks.length});
+        }
+      }
+    }
+  }
+  // A short "walked off" ghost; the real word is removed at once (no score, no damage).
+  function heartEscortFx(w){
+    try{
+      if(!w?.el||!wordLane)return;
+      const ghost=w.el.cloneNode(true);ghost.classList.add('operator-heart-escorting');ghost.removeAttribute('id');
+      ghost.setAttribute('aria-hidden','true');wordLane.appendChild(ghost);setTimeout(()=>ghost.remove(),520);
+    }catch(_){}
+  }
+  function heartStageStart(t){
+    const rule=HEART_RULE();
+    heartOmertaUntil=0;wordLane?.classList?.remove('operator-heart-omerta');
+    heartGuards=rule?.guards||0;heartEscorts=[];heartNextEscortAt=t+(rule?.escortEverySec||6);
+  }
+  function heartDeployed(t){if(heartActive())heartNextEscortAt=Math.max(heartNextEscortAt,t+(HEART_RULE()?.escortEverySec||6));}
+  function heartResetRun(){heartOmertaSpent=!!window.RPG_CONQUEST?.run?.heartOmerta;heartOmertaUntil=0;heartEscorts=[];heartGuards=HEART_RULE()?.guards||0;}
+  function renderHeartStatus(t){
+    if(!heartActive()){if(heartStatusEl){heartStatusEl.remove();heartStatusEl=null;heartStatusText='';}return;}
+    if(!heartStatusEl||!heartStatusEl.isConnected){
+      heartStatusEl=document.createElement('div');heartStatusEl.className='operator-heart-status';
+      heartStatusEl.setAttribute('aria-live','off');wordLane?.appendChild(heartStatusEl);heartStatusText='';
+    }
+    const om=heartNeutral(t)?`OMERTÀ ${Math.max(0,heartOmertaUntil-t).toFixed(1)}s`:heartOmertaSpent?'OMERTÀ USED':'OMERTÀ READY';
+    const text=`🎩 ${heartGuards} · ESCORT ${heartEscorts.length}/${HEART_RULE()?.escortMax||3} · ${om}`;
+    if(text!==heartStatusText){heartStatusEl.textContent=text;heartStatusText=text;heartStatusEl.classList.toggle('is-omerta',heartNeutral(t));heartStatusEl.classList.toggle('is-used',heartOmertaSpent&&!heartNeutral(t));}
+  }
+
   function resetOperatorForStage(){
     clearChainCleaveHex();
     cancelFoxfireRewind();
@@ -5249,6 +5393,8 @@ function challengeCometBaseForCount(count){
 // New coded mechanics register independently and receive stable lifecycle hooks.
 function mechanicEvent(type,word=null,info={}){
   if(!window.RPG_MECHANICS?.hasHook(type))return;
+  // v148.19 Heart's Omertà: custom word mechanics do nothing while the game is neutral.
+  if((type==='onSpawn'||type==='onTick'||type==='onLand')&&window.RPG_HEART_NEUTRAL?.())return;
   const helpers={
     // Extra word spawns bypass plugin onSpawn to avoid accidental infinite recursion.
     spawn:(options={})=>spawnOneWord({...options,countSpawn:false,skipMechanicHooks:true}),
@@ -5469,7 +5615,8 @@ function ex1IsFrozenInput(_norm){ return false; }
     if(countSpawn && state === "falling") spawnCountThisStage++;
     // Every 3rd eligible Conquest word becomes a shooting star.
     const ex1Freq = ex1HighlightFrequency();
-    const ex1Highlighted = (!operatorHexSummoned && state === "falling" && ex1Freq > 0 && (spawnCountThisStage % ex1Freq === 0) && (currentMode!=='story'||(countSpawn&&!willBeChallengeComet)));
+    const heartQuiet=!!opts.heartReturn||!!window.RPG_HEART_NEUTRAL?.(); // v148.19 Omertà / escorted word coming back
+    const ex1Highlighted = (!heartQuiet && !operatorHexSummoned && state === "falling" && ex1Freq > 0 && (spawnCountThisStage % ex1Freq === 0) && (currentMode!=='story'||(countSpawn&&!willBeChallengeComet)));
 
     // Old EX1 variable-speed/ghost phase mechanics are removed.
     const ex1FallMult = 1;
@@ -5481,8 +5628,8 @@ function ex1IsFrozenInput(_norm){ return false; }
     const s5Highlighted = false;
 
     // Challenge: star-struck every 3, comet every 4; after 60s special words become both; after 120s all words become both.
-    const challengeComet = (!operatorHexSummoned && state === "falling" && countSpawn && challengeIsCometSpawn());
-    const challengeStarStruck = (!operatorHexSummoned && state === "falling" && countSpawn && challengeIsStarStruckSpawn());
+    const challengeComet = (!heartQuiet && !operatorHexSummoned && state === "falling" && countSpawn && challengeIsCometSpawn());
+    const challengeStarStruck = (!heartQuiet && !operatorHexSummoned && state === "falling" && countSpawn && challengeIsStarStruckSpawn());
 
     const ex5StarStruck = challengeStarStruck;
 
@@ -5570,9 +5717,9 @@ if(state === "landed"){
     if(nitrateSpawnMark?.type==='nitrate-mark')applyOperatorFieldEffect(nitrateSpawnMark);
     if(state==='falling'&&!opts.skipMechanicHooks && currentMode!=='shared')mechanicEvent('onSpawn',obj,{spawnCount:spawnCountThisStage});
     // Panic consumes a normal spawn; never generate extra words or interfere with operator marks.
-    if(state==='falling'&&countSpawn&&!opts.skipMechanicHooks&&currentMode==='story'&&!obj.challengeComet&&!obj.ex1Highlighted)window.RPG_CH1_SPECIAL?.markSpawn(obj,stageElapsedSec(),wordsOnField);
-    if(state==='falling'&&countSpawn&&!opts.skipMechanicHooks&&!opts.forceOperatorSpawn)window.RPG_VALCREST?.markSpawn(obj,wordsOnField);
-    if(state==='falling'&&countSpawn&&!opts.skipMechanicHooks&&!opts.forceOperatorSpawn)window.RPG_VESPER?.markSpawn(obj,wordsOnField,stageElapsedSec());
+    if(!heartQuiet&&state==='falling'&&countSpawn&&!opts.skipMechanicHooks&&currentMode==='story'&&!obj.challengeComet&&!obj.ex1Highlighted)window.RPG_CH1_SPECIAL?.markSpawn(obj,stageElapsedSec(),wordsOnField);
+    if(!heartQuiet&&state==='falling'&&countSpawn&&!opts.skipMechanicHooks&&!opts.forceOperatorSpawn)window.RPG_VALCREST?.markSpawn(obj,wordsOnField);
+    if(!heartQuiet&&state==='falling'&&countSpawn&&!opts.skipMechanicHooks&&!opts.forceOperatorSpawn)window.RPG_VESPER?.markSpawn(obj,wordsOnField,stageElapsedSec());
     // Assign faction effects before Nyx rewrites vocabulary.
     if(!operatorHexSummoned&&opts.valcrestEvent!=='duel'&&operatorPassive?.isChainCleaveActive(stageElapsedSec()))hexWord(obj);
     setWordY(el,obj.y);
@@ -6582,6 +6729,7 @@ function storyIncomingDamage(key,fallback){
     // Mara queues Emergency Readiness if already below her HP threshold.
     // Both are initialized after the countdown, with a fresh stage clock.
     const fletcherStageEffect=operatorPassive?.onStageStart?.(playerHp,stageElapsedSec(),wordsOnField);
+    heartStageStart(stageElapsedSec());
     if(fletcherStageEffect?.type==='fletcher-last-stand'){
       spawnAccMs=0;
       pushMsg('FLETCHER · LAST STAND (3s INVULNERABLE)',true);
@@ -6797,6 +6945,7 @@ setMode("normal");
 
   function resetGame(reopenStoryMap = false){
     cancelPendingRun();
+    heartOmertaUntil=0;heartEscorts=[];wordLane?.classList?.remove('operator-heart-omerta');heartStatusEl?.remove();heartStatusEl=null;heartStatusText='';
     closeRankings();
     window.RPG_MEDIA?.next(null);
     stopStorySquad();
@@ -7110,7 +7259,9 @@ if(gameState === "paused"){
       // Sleepy runs on the pause-aware stage clock. Delirium changes text once at full closure.
       // Regular words and overflow impacts continue; Panic hazards freeze in complete darkness.
       // Only fresh normal spawns wait until the eyes start opening.
-      const chapterBlackout=!!window.RPG_CH1_SPECIAL?.frame(elapsed,{
+      // v148.19 Heart's Omertà: while it lasts every stage / enemy mechanic is held and skipped.
+      const heartNeutralNow=heartFrame(elapsed,dt);
+      const chapterBlackout=!heartNeutralNow&&!!window.RPG_CH1_SPECIAL?.frame(elapsed,{
         words:wordsOnField,lane:wordLane,vocabulary:currentMode==='story'?operatorStageWordEntries():[],
         normalize:normalizeAnswer,onClosed:()=>{answerInput.value='';},onRelabel:fitAnswerToRight
       });
@@ -7139,10 +7290,10 @@ if(gameState === "paused"){
       const overflowSpawnPaused = overflow || (ts < overflowSpawnGraceUntilMs);
       const operatorPause = operatorSpawnPaused(elapsed);
       const vesperDebug=window.RPG_VESPER?.active()?operatorPassive?.debug?.():null;
-      const vesperEvent=window.RPG_VESPER?.frame(elapsed,{words:wordsOnField,field:wordLane,height:readableHeight,lupaActive:!!vesperDebug?.lupaActive,lupaTargets:vesperDebug?.lupaTargets||[],paused:elapsed<storySquadGraceUntil||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),grace:elapsed<storySquadGraceUntil,hold:!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),damage:damagePlayer,notify:text=>pushMsg(text,true)})??false;
+      const vesperEvent=heartNeutralNow?false:window.RPG_VESPER?.frame(elapsed,{words:wordsOnField,field:wordLane,height:readableHeight,lupaActive:!!vesperDebug?.lupaActive,lupaTargets:vesperDebug?.lupaTargets||[],paused:elapsed<storySquadGraceUntil||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),grace:elapsed<storySquadGraceUntil,hold:!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),damage:damagePlayer,notify:text=>pushMsg(text,true)})??false;
       if(gameState!=='playing'){scheduleTick(true);return;}
       if(window.RPG_VESPER?.takeLupa()&&operatorPassive?.rule?.id==='lupa')operatorStartLupa();
-      const valcrestEvent=window.RPG_VALCREST?.frame(elapsed,{words:wordsOnField,height:laneHeight(),fallSpeed:(window.RPG_BALANCE?.get('fallSpeedPxPerSec',stage.fallSpeedPxPerSec)??stage.fallSpeedPxPerSec)*(operatorPassive?.getFallMultiplier(elapsed)||1),paused:overflowSpawnPaused||operatorPause||chapterBlackout||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),lupaActive:!!operatorPassive?.debug?.().lupaActive,spawn:spawnOneWord,notify:text=>pushMsg(text,true),field:wordLane})??false;
+      const valcrestEvent=heartNeutralNow?false:window.RPG_VALCREST?.frame(elapsed,{words:wordsOnField,height:laneHeight(),fallSpeed:(window.RPG_BALANCE?.get('fallSpeedPxPerSec',stage.fallSpeedPxPerSec)??stage.fallSpeedPxPerSec)*(operatorPassive?.getFallMultiplier(elapsed)||1),paused:overflowSpawnPaused||operatorPause||chapterBlackout||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),lupaActive:!!operatorPassive?.debug?.().lupaActive,spawn:spawnOneWord,notify:text=>pushMsg(text,true),field:wordLane})??false;
       const duelFrame=!!window.RPG_VALCREST?.dueling();
       if(!overflowSpawnPaused && !operatorPause && !valcrestEvent && !vesperEvent){
         spawnAccMs += spawnDt * 1000;
@@ -7190,6 +7341,7 @@ if(gameState === "paused"){
       // Lupa's focus/6-second countdown must advance with the live stage clock.
       // Do this AFTER updateField so a timeout removes the marks immediately.
       operatorRefreshLupaVisuals(elapsed);
+      heartField(elapsed,frameLaneHeight);renderHeartStatus(elapsed);
       if(fieldEffect?.type==='auto-eliminate'){
         const autoDamage=operatorAutoEliminate(fieldEffect.wordId,true);
         if(autoDamage>0)damageBoss(autoDamage);

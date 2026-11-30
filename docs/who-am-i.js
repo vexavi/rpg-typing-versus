@@ -603,6 +603,42 @@ const SCRIPTS={
   await squadRuleDemo();
   S.hype=0;kuroneHud();
  },
+ heart:async()=>{
+  // v148.19 Heart: no damage of his own. Escorts plain words, guards special words, and once per run makes the battle neutral.
+  const hat=n=>laneStatus('operator-heart-status',`🎩 ${n} · ESCORT ${S.heartAway||0}/3 · ${S.heartOm||'OMERTÀ READY'}`);
+  S.heartAway=0;hat(3);
+  await say({title:'Tip of the Hat',formula:'⏱ 6s → 🎩 ✋✋',text:'I never fight. Every 6 seconds my men walk the 2 LOWEST words away. No typing needed!',next:true});
+  S.auto=2400;ensureWords(4);run();
+  say({formula:'⏱ 6s',text:'Watch the lowest words…',arrows:[{sel:'.wordLane',dir:'left'}]});
+  await wait(3000);
+  const gone=S.words.filter(w=>w.state==='fall').sort((a,b)=>b.y-a.y).slice(0,2);
+  const pairs=gone.map(w=>[w.prompt,w.answer]);
+  gone.forEach(w=>{const g=w.el.cloneNode(true);g.classList.add('operator-heart-escorting');lane().appendChild(g);setTimeout(()=>g.remove(),520);removeWord(w);});
+  S.heartAway=gone.length;hat(3);fxPassive({type:'heart-escort',count:gone.length});
+  await say({formula:'🎩 → 7s → ⬇️ 🐢',text:'They are not gone! They come back at the TOP 7 seconds later, and fall slower. No points, no damage.',next:true,arrows:[{sel:'.wordLane',dir:'left'}]});
+  pairs.forEach(p=>{const w=spawn(p,{y:-30});w.el.classList.add('operator-heart-returned');});S.heartAway=0;hat(3);
+  await say({formula:'🎩 = ⬇️ again',text:'Here they are again (🎩 tag). You still type them for points.',next:true});
+  S.auto=0;
+  await say({title:'Made Men',formula:'⚠️ word ⬇️ → 🎩 ⬆️',text:'3 bodyguards per stage. When a SPECIAL word gets close to the bottom, a bodyguard pushes it back to the top!',next:true});
+  let danger=spawn(['きけん','danger'],{y:Math.round(H()*.45)});danger.el.classList.add('chapter-panic-word');
+  say({formula:'⚠️ ⬇️',text:'A red Panic word is falling… wait and watch!',arrows:[{sel:wordSel(danger),dir:'left'}]});
+  await new Promise(r=>{const t=setInterval(()=>{if(!S.words.includes(danger)||danger.y>=H()*.68||danger.state!=='fall'){clearInterval(t);r();}},60);});
+  // Typed it already? Then show the push on a fresh special word near the bottom.
+  if(!S.words.includes(danger)){danger=spawn(['きけん','danger'],{y:Math.round(H()*.7)});danger.el.classList.add('chapter-panic-word');await wait(200);}
+  {const before=danger.y;danger.y=Math.round(H()*.05);danger.state='fall';danger.el.classList.remove('landed');
+   danger.el.style.setProperty('--mara-shield-push-distance',`${before-danger.y}px`);setY(danger);void lane().offsetWidth;danger.el.classList.add('operator-shield-pushing','operator-heart-held');}
+  hat(2);fxPassive({type:'heart-guard',wordId:danger.id});
+  await say({formula:'🎩 3 → 2',text:'Pushed back! Now you have time to type it. Only special words, 3 times per stage.',next:true,arrows:[{sel:wordSel(danger),dir:'left'}]});
+  await say({title:'Omertà',formula:'❤️ < 30% → 🚫 ⚙️ 15s',text:'My secret: ONCE per run, when HP drops below 30%, I turn OFF every stage and enemy effect for 15 seconds.',next:true});
+  setHp(2);await wait(300);
+  danger.el.classList.remove('chapter-panic-word','operator-heart-held');lane().classList.add('operator-heart-omerta');
+  fxPassive({type:'heart-omerta',seconds:15});
+  const stop=countdown(15,left=>{S.heartOm=`OMERTÀ ${left.toFixed(1)}s`;hat(2);});
+  await say({formula:'⚠️ → ⬜ · 15s',text:'Special words become normal words, and nothing special appears. The battle is "neutral".',next:true,arrows:[{sel:'.wordLane',dir:'left'}],focus:['.wordLane','#tutorialPlayerRow']});
+  stop();S.heartOm='OMERTÀ USED';hat(2);lane().classList.remove('operator-heart-omerta');
+  await say({formula:'🎩 = ❤️ safe, 💥 0',text:'I make battles easy, but I never add damage. Stronger players will beat my score with other operators!',next:true});
+  laneStatus(null);S.hp=S.maxHp;bars();
+ },
  cassian:async()=>{
   await say({title:'Decree',formula:'✓ ×6 → ✖✖✖',text:'Type 6 words. Then I remove 3 falling words at once!',next:true});
   S.auto=1600;say({formula:'✓ ×6',text:'Type 6 words.',arrows:[{sel:'#passiveChip',dir:'up'}]});
