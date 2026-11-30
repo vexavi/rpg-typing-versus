@@ -271,10 +271,17 @@ function musicEditor(st){
  <div class="boss-sprite-actions"><button type="button" data-action="remove-music" class="danger" ${!selected?'disabled':''}>${chapterOne?`Use ${/^The /.test(theme.name)?'':'the '}${theme.name} Theme`:'Remove from Stage'}</button></div>
  <p class="muted">${MEDIA_HINT}</p></div>`;
 }
+// v148.24 Built-in pictures used when a stage has none of its own (shown as the preview).
+function defaultArt(st,key){
+ const [t,n]=String(st?.id||'').split('-'),name={'1':'rift','2':'valcrest','3':'vesper'}[t];if(!name)return '';
+ const p=key==='bossSprite'?`story/images/boss-${name}-${Number(n)}.webp`:key==='battleBackground'?`story/images/bg-${name}.webp`:'';
+ return p&&window.RPG_ASSET_MANIFEST?.[p]?p:'';
+}
 function artEditor(st,key,title,kind,help){
- const value=st.battle?.[key]||'';
+ const own=st.battle?.[key]||'',def=own?'':defaultArt(st,key),value=own;
+ if(def)help+=` Default: ${def.split('/').pop()}.`;
  return `<div class="boss-sprite-panel"><h4>${esc(title)}</h4><p class="muted">${esc(help)}</p><div class="boss-sprite-row">
- <img id="${kind}-preview" ${assetPreview(value)?`src="${esc(assetPreview(value))}"`:''} alt="${assetPreview(value)?esc(title)+' preview':''}" class="${kind==='bg'?'background-preview':''}">
+ <img id="${kind}-preview" ${assetPreview(value||def)?`src="${esc(assetPreview(value||def))}"`:''} alt="${assetPreview(value||def)?esc(title)+' preview':''}" class="${kind==='bg'?'background-preview':''}">
  <div class="boss-sprite-controls">
  <div class="field"><label>Picture</label><select data-asset-select="${key}">${optionMarkup(value)}</select></div>
  <div class="boss-sprite-actions"><button type="button" data-action="remove-art" data-art-key="${key}" class="danger" ${!value?'disabled':''}>Remove</button></div></div></div></div>`;

@@ -262,9 +262,19 @@ async function markConquestCompleted(run){
 // One run clears the stages in order; a knocked-out squad sends the run back to Stage 01.
 const EMBLEMS={'1':'assets/emblems/rift.webp','2':'assets/emblems/valcrest.webp','3':'assets/emblems/vesper.webp'};
 const BOSS_PLACEHOLDER='story/images/boss-placeholder.svg';
+// v148.24 Built-in territory bosses: story/images/boss-<rift|valcrest|vesper>-<stage number>.webp.
+// A stage's own boss picture (Adventure Editor) always wins; missing numbers keep the placeholder.
+const TERRITORY_ART={'1':'rift','2':'valcrest','3':'vesper'};
+function defaultBoss(id){
+ const [t,n]=String(id||'').split('-'),name=TERRITORY_ART[t];
+ if(!name||!/^[1-9]\d*$/.test(n||''))return '';
+ const p=`story/images/boss-${name}-${Number(n)}.webp`;
+ return window.RPG_ASSET_MANIFEST?.[p]?p:'';
+}
+window.RPG_DEFAULT_BOSS=defaultBoss;
 const media=p=>window.RPG_MEDIA?.url?.(p)||p;
 const stageNo=i=>String(i+1).padStart(2,'0');
-const bossArt=st=>safeImage(st?.battle?.bossSprite)||BOSS_PLACEHOLDER;
+const bossArt=st=>safeImage(st?.battle?.bossSprite)||defaultBoss(st?.id)||BOSS_PLACEHOLDER;
 let stageSelectTimers=[];
 function clearStageTimers(){stageSelectTimers.forEach(clearTimeout);stageSelectTimers=[];}
 function later(fn,ms){stageSelectTimers.push(setTimeout(fn,ms));}
