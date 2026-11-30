@@ -80,3 +80,4 @@ body.ranked-run .squadGuideBattleCoach{border-left-color:#ff3d9a!important}
 :root.ak-theme body.adventure-client.ranked-run #overlay:is([data-state="countdown"],[data-state="paused"],[data-state="stageclear"],[data-state="victory"]):not(.mode-select-active):not(.defeat-active)[data-state="victory"] .overlayBox::before{content:"● RANKED · RUN REPORT"}
 /* battle pass toast on the result screen */
 body.ranked-run .bp-toast,body.ranked-run .battle-pass-toast{border-color:#ff3d9a!important;color:#ff7dbb!important}
+body.ranked-run li:has(> #pauseCmd){display:none!important} /* v148.30 no pause in Ranked */

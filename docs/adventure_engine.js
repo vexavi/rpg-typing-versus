@@ -1657,7 +1657,7 @@ const achOverlay = document.getElementById("achOverlay");
          stages:[],invalid:!!DEV_CHEATS_ENABLED||!vocabLastServerSuccess,
          submitted:false,lastAuditSec:-1,run_token:null,startPromise:null} : null;
     window.RPG_V66_COMPETITIVE_ACTIVE=!!rankedRun;
-    if(rankedRun){const target=rankedRun;target.startPromise=fetch('/api/rankings/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:target.mode})}).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Run not registered.');target.run_token=d.token;if(d.revision!==target.vocabRevision||d.grade!==target.grade || (['normal','challenge'].includes(target.mode)&&Number(d.configVersion)!==Number(window.RPG_V66_PREPARED_REVISION))){target.invalid=true;}return d;}).catch(e=>{target.invalid=true;console.error('Online ranked start failed:',e);});}
+    if(rankedRun){const target=rankedRun;target.startPromise=flushRankedPending().then(()=>fetch('/api/rankings/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:target.mode})})).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Run not registered.');target.run_token=d.token;if(d.revision!==target.vocabRevision||d.grade!==target.grade || (['normal','challenge'].includes(target.mode)&&Number(d.configVersion)!==Number(window.RPG_V66_PREPARED_REVISION))){target.invalid=true;}return d;}).catch(e=>{target.invalid=true;console.error('Online ranked start failed:',e);});}
   }
   function recordRankedStage(){
     if(!rankedRun||rankedRun.mode!==currentMode)return;
@@ -1680,6 +1680,39 @@ const achOverlay = document.getElementById("achOverlay");
   }
   window.addEventListener('rpg-v66-offline',downgradeOnConnectionLoss);
   window.addEventListener('offline',downgradeOnConnectionLoss);
+  // v148.30 Ranked: leaving abruptly (closing the tab, reloading, navigating away) ends the run
+  // with the score so far. The run is kept in this browser and submitted the next time the game
+  // opens (before any new run starts, because each player has one active run record).
+  const RANKED_PENDING_KEY=adventureKey('rpgRankedPending');
+  function rankedPendingClear(){try{localStorage.removeItem(RANKED_PENDING_KEY);}catch(_){}}
+  function rankedPendingSave(){
+    const run=rankedRun;
+    if(!run||run.submitted||run.mode!=='shared'||currentMode!=='shared'||!run.run_token||run.invalid||runLocalOnly)return;
+    const sec=endlessEndAt||stageElapsedSec(),score=getActiveScore();
+    if(sec<10||!Number.isInteger(score)||score<=0){rankedPendingClear();return;}
+    try{localStorage.setItem(RANKED_PENDING_KEY,JSON.stringify({v:1,card:ADVENTURE_CONTEXT.card_code,grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,
+      run_token:run.run_token,ruleset:run.sharedRuleset,score,level:endlessLevelReached,sec:Math.floor(sec),at:Date.now()}));}catch(_){}
+  }
+  let rankedFlushing=null;
+  function flushRankedPending(){
+    if(rankedFlushing)return rankedFlushing;
+    let p=null;try{p=JSON.parse(localStorage.getItem(RANKED_PENDING_KEY)||'null');}catch(_){p=null;}
+    if(!p||!p.run_token||!ADVENTURE_CONTEXT.online||window.RPG_V66_DISCONNECTED)return Promise.resolve(null);
+    if(p.card!==ADVENTURE_CONTEXT.card_code){return Promise.resolve(null);}
+    rankedFlushing=(async()=>{
+      try{
+        const r=await fetch('/api/rankings/submit',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({card_code:p.card,mode:'shared',grade:p.grade,vocab_pool:p.vocab_pool,vocab_revision:p.vocab_revision,run_token:p.run_token,ruleset:p.ruleset,score:p.score,completed:true})});
+        const d=await r.json().catch(()=>({}));
+        rankedPendingClear(); // answered (saved, or the run is no longer valid): never retry
+        if(r.ok&&d.ok){pushMsg(`LAST RANKED RUN COUNTED · ${p.score}`,true);return d.ranked||null;}
+      }catch(_){/* offline: keep it and try again later */}
+      return null;
+    })().finally(()=>{rankedFlushing=null;});
+    return rankedFlushing;
+  }
+  addEventListener('pagehide',()=>{if(currentMode==='shared'&&['playing','squad-deploy','paused'].includes(gameState))rankedPendingSave();});
+  addEventListener('beforeunload',()=>{if(currentMode==='shared'&&['playing','squad-deploy','paused'].includes(gameState))rankedPendingSave();});
   async function submitRankedCompletion(){
     const run=rankedRun;
     if(!run||run.submitted||run.mode!==currentMode)return;
@@ -1696,7 +1729,7 @@ const achOverlay = document.getElementById("achOverlay");
       const r=await fetch('/api/rankings/submit',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:run.mode,
           grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,run_token:run.run_token,ruleset,score,completed:true})});
-      const data=await r.json();if(!r.ok||!data.ok)throw Error(data.error||'Ranking save failed.');
+      const data=await r.json();if(run.mode==='shared')rankedPendingClear();if(!r.ok||!data.ok)throw Error(data.error||'Ranking save failed.');
       if(gameState==='victory')pushMsg('RANK SAVED');
       return {ok:true,token:run.run_token,mode:run.mode,ranked:data.ranked||null};
     }catch(e){if(gameState==='victory')pushMsg('RANK NOT SAVED — '+String(e.message||'').slice(0,70),true);}
@@ -3193,6 +3226,7 @@ function showModeSelectScreen(){
   if(!rankedSelectOpen)document.body.classList.remove('ranked-run');
   window.RPG_V66_COMPETITIVE_ACTIVE=false;window.dispatchEvent(new Event("rpg-v66-unlock-settings"));
   closeRankings();
+  void flushRankedPending(); // v148.30: a ranked run left by closing the tab counts now
 
   // No Profile screen. The Adventure Card supplies the name; local game
   // progress still uses a background save record for XP and currency.
@@ -4088,7 +4122,7 @@ async function debugJumpTo(mode, idx){
         updateUI();answerInput.focus();
         if(exit&&typeof kuroneApplyExit==='function')kuroneApplyExit(exit,kind);
       };
-      if(kind==='swap'||!window.RPG_SQUAD_TUTORIAL?.showKnockout(resumeReplacement))resumeReplacement();
+      if(kind==='swap'||currentMode==='shared'||!window.RPG_SQUAD_TUTORIAL?.showKnockout(resumeReplacement))resumeReplacement();
     },kind==='swap'?900:1600);
     return true;
   }
@@ -5024,6 +5058,8 @@ async function debugJumpTo(mode, idx){
   // Do not let background time count toward a survival clear while simulation is suspended.
   let backgroundStage=null;
   document.addEventListener("visibilitychange", () => {
+    // v148.30 Ranked never pauses: the hidden time is simulated (see tick), not paused.
+    if(currentMode==='shared'){backgroundStage=null;if(document.hidden){rankedPendingSave();scheduleTick(true);}return;}
     if(document.hidden){backgroundStage=gameState==='playing'&&stagePlayStartMs&&stagePauseStartMs===null?{start:stagePlayStartMs,at:performance.now()}:null;}
     else{
       if(backgroundStage&&gameState==='playing'&&stagePlayStartMs===backgroundStage.start&&stagePauseStartMs===null)stagePausedTotalMs+=Math.max(0,performance.now()-backgroundStage.at);
@@ -5946,7 +5982,8 @@ if(state === "landed"){
     await setBossVariant(stage, 1);
   }
 
-  function nowMs(){ return performance.now(); }
+  let simNowMs=0; // v148.30: set while Ranked replays a gap, so stage time follows the replay
+  function nowMs(){ return simNowMs||performance.now(); }
 
   function stageElapsedSec(){
     if(!stagePlayStartMs) return 0;
@@ -6204,6 +6241,7 @@ if(state === "landed"){
 
   function pauseGame(){
     if(gameState !== "playing") return;
+    if(currentMode==='shared'){pushMsg('NO PAUSE IN RANKED',true);return;} // v148.30
 
     // Safety: if a resume countdown was somehow running, stop it.
     clearResumeCountdown();
@@ -7193,7 +7231,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   }
 
   // ---- v148.26 Endless All Grades Challenge -------------------------------------------------
-  let endlessLevel=1,endlessLevelReached=1,endlessEndReason='',endlessEndAt=0,endlessHudEl=null,endlessHudText='';
+  let endlessSavedSec=-1,endlessLevel=1,endlessLevelReached=1,endlessEndReason='',endlessEndAt=0,endlessHudEl=null,endlessHudText='';
   function endlessLevelNow(){return currentMode==='shared'&&window.RPG_ENDLESS?window.RPG_ENDLESS.level(stageElapsedSec()):1;}
   function endlessClock(sec){sec=Math.max(0,Math.floor(sec));return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;}
   function endlessReset(){endlessLevel=1;endlessLevelReached=1;endlessEndReason='';endlessEndAt=0;endlessHudEl?.remove();endlessHudEl=null;endlessHudText='';document.body.classList.remove('endless-run');}
@@ -7227,6 +7265,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       updateUI();
     }
     renderEndlessHud(t);
+    if(Math.floor(t)!==endlessSavedSec){endlessSavedSec=Math.floor(t);rankedPendingSave();} // v148.30 survives a closed tab
     if(E.capSec>0&&t>=E.capSec&&!window.__adventureChallengeClearing){endlessFinish('cap');return true;}
     return false;
   }
@@ -7239,6 +7278,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(window.__adventureChallengeClearing)return;
     window.__adventureChallengeClearing=true;
     endlessEndReason=reason;endlessEndAt=stageElapsedSec();endlessLevelReached=Math.max(endlessLevelReached,endlessLevel);
+    rankedPendingSave();
     pauseStageClock();
     setInputsEnabled(false);
     onVictory();
@@ -7345,6 +7385,8 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(window.RPG_CH1_SPECIAL?.isFullyClosed()){answerInput.value="";return;}
     const raw = answerInput.value.trim();
     answerInput.value = "";
+    // v148.30: an empty Enter (e.g. pressing Enter twice) is ignored: no miss, no damage.
+    if(!raw){answerInput.focus();return;}
 
     const rawLower = raw.toLowerCase();
     if(DEV_CHEATS_ENABLED && rawLower === DEBUG_MODE_CODE){
@@ -7395,13 +7437,33 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
 
   // Throttle the main loop while in menus/paused states to reduce CPU/GPU usage.
   const IDLE_TICK_MS = 120; // ~8fps
+  let tickCatchUp=false;
   function scheduleTick(idle){
+    if(tickCatchUp)return;
+    // Hidden tab: requestAnimationFrame stops, so Ranked keeps ticking on a timer (the browser
+    // may slow it to about once a second; tick replays the gap in small steps).
+    if(document.hidden&&currentMode==='shared'&&['playing','squad-deploy'].includes(gameState)){
+      if(!scheduleTick.bg)scheduleTick.bg=setTimeout(()=>{scheduleTick.bg=0;tick(performance.now());},250);
+      return;
+    }
     if(idle) setTimeout(() => requestAnimationFrame(tick), IDLE_TICK_MS);
     else requestAnimationFrame(tick);
   }
 
+  // v148.30 Ranked: a long gap (hidden tab, slow device) is replayed in 100 ms steps instead of
+  // being dropped, so the run carries on exactly as if the tab had stayed open.
+  const RANKED_STEP_MS=100,RANKED_MAX_CATCHUP_MS=180000;
   function tick(ts){
-    if(document.hidden){lastTs=0;scheduleTick(true);return;}
+    if(currentMode==='shared'&&gameState==='playing'&&lastTs&&ts-lastTs>200){
+      const until=ts,start=lastTs,stop=Math.min(until,start+RANKED_MAX_CATCHUP_MS)-RANKED_STEP_MS;
+      tickCatchUp=true;
+      try{for(let at=start+RANKED_STEP_MS;at<=stop&&gameState==='playing'&&currentMode==='shared';at+=RANKED_STEP_MS){simNowMs=at;tickCore(at);}}
+      finally{tickCatchUp=false;simNowMs=0;}
+    }
+    tickCore(ts);
+  }
+  function tickCore(ts){
+    if(document.hidden&&!(currentMode==='shared'&&['playing','squad-deploy'].includes(gameState))){lastTs=0;scheduleTick(true);return;}
     let dt = 0;
     if(lastTs){
       const rawDt = (ts - lastTs) / 1000;
@@ -7713,7 +7775,9 @@ window.addEventListener("keydown", (e) => {
   });
 runCmd.addEventListener("click", () => {
     // v148.26 Endless: leaving a ranked run ends it with the current score (no dodging a loss).
-    if(endlessQuitCounts()){ if(gameState==='playing')togglePause(true); void rankedConfirmEnd().then(ok=>{if(ok&&endlessQuitCounts())endlessFinish('quit');}); return; }
+    // v148.30: no pause in Ranked, so Mode Select ends the run right away with the score so far.
+    if(endlessQuitCounts()){ endlessFinish('quit'); return; }
+    if(currentMode==='shared'&&['playing','squad-deploy'].includes(gameState)){ resetGame(false); return; } // under 10 s: not counted
     if(gameState === 'playing' && !window.RPG_TUTORIAL_GUIDE?.active?.() && !window.confirm('Leave this run and return to Mode Select?')) return;
     resetGame(false);
   });
