@@ -33,7 +33,7 @@
  let opts={},root=null,returnPending=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=3';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=4';document.head.appendChild(l);
  }
  const tierKey=e=>e?.challenger?'Challenger':e?.tier;
  function emblem(e,size='l'){
@@ -50,7 +50,7 @@
   const tag=e.tier?`<span class="rk-pill" style="--tier:${TIER_COLORS[tierKey(e)]}">${emblem(e,'s')}${esc(tierName(e))}</span>`:`<span class="rk-pill is-placing">${esc(placementText(e,need))}</span>`;
   return `<li class="rk-row${mine?' is-me':''}"><span class="rk-pos">${e.position?`#${e.position}`:'—'}</span>
    <img class="rk-ava" src="${esc(iconSrc(e.icon_id))}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='icon01.webp'">
-   <span class="rk-name">${esc(e.name||'Player')}</span>${tag}<span class="rk-rp">${fmt(e.rp)} RP</span></li>`;
+   <span class="rk-who"><span class="rk-name" title="${esc(e.name||'Player')}">${esc(e.name||'Player')}</span>${tag}</span><span class="rk-rp">${fmt(e.rp)} RP</span></li>`; // v148.31 name on its own line
  }
  function render(data,msg=''){
   if(!root)return;

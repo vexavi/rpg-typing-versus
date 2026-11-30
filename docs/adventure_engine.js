@@ -3442,9 +3442,7 @@ function showModeSelectScreen(){
     lockedReason:'Needs internet',onClick:()=>{
       leaveWithMusicFade('collection.html');
     }});
-  addMode('Rankings', {disabled:!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,lockedReason:'Needs internet',onClick:()=>{
-    void openRankings('normal');
-  }});
+  // v148.31: the Rankings tile is retired; All Grades Challenge (Ranked) has its own leaderboard.
   // Offline only, so it never appears together with Tournament (both use slot 08).
   if(window.RPG_V66_DISCONNECTED||!ADVENTURE_CONTEXT.online)addMode('Reconnect', {onClick:()=>location.reload()});
   // v148.9: Tournament is hidden for now. Set SHOW_TOURNAMENT_TILE to true to show it again

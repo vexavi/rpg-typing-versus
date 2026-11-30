@@ -179,3 +179,11 @@
  font:800 13px/1 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);letter-spacing:.12em}
 .rk-win-bar i{font-style:normal;letter-spacing:.3em;opacity:.9}
 .rk-result .rk-continue,.rk-confirm .rk-confirm-yes{width:100%}
+
+/* v148.31 leaderboard: full name on its own line, tier badge under it */
+.rk-row{grid-template-columns:36px 34px minmax(0,1fr) auto;align-items:center}
+.rk-who{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.rk-row .rk-name{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.2;font-weight:700}
+.rk-row .rk-pill{padding:2px 8px 2px 3px;font-size:11px}
+.rk-row .rk-pill.is-placing{padding-left:8px}
+.rk-row .rk-emblem--s{width:18px;height:18px;margin-right:4px}
