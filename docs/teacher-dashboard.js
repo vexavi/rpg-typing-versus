@@ -165,11 +165,29 @@ $('newCards').addEventListener('submit',e=>{e.preventDefault();const n=Number($(
  void act(async()=>{await createCards(n);$('statusFilter').value='blank';return `${n} new cards created. Print them from Player cards.`;});});
 $('signOut').addEventListener('click',async()=>{await teacherSignOut();location.reload();});
 
+// ---------- v148.18 Battle Pass "Time Left" display ----------
+async function passDisplayLoad(){
+ try{
+  const r=await window.RPG_V66.call('/api/pass/admin',{action:'load'}),c=r.config||{};
+  $('passShowLeft').checked=!!c.showTimeLeft;$('passEnds').value=c.endsAt||'';
+  $('passInfo').textContent=`Season ${c.season} · exclusive 6★ at pass level ${c.limitedTier}${c.limitedId?` (${c.limitedId})`:' (not announced yet)'} · Time Left ${c.showTimeLeft?'shown':'hidden'}`;
+ }catch(e){$('passInfo').textContent=errorMessage(e);}
+}
+$('passDisplay').addEventListener('submit',async e=>{
+ e.preventDefault();const btn=$('passDisplaySave'),st=$('passDisplayStatus');
+ const showTimeLeft=$('passShowLeft').checked,endsAt=$('passEnds').value||'';
+ if(showTimeLeft&&!endsAt){st.textContent='Choose the day the season ends first.';$('passEnds').focus();return;}
+ btn.disabled=true;st.textContent='Saving…';
+ try{await window.RPG_V66.call('/api/pass/admin',{action:'display',showTimeLeft,endsAt});st.textContent='Saved. Students see it within a few minutes.';await passDisplayLoad();}
+ catch(err){st.textContent=errorMessage(err);}finally{btn.disabled=false;}
+});
+
 // ---------- start ----------
 (async()=>{
  if(!await window.RPG_V66?.ready)return; // online-spark shows the sign-in screen
  teacher=await currentTeacher();
  $('who').textContent=teacher?`Signed in as ${teacher.name||teacher.email}${teacher.name&&teacher.email?` · ${teacher.email}`:''}`:'Not signed in';
+ void passDisplayLoad();
  try{await loadStudents();render();await health();}
  catch(e){$('rows').innerHTML=`<tr><td colspan="7" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
  // v148.9 backstop: quietly refresh leaderboard snapshots older than 4 hours.

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" width="600" height="900">
+  <!-- v148.18 Placeholder for the Season 1 exclusive 6★ portrait (replace with real art later). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2d33"/><stop offset=".55" stop-color="#17191d"/><stop offset="1" stop-color="#0b0c0e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".42" r=".55">
+      <stop offset="0" stop-color="#ffcf1f" stop-opacity=".38"/><stop offset="1" stop-color="#ffcf1f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fig" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b3f47"/><stop offset="1" stop-color="#1c1e22"/>
+    </linearGradient>
+    <pattern id="lines" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <rect width="16" height="16" fill="none"/><rect width="2" height="16" fill="#ffffff" fill-opacity=".035"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="900" fill="url(#bg)"/>
+  <rect width="600" height="900" fill="url(#lines)"/>
+  <rect width="600" height="900" fill="url(#glow)"/>
+  <!-- hooded silhouette -->
+  <path fill="url(#fig)" stroke="#ffcf1f" stroke-opacity=".35" stroke-width="3"
+    d="M300 150c-62 0-108 52-112 118-3 46 8 80 26 104-60 22-104 70-122 140-20 80-26 190-30 388h476c-4-198-10-308-30-388-18-70-62-118-122-140 18-24 29-58 26-104-4-66-50-118-112-118z"/>
+  <path fill="#0d0e10" d="M300 214c-40 0-70 36-70 80 0 46 30 84 70 84s70-38 70-84c0-44-30-80-70-80z"/>
+  <text x="300" y="330" text-anchor="middle" font-family="Arial Narrow, Roboto Condensed, sans-serif" font-weight="900" font-size="96" fill="#ffcf1f" fill-opacity=".9">?</text>
+  <!-- stars -->
+  <g fill="#ffcf1f" transform="translate(150 70)">
+    <path id="s" d="M25 0l7 16 18 2-13 12 4 18-16-9-16 9 4-18L0 18l18-2z"/>
+    <use href="#s" x="52"/><use href="#s" x="104"/><use href="#s" x="156"/><use href="#s" x="208"/><use href="#s" x="260"/>
+  </g>
+  <rect x="0" y="790" width="600" height="110" fill="#0b0c0e" fill-opacity=".72"/>
+  <text x="300" y="836" text-anchor="middle" font-family="Arial Narrow, Roboto Condensed, sans-serif" font-weight="900" font-size="34" letter-spacing="6" fill="#ffffff">CLASSIFIED</text>
+  <text x="300" y="872" text-anchor="middle" font-family="Arial Narrow, Roboto Condensed, sans-serif" font-weight="700" font-size="20" letter-spacing="5" fill="#ffcf1f">PORTRAIT COMING SOON</text>
+</svg>

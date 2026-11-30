@@ -1,4 +1,5 @@
-/* v148.16 Battle Pass (student side).
+/* v148.16 Battle Pass (student side). v148.18: new look (rewards row + exclusive portrait,
+ *   Pass Missions tab) and a one-time opening animation.
  * - A "BATTLE PASS · TIER n" button in the Mode Select top bar opens the pass panel
  *   (tier progress, daily / weekly missions, the season's limited 6★).
  * - After a finished run the game calls RPG_PASS.afterRun(...); points are saved in one Firestore
@@ -11,7 +12,7 @@
  let state=null,stateAt=0,loading=null,panel=null;
  const online=()=>!!(window.RPG_V68_CONNECTION?.connected&&!window.RPG_V66_DISCONNECTED&&window.ADVENTURE_PLAYER?.card_code&&window.RPG_V66?.call);
  const call=(path,body={})=>window.RPG_V66.call(path,{card_code:window.ADVENTURE_PLAYER.card_code,...body});
- function ensureCss(){if(document.getElementById('bp-css'))return;const l=document.createElement('link');l.id='bp-css';l.rel='stylesheet';l.href='battle-pass.css?v=1';document.head.appendChild(l);}
+ function ensureCss(){if(document.getElementById('bp-css'))return;const l=document.createElement('link');l.id='bp-css';l.rel='stylesheet';l.href='battle-pass.css?v=2';document.head.appendChild(l);}
  async function load(force=false){
   if(!online())return state;
   if(!force&&state&&Date.now()-stateAt<60000)return state;
@@ -47,68 +48,204 @@
   if(online()&&(!state||Date.now()-stateAt>60000))void load();
  },1000);
 
- // ---- panel
- function row(m){
+ // ---- v148.18 panel: "Pass Rewards" (one reward row + the season's exclusive 6★ portrait)
+ //      and "Pass Missions" (daily / weekly / per-run lists), opened by a one-time intro.
+ const PASS_NAME='BATTLE PASS';
+ const COIN_ART='assets/pass/coins.webp',EXCLUSIVE_PLACEHOLDER='assets/pass/exclusive-placeholder.svg';
+ const media=p=>window.RPG_MEDIA?.url?.(p)||p;
+ let tab='rewards',missionTab='daily';
+ const JST=9*3600000;
+ function untilText(ms){
+  ms=Math.max(0,ms);const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),m=Math.floor(ms%3600000/60000);
+  return d>0?`${d}d ${h}h`:h>0?`${h}h ${m}m`:`${Math.max(1,m)}m`;
+ }
+ function resets(){
+  const now=Date.now(),j=new Date(now+JST),day=Date.UTC(j.getUTCFullYear(),j.getUTCMonth(),j.getUTCDate())-JST;
+  const dow=(j.getUTCDay()+6)%7;
+  return {daily:day+86400000-now,weekly:day+(7-dow)*86400000-now};
+ }
+ // Season countdown: only when a teacher turned it on (Teacher Dashboard) and set an end date.
+ function seasonLeft(cfg){
+  if(!cfg?.showTimeLeft||!/^\d{4}-\d{2}-\d{2}$/.test(cfg.endsAt||''))return '';
+  const [y,m,d]=cfg.endsAt.split('-').map(Number),end=Date.UTC(y,m-1,d+1)-JST;
+  return end>Date.now()?untilText(end-Date.now()):'Season ended';
+ }
+ const lockSvg='<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M3 6V4a3 3 0 0 1 6 0v2h1v8H2V6zm1.5 0h3V4a1.5 1.5 0 0 0-3 0z" fill="currentColor"/></svg>';
+ function exclusive(){
+  const lim=state?.limited,cfg=state?.config||{};
+  const owned=!!(state?.limitedOwned||state?.pass?.limited);
+  return {lim,owned,tier:cfg.limitedTier||30,art:lim?.art?media(lim.art):media(EXCLUSIVE_PLACEHOLDER),name:lim?.name||'???',
+   ready:!!lim&&!owned&&(state?.pass?.tier||0)>=(cfg.limitedTier||30)};
+ }
+ function rewardColumns(){
+  const t=state.pass.tier,ex=exclusive(),last=Math.max(ex.tier,Math.ceil((t+12)/10)*10);
+  let html='';
+  for(let n=1;n<=last;n++){
+   const isEx=n===ex.tier,got=isEx?ex.owned:n<=t,next=n===t+1;
+   const cls=['bp-col',got?'is-got':'',next?'is-next':'',isEx?'is-ex':'',isEx&&ex.ready?'is-ready':''].join(' ');
+   html+=`<li class="${cls}" data-tier="${n}"><span class="bp-lv"><b>${n}</b><small>LV.</small></span>
+    <span class="bp-tile">${isEx?`<img class="bp-tile-op" src="${esc(ex.art)}" alt="" loading="lazy" decoding="async"><em>6★</em>`:`<img src="${esc(media(COIN_ART))}" alt="" loading="lazy" decoding="async"><em>${fmt(state.rules.tierCoins)}</em>`}
+    ${got?'<i class="bp-got" aria-label="received">✓</i>':isEx&&ex.ready?'':`<i class="bp-lock">${lockSvg}</i>`}</span></li>`;
+  }
+  return {html,last};
+ }
+ function renderRewards(){
+  const p=state.pass,r=state.rules,ex=exclusive(),b=state.beginner||{};
+  const cols=rewardColumns();
+  const milestone=ex.owned||p.tier>=ex.tier?`<div class="bp-mile is-inf"><span class="bp-lv"><b>∞</b></span><span class="bp-tile"><img src="${esc(media(COIN_ART))}" alt="" decoding="async"><em>${fmt(r.tierCoins)}</em></span><small>LEVELS NEVER END</small></div>`
+   :`<div class="bp-mile"><span class="bp-lv"><b>${fmt(ex.tier)}</b><small>LV.</small></span><span class="bp-tile"><img class="bp-tile-op" src="${esc(ex.art)}" alt="" decoding="async"><em>6★</em>${p.tier>=ex.tier?'':`<i class="bp-lock">${lockSvg}</i>`}</span></div>`;
+  const exState=!ex.lim?'<p class="bp-ex-state">ANNOUNCED SOON</p>':ex.owned?'<p class="bp-ex-state is-own">✓ IN YOUR SQUAD</p>':
+   ex.ready?'<button type="button" class="bp-claim" data-bp="limited">CLAIM OPERATOR <span aria-hidden="true">›</span></button>':
+   `<p class="bp-ex-state">${fmt(Math.max(0,ex.tier-p.tier))} LEVELS TO GO</p>`;
+  return `<div class="bp-main">
+   <section class="bp-track" aria-label="Pass rewards">
+    <div class="bp-track-label"><img src="${esc(media(COIN_ART))}" alt="" decoding="async"><b>Guild Coin<br>Supply</b></div>
+    <ol class="bp-cols" tabindex="0" aria-label="Rewards for each pass level">${cols.html}</ol>
+    ${milestone}
+   </section>
+   <aside class="bp-ex" aria-label="Season exclusive operator">
+    <div class="bp-ex-art"><img src="${esc(ex.art)}" alt="${esc(ex.lim?ex.name:'Season exclusive operator (coming soon)')}" decoding="async"></div>
+    <div class="bp-ex-cap"><small>SEASON ${fmt(state.config.season)} EXCLUSIVE · 6★</small><b>${esc(ex.lim?ex.name:'CLASSIFIED')}</b><span>Pass Level ${fmt(ex.tier)} · only from this pass</span>${exState}</div>
+   </aside>
+  </div>
+  <div class="bp-foot">
+   <p>Every level: <b>${fmt(r.tierCoins)} Guild Coins</b> (a 10-pull). Levels never run out.</p>
+   <p><span>TODAY</span> <b>${fmt(p.dayPP)} PP</b></p><p><span>THIS WEEK</span> <b>${fmt(p.weekPP)} / ${fmt(r.weekCap)} PP</b></p>
+   ${b.ready>0?`<a class="bp-beginner" href="recruitment.html">BEGINNER BONUS · ${b.ready} FREE 10-PULL${b.ready>1?'S':''} READY ›</a>`:b.nextLevel?`<p class="bp-beginner-next">Beginner bonus: next free 10-pull at Lv.${b.nextLevel}</p>`:''}
+  </div>`;
+ }
+ function perRun(){
+  const p=state.pass,r=state.rules;
+  return [
+   {text:'Finish your first run today',have:p.dayRuns>0?1:0,need:1,pp:r.firstRunPP},
+   {text:`Correct words (+${r.wordPP} PP each)`,have:Math.min(r.wordCapPP,p.dayWordPP),need:r.wordCapPP,pp:r.wordCapPP,unit:'PP'},
+   {text:'Finish runs',have:Math.min(r.runsPerDay,p.dayRuns),need:r.runsPerDay,pp:r.runPP,each:true},
+   {text:`Finish runs with ${r.accuracy}%+ accuracy`,have:Math.min(r.runsPerDay,p.dayAcc),need:r.runsPerDay,pp:r.accPP,each:true}
+  ].map(m=>({...m,done:m.have>=m.need}));
+ }
+ function missionRow(m){
   const pct=Math.min(100,100*m.have/m.need);
-  return `<li class="${m.done?'is-done':''}"><span class="bp-m-text">${esc(m.text)}</span><span class="bp-m-bar"><i style="width:${pct.toFixed(0)}%"></i></span>
-   <span class="bp-m-count">${fmt(m.have)} / ${fmt(m.need)}</span><span class="bp-m-pp">${m.done?'✓ DONE':'+'+fmt(m.pp)+' PP'}</span></li>`;
+  return `<li class="bp-mrow ${m.done?'is-done':''}">
+   <span class="bp-mpp"><i>PP</i><b>×${fmt(m.pp)}${m.each?'<small> each</small>':''}</b></span>
+   <span class="bp-mtext"><b>${esc(m.text)}</b><span class="bp-mbar"><i style="width:${pct.toFixed(0)}%"></i></span></span>
+   <span class="bp-mcount">${fmt(m.have)}/${fmt(m.need)}</span>
+   <span class="bp-mstate">${m.done?'Completed':'In Progress <span aria-hidden="true">»</span>'}</span></li>`;
+ }
+ function renderMissions(){
+  const rs=resets();
+  const lists={daily:{name:'Daily Mission',sub:`Resets in ${untilText(rs.daily)}`,rows:state.missions.daily},
+   weekly:{name:'Weekly Mission',sub:`Resets in ${untilText(rs.weekly)}`,rows:state.missions.weekly},
+   runs:{name:'Run Rewards',sub:'Every day · resets daily',rows:perRun()}};
+  const cur=lists[missionTab]||lists.daily;
+  const rows=[...cur.rows].sort((a,b)=>(a.done?1:0)-(b.done?1:0));
+  return `<div class="bp-mis">
+   <nav class="bp-mnav" aria-label="Mission lists">${Object.entries(lists).map(([k,v])=>`<button type="button" class="${k===missionTab?'is-on':''}" data-mtab="${k}" aria-pressed="${k===missionTab}"><b>${v.name}</b><small>${v.sub}</small></button>`).join('')}
+    <p class="bp-mnote">Normal Mode, All Grades Challenge and Adventure stages count. Practice does not.</p></nav>
+   <section class="bp-mlist"><h3>${missionTab==='weekly'?`Week of ${esc(state.pass.week||'')}`:missionTab==='daily'?'Today':'Every run'}</h3><ul>${rows.map(missionRow).join('')}</ul></section>
+  </div>`;
  }
  function renderPanel(){
   if(!panel)return;
   const box=panel.querySelector('.bp-body');
+  panel.querySelectorAll('[data-tab]').forEach(t=>{const on=t.dataset.tab===tab;t.classList.toggle('is-on',on);t.setAttribute('aria-selected',String(on));});
   if(!state){box.innerHTML=`<p class="bp-empty">${online()?'Loading your Battle Pass…':'Connect to the internet to see your Battle Pass.'}</p>`;return;}
-  const p=state.pass,r=state.rules,pr=progress(),cfg=state.config,lim=state.limited,b=state.beginner||{};
-  const limReady=lim&&!state.limitedOwned&&!p.limited&&p.tier>=cfg.limitedTier;
-  const limState=!lim?'<p class="bp-lim-soon">ANNOUNCED SOON</p>':state.limitedOwned||p.limited?'<p class="bp-lim-own">✓ UNLOCKED</p>':
-   limReady?'<button type="button" class="bp-claim" data-bp="limited">CLAIM OPERATOR</button>':`<p class="bp-lim-need">${fmt(Math.max(0,cfg.limitedTier-p.tier))} TIERS TO GO</p>`;
-  panel.querySelector('.bp-season').textContent=`SEASON ${cfg.season}`;
-  box.innerHTML=`
-   <div class="bp-tier"><div class="bp-tier-no"><small>TIER</small><b>${fmt(pr.tier)}</b></div>
-    <div class="bp-tier-bar"><div class="bp-bar"><i style="width:${pr.pct.toFixed(1)}%"></i></div>
-     <p><b>${fmt(pr.into)}</b> / ${fmt(r.tierPP)} PP to tier ${fmt(pr.tier+1)}</p>
-     <p class="bp-every">Every tier: <b>${fmt(r.tierCoins)} Guild Coins</b> (a 10-pull). Tiers never run out.</p></div></div>
-   <div class="bp-cols">
-    <div class="bp-missions">
-     <h3>DAILY MISSIONS <small>reset every day</small></h3><ul>${state.missions.daily.map(row).join('')}</ul>
-     <h3>WEEKLY MISSIONS <small>reset on Monday</small></h3><ul>${state.missions.weekly.map(row).join('')}</ul>
-    </div>
-    <aside class="bp-side">
-     <div class="bp-limited ${limReady?'is-ready':''}">
-      <small>LIMITED 6★ · TIER ${fmt(cfg.limitedTier)}</small>
-      ${lim?`<div class="bp-lim-art" style="background-image:url('${esc(lim.art)}')"></div><b>${esc(lim.name)}</b>`:'<div class="bp-lim-art is-empty">?</div>'}
-      <span>Only from this season's Battle Pass.</span>${limState}
-     </div>
-     <div class="bp-stats"><p><span>TODAY</span><b>${fmt(p.dayPP)} PP</b></p><p><span>THIS WEEK</span><b>${fmt(p.weekPP)} / ${fmt(r.weekCap)} PP</b></p></div>
-     <div class="bp-how"><h4>HOW TO EARN</h4><ul>
-      <li>First finished run today <b>+${fmt(r.firstRunPP)}</b></li>
-      <li>Each correct word <b>+${fmt(r.wordPP)}</b> <small>(up to ${fmt(r.wordCapPP)} a day)</small></li>
-      <li>Finished run <b>+${fmt(r.runPP)}</b> <small>(${r.runsPerDay} a day)</small></li>
-      <li>90%+ accuracy <b>+${fmt(r.accPP)}</b></li>
-      <li class="bp-note">Normal Mode, All Grades Challenge and Adventure stages count. Practice does not.</li></ul></div>
-     ${b.ready>0?`<a class="bp-beginner" href="recruitment.html">BEGINNER BONUS · ${b.ready} FREE 10-PULL${b.ready>1?'S':''} READY ›</a>`:b.nextLevel?`<p class="bp-beginner-next">Beginner bonus: next free 10-pull at Lv.${b.nextLevel}</p>`:''}
-    </aside>
-   </div>`;
+  const p=state.pass,r=state.rules,pr=progress(),left=seasonLeft(state.config);
+  const scroller=box.querySelector('.bp-cols'),keep=scroller?scroller.scrollLeft:null;
+  box.innerHTML=`<header class="bp-level">
+    <div class="bp-emblem"><span class="bp-emblem-mark" aria-hidden="true">S${fmt(state.config.season)}</span><span><b>Season ${fmt(state.config.season)}</b><small>Battle Pass</small></span></div>
+    <div class="bp-levelbar"><b class="bp-levelno">${fmt(pr.tier)}</b><span class="bp-levelinfo"><span class="bp-leveltitle">Pass Level${left?`<small class="bp-left">Time Left: ${esc(left)}</small>`:''}</span>
+     <span class="bp-bar"><i style="width:${pr.pct.toFixed(1)}%"></i></span></span><span class="bp-levelpp">${fmt(pr.into)}/${fmt(r.tierPP)}</span></div>
+   </header>${tab==='missions'?renderMissions():renderRewards()}`;
   box.querySelector('[data-bp="limited"]')?.addEventListener('click',claimLimited);
+  box.querySelectorAll('[data-mtab]').forEach(btn=>btn.addEventListener('click',()=>{missionTab=btn.dataset.mtab;renderPanel();}));
+  const cols=box.querySelector('.bp-cols');
+  if(cols){
+   if(keep!=null)cols.scrollLeft=keep;
+   else{const next=cols.querySelector('.is-next')||[...cols.querySelectorAll('.is-got')].pop();if(next)cols.scrollLeft=Math.max(0,next.offsetLeft-cols.clientWidth*0.35);}
+   cols.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){cols.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
+  }
  }
  async function claimLimited(e){
   const btn=e.currentTarget;btn.disabled=true;btn.textContent='CLAIMING…';
-  try{const r=await call('/api/pass/limited');toast({title:`${r.operator?.name||'Operator'} JOINED YOUR SQUAD`,sub:'Limited 6★ · Battle Pass'});await load(true);}
+  try{const r=await call('/api/pass/limited');toast({title:`${r.operator?.name||'Operator'} JOINED YOUR SQUAD`,sub:'Season exclusive 6★ · Battle Pass'});await load(true);}
   catch(err){btn.disabled=false;btn.textContent='CLAIM OPERATOR';toast({title:'NOT CLAIMED',sub:String(err?.message||err).slice(0,90)});}
  }
- function open(){
-  ensureCss();
-  if(panel){panel.remove();panel=null;}
-  panel=document.createElement('div');panel.className='bp-back';
-  panel.innerHTML=`<section class="bp" role="dialog" aria-modal="true" aria-labelledby="bpTitle">
-   <header class="bp-head"><div><small class="bp-season">SEASON</small><h2 id="bpTitle">BATTLE PASS</h2></div><button type="button" class="bp-close" aria-label="Close Battle Pass">×</button></header>
-   <div class="bp-body"></div></section>`;
-  const close=()=>{panel?.remove();panel=null;document.removeEventListener('keydown',onKey,true);};
-  const onKey=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();close();}};
-  panel.addEventListener('click',ev=>{if(ev.target===panel)close();});
-  panel.querySelector('.bp-close').addEventListener('click',close);
-  document.addEventListener('keydown',onKey,true);
-  document.body.appendChild(panel);panel.querySelector('.bp-close').focus();
-  renderPanel();void load(true);
+
+ // ---- one-time opening animation (per player and season; remembered in Firestore + locally)
+ const introKey=()=>`rpgPassIntro__${String(window.ADVENTURE_PLAYER?.public_id||'').replace(/[^A-Z0-9_-]/gi,'')}`;
+ const localSeen=season=>{try{return localStorage.getItem(introKey())===String(season);}catch(_){return false;}};
+ const markLocal=season=>{try{localStorage.setItem(introKey(),String(season));}catch(_){}};
+ async function needsIntro(){
+  if(!online())return false;
+  const season=state?.config?.season;
+  if(season&&localSeen(season))return false;
+  try{
+   const r=await Promise.race([call('/api/pass/intro'),new Promise((_,no)=>setTimeout(()=>no(Error('slow')),1800))]);
+   if(r?.seen){markLocal(r.season);return false;}
+   return r?.season||season||1;
+  }catch(_){return false;}
+ }
+ function drawStrands(canvas){
+  const w=canvas.width,h=canvas.height,g=canvas.getContext('2d');if(!g)return;
+  const ox=w*.46,oy=h*.53;let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  g.lineWidth=Math.max(1,w/1400);
+  for(let i=0;i<260;i++){
+   const yellow=rnd()<.58,spread=(rnd()-.5)*(.25+rnd()*1.6)*h,ex=w*1.02,ey=oy+spread+(yellow?h*.06:-h*.02);
+   g.strokeStyle=yellow?`rgba(232,226,40,${.12+rnd()*.38})`:`rgba(235,238,240,${.08+rnd()*.3})`;
+   g.beginPath();g.moveTo(ox+(rnd()-.5)*w*.04,oy+(rnd()-.5)*h*.012);
+   g.bezierCurveTo(ox+w*.18,oy+(yellow?h*.02:-h*.01),ox+w*.3,oy+spread*.35,ex,ey);g.stroke();
+  }
+ }
+ function playIntro(season){
+  return new Promise(resolve=>{
+   ensureCss();
+   const el=document.createElement('div');el.className='bpi';el.setAttribute('role','presentation');
+   el.innerHTML=`<canvas aria-hidden="true"></canvas><div class="bpi-wipe" aria-hidden="true"></div><div class="bpi-ghost" aria-hidden="true">AUTHORIZED</div>
+    <div class="bpi-auth"><i class="bpi-dash a"></i><i class="bpi-dash b"></i><i class="bpi-hatch"></i><small>AUTHORIZED BY</small><b>TYPING ADVENTURE</b><span>SEASON ${fmt(season)}</span></div>
+    <div class="bpi-title"><b>${PASS_NAME.replace(' ','<br>')}</b></div><div class="bpi-flash"></div>
+    <button type="button" class="bpi-skip">SKIP ›</button>`;
+   document.body.appendChild(el);
+   const c=el.querySelector('canvas'),dpr=Math.min(1.5,window.devicePixelRatio||1);
+   c.width=Math.round(innerWidth*dpr);c.height=Math.round(innerHeight*dpr);drawStrands(c);
+   markLocal(season);void call('/api/pass/intro',{action:'seen'}).catch(()=>{});
+   const reduce=!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+   let done=false;const finish=()=>{if(done)return;done=true;el.classList.add('is-out');setTimeout(()=>{el.remove();},420);resolve();};
+   el.querySelector('.bpi-skip').addEventListener('click',finish);
+   requestAnimationFrame(()=>el.classList.add('is-on'));
+   setTimeout(()=>el.classList.add('is-flash'),reduce?1200:3000);
+   setTimeout(finish,reduce?1500:3450);
+  });
+ }
+
+ let opening=false;
+ async function open(){
+  if(opening)return;opening=true;
+  try{
+   ensureCss();
+   if(!state&&online())await Promise.race([load(true),new Promise(r=>setTimeout(r,2500))]);
+   const season=await needsIntro();
+   if(panel){panel.remove();panel=null;}
+   tab='rewards';
+   panel=document.createElement('div');panel.className='bp-back';
+   panel.innerHTML=`<section class="bp" role="dialog" aria-modal="true" aria-label="Battle Pass">
+    <div class="bp-stage" aria-hidden="true"></div>
+    <header class="bp-top"><div class="bp-tabs" role="tablist">
+     <button type="button" role="tab" data-tab="rewards"><span class="bp-tabmark" aria-hidden="true"></span>Pass Rewards</button>
+     <button type="button" role="tab" data-tab="missions"><span class="bp-tabmark" aria-hidden="true"></span>Pass Missions</button></div>
+     <button type="button" class="bp-close" aria-label="Close Battle Pass">✕</button></header>
+    <div class="bp-body"></div></section>`;
+   const close=()=>{panel?.remove();panel=null;document.removeEventListener('keydown',onKey,true);};
+   const onKey=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();close();}
+    else if((ev.key==='q'||ev.key==='e')&&!ev.ctrlKey&&!ev.metaKey&&!/^(INPUT|TEXTAREA)$/.test(ev.target?.tagName||'')){tab=ev.key==='q'?'rewards':'missions';renderPanel();}};
+   panel.querySelector('.bp-close').addEventListener('click',close);
+   panel.querySelectorAll('[data-tab]').forEach(t=>t.addEventListener('click',()=>{tab=t.dataset.tab;renderPanel();}));
+   document.addEventListener('keydown',onKey,true);
+   document.body.appendChild(panel);
+   renderPanel();
+   if(season){panel.classList.add('is-behind');await playIntro(season);panel?.classList.remove('is-behind');panel?.classList.add('is-reveal');}
+   panel?.querySelector('.bp-close')?.focus();
+   void load(true);
+  }finally{opening=false;}
  }
 
  // ---- "+PP" notice (several Adventure stages in a row are merged into one notice)

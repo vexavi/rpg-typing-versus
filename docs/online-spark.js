@@ -267,8 +267,8 @@ async function recruitmentBannersAdmin(body={}){
   // Older rules (v148.9) do not know the new optional fields: save the banner text anyway.
   result=await write(false);
   warning=safe[0].intro_theme
-   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V148_16_COMPLETE.txt (Firebase setup page), then save again.'
-   :'Banner text saved. Publish FIRESTORE_RULES_V148_16_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
+   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V148_18_COMPLETE.txt (Firebase setup page), then save again.'
+   :'Banner text saved. Publish FIRESTORE_RULES_V148_18_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
  }
  return {ok:true,revision:result.revision,banners:result.rows,warning};
 }
@@ -695,7 +695,9 @@ async function passConfig(fresh=false){
  if(!fresh&&passConfigCache&&Date.now()-passConfigCache.at<300000)return passConfigCache.data;
  let c=null;try{c=await read('passConfig','current');}catch(_){c=null;}
  const data={season:Number.isInteger(c?.season)&&c.season>=1?c.season:1,limitedId:typeof c?.limitedId==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(c.limitedId)?c.limitedId:'',
-  limitedTier:Number.isInteger(c?.limitedTier)&&c.limitedTier>=1?c.limitedTier:PASS.limitedTier};
+  limitedTier:Number.isInteger(c?.limitedTier)&&c.limitedTier>=1?c.limitedTier:PASS.limitedTier,
+  // v148.18: the season countdown on the pass is hidden unless a teacher turns it on.
+  showTimeLeft:c?.showTimeLeft===true,endsAt:typeof c?.endsAt==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(c.endsAt)?c.endsAt:''};
  passConfigCache={at:Date.now(),data};return data;
 }
 async function passLimitedInfo(cfg){
@@ -753,13 +755,30 @@ async function passLimited(b={}){
 }
 async function passConfigAdmin(body={}){
  await teacher();
- if(body.action!=='save')return {ok:true,config:await passConfig(true),catalog:((await rosterCatalog()).characters||[]).filter(c=>c.rarity===6).map(c=>({id:c.id,name:c.name,limited:!!c.limited}))};
- const season=Math.trunc(Number(body.season)),limitedTier=Math.trunc(Number(body.limitedTier)),limitedId=String(body.limitedId||'');
- if(!(season>=1&&season<=999))err('Season must be 1–999.');
- if(!(limitedTier>=1&&limitedTier<=500))err('Limited tier must be 1–500.');
- if(limitedId&&!/^[a-z][a-z0-9_]{0,39}$/.test(limitedId))err('Invalid operator.');
- await setDoc(ref('passConfig','current'),{season,limitedId,limitedTier,updatedAt:serverTimestamp()});
+ if(body.action!=='save'&&body.action!=='display')return {ok:true,config:await passConfig(true),catalog:((await rosterCatalog()).characters||[]).filter(c=>c.rarity===6).map(c=>({id:c.id,name:c.name,limited:!!c.limited}))};
+ const cur=await passConfig(true);
+ let season=cur.season,limitedTier=cur.limitedTier,limitedId=cur.limitedId,showTimeLeft=cur.showTimeLeft,endsAt=cur.endsAt;
+ if(body.action==='save'){
+  season=Math.trunc(Number(body.season));limitedTier=Math.trunc(Number(body.limitedTier));limitedId=String(body.limitedId||'');
+  if(!(season>=1&&season<=999))err('Season must be 1–999.');
+  if(!(limitedTier>=1&&limitedTier<=500))err('Limited tier must be 1–500.');
+  if(limitedId&&!/^[a-z][a-z0-9_]{0,39}$/.test(limitedId))err('Invalid operator.');
+ }else{
+  // Teacher Dashboard: only the countdown display changes.
+  showTimeLeft=body.showTimeLeft===true;endsAt=String(body.endsAt||'');
+  if(endsAt&&!/^\d{4}-\d{2}-\d{2}$/.test(endsAt))err('Season end must be a date (YYYY-MM-DD).');
+  if(showTimeLeft&&!endsAt)err('Choose the day the season ends to show the time left.');
+ }
+ await setDoc(ref('passConfig','current'),{season,limitedId,limitedTier,showTimeLeft,endsAt,updatedAt:serverTimestamp()});
  passConfigCache=null;return {ok:true,config:await passConfig(true)};
+}
+// v148.18 The pass's opening animation plays once per season per player (saved in Firestore,
+// so it does not replay on Chromebooks that clear browsing data at sign-out).
+async function passIntro(b={}){
+ const p=await currentPlayer(b),cfg=await passConfig(),r=doc(db,'players',p.id,'seen','passIntro');
+ if(b.action==='seen'){await setDoc(r,{season:cfg.season,at:serverTimestamp()});return {ok:true,seen:true,season:cfg.season};}
+ let d=null;try{const snap=await getDocFromServer(r);d=snap.exists()?snap.data():null;}catch(_){d=null;}
+ return {ok:true,seen:d?.season===cfg.season,season:cfg.season};
 }
 // Read only this player's most recent saved tutorial receipt if a legacy or interrupted
 // profile no longer has the ten display results cached. No new write permissions needed.
@@ -869,6 +888,7 @@ async function route(path,body={}){
  if(path==='/api/pass/claim')return passClaim(body);
  if(path==='/api/pass/limited')return passLimited(body);
  if(path==='/api/pass/admin')return passConfigAdmin(body);
+ if(path==='/api/pass/intro')return passIntro(body);
  if(path==='/api/aura/change')return auraChange(body);
  if(path==='/api/vocab/load')return vocab(body);
  if(path==='/api/vocab/admin')return vocabAdmin(body);
