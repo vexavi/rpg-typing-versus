@@ -180,3 +180,4 @@
 /* v148.43 Protocol Pass intro holding on its title while the pass loads */
 .bpi.is-holding .bpi-title::after{content:"LOADING…";display:block;margin-top:14px;font:800 14px/1 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);letter-spacing:.3em;color:#ffffffb0;animation:bpi-hold 1s ease-in-out infinite}
 @keyframes bpi-hold{50%{opacity:.35}}
+.bp-beginner{display:inline-flex;align-items:center;gap:7px}.bp-beginner img{width:26px;height:20px;object-fit:contain;flex:none}

@@ -12,7 +12,7 @@
  let state=null,stateAt=0,loading=null,panel=null;
  const online=()=>!!(window.RPG_V68_CONNECTION?.connected&&!window.RPG_V66_DISCONNECTED&&window.ADVENTURE_PLAYER?.card_code&&window.RPG_V66?.call);
  const call=(path,body={})=>window.RPG_V66.call(path,{card_code:window.ADVENTURE_PLAYER.card_code,...body});
- function ensureCss(){if(document.getElementById('bp-css'))return;const l=document.createElement('link');l.id='bp-css';l.rel='stylesheet';l.href='battle-pass.css?v=3';document.head.appendChild(l);}
+ function ensureCss(){if(document.getElementById('bp-css'))return;const l=document.createElement('link');l.id='bp-css';l.rel='stylesheet';l.href='battle-pass.css?v=4';document.head.appendChild(l);}
  async function load(force=false){
   if(!online())return state;
   if(!force&&state&&Date.now()-stateAt<60000)return state;
@@ -111,7 +111,7 @@
   <div class="bp-foot">
    <p>Every level: <b>${fmt(r.tierCoins)} Guild Coins</b> (a 10-pull). Levels never run out.</p>
    <p><span>TODAY</span> <b>${fmt(p.dayPP)} PP</b></p><p><span>THIS WEEK</span> <b>${fmt(p.weekPP)} / ${fmt(r.weekCap)} PP</b></p>
-   ${b.ready>0?`<a class="bp-beginner" href="recruitment.html">BEGINNER BONUS · ${b.ready} FREE 10-PULL${b.ready>1?'S':''} READY ›</a>`:b.nextLevel?`<p class="bp-beginner-next">Beginner bonus: next free 10-pull at Lv.${b.nextLevel}</p>`:''}
+   ${b.ready>0?`<a class="bp-beginner" href="recruitment.html"><img src="${media('assets/acquire/permit.webp')}" alt="" aria-hidden="true">${b.ready} RECRUITMENT PERMIT${b.ready>1?'S':''} READY · FREE ×10 ›</a>`:b.nextLevel?`<p class="bp-beginner-next">Next Recruitment Permit (free ×10) at Lv.${b.nextLevel}</p>`:''}
   </div>`;
  }
  function perRun(){
@@ -291,18 +291,22 @@
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toastEl?.classList.remove('is-on');merged={pp:0,tiers:0,coins:0};},4200);
  }
  async function afterRun({mode,runToken=null,stageId=null,attemptId=null,correct=0,incorrect=0}={}){
-  if(!online())return null;
+  // v148.57: permits earned by levelling up during the run join this ITEMS ACQUIRED screen.
+  const permits=Math.max(0,Math.trunc(Number(window.__rpgPermitsEarned)||0));window.__rpgPermitsEarned=0;
+  const permitItem=permits?[{kind:'permit',amount:permits}]:[];
+  if(!online()){if(permits)window.RPG_ACQUIRE?.add(permitItem);return null;}
   try{
    const r=await call('/api/pass/claim',{mode,run_token:runToken,stage_id:stageId,attempt_id:attemptId,correct,incorrect});
    if(r?.pass){state={...(state||{}),pass:r.pass,missions:r.missions||state?.missions,coins:r.coins};stateAt=Date.now();if(!state.rules)void load(true);}
    if(r&&!r.duplicate&&r.gained>0){
     // v148.37: ITEMS ACQUIRED screen (falls back to the small notice if it isn't loaded).
-    if(window.RPG_ACQUIRE)window.RPG_ACQUIRE.add([{kind:'pp',amount:r.gained},{kind:'coins',amount:r.coinsAwarded||0}]);
+    if(window.RPG_ACQUIRE)window.RPG_ACQUIRE.add([{kind:'pp',amount:r.gained},{kind:'coins',amount:r.coinsAwarded||0},...permitItem]);
     else toast({pp:r.gained,tiers:r.tiers,coins:r.coinsAwarded});
-   }
+   }else if(permits)window.RPG_ACQUIRE?.add(permitItem);
+   if(permits&&state)void load(true);
    renderChip();if(panel)renderPanel();
    return r;
-  }catch(e){console.warn('Battle Pass claim:',e?.message||e);return null;}
+  }catch(e){if(permits)window.RPG_ACQUIRE?.add(permitItem);console.warn('Battle Pass claim:',e?.message||e);return null;}
  }
  window.RPG_PASS=Object.freeze({afterRun,open,load,state:()=>state});
 })();

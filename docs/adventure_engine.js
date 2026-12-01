@@ -1595,6 +1595,7 @@ const achOverlay = document.getElementById("achOverlay");
     try{ checkAllAchievementsComplete(); }catch(_){/* ignore */}
     }
 
+  const PERMIT_LEVELS = [2,4,6,8,10,12,14,17,20]; // = BEGINNER_LEVELS in battle-pass-core.mjs
   function addXp(amount){
     if(unverifiedRun())return;
     if(!profile) return;
@@ -1610,6 +1611,13 @@ const achOverlay = document.getElementById("achOverlay");
 
     if(afterLevel > beforeLevel){
       try{ pushMsg(`⬆️ LEVEL UP! Lv.${afterLevel}`, true); }catch(_){/* ignore */}
+      // v148.57: beginner levels give a RECRUITMENT PERMIT (a free ×10). Shown in ITEMS ACQUIRED
+      // when the run ends (battle-pass.js afterRun), never in the middle of a battle.
+      const earned = PERMIT_LEVELS.filter(l => l > beforeLevel && l <= afterLevel).length;
+      if(earned > 0){
+        window.__rpgPermitsEarned = (Number(window.__rpgPermitsEarned) || 0) + earned;
+        try{ pushMsg(`🎟️ RECRUITMENT PERMIT +${earned}`, true); }catch(_){/* ignore */}
+      }
     }
     try{ renderProfileHeader(); }catch(_){/* ignore */}
   }

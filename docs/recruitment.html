@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Typing Adventure — Recruitment</title>
-  <link rel="stylesheet" href="recruitment.css?v=109">
+  <link rel="stylesheet" href="recruitment.css?v=111">
   <link rel="stylesheet" href="recruitment-reveal.css?v=86.19">
   <link rel="stylesheet" href="recruitment-tutorial.css?v=86.7">
   <!-- Endfield-style theme: remove these lines (and class="ef-theme" on <html>) to restore the previous look. -->
@@ -45,8 +45,8 @@
     <header class="top-bar">
       <div class="masthead"><a href="adventure.html" data-return-modes="1" class="backlink" aria-label="Back to Mode Select">‹</a><div><strong>TYPING ADVENTURE</strong><small>RECRUITMENT / SCOUTING</small></div></div>
       <div class="wallet" aria-label="Recruitment balances">
-        <div class="wallet-item"><span class="gem gem-gold" aria-hidden="true">◆</span><span class="currency-label">PERMITS</span><strong id="walletPermits">—</strong></div>
-        <div class="wallet-item"><span class="gem" aria-hidden="true">◈</span><span class="currency-label">COINS</span><strong id="walletCoins">—</strong></div>
+        <div class="wallet-item"><img class="wallet-ico" src="assets/acquire/permit.webp" alt="" aria-hidden="true"><span class="currency-label">PERMITS</span><strong id="walletPermits">—</strong></div>
+        <div class="wallet-item"><img class="wallet-ico" src="assets/pass/coins.webp" alt="" aria-hidden="true"><span class="currency-label">COINS</span><strong id="walletCoins">—</strong></div>
         <div class="wallet-item"><span class="gem" aria-hidden="true">✦</span><span class="currency-label">6★ PITY</span><strong id="walletPity">—</strong></div>
       </div>
       <a class="top-workshop-link" href="collection.html" aria-label="Open Collection to view operators and change auras">✦ COLLECTION · AURAS</a>
@@ -70,8 +70,8 @@
       <div class="bottom-right">
         <p class="pity-note">EARN COINS FROM BATTLE PASS TIERS</p>
         <div class="pull-buttons">
-          <button type="button" class="pull pull-one" data-pull="1"><span class="pull-small">RECRUIT ×1</span><strong>1</strong><span>100 COINS</span></button>
-          <button type="button" class="pull pull-ten" data-pull="10"><span class="pull-small">RECRUIT ×10</span><strong>10</strong><span>1,000 COINS</span></button>
+          <button type="button" class="pull pull-one" data-pull="1"><span class="pull-small">RECRUIT ×1</span><strong>1</strong><span class="pull-cost" data-cost="coins"><img class="cost-ico" src="assets/pass/coins.webp" alt="" aria-hidden="true"><b>100 COINS</b></span></button>
+          <button type="button" class="pull pull-ten" data-pull="10"><span class="pull-small">RECRUIT ×10</span><strong>10</strong><span class="pull-cost" data-cost="coins"><img class="cost-ico" src="assets/pass/coins.webp" alt="" aria-hidden="true"><b>1,000 COINS</b></span></button>
         </div>
       </div>
     </div>
@@ -86,8 +86,8 @@
   <script src="recruitment-endfield.js?v=1"></script>
   <script type="module">
     await import('./online-spark.js?v=148.50');
-    const s=document.createElement('script');s.src='recruitment.js?v=148.43';document.body.appendChild(s);
+    const s=document.createElement('script');s.src='recruitment.js?v=148.57';document.body.appendChild(s);
   </script>
-<script src="acquire-fx.js?v=4" defer></script>
+<script src="acquire-fx.js?v=5" defer></script>
 </body>
 </html>

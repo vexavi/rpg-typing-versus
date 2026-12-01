@@ -9,6 +9,7 @@
  'use strict';
  const KINDS={
   coins:{name:'Guild Coins',icon:'assets/pass/coins.webp',ring:'#ffcf3a',order:0},
+  permit:{name:'Permit (free ×10)',icon:'assets/acquire/permit.webp',ring:'#ffd34a',order:0.5},
   pp:{name:'Battle Pass Points',icon:'assets/acquire/pass-points.webp',ring:'#ff4fa3',order:1},
   shard6:{name:'6★ Shards',icon:'assets/acquire/shard-6.webp',ring:'#ff3b3b',order:2},
   shard5:{name:'5★ Shards',icon:'assets/acquire/shard-5.webp',ring:'#ffc21a',order:3},

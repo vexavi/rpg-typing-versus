@@ -83,16 +83,28 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  function dismiss(){$('modalRoot').innerHTML='';}
  function showDetails(){const b=banners[0],featured=catalog.find(x=>x.id===b.featured_character_id&&x.rarity===6);modal({eyebrow:'RECRUITMENT DETAILS',title:b.title,body:`<p>${esc(b.description)}</p><p><strong>Featured 6★:</strong> ${esc(featured?.name||'Not selected')}</p><p><strong>Operators in current roster:</strong> ${catalog.length}</p><div class="dialog-notice">Recruitment results are saved to the player's collection.</div>`});}
  function showRates(){modal({eyebrow:'PROBABILITY INFORMATION',title:'RECRUITMENT RATES',body:`<p>4★ <strong>91.2%</strong> · 5★ <strong>8%</strong> · 6★ <strong>0.8%</strong> before pity.</p><p>Guaranteed 5★ or higher every 10 pulls. 6★ probability starts increasing on pull 66 (+5 percentage points each pull), with a guaranteed 6★ by pull 80.</p><p>When a 6★ appears: featured 6★ 50% / other 6★ 50%. Losing that 50/50 guarantees featured on the next 6★. Single and ten-pulls share all counters.</p><p>Each duplicate gives 1 shard of its own rarity (4★, 5★ or 6★). Shards only unlock Auras for operators of the same rarity; rarer auras cost fewer shards.</p><div class="dialog-notice">Classroom-grade implementation: outcomes are generated in the browser and are not cheat-proof.</div>`});}
+ // v148.57: beginner free 10-pulls are RECRUITMENT PERMITS. The wallet counts them and the
+ // ×10 button shows the icon of the currency it will actually spend (permits before coins).
+ const ICON={permit:'assets/acquire/permit.webp',coins:'assets/pass/coins.webp'};
+ function setCost(btn,kind,label){
+  if(!btn)return;let c=btn.querySelector('.pull-cost');
+  if(!c){c=document.createElement('span');c.className='pull-cost';btn.appendChild(c);}
+  if(c.dataset.cost!==kind||!c.querySelector('img')){c.innerHTML=`<img class="cost-ico" src="${ICON[kind]}" alt="" aria-hidden="true"><b></b>`;c.dataset.cost=kind;}
+  c.querySelector('b').textContent=label;
+  btn.classList.toggle('uses-permit',kind==='permit');
+  btn.setAttribute('aria-label',`${btn.dataset.pull==='10'?'Recruit 10':'Recruit 1'} · costs ${label}`);
+ }
+ function permitCount(){const b=playerState?.beginner||{};return Math.max(0,Number(b.ready)||0)+(guided?1:0);}
  function updateWallet(){
   if(!playerState)return;
-  $('walletPermits').textContent='—';$('walletCoins').textContent=Number(playerState.coins||0).toLocaleString();$('walletPity').textContent=Number(playerState.pity_six||0);
+  $('walletPermits').textContent=String(permitCount());$('walletCoins').textContent=Number(playerState.coins||0).toLocaleString();$('walletPity').textContent=Number(playerState.pity_six||0);
   // v148.16: the daily free 10-pull is replaced by the beginner bonus (free 10-pulls at account
-  // levels 2–20) and by Battle Pass tiers, which pay Guild Coins.
+  // levels 2–20) and by Battle Pass tiers, which pay Guild Coins. v148.57: shown as permits.
   const b=playerState.beginner||{},free=!guided&&b.ready>0;
-  const ten=document.querySelector('[data-pull="10"]');
-  if(ten)ten.querySelector('span:last-child').textContent=free?'BEGINNER FREE':'1,000 COINS';
-  const note=document.querySelector('.pity-note');if(note)note.textContent=guided?'YOUR FIRST RECRUITMENT · FREE ×10':free?`BEGINNER BONUS · ${b.ready} FREE 10-PULL${b.ready>1?'S':''} READY`:b.nextLevel?`NEXT FREE 10-PULL AT LV.${b.nextLevel} · EARN COINS IN THE BATTLE PASS`:'EARN COINS FROM BATTLE PASS TIERS';
-  if(guided&&ten)ten.querySelector('span:last-child').textContent='FREE ×10';
+  const ten=document.querySelector('[data-pull="10"]'),one=document.querySelector('[data-pull="1"]');
+  setCost(one,'coins','100 COINS');
+  setCost(ten,(free||guided)?'permit':'coins',(free||guided)?'1 PERMIT':'1,000 COINS');
+  const note=document.querySelector('.pity-note');if(note)note.textContent=guided?'YOUR FIRST RECRUITMENT · STARTER PERMIT':free?`${b.ready} PERMIT${b.ready>1?'S':''} READY · USED BEFORE COINS`:b.nextLevel?`NEXT PERMIT AT LV.${b.nextLevel} · EARN COINS IN THE BATTLE PASS`:'EARN COINS FROM BATTLE PASS TIERS';
  }
  async function showPull(n){
   if(pullBusy)return;
@@ -130,7 +142,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   if(!playerCode){modal({eyebrow:'ADVENTURE CARD',title:'SIGN IN FIRST',body:'<p>Scan your Adventure Card QR code before using Recruitment.</p>'});return;}
   const free=n===10&&(playerState?.beginner?.ready||0)>0;
   const mode=free?'beginner':'paid';const cost=free?0:n*100;
-  if(!window.confirm(`${free?'Use a beginner bonus free 10-pull':`Spend ${cost} Guild Coins for ${n} pull${n>1?'s':''}`}?`))return;
+  if(!window.confirm(free?`Use 1 Recruitment Permit for a free ×10 pull? (You have ${playerState.beginner.ready}. Your coins are not spent.)`:`Spend ${cost} Guild Coins for ${n} pull${n>1?'s':''}?`))return;
   pullBusy=true;
   try{
    let requestId='';
@@ -162,15 +174,21 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  const G=()=>window.RPG_TUTORIAL_GUIDE;
  const KICK='TUTORIAL · LESSON 05 / 05';
  function guideCoins(){
-  const g=G();if(!g){tutorialGuide('Select RECRUIT ×10 below. Your first pull costs 0 Guild Coins.');return;}
+  const g=G();if(!g){tutorialGuide('Select RECRUIT ×10 below. Your first pull uses a free Starter Permit.');return;}
   g.show({target:()=>$('walletCoins')?.closest('.wallet-item')||$('walletCoins'),kicker:KICK,title:'Guild Coins',
    text:'These are your COINS. Finish games to fill your BATTLE PASS: every tier gives 1,000 coins = 10 characters. Levelling up early also gives free 10-pulls.',
+   button:{label:'NEXT ▸',onClick:guidePermits}});
+ }
+ function guidePermits(){
+  const g=G();if(!g)return guidePull();
+  g.show({target:()=>$('walletPermits')?.closest('.wallet-item')||$('walletPermits'),kicker:KICK,title:'Recruitment Permits',
+   text:'This ticket is a PERMIT: one free ×10. You get one at levels 2, 4, 6, 8, 10, 12, 14, 17 and 20. Permits are always used before coins.',
    button:{label:'NEXT ▸',onClick:guidePull}});
  }
  function guidePull(){
   const g=G();if(!g)return;
   g.show({target:'[data-pull="10"]',kicker:KICK,title:'Recruit ×10',
-   text:'Your first time is FREE! Tap RECRUIT ×10.'});
+   text:'Here is a STARTER PERMIT. See the ticket on the button? Tap RECRUIT ×10 to use it.'});
  }
  function guideResults(){
   const g=G();if(!g)return;g.clear();
@@ -246,7 +264,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   if(tutorialDemo){
    tutorialGuide('Press RECRUIT ×10 to preview the real reveal. No rewards on replay.');
    const note=document.querySelector('.pity-note');if(note)note.textContent='TUTORIAL PREVIEW · FREE ×10';
-   const ten=document.querySelector('[data-pull="10"]');if(ten)ten.querySelector('span:last-child').textContent='PREVIEW ×10';
+   setCost(document.querySelector('[data-pull="10"]'),'permit','PREVIEW ×10');
    return;
   }
   if(!playerCode){tutorialGuide('Scan your Adventure Card QR code before starting Recruitment.');return;}
