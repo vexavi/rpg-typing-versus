@@ -407,14 +407,20 @@ function endScreenHtml(run,level,note=''){
 function fillHpBars(){setTimeout(()=>box.querySelectorAll('.ae-hp em').forEach(e=>{e.style.width=(e.dataset.w||0)+'%';}),650);}
 // Clearing a stage mid-run → the complete screen → Stage Select (next stage unlocks).
 // Resolves 'next' (GO TO BATTLE) or 'retreat'.
+// v148.52: a result screen waits for an ITEMS ACQUIRED screen that is already open.
+const acquireClosed=()=>new Promise(r=>{const t=()=>window.RPG_ACQUIRE?.isOpen?.()?setTimeout(t,150):r();t();});
 function showConquestReward(run,step){
  return new Promise(resolve=>{
    const done=run.records.length;
-   const finish=v=>{if(conquestOverlayFinish!==cancel)return;conquestOverlayFinish=null;clearStageTimers();hide();resolve(v);};
+   const release=window.RPG_ACQUIRE?.hold?.()||(()=>{}); // v148.52 rewards wait for this screen
+   const finish=v=>{release();if(conquestOverlayFinish!==cancel)return;conquestOverlayFinish=null;clearStageTimers();hide();resolve(v);};
    const cancel=()=>finish('next');conquestOverlayFinish=cancel;
-   show(endScreenHtml(run,done));fillHpBars();
-   box.querySelector('#ae-ok').onclick=()=>openStageSelect(String(run.chapter.id),{anim:'unlock',intermission:{run,go:()=>finish('next'),retreat:()=>finish('retreat')}});
-   box.querySelector('#ae-ok').focus();
+   void acquireClosed().then(()=>{
+    if(conquestOverlayFinish!==cancel)return;
+    show(endScreenHtml(run,done));fillHpBars();
+    box.querySelector('#ae-ok').onclick=()=>{release();openStageSelect(String(run.chapter.id),{anim:'unlock',intermission:{run,go:()=>finish('next'),retreat:()=>finish('retreat')}});};
+    box.querySelector('#ae-ok').focus();
+   });
  });
 }
 function cancelConquestOverlay(){if(conquestOverlayFinish)conquestOverlayFinish();}
@@ -426,9 +432,13 @@ function showConquestResult(run,result){
  return new Promise(resolve=>{
    const total=run.encounters.length;
    const note=[result.saved?'TERRITORY CAPTURED':'UNRANKED · NOT SAVED',result.coins?`+${result.coins} GUILD COINS`:''].filter(Boolean).join(' · ');
-   show(endScreenHtml(run,total,esc(note)));fillHpBars();
-   const finish=()=>{if(conquestOverlayFinish!==finish)return;conquestOverlayFinish=null;hide();resolve();};conquestOverlayFinish=finish;
-   box.querySelector('#ae-ok').onclick=finish;box.querySelector('#ae-ok').focus();
+   const release=window.RPG_ACQUIRE?.hold?.()||(()=>{}); // v148.52 rewards wait for this screen
+   const finish=()=>{if(conquestOverlayFinish!==finish)return;conquestOverlayFinish=null;hide();resolve();release();};conquestOverlayFinish=finish;
+   void acquireClosed().then(()=>{
+    if(conquestOverlayFinish!==finish)return;
+    show(endScreenHtml(run,total,esc(note)));fillHpBars();
+    box.querySelector('#ae-ok').onclick=finish;box.querySelector('#ae-ok').focus();
+   });
  });
 }
 function showResult(stageId,rating,damage){
@@ -436,7 +446,8 @@ function showResult(stageId,rating,damage){
   const st=allStages().find(s=>s.id===stageId);const isBattle=rating&&rating.stars!==null;
   const value=isBattle?rating.stars:0;
   show(`<div class="story-result" role="dialog" aria-label="Stage clear"><div class="story-result-label">STAGE COMPLETE</div><h2>${esc(stageId)}${st&&st.title!==stageId?` · ${esc(st.title)}`:''}</h2>${isBattle?`${starMarkup(value)}<p>${value} / 4 STARS · ${damage} DAMAGE</p>${rating.best>value?`<small>BEST ${rating.best} / 4</small>`:''}`:'<p>STORY COMPLETE</p>'}${rating?.offline?'<p class="story-guild-reward">UNRANKED · NOT SAVED</p>':''}${rating?.guildCoins?`<p class="story-guild-reward">+${rating.guildCoins} GUILD COINS</p>`:rating?.guildDuplicate?'<p class="story-guild-reward">ALREADY CLAIMED</p>':rating?.guildError?`<p class="story-guild-reward">${esc(rating.guildError)}</p>`:''}<button type="button" id="story-result-continue">CONTINUE ▶</button></div>`);
-  const finish=()=>{box.removeEventListener('keydown',onKey);hide();resolve()};
+  const release=window.RPG_ACQUIRE?.hold?.()||(()=>{}); // v148.52 rewards wait for this screen
+  const finish=()=>{box.removeEventListener('keydown',onKey);hide();resolve();release();};
   const onKey=e=>{if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();finish()}};
   box.addEventListener('keydown',onKey);box.querySelector('#story-result-continue').onclick=finish;box.querySelector('#story-result-continue').focus();
  });

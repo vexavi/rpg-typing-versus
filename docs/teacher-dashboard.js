@@ -147,8 +147,8 @@ async function health(){
  $('metaWords').textContent=missing.length?'Some lists missing':`${words[0]} · ${words[1]} · ${words[2]} · B ${words[3]} · All ${words[4]} active words`;
  // v148.49: are the newest Firestore rules published? (rulesInfo/<mark> is readable only under them)
  let rules='unknown';
- try{await getDocFromServer(doc(db,'rulesInfo','v148-50'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
- items.unshift(rules==='current'?{text:'Firebase rules up to date (v148.50)'}:rules==='old'?{bad:true,text:'Firebase rules are OUT OF DATE: pulls, rename and Ranked can fail. Publish FIRESTORE_RULES_V148_35_COMPLETE.txt from the newest zip (Firebase console → Firestore → Rules → paste → Publish)'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
+ try{await getDocFromServer(doc(db,'rulesInfo','v148-54'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
+ items.unshift(rules==='current'?{text:'Firebase rules up to date (v148.54)'}:rules==='old'?{bad:true,text:'Firebase rules are OUT OF DATE: pulls, rename and Ranked can fail. Publish FIRESTORE_RULES_V148_35_COMPLETE.txt from the newest zip (Firebase console → Firestore → Rules → paste → Publish)'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
  const config=await read('systemConfig','current');
  items.push(config?{text:'Game settings ready'}:{bad:true,text:'Game settings not set up',href:'setup-spark.html',link:'Run Firebase setup'});
  const story=await read('storyContent','published');
@@ -227,7 +227,9 @@ const whenText=ms=>{if(!ms)return '—';const d=new Date(ms);return d.toLocaleDa
 async function rankedLoad(){
  const info=$('rankedInfo'),rows=$('rankedRows');info.textContent='Loading…';
  try{
-  rankedData=await window.RPG_V66.call('/api/ranked/admin',{action:'list'});
+  // v148.54: send each student's grade so older ladder entries get their grade for the board
+  const grades=students.length?Object.fromEntries(students.filter(x=>x.registered).map(x=>[x.id,x.grade||null])):undefined;
+  rankedData=await window.RPG_V66.call('/api/ranked/admin',{action:'list',grades});
   const list=rankedData.entries||[],runs=list.reduce((a,e)=>a+(e.games||0),0),placed=list.filter(e=>e.tier).length;
   info.textContent=`Season ${rankedData.season} · ${list.length} player${list.length===1?'':'s'} · ${placed} ranked · ${fmt(runs)} run${runs===1?'':'s'}`+(rankedData.resetAt?` · reset ${whenText(rankedData.resetAt)}`:'');
   rows.innerHTML=list.length?list.map(e=>`<tr><td>${e.position??'—'}</td><td><strong>${esc(e.name||'Player')}</strong><br><small class="td-sub">${esc(e.id)}</small></td>

@@ -772,7 +772,7 @@ const STAGES_CHALLENGE = [
       bgFile: "",
       bossFile: "",
       playBgmFile: "",
-      playBgmLoop: false,
+      playBgmLoop: true, // v148.53 loops like every other battle (the track used to stop)
       words: base.words
     };
   })()
@@ -806,7 +806,7 @@ const SHARED_STAGE = [{
   ...STAGES_NORMAL[0],stageName:'All Grades',bossName:'Ranked Endless',
   bossDialogue:'Ready?',midFightDialogue:'',bossInvulnerable:true,
   bossMaxHp:999,hitDamage:1,spawnEveryMs:1600,fallSpeedPxPerSec:53,
-  bgFile:'',bossFile:'assets/bosses/ranked-scarecrow.webp',bossFile2:'',playBgmFile:'',playBgmLoop:false, // v148.32 Kurone scarecrow
+  bgFile:'',bossFile:'assets/bosses/ranked-scarecrow.webp',bossFile2:'',playBgmFile:'',playBgmLoop:true, // v148.32 Kurone scarecrow; v148.53 the Ranked battle music loops (endless runs outlasted the track)
   words:SHARED_WORDS
 }];
 // Cycle through short/medium/long *answer* lengths equally regardless of grade.
@@ -3204,7 +3204,10 @@ async function startRankedWithSquad(opts={}){
   try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':'RANKED · ALL GRADES ENDLESS',title:'SELECT 2 OPERATORS',
     onOpen:tutorial&&g?({roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick 2 operators',
       text:'Ranked uses 2 operators. If the first one goes down, the second takes over. Tap one, then READY.'}):undefined,
-    onPick:tutorial&&g?(id,ready)=>g.show({target:()=>ready,chibi:RANKED_CHIBI(),kicker:K,title:'Ready',text:'Tap READY to lock them in.',clearOnTarget:true}):undefined});}
+    onPick:tutorial&&g?(id,ready)=>g.show({target:()=>ready,chibi:RANKED_CHIBI(),kicker:K,title:'Ready',text:'Tap READY to lock them in.',clearOnTarget:true}):undefined,
+    // v148.54: keep guiding until both are locked in (BACK / RESET / search stay blocked).
+    onLocked:tutorial&&g?(n,{roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick your 2nd operator',
+      text:'Now pick a different operator for slot 2, then tap READY.'}):undefined});}
   finally{rankedSelectOpen=false;if(tutorial)g?.clear?.();}
   if(!picked||picked.length!==2){document.body.classList.remove('ranked-run');openRankedLobby(false);return;} // BACK: return to the Ranked screen
   window.RPG_RANKED?.markReturn?.();
@@ -4138,6 +4141,7 @@ async function debugJumpTo(mode, idx){
         activeSlot=lockedCount;
         message.textContent='';render();
         cards[lockedCount].card.focus();
+        opts.onLocked?.(lockedCount,{roster:rosterList,ready}); // v148.54 guides can follow each slot
       });
       render();cards[0].card.focus();
       opts.onOpen?.({roster:rosterList,ready});
@@ -7919,6 +7923,8 @@ window.addEventListener("keydown", (e) => {
     resetGame(false);
   });
 runCmd.addEventListener("click", () => {
+    // v148.54: the 15-second Ranked tutorial cannot be skipped by leaving (it would count as done).
+    if(rankedTutorialActive&&['playing','tutorial-hold','squad-deploy'].includes(gameState)){pushMsg('Finish the 15-second tutorial first!',true);return;}
     // v148.26 Endless: leaving a ranked run ends it with the current score (no dodging a loss).
     // v148.30: no pause in Ranked, so Mode Select ends the run right away with the score so far.
     if(endlessQuitCounts()){ endlessFinish('quit'); return; }

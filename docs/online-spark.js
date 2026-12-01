@@ -315,6 +315,8 @@ async function setClass(b){
  batch.update(cardDoc,{grade});
  if(player.exists())batch.update(pRef,{grade});
  for(const row of oldScores.docs)batch.delete(row.ref);
+ const lad=await getDocFromServer(ref('rankLadder',publicId)).catch(()=>null);
+ if(lad?.exists())batch.update(lad.ref,{grade:grade||null}); // v148.54 Ranked shows the grade
  await batch.commit();
  return {ok:true,grade};
 }
@@ -421,7 +423,9 @@ function rankedLeadIcon(p,b,ladSnap){
  const prev=ladSnap&&ladSnap.exists&&ladSnap.exists()?ladSnap.data()?.icon_id:'';
  return typeof prev==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(prev)&&prev!=='icon01'?prev:'mc';
 }
-async function rankSubmit(b){const p=await currentPlayer(b);if(!b.completed||!Number.isInteger(b.score)||b.score<=0||b.score>2000000)err('Invalid score.');
+async function rankSubmit(b){const p=await currentPlayer(b);
+ // v148.54: the grade goes on the Ranked board only once the rules that allow it are published.
+ const ladderGrade=b.mode==='shared'&&(await rulesStatus())==='current';if(!b.completed||!Number.isInteger(b.score)||b.score<=0||b.score>2000000)err('Invalid score.');
  // v148.9: the run record is read once, inside the transaction. Unchanged words and
  // difficulty are enforced by the Firestore rules (vocabRevision/configRevision), so the
  // two extra pre-checks are only made if the save is refused, to explain why.
@@ -448,8 +452,8 @@ async function rankSubmit(b){const p=await currentPlayer(b);if(!b.completed||!Nu
   if(run.mode==='shared'&&ladderPrep){
    const prev=ladSnap?.exists?.()?ladSnap.data():null;
    const next=applyRanked(prev,b.score,ladderPrep.season,ladderPrep.others,{carry:!!rankedConfigCache?.carry}); // v148.35 Next Season carry-over
-   ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,icon_id:rankedLeadIcon(p,b,ladSnap)}),delta:next.delta};
-   tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,updatedAt:serverTimestamp()});
+   ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap)}),delta:next.delta};
+   tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,...(ladderGrade?{grade:p.player.grade||null}:{}),icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,updatedAt:serverTimestamp()});
   }
   if(run.mode!=='shared'&&(!old||old.vocabRevision!==fields.vocabRevision||old.configRevision!==fields.configRevision||old.grade!==fields.grade||b.score>old.score))tx.set(scoreRef,fields); // v148.36: Ranked keeps its best on the ladder
  });}catch(e){
@@ -759,7 +763,7 @@ const PASS_DEFAULT_LIMITED='heart';
 // ladderSnapshots/s{season}: every player of the season in one document, rebuilt by the first
 // viewer after 10 minutes, so opening the Ranked screen normally costs 2 reads.
 const LADDER_CACHE_KEY='rpgSparkLadder';
-const ladderEntry=(id,d)=>d?{id,name:d.name,icon_id:d.icon_id,season:d.season,rp:d.rp,games:d.games,avg:d.avg,best:d.best||0}:null;
+const ladderEntry=(id,d)=>d?{id,name:d.name,grade:d.grade||'',icon_id:d.icon_id,season:d.season,rp:d.rp,games:d.games,avg:d.avg,best:d.best||0}:null;
 function ladderCache(){try{return JSON.parse(sessionStorage.getItem(LADDER_CACHE_KEY)||'null');}catch(_){return null;}}
 function keepLadder(v){try{sessionStorage.setItem(LADDER_CACHE_KEY,JSON.stringify({...v,at:Date.now()}));}catch(_){}}
 async function ladderBoard(season,force=false){
@@ -819,7 +823,17 @@ async function rankedAdmin(body={}){
  // Results for the teacher: every player on this season's ladder, ranked, with games and scores.
  const season=await rankedSeason(true);
  const d=await getDocsFromServer(query(collection(db,'rankLadder'),where('season','==',season)));
- const raw=d.docs.map(x=>({...ladderEntry(x.id,x.data()),lastScore:x.data().lastScore||0,updatedAt:x.data().updatedAt?.toMillis?.()||0}));
+ // v148.54: the dashboard sends each student's grade; ladder entries made before grades were
+ // saved (or after a grade change) are corrected here, and the shared board is rebuilt.
+ const grades=body.grades&&typeof body.grades==='object'?body.grades:null;
+ if(grades&&(await rulesStatus())==='current')try{
+  const fix=d.docs.filter(x=>x.id in grades&&(x.data().grade||null)!==(grades[x.id]||null));
+  if(fix.length){const batch=writeBatch(db);for(const x of fix.slice(0,450))batch.update(x.ref,{grade:grades[x.id]||null});
+   batch.delete(ref('ladderSnapshots','s'+season));await batch.commit();
+   try{sessionStorage.removeItem(LADDER_CACHE_KEY);}catch(_){}}
+ }catch(e){console.warn('Ranked grade backfill skipped:',e);}
+ const gradeOf=x=>grades&&x.id in grades?(grades[x.id]||''):(x.data().grade||'');
+ const raw=d.docs.map(x=>({...ladderEntry(x.id,x.data()),grade:gradeOf(x),lastScore:x.data().lastScore||0,updatedAt:x.data().updatedAt?.toMillis?.()||0}));
  const extra=new Map(raw.map(e=>[e.id,e]));
  const list=rankedStandings(raw,season).map(e=>({...e,lastScore:extra.get(e.id)?.lastScore||0,updatedAt:extra.get(e.id)?.updatedAt||0}));
  return {ok:true,season,resetAt:rankedConfigCache?.resetAt?.toMillis?.()||null,placementGames:RANKED.placementGames,entries:list};
@@ -997,7 +1011,7 @@ const READ_ONLY_PATHS=new Set(['ping','/api/rules/status','/api/ranked/ladder','
 const readOnly=(path,body)=>READ_ONLY_PATHS.has(path)||(path==='/api/rankings/icon'&&body?.action!=='set')||(path==='/api/adventure/progress'&&body?.action==='load');
 // v148.49 Which Firebase rules are published? rulesInfo/<version> may only be read under the
 // newest rules (the document itself never exists). 'current' | 'old' | 'unknown'.
-const RULES_MARK='v148-50';let rulesKnown=null;
+const RULES_MARK='v148-54';let rulesKnown=null;
 async function rulesStatus(){
  if(rulesKnown)return rulesKnown;
  try{await getDocFromServer(ref('rulesInfo',RULES_MARK));rulesKnown='current';}

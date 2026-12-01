@@ -281,3 +281,8 @@
 .rk-gi-chibi.rk-res-chibi{--ch:clamp(120px,28vh,190px);position:absolute;left:auto;bottom:auto;right:calc(100% - var(--ch)*.063 - 4px);top:calc(36px - var(--ch)*.33)}
 @media (max-width:820px){.rk-gi-chibi.rk-res-chibi{display:none}}
 @media (prefers-reduced-motion:reduce){.rk-gi,.rk-gi-win,.rk-gi-card,.rk-gi-fight,.rk-gi-ranks li,.rk-gi-chibi{animation:none!important;opacity:1;transform:none}.rk-gi-ribbon{transform:skewX(-8deg)}.rk-gi-line{stroke-dashoffset:0}.rk-gi-head-ar{opacity:1}}
+
+/* v148.54 grade chip on the leaderboard */
+.rk-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rk-grade{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;font-weight:900;font-size:12px;line-height:1.4;letter-spacing:.04em;color:#1a0b14;background:#ffd21f}
+.rk-grade[data-g="2"]{background:#35c8ff}.rk-grade[data-g="3"]{background:#ff7dbb}

@@ -69,7 +69,9 @@
   const row=(k,v)=>`<div><dt>[${esc(k)}]</dt><dd>${v}</dd></div>`;
   $('dInfo').innerHTML=row('Code Name',esc(c.name))+row('Rarity',`<span class="cl-d-rs">${stars(c.rarity)}</span> ${c.rarity}-star`)+
    row('Recruited',`×${n}${n>1?` · ${n-1} duplicate${n>2?'s':''}`:''}`);
-  $('dPassive').innerHTML=rule?row('Skill',esc(rule.title))+`<p class="cl-d-desc">${esc(rule.description)}</p>`:'<p class="cl-d-desc">No passive.</p>';
+  // v148.51: name only. Long descriptions pushed WHO AM I? out of the panel (and broke the guide);
+  // WHO AM I? is where the skill is explained.
+  $('dPassive').innerHTML=rule?row('Skill',esc(rule.title)):'<p class="cl-d-desc">No passive.</p>';
   $('dIndex').textContent=`${i+1} / ${items.length}`;
   d.querySelectorAll('[data-step]').forEach(b=>b.disabled=items.length<2);
   if(!d.contains(document.activeElement))d.querySelector('[data-close]').focus({preventScroll:true});
@@ -145,6 +147,7 @@
    text:'Now tap a 5★ or 6★ character.'});
  }
  function guideWho(){
+  try{$('dWho').scrollIntoView({block:'nearest'});}catch(_){} // v148.51: always on screen for the guide
   G().show({target:'#dWho',kicker:KG,title:'Who am I?',
    text:'WHO AM I? shows this character\'s skill. Finish it once = 🪙 +100 coins! Tap it, or tap LATER.',
    button:{label:'LATER',onClick:()=>{guideStep='back2';G().show({target:'#detail [data-close]',kicker:KG,title:'Go back',text:'You can play WHO AM I? any time. Tap ‹ to go back.'});}}});

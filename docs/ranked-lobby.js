@@ -34,7 +34,7 @@
  let opts={},root=null,returnPending=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=8';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=9';document.head.appendChild(l);
  }
  const tierKey=e=>e?.challenger?'Challenger':e?.tier;
  function emblem(e,size='l'){
@@ -46,12 +46,14 @@
  const tierName=e=>e&&e.tier?(e.challenger?'Challenger':`${e.tier} ${e.division}`):'Unranked';
  const placementText=(e,need)=>`PLACEMENT ${Math.min(need,e?.games||0)}/${need}`;
 
+ // v148.54 grade beside each player (B groups show their year too)
+ const gradeChip=g=>{const n=String(g||'')[0];return ['1','2','3'].includes(n)?`<span class="rk-grade" data-g="${n}">${n}年生</span>`:'';};
  function rowHtml(e,meId,need){
   const mine=e.id===meId;
   const tag=e.tier?`<span class="rk-pill" style="--tier:${TIER_COLORS[tierKey(e)]}">${emblem(e,'s')}${esc(tierName(e))}</span>`:`<span class="rk-pill is-placing">${esc(placementText(e,need))}</span>`;
   return `<li class="rk-row${mine?' is-me':''}"><span class="rk-pos">${e.position?`#${e.position}`:'—'}</span>
    <img class="rk-ava" src="${esc(iconSrc(mine&&opts.myIcon?opts.myIcon:e.icon_id))}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'">
-   <span class="rk-who"><span class="rk-name" title="${esc(e.name||'Player')}">${esc(e.name||'Player')}</span>${tag}</span><span class="rk-rp">${fmt(e.rp)} RP</span></li>`; // v148.31 name on its own line
+   <span class="rk-who"><span class="rk-name" title="${esc(e.name||'Player')}">${esc(e.name||'Player')}</span><span class="rk-tags">${gradeChip(e.grade)}${tag}</span></span><span class="rk-rp">${fmt(e.rp)} RP</span></li>`; // v148.31 name on its own line
  }
  function render(data,msg=''){
   if(!root)return;
@@ -175,7 +177,7 @@
    {target:'.rk-tut-main',title:'Tutorial first',text:'Start with the tutorial: how Ranked works, then a 15-second practice run. It does not count!',last:true}];
   const show=i=>{const st=steps[i];if(!st||!root)return;
    g.show({target:st.target,allowTarget:!!st.last,clearOnTarget:true,chibi:CHIBI(),kicker:K,title:st.title,text:st.text,
-    button:st.last?{label:'OK',onClick:()=>g.clear()}:{label:'NEXT',onClick:()=>show(i+1)}});};
+    button:st.last?null:{label:'NEXT',onClick:()=>show(i+1)}});}; // v148.54: the first time, TUTORIAL is the way forward
   show(0);
  }
  function open(o){

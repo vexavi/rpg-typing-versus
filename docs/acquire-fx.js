@@ -43,10 +43,21 @@
   const wait=opts.now?0:Math.max(0,Math.min(QUIET_MS,MAX_WAIT_MS-(now-firstAt)));
   timer=setTimeout(flush,wait);
  }
+ // v148.52 hold(): a result screen (e.g. Adventure "Completed") keeps rewards waiting until it closes,
+ // so ITEMS ACQUIRED never appears underneath or on top of it. Returns release(); a hold also lets
+ // go by itself after 3 minutes so rewards can never get stuck.
+ let holds=0;
+ function hold(){
+  holds++;let done=false;
+  const release=()=>{if(done)return;done=true;clearTimeout(safety);holds=Math.max(0,holds-1);
+   if(holds||open)return;const next=queue.shift();if(next)show(next);else if(pending.length&&!timer)flush();};
+  const safety=setTimeout(release,180000);
+  return release;
+ }
  function flush(){
   const batch=pending;pending=[];firstAt=0;timer=0;
   if(!batch.length)return;
-  if(open){queue.push(batch);return;}
+  if(open||holds){queue.push(batch);return;}
   show(batch);
  }
  function badge(it){
@@ -80,11 +91,11 @@
    if(done)return;
    if(shown<nodes.length){timers.forEach(clearTimeout);const from=shown;nodes.forEach((_,i)=>reveal(i,true));window.RPG_SFX?.item(from,items[from]?.kind);return;} // first tap: show everything (one ting)
    done=true;window.RPG_SFX?.confirm();removeEventListener('keydown',key,true);el.classList.add('is-out');
-   setTimeout(()=>{el.remove();open=false;const next=queue.shift();if(next)show(next);},260);
+   setTimeout(()=>{el.remove();open=false;if(holds)return;const next=queue.shift();if(next)show(next);},260);
   };
   const key=e=>{if(['Enter',' ','Escape'].includes(e.key)){e.preventDefault();e.stopPropagation();close();}};
   el.addEventListener('click',close);addEventListener('keydown',key,true);
   setTimeout(()=>el.querySelector('.acq-ok')?.focus(),30);
  }
- window.RPG_ACQUIRE=Object.freeze({add,KINDS,isOpen:()=>open});
+ window.RPG_ACQUIRE=Object.freeze({add,hold,KINDS,isOpen:()=>open});
 })();
