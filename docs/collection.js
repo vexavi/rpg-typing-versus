@@ -78,13 +78,16 @@
   window.RPG_AURA?.refresh?.();
   // v148.9: 5★/6★ operators have a "Who Am I?" lesson.
   $('dWho').hidden=c.rarity<5;
-  if(guideStep==='pick'){guideStep='aura';guideChar=c.id;setTimeout(guideAura,450);}
-  else if(guideStep==='pick56'&&c.rarity>=5){guideStep='who';setTimeout(guideWho,450);}
+  if(guideStep==='pick'){guideStep='aura';guideChar=c.id;guideLock(700);setTimeout(guideAura,450);}
+  else if(guideStep==='pick56'&&c.rarity>=5){guideStep='who';guideLock(700);setTimeout(guideWho,450);}
  }
 
  // ---- First-visit guide (runs once, right after the first-time tutorial) ------------
  const G=()=>window.RPG_TUTORIAL_GUIDE,KG='GUIDE · COLLECTION';
  let guideStep='',guideChar='',freeAura=false;
+ // v148.55: between guide steps (panel opening/closing) nothing else can be pressed.
+ let guideLockUntil=0;const guideLock=ms=>{guideLockUntil=Date.now()+ms;};
+ for(const t of ['pointerdown','click','keydown'])document.addEventListener(t,e=>{if(Date.now()<guideLockUntil&&!G()?.active?.()){e.preventDefault();e.stopImmediatePropagation();}},true);
  const pid=()=>String(player?.public_id||'');
  function startGuide(){
   const g=G();if(!g||!pid()||!g.pending(pid()).includes('collection')||player?.tutorial?.collectionGuide===true)return;
@@ -148,9 +151,10 @@
  }
  function guideWho(){
   try{$('dWho').scrollIntoView({block:'nearest'});}catch(_){} // v148.51: always on screen for the guide
-  G().show({target:'#dWho',kicker:KG,title:'Who am I?',
-   text:'WHO AM I? shows this character\'s skill. Finish it once = 🪙 +100 coins! Tap it, or tap LATER.',
-   button:{label:'LATER',onClick:()=>{guideStep='back2';G().show({target:'#detail [data-close]',kicker:KG,title:'Go back',text:'You can play WHO AM I? any time. Tap ‹ to go back.'});}}});
+  // v148.55: the tour only shows WHO AM I?; it is played later (the box cannot be tapped here).
+  G().show({target:'#dWho',allowTarget:false,kicker:KG,title:'Who am I?',
+   text:'WHO AM I? shows this character\'s skill. Finish it once = 🪙 +100 coins! Play it later from here.',
+   button:{label:'LATER ▸',onClick:()=>{guideStep='back2';G().show({target:'#detail [data-close]',kicker:KG,title:'Go back',text:'You can play WHO AM I? any time. Tap ‹ to go back.'});}}});
  }
  function guideExit(){
   guideStep='exit';filter='all';ownedOnly=false;$('ownedOnly').checked=false;render();
@@ -220,7 +224,7 @@
  function closeDetail(){
   const d=$('detail');if(d.hidden)return;
   armed=-1;hover=null;clearTimeout(armTimer);showAura(null);
-  d.classList.add('is-leaving');
+  d.classList.add('is-leaving');if(['back','back2'].includes(guideStep))guideLock(450);
   setTimeout(()=>{d.hidden=true;d.classList.remove('is-leaving');document.body.classList.remove('cl-open');lastFocus?.focus?.({preventScroll:true});if(guideStep==='back')guidePick56();else if(guideStep==='back2')guideExit();},180);
  }
  function step(n){const items=viewable();if(items.length<2)return;openDetail(items[(current+n+items.length)%items.length].id);}
