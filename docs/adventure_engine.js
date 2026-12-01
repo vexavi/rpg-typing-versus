@@ -2692,6 +2692,7 @@ function setBgm(src, loop=true, autoplay=true){
   window.RPG_MENU_BGM_STOP=()=>{if(isMenuTrack(currentBgm))stopBgm();};
   // v148.23: leaving for another page (Collection, Tutorial, Who Am I?…) fades the music out first.
   function leaveWithMusicFade(url,ms=450){
+    globalThis.RPG_SFX?.pageLeave?.(); // v148.43
     if(bgm.paused||!bgm.getAttribute?.('src')){location.assign(url);return;}
     fadeOutAndPauseBgm(ms);setTimeout(()=>location.assign(url),ms+30);
   }
@@ -2909,6 +2910,7 @@ function setBgm(src, loop=true, autoplay=true){
   }
   introStartBtn.addEventListener("click", (e) => {
     e.stopPropagation();
+    globalThis.RPG_SFX?.powerUp?.(); // v148.43
 
     // Any button press counts as a user gesture: force an audible start on iPad/Safari.
     try{ tryPlayBgmFromGesture(); }catch(_){
@@ -3435,10 +3437,18 @@ function showModeSelectScreen(){
   }});
   // v148.9: Challenge Mode retired (like Extra in v147). All Grades Challenge stays.
   // All Grades Challenge also unlocks after clearing Normal Mode once.
-  addMode('All Grades Challenge', {disabled:!normalCleared||!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,mystery:!normalCleared,lockedReason:!normalCleared?'Clear Normal Mode to unlock':'Needs internet',onClick:()=>{
+  const rankedTile=addMode('All Grades Challenge', {disabled:!normalCleared||!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,mystery:!normalCleared,lockedReason:!normalCleared?'Clear Normal Mode to unlock':'Needs internet',onClick:()=>{
     // v148.25: the Ranked screen (rank + ladder) comes first; PLAY RANKED starts the run.
     if(window.RPG_RANKED?.open)window.RPG_RANKED.open({onPlay:startRankedWithSquad});else void startRankedWithSquad();
   }});
+  // v148.43: the Kuro Ch. Ranked banner is the tile (the name stays for screen readers).
+  // Still a mystery tile until Normal Mode is cleared.
+  if(!rankedTile.dataset.mystery){
+    const art=document.createElement('img');art.className='mode-banner-art';art.alt='';art.decoding='async';art.draggable=false;
+    art.src=window.RPG_MEDIA?.url?.('assets/ranked/kuro-banner.webp')||'assets/ranked/kuro-banner.webp';
+    const frame=document.createElement('span');frame.className='mode-banner-frame';frame.setAttribute('aria-hidden','true');
+    rankedTile.classList.add('has-banner');rankedTile.prepend(art);rankedTile.appendChild(frame);
+  }
   const recruitTile=addMode('Recruitment', {disabled:!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,lockedReason:'Needs internet',onClick:()=>{
     // Lesson 4 of the first-time tutorial continues on the guided Recruitment page.
     const url=tutorialLesson4Pending()?'recruitment.html?tutorial=1':'recruitment.html';
@@ -3873,6 +3883,7 @@ async function debugJumpTo(mode, idx){
       showModeSelectScreen();
       selectMount.replaceChildren();
       selectScreen.hidden=false;
+      globalThis.RPG_SFX?.slideIn?.(); // v148.43
       selectScreen.setAttribute('aria-hidden','false');
       document.body.classList.add('story-squad-picker-open');
       const eyebrowEl=selectScreen.querySelector('.storySquadSelectEyebrow'),titleEl=document.getElementById('storySquadSelectTitle');
@@ -4045,9 +4056,9 @@ async function debugJumpTo(mode, idx){
         if(single||opts.title){if(eyebrowEl)eyebrowEl.textContent=oldHead[0];if(titleEl)titleEl.textContent=oldHead[1];}
         resolve(result);
       };
-      const keys=e=>{if(e.key==='Escape'){e.preventDefault();finish(null);}};
+      const keys=e=>{if(e.key==='Escape'){e.preventDefault();globalThis.RPG_SFX?.slideOut?.();finish(null);}};
       window.addEventListener('keydown',keys);
-      cancel.addEventListener('click',()=>finish(null));
+      cancel.addEventListener('click',()=>{globalThis.RPG_SFX?.slideOut?.();finish(null);}); // v148.43
       reset.addEventListener('click',()=>{
         selected=[];lockedCount=0;activeSlot=0;message.textContent='';render();
         cards[0].card.focus();
@@ -4080,6 +4091,7 @@ async function debugJumpTo(mode, idx){
     storySquad.knockedOut.push(storySquad.index);if(storySquad.bench)delete storySquad.bench[leaving];
     const next=storyNextAvailable();
     if(next<0){resetOperatorForStage();clearOutgoingSquadEffects();renderStorySquad();if(typeof kuroneSave==='function')kuroneSave();updateUI();return false;}
+    globalThis.RPG_SFX?.deploy?.(); // v148.43 next operator drops in
     storyDeploy(next,{kind:'ko',exit,from:leaving});
     return true;
   }
@@ -6514,6 +6526,7 @@ function storyIncomingDamage(key,fallback){
     return `<div class="defeat-hearts" role="img" aria-label="${hollow ? 'No continues remaining' : count + ' continues available'}">${items}</div>`;
   }
   function prepareDefeatScreen(title){
+    globalThis.RPG_SFX?.defeat?.(); // v148.43
     showOverlay(true);
     overlay.classList.remove("mode-select-active");
     overlay.classList.add("defeat-active");
@@ -6754,10 +6767,12 @@ function storyIncomingDamage(key,fallback){
     for(let s=seconds; s>=1; s--){
       if(!isUiFlow(token) || gameState !== "countdown") return false;
       countdownText.textContent = String(s);
+      globalThis.RPG_SFX?.tick?.(); // v148.43
       await sleep(650);
     }
     if(!isUiFlow(token) || gameState !== "countdown") return false;
     countdownText.textContent = "GO!";
+    globalThis.RPG_SFX?.go?.(); // v148.43
     await sleep(420);
     if(!isUiFlow(token) || gameState !== "countdown") return false;
     showOverlay(false);
@@ -6773,6 +6788,7 @@ function storyIncomingDamage(key,fallback){
       if(!isUiFlow(token)) return resolve(false);
       gameState = "stageclear";
       setInputsEnabled(false);
+      globalThis.RPG_SFX?.fanfare?.(); // v148.43
 
       const stageClearBgm = AUDIO.victoryBgm;
       setBgm(stageClearBgm, true);
@@ -7313,6 +7329,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   if(runLocalOnly){try{window.RPG_LOCAL_PRACTICE?.record({mode:currentMode,score:getActiveScore()});}catch(_){}}
   cleanupContinueListeners();
   gameState = "victory";
+  if(currentMode!=='shared')globalThis.RPG_SFX?.fanfare?.(); // v148.43
   setInputsEnabled(false);
   hideBossBubble();
   showStage5Timer(false);

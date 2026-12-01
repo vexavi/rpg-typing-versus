@@ -177,3 +177,6 @@
 .bp-toast.is-tier{border-color:#38d996;border-top-color:#38d996}
 .bp-toast.is-tier span{color:#7ff0bd;font-weight:800}
 @media (prefers-reduced-motion:reduce){.bp-toast{transition:none}}
+/* v148.43 Protocol Pass intro holding on its title while the pass loads */
+.bpi.is-holding .bpi-title::after{content:"LOADING…";display:block;margin-top:14px;font:800 14px/1 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);letter-spacing:.3em;color:#ffffffb0;animation:bpi-hold 1s ease-in-out infinite}
+@keyframes bpi-hold{50%{opacity:.35}}

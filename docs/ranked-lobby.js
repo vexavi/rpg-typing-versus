@@ -34,7 +34,7 @@
  let opts={},root=null,returnPending=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=5';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=6';document.head.appendChild(l);
  }
  const tierKey=e=>e?.challenger?'Challenger':e?.tier;
  function emblem(e,size='l'){
@@ -91,7 +91,7 @@
   const mood=pick(MOODS),st=STICKERS[mood];
   root=document.createElement('div');root.className='rk';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Ranked');
   root.innerHTML=`<div class="rk-bg" aria-hidden="true"></div>
-   <div class="rk-logo" aria-hidden="true"><b>KURO</b><span>RANKED · LIVE</span></div>
+   <img class="rk-logo" src="${esc(media('assets/ranked/kuro-crest.webp'))}" alt="" aria-hidden="true" decoding="async" draggable="false">
    <button type="button" class="rk-close" aria-label="Back to Mode Select">✕</button>
    <div class="rk-stage">
     <section class="rk-screen" aria-label="My rank"><div class="rk-screen-in">
@@ -107,34 +107,36 @@
   root.querySelector('.rk-close').addEventListener('click',close);
   document.addEventListener('keydown',onKey,true);
   window.RPG_MENU_BGM?.('ranked');
-  render(null);void load();
-  if(withIntro)void tvOn().then(intro); // v148.40: TV switch-on + static (preloads), then the stream intro
+  render(null);const dataP=load();
+  if(withIntro)void tvOn(dataP).then(intro); // v148.43: the static lasts until the art AND the ladder are loaded // v148.40: TV switch-on + static (preloads), then the stream intro
  }
 
  // ---- v148.29 entry animation (stream "NOW LOADING" → burst), skippable --------------------
  const DANMAKU=['GO GO GO!','わこつ','ranked time!!','前列確保！','LET’S GOOO','クロちゃんの配信だ','88888','first!','がんばれー','climb climb climb','今日こそダイヤ！','typing god incoming','初見です','W streamer','ランク戦きた！','skill issue lol','神回の予感','LESS TALKING MORE TYPING','すごい！','who’s ready?','応援してる！','GG','チャレンジャー目指せ','here we go!!'];
- // ---- v148.40 TV switch-on: black → white line → picture → static. The static lasts until the
- // ranked art has loaded (at least 0.6 s, at most 1.6 s), so the next screens appear instantly.
- const PRELOAD=()=>[...Object.values(STICKERS).map(s=>s.file),...['bronze','silver','gold','platinum','diamond','challenger'].map(t=>`assets/ranks/${t}.webp`),'assets/bosses/ranked-scarecrow.webp'];
+ // ---- v148.40 TV switch-on: black → white line → picture → static. v148.43: the static lasts until
+ // the ranked art and the leaderboard have loaded (at least 0.6 s; safety limit 12 s), so the
+ // stream intro and the menu behind it are complete when they appear.
+ const PRELOAD=()=>[...Object.values(STICKERS).map(s=>s.file),...['bronze','silver','gold','platinum','diamond','challenger'].map(t=>`assets/ranks/${t}.webp`),'assets/bosses/ranked-scarecrow.webp','assets/ranked/kuro-crest.webp'];
  function preload(){
   return Promise.all(PRELOAD().map(p=>new Promise(res=>{const i=new Image();i.decoding='async';i.onload=i.onerror=()=>res();i.src=media(p);})));
  }
- function tvOn(){
-  const loading=preload();
+ function tvOn(dataP){
+  const loading=Promise.all([preload(),dataP]);
   if(matchMedia?.('(prefers-reduced-motion: reduce)').matches)return Promise.race([loading,new Promise(r=>setTimeout(r,400))]);
   return new Promise(resolve=>{
    const el=document.createElement('div');el.className='rktv';el.setAttribute('aria-hidden','true');
    el.innerHTML='<canvas class="rktv-noise" width="160" height="90"></canvas><i class="rktv-roll"></i><i class="rktv-lines"></i><i class="rktv-beam"></i><span class="rktv-ch">CH 03 · RANKED</span>';
    document.body.appendChild(el);
+   const S=window.RPG_SFX;S?.crtOn?.();let hissing=null;const hissT=setTimeout(()=>{hissing=S?.staticHiss?.()||null;},260); // v148.43
    const cv=el.querySelector('canvas'),cx=cv.getContext('2d'),img=cx.createImageData(160,90),buf=new Uint32Array(img.data.buffer);
    let raf=0,done=false,ready=false;const t0=performance.now();
    const draw=()=>{for(let i=0;i<buf.length;i++){const v=(Math.random()*255)|0;buf[i]=0xff000000|(v<<16)|(v<<8)|v;}cx.putImageData(img,0,0);raf=requestAnimationFrame(draw);};
    raf=requestAnimationFrame(draw);
-   const finish=()=>{if(done)return;done=true;el.classList.add('is-off');resolve(); /* the stream intro starts underneath */setTimeout(()=>{cancelAnimationFrame(raf);el.remove();},200);removeEventListener('keydown',skip,true);};
+   const finish=()=>{if(done)return;done=true;clearTimeout(hissT);hissing?.stop?.();S?.channel?.();el.classList.add('is-off');resolve(); /* the stream intro starts underneath */setTimeout(()=>{cancelAnimationFrame(raf);el.remove();},200);removeEventListener('keydown',skip,true);};
    const skip=e=>{if(e.type==='keydown'&&!['Enter',' ','Escape'].includes(e.key))return;e.preventDefault?.();e.stopPropagation?.();finish();};
    el.addEventListener('pointerdown',skip);addEventListener('keydown',skip,true);
    void loading.then(()=>{ready=true;});
-   const check=()=>{const t=performance.now()-t0;if(done)return;if((ready&&t>=900)||t>=1900)finish();else setTimeout(check,60);};
+   const check=()=>{const t=performance.now()-t0;if(done)return;if((ready&&t>=900)||t>=12000)finish();else setTimeout(check,60);}; // safety limit 12 s
    setTimeout(check,900); // 0.3 s switch-on + at least 0.6 s of static
   });
  }
@@ -163,12 +165,13 @@
   const skip=e=>{if(e.type==='keydown'&&!['Enter',' ','Escape'].includes(e.key))return;e.preventDefault?.();e.stopPropagation?.();end();};
   el.addEventListener('pointerdown',skip);addEventListener('keydown',skip,true);
   setTimeout(end,reduce?900:2750);
+  if(!reduce)setTimeout(()=>{if(!done)window.RPG_SFX?.burst?.();},1850); // v148.43 rays + LET'S GO
  }
 
  // ---- result window ------------------------------------------------------------------------
  const CHANGE={promoted:['PROMOTED!','up'],'division-up':['DIVISION UP','up'],held:['RANK HELD','held'],'division-down':['DIVISION DOWN','down'],demoted:['DEMOTED','down'],placement:['PLACEMENT GAME','held'],placed:['PLACED!','up']};
  function result(promise,o={}){
-  ensureCss();
+  ensureCss();window.RPG_SFX?.windowOpen?.(); // v148.43
   const w=document.createElement('div');w.className='rk-result';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Ranked result');
   w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>RESULT.exe</span><i>— □ ×</i></div>
    <div class="rk-res-in"><small>RANKED · ALL GRADES ENDLESS</small><p class="rk-res-score"><span>SCORE</span><b>${fmt(o.score)}</b></p>${o.level?`<p class="rk-res-lv">LEVEL ${fmt(o.level)} · ${esc(o.time||'')}${o.reason==='cap'?' · TIME CAP':o.reason==='quit'?' · ENDED EARLY':''}</p>`:''}

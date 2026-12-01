@@ -103,6 +103,50 @@
   hiss(t,{freq:500,to:5000,q:.9,gain:.12,attack:.12,decay:.28});
  }
 
+ // ---- v148.43 screen transitions --------------------------------------------------------------
+ // GAME START → Mode Select: rising power-up swell
+ function powerUp(){if(!ac())return;const t=now();
+  tone(t,{freq:220,to:880,type:'triangle',gain:.16,attack:.02,decay:.42});
+  tone(t+.05,{freq:440,to:1320,gain:.07,attack:.02,decay:.38});
+  hiss(t,{freq:800,to:6000,q:.7,gain:.06,attack:.15,decay:.25});
+  [0,4,7].forEach((n,k)=>tone(t+.32+k*.03,{freq:semi(1047,n),gain:.05,attack:.004,decay:.35}));
+ }
+ // a screen sliding in / back out
+ function slideIn(){if(!ac())return;const t=now();hiss(t,{freq:350,to:2600,q:1.1,gain:.13,attack:.05,decay:.17});tone(t+.16,{freq:900,gain:.05,attack:.003,decay:.06});}
+ function slideOut(){if(!ac())return;const t=now();hiss(t,{freq:2400,to:330,q:1.1,gain:.11,attack:.04,decay:.17});}
+ // Battle Pass panel; the one-time Protocol Pass intro boots up
+ function panelOpen(){if(!ac())return;const t=now();hiss(t,{freq:1200,to:4200,q:.9,gain:.09,attack:.03,decay:.12});tone(t+.1,{freq:1320,gain:.07,attack:.002,decay:.07});}
+ function boot(){if(!ac())return;const t=now();[0,5,9,12].forEach((n,k)=>tone(t+k*.075,{freq:semi(660,n),type:'square',gain:.035,attack:.002,decay:.06}));tone(t+.33,{freq:1320,gain:.08,attack:.004,decay:.4});}
+ // leaving for another page (Collection, Recruitment …)
+ function pageLeave(){if(!ac())return;const t=now();hiss(t,{freq:3000,to:400,q:.8,gain:.1,attack:.03,decay:.3});}
+ // battle countdown: tick per number, then GO
+ function tick(){if(!ac())return;const t=now();tone(t,{freq:1180,gain:.14,attack:.002,decay:.07});hiss(t,{freq:4000,q:2,gain:.03,decay:.02});}
+ function go(){if(!ac())return;const t=now();[0,7,12].forEach(n=>tone(t,{freq:semi(784,n),type:n?'sine':'triangle',gain:.1,attack:.004,decay:.3}));hiss(t,{freq:5000,q:.7,gain:.05,decay:.12});}
+ // next squad operator dropping in after a knockout
+ function deploy(){if(!ac())return;const t=now();hiss(t,{freq:500,to:3500,q:1,gain:.12,attack:.06,decay:.16});tone(t+.2,{freq:160,to:70,gain:.26,attack:.003,decay:.16});hiss(t+.2,{type:'lowpass',freq:1200,gain:.08,decay:.05});}
+ // stage clear / victory: short bright fanfare; defeat: low descending tones
+ function fanfare(){if(!ac())return;const t=now();
+  [0,4,7,12].forEach((n,k)=>tone(t+k*.09,{freq:semi(523,n),type:'triangle',gain:.13,attack:.004,decay:.22}));
+  [0,4,7,12].forEach(n=>tone(t+.4,{freq:semi(523,n),gain:.07,attack:.01,decay:.75}));
+  for(let k=0;k<4;k++)tone(t+.42+k*.06,{freq:semi(2093,PENTA[k]),gain:.025,attack:.003,decay:.3});
+ }
+ function defeat(){if(!ac())return;const t=now();[0,-3,-7].forEach((n,k)=>tone(t+k*.2,{freq:semi(392,n),type:'triangle',gain:.13,attack:.01,decay:k===2?.7:.3}));tone(t+.4,{freq:98,gain:.12,attack:.02,decay:.7});}
+ // ranked TV: power-on thunk, static hiss (returns stop()), channel-change blip
+ function crtOn(){if(!ac())return;const t=now();tone(t,{freq:90,to:45,gain:.32,attack:.003,decay:.18});hiss(t,{type:'lowpass',freq:800,gain:.12,decay:.08});tone(t+.03,{freq:15000,gain:.012,attack:.01,decay:.35});hiss(t+.12,{freq:2500,to:6000,q:.6,gain:.1,attack:.05,decay:.16});}
+ function staticHiss(){
+  if(!ac())return {stop(){}};
+  const t=now(),src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+  src.buffer=noise();src.loop=true;f.type='bandpass';f.frequency.value=3200;f.Q.value=.5;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.075,t+.08);
+  src.connect(f);f.connect(g);g.connect(out);src.start(t);
+  return {stop(){try{const e=ctx.currentTime;g.gain.cancelScheduledValues(e);g.gain.setValueAtTime(g.gain.value,e);g.gain.linearRampToValueAtTime(0,e+.08);src.stop(e+.1);}catch(_){}}};
+ }
+ function channel(){if(!ac())return;const t=now();tone(t,{freq:1600,to:900,type:'square',gain:.04,attack:.002,decay:.06});tone(t+.07,{freq:1250,gain:.08,attack:.002,decay:.09});}
+ // ranked stream intro burst (rays + "LET'S GO!!!")
+ function burst(){if(!ac())return;const t=now();hiss(t,{freq:400,to:5000,q:.8,gain:.14,attack:.1,decay:.3});for(let k=0;k<5;k++)tone(t+.15+k*.05,{freq:semi(1319,PENTA[k+2]),gain:.04,attack:.003,decay:.3});}
+ // ranked result window opening
+ function windowOpen(){if(!ac())return;const t=now();tone(t,{freq:988,gain:.09,attack:.002,decay:.06});tone(t+.07,{freq:1480,gain:.09,attack:.002,decay:.12});}
+
  // ---- automatic button sounds ------------------------------------------------------------------
  const BUTTONS='button,[role="button"],a.td-btn,.student-mode-card,.storySquadRosterCard';
  // the menus (#overlay) live inside #battlefield, so only the battle parts themselves are excluded
@@ -120,5 +164,6 @@
  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){const a=document.activeElement;if(a&&a.matches?.(BUTTONS))pressed(a);}},true);
 
  window.RPG_SFX=Object.freeze({click,back,locked,item,confirm,star,whoosh,
+  powerUp,slideIn,slideOut,panelOpen,boot,pageLeave,tick,go,deploy,fanfare,defeat,crtOn,staticHiss,channel,burst,windowOpen,
   setMuted:v=>{muted=!!v;},isMuted:()=>muted,unlock:()=>{ac();}});
 })();

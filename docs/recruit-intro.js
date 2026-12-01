@@ -14,7 +14,7 @@
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (function(){
  'use strict';
- const STASH='rpgRecruitIntro',BANNER_CACHE='rpgSparkBanner',SEEN='rpgRecruitIntroSeen',VERSION='2';
+ const STASH='rpgRecruitIntro',BANNER_CACHE='rpgSparkBanner',SEEN='rpgRecruitIntroSeen',VERSION='3';
  const PRESETS=[
   {id:'signal',name:'Signal Yellow',a:'#fff200',l:'#ecece8',d:'#111214'},
   {id:'stream',name:'Stream Pink',a:'#ff2e86',l:'#f3edf1',d:'#140b12'},
@@ -157,7 +157,16 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    let away=document.visibilityState==='hidden';const vis=()=>{if(document.visibilityState==='hidden')away=true;};
    document.addEventListener('visibilitychange',vis);
    void el.offsetWidth;el.classList.add('ri-run');
-   setTimeout(()=>{cleanup();document.removeEventListener('visibilitychange',vis);if(!away)onWatched?.();finish(el,resolve);},5150);
+   // v148.43: after the full intro, hold the last frame until the Recruitment page has loaded
+   // (safety limit 12 s), so the page never appears half-built.
+   const pageReady=()=>!/recruitment\.html$/.test(location.pathname)||!!window.RPG_RECRUITMENT_IS_READY;
+   const t0=performance.now();
+   const end=()=>{
+    if(el.__done)return;
+    if(!pageReady()&&performance.now()-t0<5150+12000){el.classList.add('ri-hold');setTimeout(end,80);return;}
+    cleanup();document.removeEventListener('visibilitychange',vis);if(!away)onWatched?.();finish(el,resolve);
+   };
+   setTimeout(end,5150);
   });
  }
 

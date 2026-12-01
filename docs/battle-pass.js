@@ -12,7 +12,7 @@
  let state=null,stateAt=0,loading=null,panel=null;
  const online=()=>!!(window.RPG_V68_CONNECTION?.connected&&!window.RPG_V66_DISCONNECTED&&window.ADVENTURE_PLAYER?.card_code&&window.RPG_V66?.call);
  const call=(path,body={})=>window.RPG_V66.call(path,{card_code:window.ADVENTURE_PLAYER.card_code,...body});
- function ensureCss(){if(document.getElementById('bp-css'))return;const l=document.createElement('link');l.id='bp-css';l.rel='stylesheet';l.href='battle-pass.css?v=2';document.head.appendChild(l);}
+ function ensureCss(){if(document.getElementById('bp-css'))return;const l=document.createElement('link');l.id='bp-css';l.rel='stylesheet';l.href='battle-pass.css?v=3';document.head.appendChild(l);}
  async function load(force=false){
   if(!online())return state;
   if(!force&&state&&Date.now()-stateAt<60000)return state;
@@ -220,9 +220,10 @@
    g.bezierCurveTo(ox+w*.18,oy+(yellow?h*.02:-h*.01),ox+w*.3,oy+spread*.35,ex,ey);g.stroke();
   }
  }
- function playIntro(season){
+ // v148.43: the intro holds on its title until the pass data has loaded (safety limit 12 s).
+ function playIntro(season,ready=Promise.resolve()){
   return new Promise(resolve=>{
-   ensureCss();
+   ensureCss();window.RPG_SFX?.boot?.(); // v148.43
    const el=document.createElement('div');el.className='bpi';el.setAttribute('role','presentation');
    el.innerHTML=`<canvas aria-hidden="true"></canvas><div class="bpi-wipe" aria-hidden="true"></div><div class="bpi-ghost" aria-hidden="true">AUTHORIZED</div>
     <div class="bpi-auth"><i class="bpi-dash a"></i><i class="bpi-dash b"></i><i class="bpi-hatch"></i><small>AUTHORIZED BY</small><b>TYPING ADVENTURE</b><span>SEASON ${fmt(season)}</span></div>
@@ -236,17 +237,22 @@
    let done=false;const finish=()=>{if(done)return;done=true;el.classList.add('is-out');setTimeout(()=>{el.remove();},420);resolve();};
    el.querySelector('.bpi-skip').addEventListener('click',finish);
    requestAnimationFrame(()=>el.classList.add('is-on'));
-   setTimeout(()=>el.classList.add('is-flash'),reduce?1200:3000);
-   setTimeout(finish,reduce?1500:3450);
+   let loaded=false;void Promise.race([ready,new Promise(r=>setTimeout(r,12000))]).then(()=>{loaded=true;});
+   const t0=performance.now(),flashAt=reduce?1200:3000;
+   const hold=()=>{if(done)return;if(!loaded&&performance.now()-t0<12000){el.classList.add('is-holding');setTimeout(hold,80);return;}
+    el.classList.remove('is-holding');el.classList.add('is-flash');setTimeout(finish,reduce?300:450);};
+   setTimeout(hold,flashAt);
   });
  }
 
  let opening=false;
  async function open(){
-  if(opening)return;opening=true;
+  if(opening)return;opening=true;window.RPG_SFX?.panelOpen?.(); // v148.43
   try{
    ensureCss();
-   if(!state&&online())await Promise.race([load(true),new Promise(r=>setTimeout(r,2500))]);
+   // v148.43: start loading at once. With the intro, the intro covers the wait; without it the
+   // panel opens straight away showing "Loading your Battle Pass…" and fills in when ready.
+   const loadP=!state&&online()?load(true):Promise.resolve(state);
    const season=await needsIntro();
    if(panel){panel.remove();panel=null;}
    tab='rewards';
@@ -267,7 +273,7 @@
    document.body.appendChild(panel);
    window.RPG_MENU_BGM?.('battlePass'); // v148.20 (empty slot = menu music continues)
    renderPanel();
-   if(season){panel.classList.add('is-behind');await playIntro(season);panel?.classList.remove('is-behind');panel?.classList.add('is-reveal');}
+   if(season){panel.classList.add('is-behind');await playIntro(season,loadP);panel?.classList.remove('is-behind');panel?.classList.add('is-reveal');}
    panel?.querySelector('.bp-close')?.focus();
    void load(true);
   }finally{opening=false;}

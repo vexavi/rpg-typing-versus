@@ -310,11 +310,20 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   }catch(e){console.warn('Recruitment balance unavailable:',e);}
   if(guided)await initGuided();
  }
+ // v148.43: tell the arrival cover the page is complete (data + the banner's pictures decoded).
+ function pictures(){
+  const imgs=[...document.querySelectorAll('#recruitmentApp img')].filter(i=>i.getAttribute('src'));
+  // the banner art is a CSS background, so load it the same way to know when it is on screen
+  const bg=[...document.querySelectorAll('#bannerArt')].map(el=>(/url\("?([^")]+)"?\)/.exec(el.style.backgroundImage||'')||[])[1]).filter(Boolean)
+   .map(src=>{const i=new Image();i.src=src;return i;});
+  return Promise.all([...imgs,...bg].map(i=>i.complete?(i.decode?i.decode().catch(()=>{}):null):new Promise(r=>{i.addEventListener('load',r,{once:true});i.addEventListener('error',r,{once:true});})));
+ }
+ function markReady(){if(window.RPG_RECRUITMENT_IS_READY)return;window.RPG_RECRUITMENT_IS_READY=true;window.dispatchEvent(new Event('rpg-recruitment-ready'));}
  document.getElementById('recruitmentApp').addEventListener('click',e=>{
   const dlg=e.target.closest('[data-dialog]');if(dlg){if(dlg.dataset.dialog==='rates')showRates();else showDetails();return;}
   const pull=e.target.closest('[data-pull]');if(pull)showPull(Number(pull.dataset.pull));
  });
  document.getElementById('modalRoot').addEventListener('click',e=>{if(e.target.id==='dialogBack'||e.target.id==='dialogClose'||e.target.id==='dialogX')dismiss();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('dialogBack'))dismiss();});
- void init();
+ void init().catch(()=>{}).then(()=>Promise.race([pictures(),new Promise(r=>setTimeout(r,8000))])).then(markReady,markReady);
 })();

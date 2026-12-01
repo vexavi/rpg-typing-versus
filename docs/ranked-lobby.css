@@ -13,10 +13,6 @@
  letter-spacing:.04em;color:transparent;-webkit-text-stroke:1px rgba(255,61,154,.12);white-space:nowrap}
 /* v148.29 stream-overlay layout (Kurone's channel): stream window + leaderboard "comments" + bottom bar */
 .rk{display:grid;grid-template-rows:minmax(0,1fr) auto;padding:0 0 10px}
-.rk-logo{position:absolute;left:14px;top:8px;z-index:4;display:grid;place-items:center;width:150px;padding:10px 0 8px;border:3px solid #fff;border-radius:50% 50% 46% 46%;
- background:radial-gradient(circle at 50% 35%,#ff7dbb,#7a2cff);box-shadow:0 0 0 3px var(--pink),0 6px 18px rgba(0,0,0,.5);transform:rotate(-8deg)}
-.rk-logo b{font:900 38px/1 var(--ak-display,inherit);letter-spacing:.04em;color:#fff;-webkit-text-stroke:2px #2a0d2f;paint-order:stroke}
-.rk-logo span{margin-top:2px;padding:2px 8px;border-radius:999px;background:#2a0d2f;color:#fff;font:800 10px/1.2 var(--ak-display,inherit);letter-spacing:.16em}
 .rk-close{position:absolute;right:18px;top:12px;z-index:5;width:40px;height:40px;border-radius:50%;border:2px solid var(--pink);background:rgba(11,5,16,.8);color:#fff;font-size:17px;cursor:pointer}
 .rk-close:hover,.rk-close:focus-visible{background:var(--pink);outline:none}
 .rk-stage{position:relative;z-index:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,31%);gap:16px;padding:58px 22px 10px 22px}
@@ -54,7 +50,7 @@
 .rk-bar-box{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:4px;background:#1b0820;color:#e6d4df;font:700 14px/1 var(--ak-display,inherit);white-space:nowrap}
 .rk-bar-box i{font-style:normal;color:var(--pink2)}.rk-bar-box b{color:#fff;font-variant-numeric:tabular-nums}
 .rk-bar-pos{min-width:84px;padding:4px 14px;border-radius:4px;background:#1b0820;color:#fff;text-align:center;font:900 22px/1 var(--ak-display,inherit);letter-spacing:.04em}
-@media (max-width:820px){.rk-stage{grid-template-columns:1fr;overflow:auto}.rk-logo{transform:scale(.75) rotate(-8deg);transform-origin:left top}}
+@media (max-width:820px){.rk-stage{grid-template-columns:1fr;overflow:auto}.rk-logo{height:84px}}
 /* emblem placeholders (replaced by assets/ranks/<tier>.webp when provided) */
 .rk-emblem{position:relative;flex:0 0 auto;display:grid;place-items:center;
  background:linear-gradient(160deg,color-mix(in srgb,var(--tier,#999) 85%,#fff),color-mix(in srgb,var(--tier,#999) 55%,#000));
@@ -208,3 +204,6 @@
 .rktv.is-off{animation:rktv-fade .18s ease-in forwards}
 @keyframes rktv-snap{to{transform:scale(1.04,.02);filter:brightness(4)}}
 @keyframes rktv-fade{70%{opacity:1}to{opacity:0}}
+
+/* v148.43 Kuro Ch. Ranked crest (top-left, overlapping the stream window like a channel badge) */
+.rk-logo{position:absolute;left:8px;top:2px;z-index:4;height:min(156px,24vh);width:auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));transform:rotate(-6deg);transform-origin:30% 30%;pointer-events:none}

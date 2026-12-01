@@ -30,7 +30,8 @@
     root.classList.add('is-meet');                       // bars meet in the middle
     setTimeout(()=>root.classList.add('is-out'),reduce?50:380);
     setTimeout(()=>{root.remove();resolve(true);},reduce?120:820);};
-   const tick=setInterval(()=>{left--;nums.forEach(n=>{n.textContent=String(Math.max(0,left));n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');});
+   window.RPG_SFX?.tick?.(); // v148.43 a tick per number, GO when the bars meet
+   const tick=setInterval(()=>{left--;if(left>0)window.RPG_SFX?.tick?.();else window.RPG_SFX?.go?.();nums.forEach(n=>{n.textContent=String(Math.max(0,left));n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');});
     if(left<=0)finish(true);},1000);
    const watch=setInterval(()=>{try{if(!alive())finish(false);}catch(_){finish(false);}},120);
   });

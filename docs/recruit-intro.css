@@ -146,3 +146,7 @@
 @keyframes riRgbA{0%{transform:translate(calc(-.6 * var(--vh, 1vh)),0)}40%{transform:translate(calc(.5 * var(--vh, 1vh)),calc(.2 * var(--vh, 1vh)))}80%{transform:translate(calc(-.3 * var(--vh, 1vh)),0)}100%{transform:none;opacity:0}}
 @keyframes riRgbB{0%{transform:translate(calc(.6 * var(--vh, 1vh)),0)}40%{transform:translate(calc(-.5 * var(--vh, 1vh)),calc(-.2 * var(--vh, 1vh)))}80%{transform:translate(calc(.3 * var(--vh, 1vh)),0)}100%{transform:none;opacity:0}}
 @keyframes riOut{to{opacity:0;visibility:hidden}}
+
+/* v148.43 holding on the last frame while the Recruitment page finishes loading */
+.ri.ri-hold::after{content:"NOW LOADING…";position:absolute;right:4%;bottom:5%;z-index:20;font:800 14px/1 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);letter-spacing:.3em;color:#fff;opacity:.8;text-shadow:0 2px 6px #0008;animation:ri-hold 1s ease-in-out infinite}
+@keyframes ri-hold{50%{opacity:.3}}
