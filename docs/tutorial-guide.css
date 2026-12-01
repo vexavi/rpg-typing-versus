@@ -119,3 +119,9 @@ body.tutorial-recruitment.tutorial-exit a.close{visibility:visible!important;poi
 .wai-formula[hidden]{display:none}
 .wai-formula.pop{animation:waiFormula .4s cubic-bezier(.2,1.4,.4,1)}
 @keyframes waiFormula{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
+
+/* v148.44 tutorial chibi pointing at the coach card */
+.rpg-guide-chibi{position:fixed;z-index:2147483646;pointer-events:none;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45));animation:rpgChibiIn .32s cubic-bezier(.2,1.4,.4,1) both}
+.rpg-guide-chibi.is-flip{transform:scaleX(-1)}
+@keyframes rpgChibiIn{from{opacity:0;translate:0 14px}to{opacity:1;translate:0 0}}
+@media (prefers-reduced-motion:reduce){.rpg-guide-chibi{animation:none}}

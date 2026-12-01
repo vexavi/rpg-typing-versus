@@ -34,7 +34,7 @@
  let opts={},root=null,returnPending=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=7';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=8';document.head.appendChild(l);
  }
  const tierKey=e=>e?.challenger?'Challenger':e?.tier;
  function emblem(e,size='l'){
@@ -70,7 +70,8 @@
      :'<button type="button" class="rk-play">PLAY RANKED <span aria-hidden="true">▶</span></button><button type="button" class="rk-tut">TUTORIAL</button>'}`;
   card.querySelector('.rk-play').addEventListener('click',needTutorial?startTutorial:play);
   card.querySelector('.rk-tut')?.addEventListener('click',startTutorial);
-  if(needTutorial)firstVisitGuide();
+  card.querySelector('.rk-tut')?.addEventListener('pointerenter',()=>void preloadTutorial(),{once:true});
+  if(needTutorial){firstVisitGuide();void preloadTutorial();}
   list.innerHTML=rows.length?rows.map(e=>rowHtml(e,data.me_id,need)).join(''):'<li class="rk-empty">No ranked runs yet.</li>';
   bar.innerHTML=`<span class="rk-bar-box">Season ${fmt(data.season)}</span>
    <span class="rk-bar-box"><i aria-hidden="true">♥</i><b>${fmt(me.rp??1000)}</b> RP</span>
@@ -94,7 +95,74 @@
  const tutorialDone=()=>!!opts.tutorialDone||(lastData?.me?.games||0)>0;
  function startTutorial(){
   if(!opts.onTutorial)return;window.RPG_TUTORIAL_GUIDE?.clear?.();
-  const go=opts.onTutorial;close();go();
+  const go=opts.onTutorial,grade=opts.myGrade;close();
+  void gradesIntro({grade}).then(()=>go());
+ }
+ // ---- v148.44 tutorial visual: 1年生 / 2年生 / 3年生 → same words → one fight → the ranks
+ const CHIBI=()=>media('assets/ranked/tutorial-chibi.webp');
+ const TUT_ART=['assets/ranked/grade-1.webp','assets/ranked/grade-2.webp','assets/ranked/grade-3.webp','assets/ranked/grades-fight.webp','assets/ranked/tutorial-chibi.webp'];
+ let tutArtP=null;
+ const preloadTutorial=()=>tutArtP||(tutArtP=Promise.all(TUT_ART.map(p=>new Promise(res=>{const i=new Image();i.decoding='async';i.onload=i.onerror=()=>res();i.src=media(p);}))));
+ const RANKS=[['bronze','Bronze'],['silver','Silver'],['gold','Gold'],['platinum','Platinum'],['diamond','Diamond'],['challenger','Challenger']];
+ async function gradesIntro({grade}={}){
+  ensureCss();
+  await Promise.race([preloadTutorial(),new Promise(r=>setTimeout(r,3000))]);
+  const S=window.RPG_SFX,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,T=reduce?0:1;
+  const el=document.createElement('div');el.className='rk-gi';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','How Ranked works');
+  const g=['1','2','3'].includes(String(grade))?String(grade):'';
+  el.innerHTML=`<div class="rk-gi-win"><div class="rk-win-bar"><span>ALL_GRADES.exe</span><button type="button" class="rk-gi-skip">SKIP ▸▸</button></div>
+   <div class="rk-gi-body">
+    <section class="rk-gi-p1">
+     <p class="rk-gi-head"><b>ALL GRADES · ONE LADDER</b><span>全学年いっしょ</span></p>
+     <div class="rk-gi-row">${['1','2','3'].map(n=>`<figure class="rk-gi-card${g===n?' is-you':''}" data-g="${n}"><img src="${esc(media(`assets/ranked/grade-${n}.webp`))}" alt="" decoding="async"><figcaption><b>${n}年生</b><span>Year ${n}</span></figcaption>${g===n?'<i class="rk-gi-you">YOU</i>':''}</figure>`).join('')}</div>
+     <div class="rk-gi-mid"><svg class="rk-gi-arrows" aria-hidden="true"></svg><p class="rk-gi-ribbon"><b>SAME WORDS</b><span>同じ単語</span></p></div>
+     <figure class="rk-gi-fight"><img src="${esc(media('assets/ranked/grades-fight.webp'))}" alt="" decoding="async"><figcaption>Everyone races on the same words!</figcaption></figure>
+    </section>
+    <section class="rk-gi-p2" hidden>
+     <p class="rk-gi-head"><b>THE RANKS</b><span>ランク</span></p>
+     <ol class="rk-gi-ranks">${RANKS.map(([k,n])=>`<li><img src="${esc(media(`assets/ranks/${k}.webp`))}" alt="" decoding="async"><b>${n}</b>${k==='challenger'?'<small>#1 player</small>':''}</li>`).join('')}</ol>
+     <p class="rk-gi-note">Your first <b>3 real runs</b> are placements. Then you get your rank.</p>
+    </section>
+   </div>
+   <button type="button" class="rk-play rk-gi-next" hidden>NEXT <span aria-hidden="true">▶</span></button></div>
+   <img class="rk-gi-chibi" src="${esc(CHIBI())}" alt="" aria-hidden="true" decoding="async" draggable="false">`;
+  document.body.appendChild(el);S?.windowOpen?.();
+  const timers=[],later=(ms,fn)=>timers.push(setTimeout(fn,ms*T));
+  const next=el.querySelector('.rk-gi-next'),svg=el.querySelector('.rk-gi-arrows');
+  // Arrows from each grade card to the fight picture, drawn to the real layout.
+  const drawArrows=()=>{
+   const mid=el.querySelector('.rk-gi-mid').getBoundingClientRect();if(!mid.width)return;
+   const fx=el.querySelector('.rk-gi-fight img').getBoundingClientRect(),W=mid.width,H=mid.height,cx=fx.left+fx.width/2-mid.left;
+   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+   svg.innerHTML=[...el.querySelectorAll('.rk-gi-card')].map((c,i)=>{
+    const r=c.getBoundingClientRect(),x=r.left+r.width/2-mid.left,ex=cx+(x-cx)*.22,ey=H-6;
+    const d=`M${x.toFixed(1)} 4 Q${x.toFixed(1)} ${(H*.62).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+    const ang=Math.atan2(ey-H*.62,ex-x),a1=ang+2.55,a2=ang-2.55,L=15;
+    return `<path class="rk-gi-line" style="--d:${i*90}ms" d="${d}" pathLength="100"/><polygon class="rk-gi-head-ar" style="--d:${i*90}ms" points="${ex},${ey} ${(ex+L*Math.cos(a1)).toFixed(1)},${(ey+L*Math.sin(a1)).toFixed(1)} ${(ex+L*Math.cos(a2)).toFixed(1)},${(ey+L*Math.sin(a2)).toFixed(1)}"/>`;
+   }).join('');
+  };
+  const onResize=()=>drawArrows();addEventListener('resize',onResize);
+  let phase=1,resolveP;const doneP=new Promise(r=>resolveP=r);
+  const finish=()=>{if(!el.isConnected)return;timers.forEach(clearTimeout);removeEventListener('resize',onResize);el.classList.add('is-out');setTimeout(()=>el.remove(),reduce?0:260);resolveP();};
+  const showNext=label=>{next.innerHTML=`${label} <span aria-hidden="true">▶</span>`;next.hidden=false;next.focus({preventScroll:true});};
+  // Phase 1: the three grades pop in, yours lights up, arrows grow into one fight.
+  [0,1,2].forEach(i=>later(350+i*480,()=>{el.querySelectorAll('.rk-gi-card')[i].classList.add('is-in');S?.item?.();}));
+  if(g)later(1950,()=>{el.classList.add('is-you-on');S?.confirm?.();});
+  later(g?3000:2100,()=>{el.classList.remove('is-you-on');drawArrows();el.classList.add('is-arrows');S?.whoosh?.();});
+  later(g?3500:2600,()=>{el.classList.add('is-ribbon');S?.slideIn?.();});
+  later(g?4100:3200,()=>{el.classList.add('is-fight');S?.burst?.();});
+  later(g?4700:3800,()=>showNext('NEXT'));
+  next.addEventListener('click',()=>{
+   if(phase===2){finish();return;}
+   phase=2;next.hidden=true;S?.slideOut?.();
+   el.querySelector('.rk-gi-p1').hidden=true;el.querySelector('.rk-gi-p2').hidden=false;el.classList.add('is-p2');
+   el.querySelectorAll('.rk-gi-ranks li').forEach((li,i)=>later(250+i*300,()=>{li.classList.add('is-in');S?.star?.(i,6,i===5);}));
+   later(2250,()=>{el.querySelector('.rk-gi-note').classList.add('is-in');});
+   later(2600,()=>showNext('START'));
+  });
+  el.querySelector('.rk-gi-skip').addEventListener('click',()=>{S?.back?.();finish();});
+  if(reduce)requestAnimationFrame(drawArrows);
+  return doneP;
  }
  let introDone=true,justTrained=false,guided=false;
  function firstVisitGuide(){
@@ -102,11 +170,10 @@
   if(!g||guided||!root||!introDone||!lastData||tutorialDone()||!root.querySelector('.rk-tut-main'))return;
   guided=true;const K='KURO CH. RANKED';
   const steps=[
-   {target:'.rk-card .rk-emblem',title:'Your rank',text:'Your first 3 real runs are placement games. After that you get a rank, from Bronze up to Diamond.'},
-   {target:'.rk-comments',title:'The leaderboard',text:'Beat your classmates\' usual scores to gain RP. Fall behind and you lose a little.'},
-   {target:'.rk-tut-main',title:'Tutorial first',text:'Try a 15-second tutorial run first. It does not count, so have fun!',last:true}];
+   {target:'.rk-comments',title:'The leaderboard',text:'Everyone playing Ranked is here. Beat their usual scores to gain RP. Fall behind and you lose a little.'},
+   {target:'.rk-tut-main',title:'Tutorial first',text:'Start with the tutorial: how Ranked works, then a 15-second practice run. It does not count!',last:true}];
   const show=i=>{const st=steps[i];if(!st||!root)return;
-   g.show({target:st.target,allowTarget:!!st.last,clearOnTarget:true,kicker:K,title:st.title,text:st.text,
+   g.show({target:st.target,allowTarget:!!st.last,clearOnTarget:true,chibi:CHIBI(),kicker:K,title:st.title,text:st.text,
     button:st.last?{label:'OK',onClick:()=>g.clear()}:{label:'NEXT',onClick:()=>show(i+1)}});};
   show(0);
  }
@@ -204,6 +271,7 @@
    <div class="rk-res-in"><small>${o.tutorial?'RANKED TUTORIAL · NOT SAVED':'RANKED · ALL GRADES ENDLESS'}</small><p class="rk-res-score"><span>SCORE</span><b>${fmt(o.score)}</b></p>${o.level?`<p class="rk-res-lv">LEVEL ${fmt(o.level)} · ${esc(o.time||'')}${o.reason==='cap'?' · TIME CAP':o.reason==='quit'?' · ENDED EARLY':''}</p>`:''}
     <div class="rk-res-rank"><p class="rk-wait"><span class="rk-spin" aria-hidden="true"></span>Calculating rank…</p></div>
     <button type="button" class="rk-play rk-continue" disabled>CONTINUE <span aria-hidden="true">▶</span></button></div></div>`;
+  if(o.tutorial)w.querySelector('.rk-res-win').insertAdjacentHTML('beforeend',`<img class="rk-gi-chibi rk-res-chibi" src="${esc(CHIBI())}" alt="" aria-hidden="true" decoding="async" draggable="false">`);
   document.body.appendChild(w);
   const btn=w.querySelector('.rk-continue'),box=w.querySelector('.rk-res-rank');
   const done=()=>{w.remove();o.onDone?.();};
@@ -227,7 +295,7 @@
   return `<div class="rk-res-how"><p class="is-up"><b>+ RP</b><span>Score more than your classmates' usual score (up to +35)</span></p>
     <p class="is-down"><b>− RP</b><span>Score less than their usual score (as low as −25)</span></p></div>
    <p class="rk-res-change is-held">TUTORIAL COMPLETE</p>
-   <p class="rk-res-line"><img class="rk-res-kurone" src="${esc(media(STICKERS.excited.file))}" alt="" aria-hidden="true"><span><b>Kurone:</b> Your first 3 real runs are placements, then you get your rank. Nothing from this run was saved!</span></p>`;
+   <p class="rk-res-line"><span>Nothing from this run was saved. Good luck in your placements!</span></p>`;
  }
  // v148.27: pink in-game confirm for Ranked (replaces the browser's plain confirm box).
  function confirmBox(text,o={}){
@@ -244,5 +312,5 @@
    document.addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-confirm-no').focus();
   });
  }
- window.RPG_RANKED=Object.freeze({open,result,confirm:confirmBox,markReturn:()=>{returnPending=true;},consumeReturn:()=>{const r=returnPending;returnPending=false;return r;},TIER_COLORS});
+ window.RPG_RANKED=Object.freeze({open,result,gradesIntro,confirm:confirmBox,markReturn:()=>{returnPending=true;},consumeReturn:()=>{const r=returnPending;returnPending=false;return r;},TIER_COLORS});
 })();

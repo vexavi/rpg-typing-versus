@@ -3178,6 +3178,7 @@ let rankedSelectOpen=false;
 // v148.44 Ranked tutorial: required once (saved on the account), always available afterwards.
 // A 15-second practice run on the real ranked screens; nothing is saved.
 let rankedTutorialActive=false;
+const RANKED_CHIBI=()=>window.RPG_MEDIA?.url?.('assets/ranked/tutorial-chibi.webp')||'assets/ranked/tutorial-chibi.webp'; // v148.44 points at every Ranked tutorial window
 const RT_LOCAL=()=>'rpgRankedTutorialDone:'+tutorialPlayerId();
 function rankedTutorialDone(){
   if(window.ADVENTURE_PLAYER?.tutorial?.rankedTutorial===true)return true;
@@ -3189,9 +3190,10 @@ function markRankedTutorialDone(){
   const P=window.ADVENTURE_PLAYER;if(P){P.tutorial={...(P.tutorial||{}),rankedTutorial:true};}
   try{if(ADVENTURE_CONTEXT.card_code&&window.RPG_V66?.call)window.RPG_V66.call('/api/tutorial/squad',{card_code:ADVENTURE_CONTEXT.card_code,guide:'rankedTutorial'}).catch(()=>{});}catch(_){}
 }
+function rankedGrade(){const g=String(window.ADVENTURE_PLAYER?.grade||assignedVocabGrade||'').trim()[0]||'';return ['1','2','3'].includes(g)?g:'';}
 function openRankedLobby(intro=true){
   window.RPG_RANKED?.open?.({intro,onPlay:startRankedWithSquad,onTutorial:()=>startRankedWithSquad({tutorial:true}),
-    tutorialDone:rankedTutorialDone(),onTutorialDone:markRankedTutorialDone,myIcon:getShowcaseOperator(),myName:adventurePlayerDisplayName()});
+    tutorialDone:rankedTutorialDone(),onTutorialDone:markRankedTutorialDone,myIcon:getShowcaseOperator(),myName:adventurePlayerDisplayName(),myGrade:rankedGrade()});
 }
 async function startRankedWithSquad(opts={}){
   if(rankedSelectOpen)return;rankedSelectOpen=true;
@@ -3200,11 +3202,11 @@ async function startRankedWithSquad(opts={}){
   const g=window.RPG_TUTORIAL_GUIDE,K='RANKED TUTORIAL';
   let picked=null;
   try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':'RANKED · ALL GRADES ENDLESS',title:'SELECT 2 OPERATORS',
-    onOpen:tutorial&&g?({roster})=>g.show({target:()=>[...roster.querySelectorAll('.storySquadRosterCard')].slice(0,6),park:true,kicker:K,title:'Pick 2 operators',
+    onOpen:tutorial&&g?({roster})=>g.show({target:()=>[...roster.querySelectorAll('.storySquadRosterCard')].slice(0,6),park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick 2 operators',
       text:'Ranked uses 2 operators. If the first one goes down, the second takes over. Tap one, then READY.'}):undefined,
-    onPick:tutorial&&g?(id,ready)=>g.show({target:()=>ready,kicker:K,title:'Ready',text:'Tap READY to lock them in.',clearOnTarget:true}):undefined});}
+    onPick:tutorial&&g?(id,ready)=>g.show({target:()=>ready,chibi:RANKED_CHIBI(),kicker:K,title:'Ready',text:'Tap READY to lock them in.',clearOnTarget:true}):undefined});}
   finally{rankedSelectOpen=false;if(tutorial)g?.clear?.();}
-  if(!picked||picked.length!==2){document.body.classList.remove('ranked-run');openRankedLobby();return;} // BACK: return to the Ranked screen
+  if(!picked||picked.length!==2){document.body.classList.remove('ranked-run');openRankedLobby(false);return;} // BACK: return to the Ranked screen
   window.RPG_RANKED?.markReturn?.();
   rankedTutorialActive=tutorial;tutorialStep=0;tutorialHolding=false;
   setMode('shared');storySquad.ids=picked.slice();showOverlay(false);startGame();
@@ -3499,7 +3501,7 @@ function showModeSelectScreen(){
   if(!rankedTile.disabled&&!rankedTutorialDone()){setTimeout(()=>{
    const g=window.RPG_TUTORIAL_GUIDE,key='rpgRankedUnlockSeen:'+tutorialPlayerId();
    try{if(!g||g.active()||localStorage.getItem(key)==='1'||!rankedTile.isConnected)return;localStorage.setItem(key,'1');}catch(_){return;}
-   g.show({target:rankedTile,kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Ranked is open! Race your classmates for RP. Start with the quick tutorial inside, it does not count.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
+   g.show({target:rankedTile,chibi:RANKED_CHIBI(),kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Ranked is open! Race your classmates for RP. Start with the quick tutorial inside, it does not count.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
   },700);}
   if(SHOW_TOURNAMENT_TILE)addMode('Tournament', {disabled:true,
     lockedReason:'Scan your teacher’s tournament QR code to join'});
@@ -7318,7 +7320,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   function tutorialHold(step){
     const g=window.RPG_TUTORIAL_GUIDE;if(!g||tutorialHolding)return;
     tutorialHolding=true;pauseStageClock();setInputsEnabled(false);gameState='tutorial-hold';
-    g.show({target:step.target,allowTarget:false,kicker:'RANKED TUTORIAL',title:step.title,text:step.text,
+    g.show({target:step.target,allowTarget:false,chibi:RANKED_CHIBI(),kicker:'RANKED TUTORIAL',title:step.title,text:step.text,
       button:{label:'GOT IT',onClick:()=>{g.clear();tutorialHolding=false;if(gameState!=='tutorial-hold')return;
         resumeStageClock();lastTs=0;gameState='playing';setInputsEnabled(true);answerInput?.focus?.();}}});
   }

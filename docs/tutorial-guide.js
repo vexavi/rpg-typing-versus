@@ -41,6 +41,22 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
  }
  function pulse(){if(!cur)return;cur.coach.animate?.([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:260});}
+ // v148.44 optional chibi (opts.chibi = image URL) beside the coach card, pointing at it.
+ // Its pointer tip sits at (TIP_X, TIP_Y) of the picture; it stands on the side away from the target.
+ const TIP_X=.94,TIP_Y=.35;
+ function placeChibi(avoid){
+  const img=cur&&cur.chibi;if(!img)return;
+  const vw=__uiW(),vh=__uiH(),c=cur.coach,cl=parseFloat(c.style.left)||0,ct=parseFloat(c.style.top)||0,cw=c.offsetWidth,ch=c.offsetHeight;
+  const h=Math.round(Math.max(110,Math.min(190,vh*.3))),w=Math.round(h*1.05);
+  const ty=ct+Math.min(ch*.55,60)-h*TIP_Y; // tip a little below the top of the card
+  const fitsL=cl-w*TIP_X+6>=4,fitsR=cl+cw+w*TIP_X-6<=vw-4;
+  let side=avoid==='left'?(fitsR?'right':null):avoid==='right'?(fitsL?'left':null):(fitsL?'left':fitsR?'right':null);
+  if(!side){img.hidden=true;return;}
+  img.hidden=false;img.style.width=w+'px';img.style.height=h+'px';
+  img.style.top=Math.max(4,Math.min(vh-h-4,ty))+'px';
+  img.style.left=(side==='left'?cl-w*TIP_X+6:cl+cw-w*(1-TIP_X)-6)+'px';
+  img.classList.toggle('is-flip',side==='right');
+ }
  function place(){
   if(!cur)return;
   const {veil,coach,arrow}=cur,ctx=veil.getContext('2d'),vw=__uiW(),vh=__uiH();
@@ -49,7 +65,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   if(cur.dim){ctx.fillStyle='rgba(4,6,12,.72)';ctx.fillRect(0,0,vw,vh);}
   const els=targetEls();
   if(!els.length){
-   coach.style.left=Math.max(12,(vw-coach.offsetWidth)/2)+'px';coach.style.top=Math.max(12,(vh-coach.offsetHeight)/2)+'px';arrow.hidden=true;return;
+   coach.style.left=Math.max(12,(vw-coach.offsetWidth)/2)+'px';coach.style.top=Math.max(12,(vh-coach.offsetHeight)/2)+'px';arrow.hidden=true;placeChibi(null);return;
   }
   const pad=6;let r={left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
   ctx.strokeStyle='#fff200';ctx.lineWidth=4;
@@ -62,7 +78,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   r.width=r.right-r.left;r.height=r.bottom-r.top;
   const cw=coach.offsetWidth,ch=coach.offsetHeight,gap=34;
   let left,top,dir;
-  if(opts_park(r,vw,vh)){left=12;top=vh-ch-12;coach.style.left=left+'px';coach.style.top=top+'px';arrow.hidden=true;return;}
+  if(opts_park(r,vw,vh)){left=12;top=vh-ch-12;coach.style.left=left+'px';coach.style.top=top+'px';arrow.hidden=true;placeChibi('left');return;}
   if(r.right+gap+cw+12<=vw){left=r.right+gap;top=r.top+r.height/2-ch/2;dir='left';}
   else if(r.left-gap-cw>=12){left=r.left-gap-cw;top=r.top+r.height/2-ch/2;dir='right';}
   else if(r.bottom+gap+ch+12<=vh){left=r.left+r.width/2-cw/2;top=r.bottom+gap;dir='up';}
@@ -77,6 +93,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   arrow.style.left=ax+'px';arrow.style.top=ay+'px';
   arrow.style.setProperty('--nx',dir==='left'?'-6px':dir==='right'?'6px':'0');
   arrow.style.setProperty('--ny',dir==='up'?'-6px':dir==='down'?'6px':'0');
+  placeChibi(dir==='left'?'left':dir==='right'?'right':null);
  }
  const opts_park=(r,vw,vh)=>cur.park===true;
  let raf=0,last=0;
@@ -85,7 +102,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   if(!cur)return;
   for(const type of BLOCKED)window.removeEventListener(type,onPointer,true);
   window.removeEventListener('keydown',onKey,true);
-  cur.veil.remove();cur.coach.remove();cur.arrow.remove();
+  cur.veil.remove();cur.coach.remove();cur.arrow.remove();cur.chibi?.remove();
   if(raf)cancelAnimationFrame(raf);raf=0;cur=null;
   document.documentElement.classList.remove('rpg-guide-on');
  }
@@ -99,8 +116,10 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   coach.append(kicker);if(opts.title)coach.append(h);coach.append(p);
   if(opts.button){const b=document.createElement('button');b.type='button';b.textContent=opts.button.label;b.addEventListener('click',e=>{e.stopPropagation();opts.button.onClick?.();});coach.append(b);}
   const arrow=document.createElement('div');arrow.className='rpg-guide-arrow';arrow.setAttribute('aria-hidden','true');arrow.hidden=true;
-  document.body.append(veil,coach,arrow);
-  cur={park:opts.park===true,veil,coach,arrow,target:opts.target||null,allowKeys:opts.allowKeys||[],clearOnTarget:opts.clearOnTarget!==false,allowTarget:opts.allowTarget!==false&&!!opts.target,dim:opts.dim!==false};
+  let chibi=null;
+  if(opts.chibi){chibi=document.createElement('img');chibi.className='rpg-guide-chibi';chibi.alt='';chibi.setAttribute('aria-hidden','true');chibi.decoding='async';chibi.draggable=false;chibi.hidden=true;chibi.src=opts.chibi;}
+  document.body.append(veil,coach,arrow);if(chibi)document.body.append(chibi);
+  cur={chibi,park:opts.park===true,veil,coach,arrow,target:opts.target||null,allowKeys:opts.allowKeys||[],clearOnTarget:opts.clearOnTarget!==false,allowTarget:opts.allowTarget!==false&&!!opts.target,dim:opts.dim!==false};
   for(const type of BLOCKED)window.addEventListener(type,onPointer,true);
   window.addEventListener('keydown',onKey,true);
   document.documentElement.classList.add('rpg-guide-on');
