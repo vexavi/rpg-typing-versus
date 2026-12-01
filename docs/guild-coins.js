@@ -18,7 +18,9 @@
   if(!window.RPG_V68_CONNECTION?.connected||window.RPG_V66_DISCONNECTED)throw Error('Connection required.');
   const cardCode=window.ADVENTURE_PLAYER?.card_code;
   if(!cardCode)throw Error('Sign in with your Player Card.');
-  return window.RPG_V66.call('/api/guild/claim',{card_code:cardCode,mode,run_token:runToken,stage_id:stageId,attempt_id:attemptId,first_clear:firstClear,correct,incorrect});
+  const r=await window.RPG_V66.call('/api/guild/claim',{card_code:cardCode,mode,run_token:runToken,stage_id:stageId,attempt_id:attemptId,first_clear:firstClear,correct,incorrect});
+  if(r&&!r.duplicate&&r.awarded>0)window.RPG_ACQUIRE?.add([{kind:'coins',amount:r.awarded}]); // v148.37 ITEMS ACQUIRED
+  return r;
  }
  window.RPG_GUILD={COST_SINGLE,COST_TEN,accuracy,preview,claim};
 })();

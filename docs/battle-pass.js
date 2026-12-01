@@ -167,7 +167,10 @@
  }
  async function claimLimited(e){
   const btn=e.currentTarget;btn.disabled=true;btn.textContent='CLAIMING…';
-  try{const r=await call('/api/pass/limited');toast({title:`${r.operator?.name||'Operator'} JOINED YOUR SQUAD`,sub:'Season exclusive 6★ · Battle Pass'});await load(true);}
+  try{const r=await call('/api/pass/limited');
+   if(!r.already&&r.operator&&window.RPG_ACQUIRE)window.RPG_ACQUIRE.add([{kind:'operator',id:r.operator.id,name:r.operator.name}],{now:true}); // v148.37
+   else toast({title:`${r.operator?.name||'Operator'} JOINED YOUR SQUAD`,sub:'Season exclusive 6★ · Battle Pass'});
+   await load(true);}
   catch(err){btn.disabled=false;btn.textContent='CLAIM OPERATOR';toast({title:'NOT CLAIMED',sub:String(err?.message||err).slice(0,90)});}
  }
 
@@ -265,7 +268,11 @@
   try{
    const r=await call('/api/pass/claim',{mode,run_token:runToken,stage_id:stageId,attempt_id:attemptId,correct,incorrect});
    if(r?.pass){state={...(state||{}),pass:r.pass,missions:r.missions||state?.missions,coins:r.coins};stateAt=Date.now();if(!state.rules)void load(true);}
-   if(r&&!r.duplicate&&r.gained>0)toast({pp:r.gained,tiers:r.tiers,coins:r.coinsAwarded});
+   if(r&&!r.duplicate&&r.gained>0){
+    // v148.37: ITEMS ACQUIRED screen (falls back to the small notice if it isn't loaded).
+    if(window.RPG_ACQUIRE)window.RPG_ACQUIRE.add([{kind:'pp',amount:r.gained},{kind:'coins',amount:r.coinsAwarded||0}]);
+    else toast({pp:r.gained,tiers:r.tiers,coins:r.coinsAwarded});
+   }
    renderChip();if(panel)renderPanel();
    return r;
   }catch(e){console.warn('Battle Pass claim:',e?.message||e);return null;}

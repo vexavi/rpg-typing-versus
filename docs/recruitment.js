@@ -149,7 +149,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     if(playerState&&Number.isFinite(Number(result.coins)))playerState.coins=Number(result.coins);
     updateWallet();
    }
-   window.RPG_RECRUITMENT_REVEAL.openResults(result.results,banners[0]?.title||'RECRUITMENT');
+   // v148.37: duplicates' shards appear on the ITEMS ACQUIRED screen once the results are closed.
+   const shardItems=[4,5,6].map(r=>({kind:'shard'+r,amount:(result.results||[]).filter(x=>x.duplicate&&x.rarity===r).reduce((a,x)=>a+(Number(x.shards)||0),0)})).filter(x=>x.amount>0);
+   window.RPG_RECRUITMENT_REVEAL.openResults(result.results,banners[0]?.title||'RECRUITMENT',shardItems.length?{onComplete:()=>window.RPG_ACQUIRE?.add(shardItems,{now:true})}:{});
    if(mode==='paid')sessionStorage.removeItem(pendingKey);
   }catch(e){modal({eyebrow:'RECRUITMENT',title:'PULL UNAVAILABLE',body:`<p>${esc(e.message||'Recruitment failed. Please retry.')}</p>`});}
   finally{pullBusy=false;}

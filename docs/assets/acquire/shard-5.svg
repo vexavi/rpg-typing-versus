@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><!-- PLACEHOLDER: 5★ shard icon. Replace with art (same file name). -->
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#ffd45a"/><stop offset="1" stop-color="#c88a00"/></linearGradient></defs>
+<path d="M64 10l30 34-30 74-30-74z" fill="url(#g)" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+<path d="M34 44h60M64 10v108M64 44L46 44 64 118M64 44l18 0" stroke="#ffffff" stroke-opacity=".55" stroke-width="2" fill="none"/>
+<text x="102" y="30" font-family="Arial,sans-serif" font-weight="900" font-size="22" fill="#fff" stroke="#c88a00" stroke-width="1">5★</text></svg>
