@@ -3296,7 +3296,8 @@ function showModeSelectScreen(){
   if(overlayBox) overlayBox.classList.remove("defeat-card", "hearts-phase");
   overlay.classList.add("mode-select-active");
   // v148.20 Menu music: continues from the title screen (or starts) on Mode Select.
-  playMenuBgm('modeSelect');
+  // v148.46: the Ranked operator pick sits on top of Mode Select; the Ranked music carries on.
+  playMenuBgm(rankedSelectOpen?'ranked':'modeSelect');
   // v148.25: after a ranked run (cleared, knocked out or quit) the Ranked screen opens again.
   if(window.RPG_RANKED?.consumeReturn?.())setTimeout(()=>openRankedLobby(false),0);
 

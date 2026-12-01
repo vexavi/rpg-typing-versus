@@ -85,17 +85,18 @@
   try{lastData=await call('/api/ranked/ladder',fresh?{fresh:true}:{});render(lastData);}
   catch(e){render(null,`Could not load the ladder: ${String(e?.message||e).slice(0,90)}`);}
  }
- function close(){root?.remove();root=null;document.removeEventListener('keydown',onKey,true);window.RPG_MENU_BGM?.('modeSelect');}
+ // keepMusic: going on into a Ranked run, so the Ranked music carries on until the battle starts.
+ function close(keepMusic=false){root?.remove();root=null;document.removeEventListener('keydown',onKey,true);if(keepMusic!==true)window.RPG_MENU_BGM?.('modeSelect');}
  function onKey(e){if(e.key==='Escape'&&root){e.preventDefault();e.stopPropagation();close();}}
  function play(){
   if(!opts.onPlay)return;
-  const go=opts.onPlay;close();go(); // the game calls markReturn() once the run really starts
+  const go=opts.onPlay;close(true);go(); // the game calls markReturn() once the run really starts
  }
  // v148.44 Ranked tutorial: required once (TUTORIAL replaces PLAY RANKED), always available after.
  const tutorialDone=()=>!!opts.tutorialDone||(lastData?.me?.games||0)>0;
  function startTutorial(){
   if(!opts.onTutorial)return;window.RPG_TUTORIAL_GUIDE?.clear?.();
-  const go=opts.onTutorial,grade=opts.myGrade;close();
+  const go=opts.onTutorial,grade=opts.myGrade;close(true);
   void gradesIntro({grade}).then(()=>go());
  }
  // ---- v148.44 tutorial visual: 1年生 / 2年生 / 3年生 → same words → one fight → the ranks

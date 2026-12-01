@@ -20,9 +20,9 @@ window.RPG_BGM_SLOTS=Object.freeze({
  adventure:'story/audio/adventure-menu.webm',
  normal:'story/audio/normal-battle.webm',
  practice:'story/audio/practice-battle.webm',
- shared:'story/audio/normal-battle.webm', // All Grades Challenge uses the Normal battle theme
+ shared:'story/audio/ranked-battle.webm', // v148.46 All Grades Challenge (Ranked) battle theme
  battlePass:'story/audio/battle-pass.webm',
  rankings:'',
- ranked:'', // v148.25 Ranked screen (empty = menu music continues)
+ ranked:'story/audio/ranked-menu.webm', // v148.46 Ranked screen; keeps playing through the tutorial visual and operator pick
  collection:'story/audio/collection-auras.webm'
 });
