@@ -165,10 +165,31 @@
    cols.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){cols.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
   }
  }
+ // v148.38: the exclusive operator gets the same single-pull reveal as Recruitment (it is not
+ // a pull: no coins, no pity). The reveal files are loaded only when needed.
+ const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2'],js:'recruitment-reveal.js?v=154'};
+ let revealLoad=null;
+ function loadReveal(){
+  if(window.RPG_RECRUITMENT_REVEAL)return Promise.resolve(true);
+  if(revealLoad)return revealLoad;
+  for(const href of REVEAL_FILES.css)if(!document.querySelector(`link[href="${href}"]`)){const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.appendChild(l);}
+  revealLoad=new Promise(res=>{const sc=document.createElement('script');sc.src=REVEAL_FILES.js;sc.onload=()=>res(!!window.RPG_RECRUITMENT_REVEAL);sc.onerror=()=>{revealLoad=null;res(false);};document.head.appendChild(sc);});
+  return revealLoad;
+ }
+ async function revealOperator(op){
+  const acquire=()=>window.RPG_ACQUIRE?window.RPG_ACQUIRE.add([{kind:'operator',id:op.id,name:op.name}],{now:true})
+   :toast({title:`${op.name||'Operator'} JOINED YOUR SQUAD`,sub:'Season exclusive 6★ · Battle Pass'});
+  try{
+   if(!await loadReveal())throw Error('reveal unavailable');
+   const R=window.RPG_RECRUITMENT_REVEAL,art=/^assets\/recruitment\/[a-z0-9_-]+\.webp$/.test(op.art||'')?op.art:`assets/recruitment/${op.id}.webp`;
+   R.configure({characters:[{id:op.id,name:op.name||op.id,rarity:6,art}]});
+   R.openResults([{id:op.id,rarity:6,duplicate:false,shards:0}],'BATTLE PASS · SEASON EXCLUSIVE',{onComplete:acquire});
+  }catch(e){console.warn('Operator reveal:',e?.message||e);acquire();}
+ }
  async function claimLimited(e){
   const btn=e.currentTarget;btn.disabled=true;btn.textContent='CLAIMING…';
   try{const r=await call('/api/pass/limited');
-   if(!r.already&&r.operator&&window.RPG_ACQUIRE)window.RPG_ACQUIRE.add([{kind:'operator',id:r.operator.id,name:r.operator.name}],{now:true}); // v148.37
+   if(!r.already&&r.operator)await revealOperator(r.operator); // v148.38 pull reveal, then ITEMS ACQUIRED
    else toast({title:`${r.operator?.name||'Operator'} JOINED YOUR SQUAD`,sub:'Season exclusive 6★ · Battle Pass'});
    await load(true);}
   catch(err){btn.disabled=false;btn.textContent='CLAIM OPERATOR';toast({title:'NOT CLAIMED',sub:String(err?.message||err).slice(0,90)});}
