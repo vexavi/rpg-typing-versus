@@ -997,7 +997,7 @@ const READ_ONLY_PATHS=new Set(['ping','/api/rules/status','/api/ranked/ladder','
 const readOnly=(path,body)=>READ_ONLY_PATHS.has(path)||(path==='/api/rankings/icon'&&body?.action!=='set')||(path==='/api/adventure/progress'&&body?.action==='load');
 // v148.49 Which Firebase rules are published? rulesInfo/<version> may only be read under the
 // newest rules (the document itself never exists). 'current' | 'old' | 'unknown'.
-const RULES_MARK='v148-49';let rulesKnown=null;
+const RULES_MARK='v148-50';let rulesKnown=null;
 async function rulesStatus(){
  if(rulesKnown)return rulesKnown;
  try{await getDocFromServer(ref('rulesInfo',RULES_MARK));rulesKnown='current';}
