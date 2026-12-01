@@ -6,7 +6,7 @@
  * per-rarity fields, card actions via cloud-api.js.
  */
 await import('./online-spark.js?v=148.9');
-import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,formatCode,errorMessage} from './cloud-api.js';
+import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 
@@ -16,6 +16,7 @@ const fmt=n=>Number(n||0).toLocaleString('en-US');
 const GRADES={'1':'1年生','2':'2年生','3':'3年生','1b':'1B','2b':'2B','3b':'3B'};
 const SHARD_FIELDS={4:'shards',5:'shards5',6:'shards6'};
 let teacher=null,students=[],openId=null,busy=false;
+const picked=new Set(); // v148.45 students ticked for printing
 
 function toast(text,bad=false){const t=$('toast');t.textContent=text;t.className='td-toast'+(bad?' bad':'');t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>{t.hidden=true;},bad?6000:3200);}
 function dmsg(text,bad=false){$('dMsg').textContent=text;$('dMsg').className='td-msg'+(bad?' bad':text?' good':'');}
@@ -48,14 +49,34 @@ function render(){
   const card=st==='disabled'?'<span class="td-pill off">Disabled</span>':st==='blank'?'<span class="td-pill wait">Not registered</span>':'<span class="td-pill ok">Playing</span>';
   const progress=!s.hasPlayer?'<span class="td-sub">—</span>':!s.tutorialDone?`<span class="td-sub">Tutorial step ${s.tutorialStep}/5</span>`:
    `${s.normalClear?'<span class="td-tag">Normal ✓</span>':'<span class="td-sub">Normal not cleared</span>'}${s.conquest?` <span class="td-tag" title="Adventure stages cleared">Adventure ${s.conquest} cleared</span>`:''}`;
-  return `<tr data-id="${esc(s.id)}" class="${st}">
+  return `<tr data-id="${esc(s.id)}" class="${st}${picked.has(s.id)?' is-picked':''}">
+   <td class="td-pick"><input type="checkbox" data-pick="${esc(s.id)}" ${picked.has(s.id)?'checked':''} ${s.disabled?'disabled':''} aria-label="Select ${esc(s.name||s.id)}"></td>
    <td><button type="button" class="td-name" data-open="${esc(s.id)}"><b>${esc(s.name||'(no name yet)')}</b><small>${esc(s.id)}</small></button></td>
-   <td><select class="td-grade${s.grade?'':' missing'}" data-grade="${esc(s.id)}" aria-label="Grade for ${esc(s.name||s.id)}" ${s.disabled?'disabled':''}><option value="">— choose —</option>${Object.entries(GRADES).map(([v,l])=>`<option value="${v}" ${s.grade===v?'selected':''}>${l}</option>`).join('')}</select></td>
+   <td><select class="td-grade${s.grade||!s.registered?'':' missing'}" data-grade="${esc(s.id)}" aria-label="Grade for ${esc(s.name||s.id)}" ${s.disabled?'disabled':''}><option value="">— choose —</option>${Object.entries(GRADES).map(([v,l])=>`<option value="${v}" ${s.grade===v?'selected':''}>${l}</option>`).join('')}</select></td>
    <td>${card}</td><td class="num">${s.hasPlayer?fmt(s.coins):'—'}</td>
    <td class="num">${s.hasPlayer?`${s.s4} · ${s.s5} · ${s.s6}`:'—'}</td><td>${progress}</td>
    <td><button type="button" class="td-btn small" data-open="${esc(s.id)}">Manage</button></td></tr>`;
- }).join('')||'<tr><td colspan="7" class="td-empty">No students match. Clear the search or filters.</td></tr>';
+ }).join('')||'<tr><td colspan="8" class="td-empty">No students match. Clear the search or filters.</td></tr>';
+ shown=list;syncBulk();
 }
+// ---------- v148.45 print cards straight from the dashboard ----------
+let shown=[];
+function syncBulk(){
+ for(const id of [...picked])if(!students.some(s=>s.id===id&&!s.disabled))picked.delete(id);
+ $('bulk').hidden=!picked.size;$('bulkCount').textContent=`${picked.size} selected`;
+ $('bulkPrint').textContent=`🖨 Print ${picked.size} card${picked.size===1?'':'s'}`;
+ const pickable=shown.filter(s=>!s.disabled);
+ $('pickAll').checked=!!pickable.length&&pickable.every(s=>picked.has(s.id));
+ $('pickAll').indeterminate=!$('pickAll').checked&&pickable.some(s=>picked.has(s.id));
+}
+try{const a=localStorage.getItem('rpgCardAccent');if(a&&$('cardAccent').querySelector(`option[value="${a}"]`))$('cardAccent').value=a;$('cardInk').checked=localStorage.getItem('rpgCardInk')==='light';}catch(_){}
+$('cardAccent').addEventListener('change',()=>{try{localStorage.setItem('rpgCardAccent',$('cardAccent').value);}catch(_){}});
+$('cardInk').addEventListener('change',()=>{try{localStorage.setItem('rpgCardInk',$('cardInk').checked?'light':'dark');}catch(_){}});
+async function printStudents(list){
+ if(!window.RPG_CARD_PRINT)throw Error('Card printing did not load. Reload the page.');
+ await window.RPG_CARD_PRINT.print(list.map(s=>({publicId:s.id,code:s.code,grade:s.grade})),{accent:$('cardAccent').value,ink:$('cardInk').checked?'light':'dark'});
+}
+const printSafely=list=>printStudents(list).catch(e=>toast(e.message||String(e),true));
 
 // ---------- side panel ----------
 function openDrawer(id){
@@ -65,19 +86,19 @@ function openDrawer(id){
  $('dSub').textContent=`${s.id} · ${s.grade?GRADES[s.grade]:'no grade'} · ${statusOf(s)==='active'?'playing':statusOf(s)==='blank'?'card not registered yet':'card disabled'}`;
  $('dStats').innerHTML=[['Coins',fmt(s.coins)],['Shards 4★/5★/6★',`${s.s4} / ${s.s5} / ${s.s6}`],['Operators',s.operators],['XP',fmt(s.xp)],['Best Normal score',fmt(s.best)],['Adventure stages',s.conquest],['Battle Pass',s.passSeason?`S${s.passSeason} · tier ${s.passTier} (${fmt(s.passPP)} PP)`:'not started']]
   .map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
- $('dGrade').value=s.grade||'';
+ $('dGrade').value=s.grade||'';$('dNameInput').value=s.name||'';$('dNameBox').hidden=!s.registered;$('dPrint').disabled=s.disabled;$('dRotate').disabled=s.disabled;
  $('dToggle').textContent=s.disabled?'Enable card':'Disable card';
  $('dCardText').textContent=s.disabled?'This card is disabled: the student cannot sign in.':s.registered?`Registered as “${s.name}”. Card code ${formatCode(s.code).slice(0,4)}-••••-••••-••••.`:'Not registered yet: the student types their name the first time they scan it.';
- $('dPrint').href=`cloud-cards.html?player=${encodeURIComponent(s.id)}`;$('dProgress').href=`player-management.html?player=${encodeURIComponent(s.id)}`;
- for(const b of [$('dCoinGive'),$('dShardGive'),$('dClear')])b.disabled=!s.hasPlayer&&b!==$('dClear');
- $('dClear').disabled=!s.registered;
+$('dProgress').href=`player-management.html?player=${encodeURIComponent(s.id)}`;
+ for(const b of [$('dCoinGive'),$('dShardGive')])b.disabled=!s.hasPlayer;
+ $('dClear').hidden=!s.registered;
  dmsg(s.hasPlayer?'':'This card has not been used yet, so coins and shards can be given after the student registers.');
 }
 function closeDrawer(){$('drawer').hidden=true;openId=null;document.body.classList.remove('td-drawer-open');}
 async function act(job,ok){
- if(busy)return;busy=true;document.body.classList.add('td-busy');dmsg('Saving…');
- try{const text=await job();await loadStudents();render();if(openId)openDrawer(openId);dmsg(text||ok);toast(text||ok);}
- catch(e){const m=errorMessage(e);dmsg(m,true);toast(m,true);}
+ if(busy)return false;busy=true;document.body.classList.add('td-busy');dmsg('Saving…');
+ try{const text=await job();await loadStudents();render();if(openId)openDrawer(openId);dmsg(text||ok);toast(text||ok);return true;}
+ catch(e){const m=errorMessage(e);dmsg(m,true);toast(m,true);return false;}
  finally{busy=false;document.body.classList.remove('td-busy');}
 }
 
@@ -145,6 +166,10 @@ document.addEventListener('click',e=>{
  if(f){e.preventDefault();const v=f.dataset.filter;if(v==='none'){$('gradeFilter').value='none';$('statusFilter').value='';}else{$('statusFilter').value=v;$('gradeFilter').value='';}render();$('studentsTitle').scrollIntoView({behavior:'smooth'});}
  const o=e.target.closest('[data-open]');if(o)openDrawer(o.dataset.open);
 });
+$('rows').addEventListener('change',e=>{const p=e.target.closest('[data-pick]');if(p){p.checked?picked.add(p.dataset.pick):picked.delete(p.dataset.pick);p.closest('tr').classList.toggle('is-picked',p.checked);syncBulk();return;}});
+$('pickAll').addEventListener('change',e=>{for(const s of shown)if(!s.disabled)e.target.checked?picked.add(s.id):picked.delete(s.id);render();});
+$('bulkNone').addEventListener('click',()=>{picked.clear();render();});
+$('bulkPrint').addEventListener('click',()=>void printSafely(students.filter(s=>picked.has(s.id))));
 $('rows').addEventListener('change',e=>{const s=e.target.closest('[data-grade]');if(!s)return;const id=s.dataset.grade,v=s.value;void act(()=>setGrade(id,v));});
 $('dClose').addEventListener('click',closeDrawer);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('drawer').hidden)closeDrawer();});
@@ -157,12 +182,21 @@ $('dShardGive').addEventListener('click',()=>{const n=Number($('dShards').value)
 $('dToggle').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s)return;
  if(!s.disabled&&!confirm(`Disable ${s.name||s.id}'s card? They will not be able to sign in until you enable it again.`))return;
  void act(async()=>{if(s.disabled){await enableCard(s.code);return 'Card enabled.';}await disableCard(s.code);return 'Card disabled.';});});
-$('dClear').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s||!confirm(`Clear the name on ${s.id}? The next person to scan it chooses a new name. Their progress stays with the Player ID.`))return;
+$('dClear').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s||!confirm(`Clear the name on ${s.id}? The next time the card is scanned, the student types a new name. Their progress stays.`))return;
  void act(async()=>{await clearCard(s.code);return 'Name cleared.';});});
-$('dRotate').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s||!confirm(`Make a new QR code for ${s.name||s.id}? The old printed card stops working, so print the new one.`))return;
- void act(async()=>{const fresh=await rotateCard(s.code);return `New card code ${formatCode(fresh)}. Print the new card from Player cards.`;});});
+$('dRename').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s)return;const n=cleanName($('dNameInput').value);
+ if(!n){dmsg('Type a name (1–20 characters).',true);return;}if(n===s.name){dmsg('That is already their name.');return;}
+ const twin=students.find(x=>x.id!==s.id&&!x.disabled&&x.name.toLowerCase()===n.toLowerCase());
+ if(twin&&!confirm(`${twin.id} is already called “${twin.name}”. Use this name anyway?`))return;
+ void act(async()=>{await renameCard(s.code,n);return `Name saved: ${n}.`;});});
+$('dNameInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('dRename').click();}});
+$('dPrint').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(s)void printSafely([s]);});
+$('dRotate').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s||!confirm(`Lost card? This makes a new QR code for ${s.name||s.id} and prints it. The old card stops working. Their progress stays.`))return;
+ void act(async()=>{await rotateCard(s.code);return 'New card made. The old card no longer works.';}).then(ok=>{const fresh=ok&&students.find(x=>x.id===s.id);if(fresh)void printSafely([fresh]);});});
 $('newCards').addEventListener('submit',e=>{e.preventDefault();const n=Number($('newCount').value);if(!confirm(`Create ${n} new blank cards?`))return;
- void act(async()=>{await createCards(n);$('statusFilter').value='blank';return `${n} new cards created. Print them from Player cards.`;});});
+ const before=new Set(students.map(s=>s.id));
+ void act(async()=>{await createCards(n);$('statusFilter').value='blank';$('gradeFilter').value='';$('search').value='';return `${n} new cards created and selected. Press “Print ${n} cards”.`;})
+  .then(ok=>{if(!ok)return;const fresh=students.filter(s=>!before.has(s.id));if(!fresh.length)return;picked.clear();fresh.forEach(s=>picked.add(s.id));render();$('bulk').scrollIntoView({block:'nearest',behavior:'smooth'});});});
 $('signOut').addEventListener('click',async()=>{await teacherSignOut();location.reload();});
 
 // ---------- v148.18 Battle Pass "Time Left" display ----------

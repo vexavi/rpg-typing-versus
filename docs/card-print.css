@@ -1,0 +1,46 @@
+/* v148.45 Adventure Card: the printed player card in the game's own style. */
+@font-face{font-family:"AK Display";src:url("assets/fonts/ak-roboto-var.woff2") format("woff2");font-weight:100 900;font-stretch:75% 100%;font-display:block}
+.print-area{display:none}
+.ac-page{display:grid;grid-template-columns:90mm 90mm;gap:2mm 3mm;width:183mm;margin:0 auto}
+.ac{--acc:#ffd21f;--bg:#101318;--ink:#fff;--dim:#9aa3b2;--line:rgba(255,255,255,.07);
+ position:relative;width:90mm;height:53mm;overflow:hidden;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid;
+ background:linear-gradient(115deg,#171b23 0%,var(--bg) 55%,#0b0d11 100%);color:var(--ink);
+ font-family:"AK Display","Roboto Condensed","Arial Narrow","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+ -webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* faint terminal grid */
+.ac::before{content:"";position:absolute;inset:0;background:
+ linear-gradient(var(--line) 1px,transparent 1px) 0 0/4mm 4mm,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/4mm 4mm;pointer-events:none}
+/* accent bar down the left edge, like the game's panels */
+.ac::after{content:"";position:absolute;left:0;top:0;bottom:0;width:1.2mm;background:var(--acc)}
+.ac--light{--bg:#fff;--ink:#14171c;--dim:#5b6472;--line:rgba(0,0,0,.06);background:#fff;border:.25mm solid #c7ccd4}
+.ac-art{position:absolute;left:24mm;top:-2mm;height:60mm;width:auto;opacity:.5;filter:grayscale(.2) contrast(1.05);
+ -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 35%,#000 60%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 35%,#000 60%,transparent 100%)}
+.ac--light .ac-art{opacity:.16;filter:grayscale(1)}
+.ac-corner{position:absolute;width:4mm;height:4mm;border:0 solid var(--acc)}
+.ac-corner--tl{top:2mm;right:2mm;border-top-width:.6mm;border-right-width:.6mm}
+.ac-corner--br{bottom:2mm;right:2mm;border-bottom-width:.6mm;border-right-width:.6mm}
+.ac-brand{position:absolute;left:4.5mm;top:3.6mm;display:flex;flex-direction:column;line-height:1}
+.ac-brand small{font-size:6pt;font-weight:800;letter-spacing:.42em;color:var(--acc)}
+.ac-brand b{margin-top:.6mm;font-size:17pt;font-weight:800;font-stretch:80%;letter-spacing:.01em;color:var(--ink)}
+.ac-haz{display:block;margin-top:1.2mm;width:31mm;height:1.3mm;background:repeating-linear-gradient(-45deg,var(--acc) 0 1mm,transparent 1mm 2mm)}
+.ac-kicker{position:absolute;left:4.5mm;top:19.5mm;font:700 4.6pt/1 ui-monospace,Consolas,"Liberation Mono",monospace;letter-spacing:.14em;color:var(--dim)}
+.ac-who{position:absolute;left:4.5mm;right:37mm;bottom:4mm;display:flex;flex-direction:column;gap:.9mm}
+.ac-who small{font:700 4.8pt/1 ui-monospace,Consolas,"Liberation Mono",monospace;letter-spacing:.22em;color:var(--acc)}
+.ac-meta{display:flex;align-items:center;gap:2mm}
+.ac-grade{font-style:normal;font-weight:900;font-size:8.5pt;line-height:1;padding:.8mm 2.2mm;background:var(--acc);color:#111;clip-path:polygon(0 0,100% 0,calc(100% - 1.4mm) 100%,0 100%)}
+.ac-id{display:block;font-weight:800;font-stretch:85%;font-size:19pt;line-height:1;letter-spacing:.04em;color:var(--ink);text-shadow:0 .3mm 1mm rgba(0,0,0,.6)}
+.ac--light .ac-id{text-shadow:none}
+.ac-scan{position:absolute;right:4.5mm;top:5mm;bottom:3.4mm;width:30mm;display:flex;flex-direction:column;align-items:center;gap:1mm}
+.ac-scan small{font:800 5.2pt/1 ui-monospace,Consolas,"Liberation Mono",monospace;letter-spacing:.24em;color:var(--acc)}
+.ac-qr{width:30mm;height:30mm;background:#fff;padding:.6mm;box-sizing:border-box;box-shadow:0 0 0 .5mm var(--acc)}
+.ac-qr svg{display:block;width:100%;height:100%}
+.ac-scan code{margin-top:auto;font:700 5.3pt/1 ui-monospace,Consolas,"Liberation Mono",monospace;letter-spacing:.06em;color:var(--ink);white-space:nowrap}
+@page{size:A4 portrait;margin:9mm 11mm}
+@media print{
+ html.ac-printing body > :not(#print-area){display:none!important}
+ html.ac-printing,html.ac-printing body{background:#fff!important;margin:0!important;padding:0!important;overflow:visible!important;height:auto!important;zoom:1!important}
+ html.ac-printing #print-area{display:block!important;position:static!important;margin:0!important;padding:0!important}
+ .ac-page{break-after:page;page-break-after:always}
+ .ac-page:last-child{break-after:auto;page-break-after:auto}
+}
+.ac--light .ac-brand small,.ac--light .ac-who small,.ac--light .ac-scan small{color:color-mix(in srgb,var(--acc) 55%,#000)}

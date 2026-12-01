@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Teacher Dashboard | Typing Adventure</title>
 <link rel="stylesheet" href="teacher-nav.css?v=148.9"><script defer src="teacher-nav.js?v=149.0"></script>
-<link rel="stylesheet" href="teacher-dashboard.css?v=148.35">
+<link rel="stylesheet" href="teacher-dashboard.css?v=148.45">
 </head><body>
 <div id="v66Startup" class="td-startup"><div>Connecting to Firebase…<p>Checking your teacher sign-in.</p></div></div>
 <main class="td">
@@ -24,13 +24,20 @@
     <button type="button" class="td-btn" id="refresh">Refresh</button>
    </div>
   </div>
+  <div class="td-bulk" id="bulk" hidden>
+   <b id="bulkCount">0 selected</b>
+   <button type="button" class="td-btn primary" id="bulkPrint">🖨 Print cards</button>
+   <label>Colour <select id="cardAccent"><option value="grade">By grade</option><option value="yellow">Yellow</option><option value="cyan">Blue</option><option value="pink">Pink</option></select></label>
+   <label class="td-check"><input type="checkbox" id="cardInk"> Ink saver</label>
+   <button type="button" class="td-btn ghost" id="bulkNone">Clear selection</button>
+  </div>
   <div class="td-table-wrap"><table class="td-table">
-   <thead><tr><th>Player</th><th>Grade</th><th>Card</th><th class="num">Coins</th><th class="num">Shards<br><small>4★ · 5★ · 6★</small></th><th>Progress</th><th></th></tr></thead>
-   <tbody id="rows"><tr><td colspan="7" class="td-empty">Loading students…</td></tr></tbody>
+   <thead><tr><th class="td-pick"><input type="checkbox" id="pickAll" aria-label="Select all shown students"></th><th>Player</th><th>Grade</th><th>Card</th><th class="num">Coins</th><th class="num">Shards<br><small>4★ · 5★ · 6★</small></th><th>Progress</th><th></th></tr></thead>
+   <tbody id="rows"><tr><td colspan="8" class="td-empty">Loading students…</td></tr></tbody>
   </table></div>
   <div class="td-card-foot">
    <form id="newCards" class="td-inline"><label>Make new cards <input type="number" id="newCount" min="1" max="50" value="5"></label><button class="td-btn primary" type="submit">Create cards</button></form>
-   <span class="td-sub">New cards appear as “Not registered yet”. Print them from <a href="cloud-cards.html?filter=new">Player cards</a>.</span>
+   <span class="td-sub">Cards are blank: students choose their name the first time they scan. New cards are selected so you can print them straight away. Tick any students to print their cards again.</span>
   </div>
  </section>
 
@@ -77,6 +84,9 @@
  <div class="td-drawer-head"><div><h2 id="dName">—</h2><p class="td-sub" id="dSub"></p></div><button type="button" class="td-x" id="dClose" aria-label="Close">×</button></div>
  <div class="td-drawer-body">
   <div class="td-stats" id="dStats"></div>
+  <section class="td-box" id="dNameBox"><h3>Name</h3><p class="td-sub">Fix a name here. It changes in the game and on every leaderboard.</p>
+   <div class="td-inline"><input type="text" id="dNameInput" maxlength="20" placeholder="Student name" aria-label="Student name"><button type="button" class="td-btn primary" id="dRename">Save name</button></div>
+   <p class="td-sub"><button type="button" class="td-link" id="dClear">Let the student type a new name instead</button></p></section>
   <section class="td-box"><h3>Grade</h3><p class="td-sub">Decides which word list the student gets. Changing it clears their old ranking scores.</p>
    <div class="td-inline"><select id="dGrade"><option value="">No grade</option><option value="1">1年生</option><option value="2">2年生</option><option value="3">3年生</option><option value="1b">1B</option><option value="2b">2B</option><option value="3b">3B</option></select><button type="button" class="td-btn primary" id="dGradeSave">Save grade</button></div></section>
   <section class="td-box"><h3>Give Guild Coins</h3><p class="td-sub">Coins buy recruitment pulls (100 per pull). Added to their current balance.</p>
@@ -85,10 +95,11 @@
   <section class="td-box"><h3>Give aura shards</h3><p class="td-sub">Shards only work for operators of the same rarity.</p>
    <div class="td-inline"><select id="dShardType"><option value="4">4★ shards</option><option value="5">5★ shards</option><option value="6">6★ shards</option></select><input type="number" id="dShards" min="1" max="1000" placeholder="Amount"><button type="button" class="td-btn primary" id="dShardGive">Give shards</button></div></section>
   <section class="td-box"><h3>Card</h3><p class="td-sub" id="dCardText"></p>
-   <div class="td-inline wrap"><button type="button" class="td-btn" id="dToggle">Disable card</button><button type="button" class="td-btn" id="dClear">Clear name</button><button type="button" class="td-btn" id="dRotate">Replace QR code</button><a class="td-btn" id="dPrint" href="cloud-cards.html">Print card</a><a class="td-btn" id="dProgress" href="player-management.html">Full progress</a></div></section>
+   <div class="td-inline wrap"><button type="button" class="td-btn" id="dPrint">🖨 Print card</button><button type="button" class="td-btn" id="dRotate">Lost card: replace &amp; print</button><button type="button" class="td-btn" id="dToggle">Disable card</button><a class="td-btn ghost" id="dProgress" href="player-management.html">Full progress</a></div></section>
   <p class="td-msg" id="dMsg" role="status" aria-live="polite"></p>
  </div>
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script type="module" src="teacher-dashboard.js?v=148.35"></script>
+<script src="cloud-qr.js"></script><script src="card-print.js?v=1"></script>
+<script type="module" src="teacher-dashboard.js?v=148.45"></script>
 </body></html>

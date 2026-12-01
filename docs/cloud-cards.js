@@ -59,23 +59,17 @@ $('pick-new').addEventListener('click',()=>{$('card-filter').value='new';$('card
 $('pick-shown').addEventListener('click',()=>{document.querySelectorAll('.chosen:not(:disabled)').forEach(x=>x.checked=true);updatePrintLabel();});
 $('pick-none').addEventListener('click',()=>{document.querySelectorAll('.chosen').forEach(x=>x.checked=false);$('all').checked=false;updatePrintLabel();});
 $('all').addEventListener('change',e=>{document.querySelectorAll('.chosen:not(:disabled)').forEach(x=>x.checked=e.target.checked);updatePrintLabel();});
-const cardArts=['navy','crimson','forest','violet'];
 function selectedCards(){const codes=new Set([...document.querySelectorAll('.chosen:checked')].map(n=>n.value));return records.filter(c=>codes.has(c.code)&&!c.deleted)}
+// v148.45: game-style cards with the student's name and grade (card-print.js).
+try{const t=localStorage.getItem('rpgCardAccent');if(t&&$('theme').querySelector(`option[value="${t}"]`))$('theme').value=t;$('ink-saver').checked=localStorage.getItem('rpgCardInk')==='light';}catch(_){}
 $('print').addEventListener('click',async()=>{
  const selected=selectedCards(),base=$('qr-base').value.trim();
  if(!selected.length){message('Select cards to print.',true);return}
  if(!base){$('settings').open=true;$('qr-base').focus();message('Set the QR link (game address) under Settings & backups before printing.',true);return}
- let u;try{u=new URL(base);if(u.protocol!=='https:'&&u.hostname!=='localhost'&&u.hostname!=='127.0.0.1')throw Error('HTTPS required')}catch(e){message('Enter a valid HTTPS game URL.',true);return}
- const theme=$('theme').value;
- const chunks=[];
- for(let i=0;i<selected.length;i+=10){const group=selected.slice(i,i+10);chunks.push('<div class="gridprint">'+group.map((c,j)=>{
-  const cardTheme=theme==='mixed'?cardArts[(Number(c.publicId.slice(1))-1)%4]:theme;
-  const dest=new URL(u.toString());dest.searchParams.set('card',c.code);
-  return `<div class="print-card"><img class="print-card-art" alt="" src="assets/card_themes/${cardTheme}.webp"><div class="print-qr">${window.RPGQrSvg(dest.toString())}</div><div class="print-code"><span>${esc(c.publicId)}</span>${esc(formatCode(c.code))}</div></div>`;
- }).join('')+'</div>')}
- $('print-area').innerHTML=chunks.join('');
- await Promise.all([...$('print-area').querySelectorAll('img')].map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',resolve,{once:true})})));
- $('print-status').textContent=selected.length+' cards ready · A4 portrait · Print at 100%';window.print();
+ try{localStorage.setItem('rpgCardAccent',$('theme').value);localStorage.setItem('rpgCardInk',$('ink-saver').checked?'light':'dark');}catch(_){}
+ try{$('print-status').textContent=selected.length+' cards ready · A4 portrait · Print at 100% with "Background graphics" on';
+  await window.RPG_CARD_PRINT.print(selected.map(c=>({publicId:c.publicId,code:c.code,name:c.username||'',grade:c.grade||''})),{base,accent:$('theme').value,ink:$('ink-saver').checked?'light':'dark'});}
+ catch(e){message(e.message||String(e),true);}
 });
 $('list').addEventListener('click',e=>{const btn=e.target.closest('[data-act]');if(!btn||!teacher)return;const code=btn.dataset.code,action=btn.dataset.act,card=records.find(x=>x.code===code);if(!card)return;
  void run(async()=>{

@@ -109,6 +109,23 @@ async function clearCardDevices(code){try{const c=await getDoc(doc(db,'cloudCard
 export async function disableCard(code){await updateDoc(doc(db,'cloudCards',normalizeCode(code)),{disabled:true});await clearCardDevices(code);}
 export async function enableCard(code){return updateDoc(doc(db,'cloudCards',normalizeCode(code)),{disabled:false})}
 export async function clearCard(code){return updateDoc(doc(db,'cloudCards',normalizeCode(code)),{username:null,registeredAt:null,character:'mc'})}
+// v148.45: the teacher names (or renames) a card. The name also changes on the student's
+// profile and on the leaderboards, so everywhere shows the same name straight away.
+export const cleanName=x=>String(x||'').trim().replace(/\s+/g,' ').slice(0,20);
+export async function renameCard(code,newName){
+ const n=cleanName(newName);if(!n)throw Error('Type a name (1–20 characters).');
+ const ref=doc(db,'cloudCards',normalizeCode(code)),snap=await getDoc(ref);
+ if(!snap.exists()||snap.data().deleted)throw Error('Card not found.');
+ const id=snap.data().publicId,batch=writeBatch(db);
+ batch.update(ref,{username:n,...(snap.data().registeredAt?{}:{registeredAt:serverTimestamp()})});
+ const [p,l]=await Promise.all([getDoc(doc(db,'players',id)),getDoc(doc(db,'rankLadder',id))]);
+ if(p.exists())batch.update(p.ref,{username:n,'cosmetics.nickname':n});
+ if(l.exists())batch.update(l.ref,{name:n});
+ const entries=await Promise.all(['normal','challenge','shared'].map(m=>getDoc(doc(db,'rankEntries',`${id}_${m}`)).catch(()=>null)));
+ for(const e of entries)if(e?.exists())batch.update(e.ref,{name:n});
+ await batch.commit();
+ return n;
+}
 export async function revokeCard(code){await clearCardDevices(code);return updateDoc(doc(db,'cloudCards',normalizeCode(code)),{username:null,registeredAt:null,disabled:true,deleted:true})}
 export async function rotateCard(code){
  const old=normalizeCode(code),fresh=secretCode();

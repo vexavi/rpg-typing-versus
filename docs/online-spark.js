@@ -173,9 +173,14 @@ async function openCard(b){
  if(prevId&&prevId!==c.publicId){try{const prev=await read('players',prevId);const list=Array.isArray(prev?.ownerUids)?prev.ownerUids:[];
   if(list.includes(uid()))await fsUpdateDoc(ref('players',prevId),{ownerUids:list.filter(x=>x!==uid())});}catch(_){}}
  await setDoc(ref('cardSessions',uid()),{code,publicId:c.publicId,linkedAt:serverTimestamp()});forgetIdentity();forgetPlayer();
- if(!await read('players',c.publicId)){
+ const existing=await read('players',c.publicId);
+ if(!existing){
   try{await setDoc(ref('players',c.publicId),defaultPlayer(c));forgetPlayer();}
   catch(e){if(!await read('players',c.publicId))throw e;}
+ }else if(existing.username!==c.username){
+  // v148.45: the card has a new name (the teacher cleared or changed it): the profile follows,
+  // so the game and the leaderboards show the new name.
+  try{await fsUpdateDoc(ref('players',c.publicId),{username:c.username,'cosmetics.nickname':c.username});forgetPlayer();}catch(_){/* older rules: kept until published */}
  }
  return {ok:true,public_id:c.publicId,name:c.username,grade:c.grade||null,card_code:code,online:true,cloud:true};
 }
