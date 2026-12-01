@@ -1652,6 +1652,7 @@ const achOverlay = document.getElementById("achOverlay");
   function startRankedRun(){
     // Operator passives are allowed in ranked runs. Offline/locally cached runs remain unranked.
     if(runLocalOnly){rankedRun=null;window.RPG_V66_COMPETITIVE_ACTIVE=false;return;}
+    if(currentMode==='shared'&&rankedTutorialActive){rankedRun=null;window.RPG_V66_COMPETITIVE_ACTIVE=false;return;} // v148.44 tutorial: nothing is saved
     rankedRun=['normal','challenge','shared'].includes(currentMode)
       ? {mode:currentMode,grade:currentMode==='shared'?'all':(assignedRankGrade||cleanClassYear(profile?.classYear)),
          vocabPool:currentMode==='shared'?'all':assignedVocabPool,
@@ -1659,7 +1660,7 @@ const achOverlay = document.getElementById("achOverlay");
          sharedRuleset:SHARED_RULESET,
          stages:[],invalid:!!DEV_CHEATS_ENABLED||!vocabLastServerSuccess,
          submitted:false,lastAuditSec:-1,run_token:null,startPromise:null,
-         lead:currentMode==='shared'?(storySquad.ids?.[0]||null):null} : null; // v148.33 leaderboard picture = first squad operator
+         lead:currentMode==='shared'?getShowcaseOperator():null} : null; // v148.44 leaderboard picture = Mode Select showcase operator
     window.RPG_V66_COMPETITIVE_ACTIVE=!!rankedRun;
     if(rankedRun){const target=rankedRun;target.startPromise=flushRankedPending().then(()=>fetch('/api/rankings/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:target.mode})})).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Run not registered.');target.run_token=d.token;if(d.revision!==target.vocabRevision||d.grade!==target.grade || (['normal','challenge'].includes(target.mode)&&Number(d.configVersion)!==Number(window.RPG_V66_PREPARED_REVISION))){target.invalid=true;}return d;}).catch(e=>{target.invalid=true;console.error('Online ranked start failed:',e);});}
   }
@@ -1793,7 +1794,7 @@ const achOverlay = document.getElementById("achOverlay");
     });
     overlayChoices.querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();void openRankings(btn.dataset.mode,rankingGrade==='all'?lastStandardRankingGrade:rankingGrade);}));
     overlayChoices.querySelectorAll('[data-grade]').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();void openRankings(btn.dataset.grade==='all'?'shared':rankingMode==='shared'?'normal':rankingMode,btn.dataset.grade);}));
-    overlayChoices.querySelector('[data-play-shared]')?.addEventListener('click',e=>{e.stopPropagation();closeRankings();if(window.RPG_RANKED?.open){showOverlay(false);window.RPG_RANKED.open({onPlay:startRankedWithSquad});}else void startRankedWithSquad();});
+    overlayChoices.querySelector('[data-play-shared]')?.addEventListener('click',e=>{e.stopPropagation();closeRankings();if(window.RPG_RANKED?.open){showOverlay(false);openRankedLobby();}else void startRankedWithSquad();});
     overlayChoices.querySelector('[data-refresh]')?.addEventListener('click',e=>{e.stopPropagation();void openRankings(rankingMode,rankingGrade);});
     overlayChoices.querySelector('[data-back]')?.addEventListener('click',e=>{e.stopPropagation();showModeSelectScreen();});
   }
@@ -3174,14 +3175,38 @@ async function startPracticeWithOperatorSelect(){
 }
 // v148.27 Ranked: PLAY RANKED → pick 2 operators (the Squad Assembly screen with two slots).
 let rankedSelectOpen=false;
-async function startRankedWithSquad(){
+// v148.44 Ranked tutorial: required once (saved on the account), always available afterwards.
+// A 15-second practice run on the real ranked screens; nothing is saved.
+let rankedTutorialActive=false;
+const RT_LOCAL=()=>'rpgRankedTutorialDone:'+tutorialPlayerId();
+function rankedTutorialDone(){
+  if(window.ADVENTURE_PLAYER?.tutorial?.rankedTutorial===true)return true;
+  try{if(localStorage.getItem(RT_LOCAL())==='1')return true;}catch(_){}
+  return false;
+}
+function markRankedTutorialDone(){
+  try{localStorage.setItem(RT_LOCAL(),'1');}catch(_){}
+  const P=window.ADVENTURE_PLAYER;if(P){P.tutorial={...(P.tutorial||{}),rankedTutorial:true};}
+  try{if(ADVENTURE_CONTEXT.card_code&&window.RPG_V66?.call)window.RPG_V66.call('/api/tutorial/squad',{card_code:ADVENTURE_CONTEXT.card_code,guide:'rankedTutorial'}).catch(()=>{});}catch(_){}
+}
+function openRankedLobby(intro=true){
+  window.RPG_RANKED?.open?.({intro,onPlay:startRankedWithSquad,onTutorial:()=>startRankedWithSquad({tutorial:true}),
+    tutorialDone:rankedTutorialDone(),onTutorialDone:markRankedTutorialDone,myIcon:getShowcaseOperator(),myName:adventurePlayerDisplayName()});
+}
+async function startRankedWithSquad(opts={}){
   if(rankedSelectOpen)return;rankedSelectOpen=true;
+  const tutorial=!!opts.tutorial;
   document.body.classList.add('ranked-run');
+  const g=window.RPG_TUTORIAL_GUIDE,K='RANKED TUTORIAL';
   let picked=null;
-  try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:'RANKED · ALL GRADES ENDLESS',title:'SELECT 2 OPERATORS'});}
-  finally{rankedSelectOpen=false;}
-  if(!picked||picked.length!==2){document.body.classList.remove('ranked-run');window.RPG_RANKED?.open?.();return;} // BACK: return to the Ranked screen
+  try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':'RANKED · ALL GRADES ENDLESS',title:'SELECT 2 OPERATORS',
+    onOpen:tutorial&&g?({roster})=>g.show({target:()=>[...roster.querySelectorAll('.storySquadRosterCard')].slice(0,6),park:true,kicker:K,title:'Pick 2 operators',
+      text:'Ranked uses 2 operators. If the first one goes down, the second takes over. Tap one, then READY.'}):undefined,
+    onPick:tutorial&&g?(id,ready)=>g.show({target:()=>ready,kicker:K,title:'Ready',text:'Tap READY to lock them in.',clearOnTarget:true}):undefined});}
+  finally{rankedSelectOpen=false;if(tutorial)g?.clear?.();}
+  if(!picked||picked.length!==2){document.body.classList.remove('ranked-run');openRankedLobby();return;} // BACK: return to the Ranked screen
   window.RPG_RANKED?.markReturn?.();
+  rankedTutorialActive=tutorial;tutorialStep=0;tutorialHolding=false;
   setMode('shared');storySquad.ids=picked.slice();showOverlay(false);startGame();
 }
 function tutorialPlayerId(){return String(window.ADVENTURE_PLAYER?.public_id||ADVENTURE_CONTEXT?.public_id||'');}
@@ -3271,7 +3296,7 @@ function showModeSelectScreen(){
   // v148.20 Menu music: continues from the title screen (or starts) on Mode Select.
   playMenuBgm('modeSelect');
   // v148.25: after a ranked run (cleared, knocked out or quit) the Ranked screen opens again.
-  if(window.RPG_RANKED?.consumeReturn?.())setTimeout(()=>window.RPG_RANKED.open(),0);
+  if(window.RPG_RANKED?.consumeReturn?.())setTimeout(()=>openRankedLobby(false),0);
 
   if(overlayBox){
     overlayBox.classList.remove("debugSmall");
@@ -3439,7 +3464,7 @@ function showModeSelectScreen(){
   // All Grades Challenge also unlocks after clearing Normal Mode once.
   const rankedTile=addMode('All Grades Challenge', {disabled:!normalCleared||!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,mystery:!normalCleared,lockedReason:!normalCleared?'Clear Normal Mode to unlock':'Needs internet',onClick:()=>{
     // v148.25: the Ranked screen (rank + ladder) comes first; PLAY RANKED starts the run.
-    if(window.RPG_RANKED?.open)window.RPG_RANKED.open({onPlay:startRankedWithSquad});else void startRankedWithSquad();
+    if(window.RPG_RANKED?.open)openRankedLobby();else void startRankedWithSquad();
   }});
   // v148.43: the Kuro Ch. Ranked banner is the tile (the name stays for screen readers).
   // Still a mystery tile until Normal Mode is cleared.
@@ -3470,6 +3495,12 @@ function showModeSelectScreen(){
   // v148.9: Tournament is hidden for now. Set SHOW_TOURNAMENT_TILE to true to show it again
   // (the tournament code itself is unchanged).
   startModeSelectTutorialGuide();
+  // v148.44: once Ranked unlocks, point at it one time (per device) until the Ranked tutorial is done.
+  if(!rankedTile.disabled&&!rankedTutorialDone()){setTimeout(()=>{
+   const g=window.RPG_TUTORIAL_GUIDE,key='rpgRankedUnlockSeen:'+tutorialPlayerId();
+   try{if(!g||g.active()||localStorage.getItem(key)==='1'||!rankedTile.isConnected)return;localStorage.setItem(key,'1');}catch(_){return;}
+   g.show({target:rankedTile,kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Ranked is open! Race your classmates for RP. Start with the quick tutorial inside, it does not count.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
+  },700);}
   if(SHOW_TOURNAMENT_TILE)addMode('Tournament', {disabled:true,
     lockedReason:'Scan your teacher’s tournament QR code to join'});
   if(!ADVENTURE_CONTEXT.online){
@@ -7151,6 +7182,7 @@ setMode("normal");
 
   function resetGame(reopenStoryMap = false){
     cancelPendingRun();
+    if(rankedTutorialActive&&gameState!=='victory'){rankedTutorialActive=false;if(tutorialHolding){tutorialHolding=false;window.RPG_TUTORIAL_GUIDE?.clear?.();}} // v148.44
     heartOmertaUntil=0;heartEscorts=[];wordLane?.classList?.remove('operator-heart-omerta');heartStatusEl?.remove();heartStatusEl=null;heartStatusText='';
     closeRankings();
     window.RPG_MEDIA?.next(null);
@@ -7272,7 +7304,24 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
 
   // ---- v148.26 Endless All Grades Challenge -------------------------------------------------
   let endlessSavedSec=-1,endlessLevel=1,endlessLevelReached=1,endlessEndReason='',endlessEndAt=0,endlessHudEl=null,endlessHudText='';
-  function endlessLevelNow(){return currentMode==='shared'&&window.RPG_ENDLESS?window.RPG_ENDLESS.level(stageElapsedSec()):1;}
+  // v148.44 Ranked tutorial: 15 s, a new Level every 5 s, guide pop-ups that hold the game.
+  const TUTORIAL_SEC=15,TUTORIAL_LEVEL_SEC=5;
+  const endlessLevelSec=()=>rankedTutorialActive?TUTORIAL_LEVEL_SEC:(window.RPG_ENDLESS?.levelSec||30);
+  function endlessLevelAt(t){return rankedTutorialActive?Math.min(TUTORIAL_SEC/TUTORIAL_LEVEL_SEC,1+Math.floor(Math.max(0,t)/TUTORIAL_LEVEL_SEC)):window.RPG_ENDLESS.level(t);}
+  function endlessLevelNow(){return currentMode==='shared'&&window.RPG_ENDLESS?endlessLevelAt(stageElapsedSec()):1;}
+  let tutorialStep=0,tutorialHolding=false;
+  const TUTORIAL_STEPS=[
+   {at:.4,target:'#wordLane',title:'Survive!',text:'Type the falling words like always. In Ranked there is no end: survive as long as you can for a bigger score.'},
+   {at:5,target:'.endless-hud',title:'Level up',text:'Every Level the words come faster and fall faster. In real Ranked a new Level starts every 30 seconds.'},
+   {at:10,target:'.storySquadVisual',title:'The rules',text:'Real Ranked has NO pause, and leaving still counts your score. If your first operator goes down, your second one takes over.'}
+  ];
+  function tutorialHold(step){
+    const g=window.RPG_TUTORIAL_GUIDE;if(!g||tutorialHolding)return;
+    tutorialHolding=true;pauseStageClock();setInputsEnabled(false);gameState='tutorial-hold';
+    g.show({target:step.target,allowTarget:false,kicker:'RANKED TUTORIAL',title:step.title,text:step.text,
+      button:{label:'GOT IT',onClick:()=>{g.clear();tutorialHolding=false;if(gameState!=='tutorial-hold')return;
+        resumeStageClock();lastTs=0;gameState='playing';setInputsEnabled(true);answerInput?.focus?.();}}});
+  }
   function endlessClock(sec){sec=Math.max(0,Math.floor(sec));return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;}
   function endlessReset(){endlessLevel=1;endlessLevelReached=1;endlessEndReason='';endlessEndAt=0;endlessHudEl?.remove();endlessHudEl=null;endlessHudText='';document.body.classList.remove('endless-run');}
   // v148.27: the Level panel takes the boss's place on the right (no boss in Ranked endless).
@@ -7280,24 +7329,24 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(currentMode!=='shared'){endlessHudEl?.remove();endlessHudEl=null;document.body.classList.remove('endless-run');return;}
     if(!endlessHudEl||!endlessHudEl.isConnected){
       endlessHudEl=document.createElement('div');endlessHudEl.className='endless-hud';endlessHudEl.setAttribute('aria-live','off');
-      endlessHudEl.innerHTML='<span class="eh-tag">RANKED · ENDLESS</span><span class="eh-lv">LEVEL <b>1</b></span><span class="eh-time">0:00</span><span class="eh-bar"><i></i></span><span class="eh-next">NEXT LEVEL IN 30s</span>';
+      endlessHudEl.innerHTML='<span class="eh-tag">'+(rankedTutorialActive?'TUTORIAL · DOESN\'T COUNT':'RANKED · ENDLESS')+'</span><span class="eh-lv">LEVEL <b>1</b></span><span class="eh-time">0:00</span><span class="eh-bar"><i></i></span><span class="eh-next">NEXT LEVEL IN 30s</span>';
       (document.querySelector('.bossInner')||wordLane)?.appendChild(endlessHudEl);endlessHudText='';
       document.body.classList.add('endless-run');
     }
-    const E=window.RPG_ENDLESS,into=E?t%E.levelSec:0,next=E?E.levelSec-into:0;
+    const E=window.RPG_ENDLESS,L=endlessLevelSec(),into=E?t%L:0,next=E?L-into:0;
     const text=`${endlessLevel}|${endlessClock(t)}|${Math.ceil(next)}`;
     if(text!==endlessHudText){
       endlessHudText=text;
       endlessHudEl.querySelector('.eh-lv b').textContent=String(endlessLevel);
       endlessHudEl.querySelector('.eh-time').textContent=endlessClock(t);
       endlessHudEl.querySelector('.eh-next').textContent=`NEXT LEVEL IN ${Math.ceil(next)}s`;
-      endlessHudEl.querySelector('.eh-bar i').style.width=`${E?Math.min(100,into/E.levelSec*100):0}%`;
+      endlessHudEl.querySelector('.eh-bar i').style.width=`${E?Math.min(100,into/L*100):0}%`;
     }
   }
   // Called each playing frame in All Grades. Returns true when the run just ended.
   function endlessFrame(t){
     const E=window.RPG_ENDLESS;if(!E)return false;
-    const lv=E.level(t);
+    const lv=endlessLevelAt(t);
     if(lv>endlessLevel){
       endlessLevel=lv;endlessLevelReached=Math.max(endlessLevelReached,lv);
       if(E.healPerLevel>0)playerHp=Math.min(playerMaxHp,playerHp+E.healPerLevel);
@@ -7307,6 +7356,11 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     renderEndlessHud(t);
     if(Math.floor(t)!==endlessSavedSec){endlessSavedSec=Math.floor(t);rankedPendingSave();} // v148.30 survives a closed tab
     if(E.capSec>0&&t>=E.capSec&&!window.__adventureChallengeClearing){endlessFinish('cap');return true;}
+    if(rankedTutorialActive){
+      const step=TUTORIAL_STEPS[tutorialStep];
+      if(step&&t>=step.at&&!tutorialHolding){tutorialStep++;tutorialHold(step);return false;}
+      if(t>=TUTORIAL_SEC&&!window.__adventureChallengeClearing){endlessFinish('tutorial');return true;}
+    }
     return false;
   }
   function rankedConfirmEnd(){
@@ -7392,7 +7446,11 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   pushMsg("🏆 VICTORY!");
   // v148.25 Ranked result window (All Grades Challenge), then back to the Ranked screen.
   if(currentMode==='shared'&&window.RPG_RANKED?.result){
-    window.RPG_RANKED.result(Promise.resolve(guildSync).then(r=>r?.ranked||null),{score:getActiveScore(),level:endlessLevelReached,time:endlessClock(endlessEndAt),reason:endlessEndReason,onDone:()=>{if(gameState==='victory')resetGame(false);}});
+    if(rankedTutorialActive){ // v148.44: practice result, nothing saved; the tutorial counts as done
+      markRankedTutorialDone();
+      window.RPG_RANKED.result(Promise.resolve(null),{tutorial:true,score:getActiveScore(),level:endlessLevelReached,time:endlessClock(endlessEndAt),reason:endlessEndReason,
+        onDone:()=>{rankedTutorialActive=false;if(gameState==='victory')resetGame(false);}});
+    }else window.RPG_RANKED.result(Promise.resolve(guildSync).then(r=>r?.ranked||null),{score:getActiveScore(),level:endlessLevelReached,time:endlessClock(endlessEndAt),reason:endlessEndReason,onDone:()=>{if(gameState==='victory')resetGame(false);}});
   }
 }
 

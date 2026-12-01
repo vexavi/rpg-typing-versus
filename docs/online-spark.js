@@ -635,7 +635,7 @@ async function tutorialProgress(b={}){
 // v127: optional, independent Story help flags. Preserve the existing onboarding map.
 async function squadTutorialProgress(b={}){
  const kind=b.guide;
- if(!['squadAssembly','squadKnockout','pauseGuide','collectionGuide'].includes(kind))err('Invalid guide.');
+ if(!['squadAssembly','squadKnockout','pauseGuide','collectionGuide','rankedTutorial'].includes(kind))err('Invalid guide.');
  const p=await currentPlayer(b);
  if(p.player.tutorial?.[kind]===true)return {ok:true,alreadySaved:true};
  if(p.player.tutorial){await updateDoc(p.playerRef,{[`tutorial.${kind}`]:true});}

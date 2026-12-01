@@ -34,7 +34,7 @@
  let opts={},root=null,returnPending=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=6';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=7';document.head.appendChild(l);
  }
  const tierKey=e=>e?.challenger?'Challenger':e?.tier;
  function emblem(e,size='l'){
@@ -50,7 +50,7 @@
   const mine=e.id===meId;
   const tag=e.tier?`<span class="rk-pill" style="--tier:${TIER_COLORS[tierKey(e)]}">${emblem(e,'s')}${esc(tierName(e))}</span>`:`<span class="rk-pill is-placing">${esc(placementText(e,need))}</span>`;
   return `<li class="rk-row${mine?' is-me':''}"><span class="rk-pos">${e.position?`#${e.position}`:'—'}</span>
-   <img class="rk-ava" src="${esc(iconSrc(e.icon_id))}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'">
+   <img class="rk-ava" src="${esc(iconSrc(mine&&opts.myIcon?opts.myIcon:e.icon_id))}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'">
    <span class="rk-who"><span class="rk-name" title="${esc(e.name||'Player')}">${esc(e.name||'Player')}</span>${tag}</span><span class="rk-rp">${fmt(e.rp)} RP</span></li>`; // v148.31 name on its own line
  }
  function render(data,msg=''){
@@ -61,11 +61,16 @@
   const rows=[...(data.entries||[])];
   if(data.me&&!rows.some(e=>e.id===data.me_id))rows.push({...data.me,id:data.me_id,games:0}); // not played yet this season
   const placed=rows.filter(e=>e.tier).length,left=need-Math.min(need,me.games||0);
-  card.innerHTML=`${emblem(me,'l')}
+  const needTutorial=!tutorialDone();
+  if(!needTutorial&&!opts.tutorialDone&&opts.onTutorialDone){opts.tutorialDone=true;opts.onTutorialDone();} // already played ranked (beta)
+  card.innerHTML=`<span class="rk-me-name">${esc(opts.myName||me.name||'Player')}</span>${emblem(me,'l')}
    <b class="rk-tier" ${me.tier?`style="--tier:${TIER_COLORS[tierKey(me)]}"`:''}>${esc(me.tier?tierName(me):placementText(me,need))}</b>
    <span class="rk-sub-line">${me.tier?`#${me.position} of ${placed}`:`${left} run${left===1?'':'s'} to rank`}</span>
-   <button type="button" class="rk-play">PLAY RANKED <span aria-hidden="true">▶</span></button>`;
-  card.querySelector('.rk-play').addEventListener('click',play);
+   ${needTutorial?'<button type="button" class="rk-play rk-tut-main">TUTORIAL <span aria-hidden="true">▶</span></button>'
+     :'<button type="button" class="rk-play">PLAY RANKED <span aria-hidden="true">▶</span></button><button type="button" class="rk-tut">TUTORIAL</button>'}`;
+  card.querySelector('.rk-play').addEventListener('click',needTutorial?startTutorial:play);
+  card.querySelector('.rk-tut')?.addEventListener('click',startTutorial);
+  if(needTutorial)firstVisitGuide();
   list.innerHTML=rows.length?rows.map(e=>rowHtml(e,data.me_id,need)).join(''):'<li class="rk-empty">No ranked runs yet.</li>';
   bar.innerHTML=`<span class="rk-bar-box">Season ${fmt(data.season)}</span>
    <span class="rk-bar-box"><i aria-hidden="true">♥</i><b>${fmt(me.rp??1000)}</b> RP</span>
@@ -85,9 +90,29 @@
   if(!opts.onPlay)return;
   const go=opts.onPlay;close();go(); // the game calls markReturn() once the run really starts
  }
+ // v148.44 Ranked tutorial: required once (TUTORIAL replaces PLAY RANKED), always available after.
+ const tutorialDone=()=>!!opts.tutorialDone||(lastData?.me?.games||0)>0;
+ function startTutorial(){
+  if(!opts.onTutorial)return;window.RPG_TUTORIAL_GUIDE?.clear?.();
+  const go=opts.onTutorial;close();go();
+ }
+ let introDone=true,justTrained=false,guided=false;
+ function firstVisitGuide(){
+  const g=window.RPG_TUTORIAL_GUIDE;
+  if(!g||guided||!root||!introDone||!lastData||tutorialDone()||!root.querySelector('.rk-tut-main'))return;
+  guided=true;const K='KURO CH. RANKED';
+  const steps=[
+   {target:'.rk-card .rk-emblem',title:'Your rank',text:'Your first 3 real runs are placement games. After that you get a rank, from Bronze up to Diamond.'},
+   {target:'.rk-comments',title:'The leaderboard',text:'Beat your classmates\' usual scores to gain RP. Fall behind and you lose a little.'},
+   {target:'.rk-tut-main',title:'Tutorial first',text:'Try a 15-second tutorial run first. It does not count, so have fun!',last:true}];
+  const show=i=>{const st=steps[i];if(!st||!root)return;
+   g.show({target:st.target,allowTarget:!!st.last,clearOnTarget:true,kicker:K,title:st.title,text:st.text,
+    button:st.last?{label:'OK',onClick:()=>g.clear()}:{label:'NEXT',onClick:()=>show(i+1)}});};
+  show(0);
+ }
  function open(o){
-  const withIntro=!!o;
-  if(o)opts=o;ensureCss();root?.remove();
+  const withIntro=!!o&&o.intro!==false;introDone=!withIntro;
+  if(o)opts=o;ensureCss();root?.remove();guided=false;window.RPG_TUTORIAL_GUIDE?.clear?.();
   const mood=pick(MOODS),st=STICKERS[mood];
   root=document.createElement('div');root.className='rk';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Ranked');
   root.innerHTML=`<div class="rk-bg" aria-hidden="true"></div>
@@ -97,7 +122,7 @@
     <section class="rk-screen" aria-label="My rank"><div class="rk-screen-in">
      <span class="rk-livenow" aria-hidden="true">L<i>●</i>VE NOW</span>
      <div class="rk-kurone rk-mood-${mood}" aria-hidden="true"><img src="${esc(media(st.file))}" alt="" decoding="async"></div>
-     <p class="rk-say"><b>Kurone</b><span>${esc(pick(st.lines))}</span></p>
+     <p class="rk-say"><b>Kurone</b><span>${esc(justTrained?'Tutorial done. Now it counts!':pick(st.lines))}</span></p>
      <div class="rk-card"></div>
     </div></section>
     <section class="rk-comments" aria-label="Leaderboard"><header><i aria-hidden="true">💬</i>LEADERBOARD</header><ol class="rk-list"></ol></section>
@@ -108,6 +133,7 @@
   document.addEventListener('keydown',onKey,true);
   window.RPG_MENU_BGM?.('ranked');
   render(null);const dataP=load();
+  justTrained=false;
   if(withIntro)void tvOn(dataP).then(intro); // v148.43: the static lasts until the art AND the ladder are loaded // v148.40: TV switch-on + static (preloads), then the stream intro
  }
 
@@ -161,7 +187,7 @@
    <div class="rki-flash"></div>`;
   document.body.appendChild(el);
   let done=false;
-  const end=()=>{if(done)return;done=true;el.classList.add('is-out');setTimeout(()=>el.remove(),320);removeEventListener('keydown',skip,true);};
+  const end=()=>{if(done)return;done=true;introDone=true;setTimeout(()=>firstVisitGuide(),350);el.classList.add('is-out');setTimeout(()=>el.remove(),320);removeEventListener('keydown',skip,true);};
   const skip=e=>{if(e.type==='keydown'&&!['Enter',' ','Escape'].includes(e.key))return;e.preventDefault?.();e.stopPropagation?.();end();};
   el.addEventListener('pointerdown',skip);addEventListener('keydown',skip,true);
   setTimeout(end,reduce?900:2750);
@@ -173,8 +199,9 @@
  function result(promise,o={}){
   ensureCss();window.RPG_SFX?.windowOpen?.(); // v148.43
   const w=document.createElement('div');w.className='rk-result';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Ranked result');
-  w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>RESULT.exe</span><i>— □ ×</i></div>
-   <div class="rk-res-in"><small>RANKED · ALL GRADES ENDLESS</small><p class="rk-res-score"><span>SCORE</span><b>${fmt(o.score)}</b></p>${o.level?`<p class="rk-res-lv">LEVEL ${fmt(o.level)} · ${esc(o.time||'')}${o.reason==='cap'?' · TIME CAP':o.reason==='quit'?' · ENDED EARLY':''}</p>`:''}
+  if(o.tutorial)justTrained=true;
+  w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>${o.tutorial?'TUTORIAL_RESULT.exe':'RESULT.exe'}</span><i>— □ ×</i></div>
+   <div class="rk-res-in"><small>${o.tutorial?'RANKED TUTORIAL · NOT SAVED':'RANKED · ALL GRADES ENDLESS'}</small><p class="rk-res-score"><span>SCORE</span><b>${fmt(o.score)}</b></p>${o.level?`<p class="rk-res-lv">LEVEL ${fmt(o.level)} · ${esc(o.time||'')}${o.reason==='cap'?' · TIME CAP':o.reason==='quit'?' · ENDED EARLY':''}</p>`:''}
     <div class="rk-res-rank"><p class="rk-wait"><span class="rk-spin" aria-hidden="true"></span>Calculating rank…</p></div>
     <button type="button" class="rk-play rk-continue" disabled>CONTINUE <span aria-hidden="true">▶</span></button></div></div>`;
   document.body.appendChild(w);
@@ -182,6 +209,7 @@
   const done=()=>{w.remove();o.onDone?.();};
   btn.addEventListener('click',done);
   Promise.resolve(promise).then(r=>{
+   if(o.tutorial){box.innerHTML=tutorialResult();return;}
    if(!r){box.innerHTML='<p class="rk-res-change is-held">RANK NOT SAVED</p><p class="rk-res-line">The run was not ranked (offline or the save failed).</p>';return;}
    const need=r.placementGames||3,[label,kind]=CHANGE[r.change]||CHANGE.held;
    const sign=r.delta>0?'+':r.delta<0?'−':'±';
@@ -193,6 +221,13 @@
     <p class="rk-res-change is-${kind}">${esc(label)}</p>
     <p class="rk-res-line"><img class="rk-res-kurone" src="${esc(media(STICKERS[RESULT_MOOD[r.change==='promoted'?'promoted':r.change==='placed'?'placed':r.change==='placement'?'placement':kind]||'hype'].file))}" alt="" aria-hidden="true"><span><b>Kurone:</b> ${esc(line)}</span></p>`;
   }).catch(()=>{box.innerHTML='<p class="rk-res-change is-held">RANK NOT SAVED</p>';}).finally(()=>{btn.disabled=false;btn.focus();});
+ }
+ // v148.44 tutorial result: what the run would have done (nothing is saved)
+ function tutorialResult(){
+  return `<div class="rk-res-how"><p class="is-up"><b>+ RP</b><span>Score more than your classmates' usual score (up to +35)</span></p>
+    <p class="is-down"><b>− RP</b><span>Score less than their usual score (as low as −25)</span></p></div>
+   <p class="rk-res-change is-held">TUTORIAL COMPLETE</p>
+   <p class="rk-res-line"><img class="rk-res-kurone" src="${esc(media(STICKERS.excited.file))}" alt="" aria-hidden="true"><span><b>Kurone:</b> Your first 3 real runs are placements, then you get your rank. Nothing from this run was saved!</span></p>`;
  }
  // v148.27: pink in-game confirm for Ranked (replaces the browser's plain confirm box).
  function confirmBox(text,o={}){
