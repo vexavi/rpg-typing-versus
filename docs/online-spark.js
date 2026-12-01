@@ -134,8 +134,19 @@ async function currentPlayer(body={}){
   const entry={uid:owner,at:Date.now(),promise:verifyPlayer()};playerSnapshot=entry;
   entry.promise.catch(()=>{if(playerSnapshot===entry)playerSnapshot=null;});
  }
- const p=await playerSnapshot.promise;
- if(body.card_code&&cleanCode(body.card_code)!==p.session.code)err('Adventure Card does not match your session.');
+ let p=await playerSnapshot.promise;
+ if(body.card_code&&cleanCode(body.card_code)!==p.session.code){
+  // v148.49: this browser's sign-in was last linked to a different card (another tab, another
+  // student on the same Chromebook, or a teacher testing several cards). Saves would then be
+  // checked against the wrong player and blocked by the rules, so relink it to this page's card.
+  const {code,card:c}=await codeInfo(body.card_code);
+  if(!c.username)err('Adventure Card registration must be completed again.');
+  await setDoc(ref('cardSessions',owner),{code,publicId:c.publicId,linkedAt:serverTimestamp()});forgetIdentity();
+  const entry={uid:owner,at:Date.now(),promise:verifyPlayer()};playerSnapshot=entry;
+  entry.promise.catch(()=>{if(playerSnapshot===entry)playerSnapshot=null;});
+  p=await entry.promise;
+  if(cleanCode(body.card_code)!==p.session.code)err('Adventure Card does not match your session.');
+ }
  return p;
 }
 const defaultPlayer=(card)=>({publicId:card.publicId,username:card.username,character:'mc',grade:card.grade||null,rankIconId:'icon01',rankIconUpdatedAt:0,disabled:false,
@@ -660,6 +671,9 @@ async function recruitmentState(b={}){
    lastDrawId:r.lastDrawId||null,lastDrawMode:r.lastDrawMode||null,lastDrawResults:r.lastDrawResults||[]};
 }
 async function recruitmentPull(b={}){
+ // v148.49: check which card this browser is linked to right now (not the 5-minute copy), so a
+ // card scanned in another tab cannot make the pull's receipt fail the rules.
+ forgetIdentity();forgetPlayer();
  const p=await currentPlayer(b);
  const count=Number(b.count);if(![1,10].includes(count))err('Use single or ten pulls.');
  const mode=String(b.mode||'paid');if(!['paid','tutorial','beginner'].includes(mode))err('Unknown recruitment mode.');
@@ -718,9 +732,18 @@ async function recruitmentPull(b={}){
   tx.update(p.playerRef,{recruitment:next});
   tx.set(receiptRef,{publicId:p.id,mode,count,spent,coinsBefore:coins,coinsAfter:next.coins,results,shardsEarned:roll.shardsByRarity[4],...extra,featuredId:featured,dateJst:date,createdAt:serverTimestamp()});
   return {ok:true,replayed:false,results,coins:next.coins,pity_six:next.pity_six,...shardWallet(next),drawId:receiptId};
- }).catch(e=>{
-  if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))
-   err(pullMeta.dupHigh?'This pull gave a 5★/6★ duplicate, but the class Firebase rules are out of date. Ask your teacher to publish the latest Firestore rules, then try again — no coins were spent.':'Recruitment was blocked by the class Firebase rules. Ask your teacher to publish the latest Firestore rules — no coins were spent.');
+ }).catch(async e=>{
+  // v148.49: say exactly what went wrong, so the teacher can tell rules / quota / network apart.
+  const code=String(e?.code||''),text=code+' '+String(e?.message||'');
+  const tag=`[${mode} ×${count}${pullMeta.dupHigh?' · 5★/6★ dupe':''} · ${p.id}]`;
+  if(/permission|insufficient/i.test(text)){
+   const rules=await rulesStatus();
+   try{const s=await read('cardSessions',uid());if(s?.publicId!==p.id)err(`This Chromebook switched to another Adventure Card (${s?.publicId||'none'}) while Recruitment was open. Reload the page and try again. No coins were spent. ${tag}`);}catch(x){if(/switched to another/.test(x?.message||''))throw x;}
+   if(rules==='old')err(`The class Firebase rules are out of date, so Recruitment is blocked. Ask your teacher to publish the newest rules file. No coins were spent. ${tag}`);
+   err(`Recruitment was blocked by the Firebase rules (rules are up to date). No coins were spent. Please show your teacher this message: permission-denied ${tag}`);
+  }
+  if(/resource-exhausted|quota/i.test(text))err(`The class Firebase has used up today's free quota. It resets every day at about 4–5 pm Japan time. No coins were spent. ${tag}`);
+  if(/aborted|unavailable|deadline|network|failed to fetch|offline/i.test(text))err(`The connection was too busy to finish the pull. Wait a few seconds and try again. No coins were spent. ${tag}`);
   throw e;
  });
  // Merge display metadata from versioned roster, never from user content.
@@ -970,8 +993,17 @@ async function storyProgress(b){
   delete out._stages;return out;
  },e=>{try{localStorage.removeItem(TERRITORY_KEY);}catch(_){}throw e;});
 }
-const READ_ONLY_PATHS=new Set(['ping','/api/ranked/ladder','/api/pass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
+const READ_ONLY_PATHS=new Set(['ping','/api/rules/status','/api/ranked/ladder','/api/pass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
 const readOnly=(path,body)=>READ_ONLY_PATHS.has(path)||(path==='/api/rankings/icon'&&body?.action!=='set')||(path==='/api/adventure/progress'&&body?.action==='load');
+// v148.49 Which Firebase rules are published? rulesInfo/<version> may only be read under the
+// newest rules (the document itself never exists). 'current' | 'old' | 'unknown'.
+const RULES_MARK='v148-49';let rulesKnown=null;
+async function rulesStatus(){
+ if(rulesKnown)return rulesKnown;
+ try{await getDocFromServer(ref('rulesInfo',RULES_MARK));rulesKnown='current';}
+ catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))rulesKnown='old';else return 'unknown';}
+ return rulesKnown;
+}
 async function call(path,body={}){
  if(readOnly(path,body))return route(path,body);
  // v148.9: saves reuse the ≤20 s player copy (every transaction re-reads the player
@@ -983,6 +1015,7 @@ async function route(path,body={}){
  if(!navigator.onLine || blocked)err('Online Firestore session required. Reconnect and reload.');
  if(path==='ping'){await currentConfig();return {ok:true,source:'firestore'};}
  if(path==='/api/config/version')return {ok:true,revision:await currentConfig()};
+ if(path==='/api/rules/status')return {ok:true,rules:await rulesStatus(),mark:RULES_MARK};
  if(path==='/api/adventure/card')return openCard(body);
  if(path==='/api/adventure/resume')return resumeCard();
  if(path==='/api/adventure/progress')return adventureProgress(body);

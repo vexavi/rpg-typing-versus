@@ -6173,7 +6173,12 @@ if(state === "landed"){
     }
 
     if(window.RPG_VALCREST?.armorHit(best)){globalThis.RPG_FX?.armorBreak?.(best.el);pushMsg('ARMOR BROKEN',true);return true;}
-    const pts = best.chainHexed ? calcMaximumHexWordScore(best) : calcWordScore(best);
+    // v148.48 Ranked keeps Nyx's passive exactly as it is but not her scoring edge: a hexed word
+    // scores as the short word you actually typed (normal height bonus), and the extra summoned
+    // hex words score nothing. Tested with typing bots: unchanged she scored +25–39% over a
+    // no-score-passive operator with the same survival; with this she lands within ~10% of it.
+    const nyxFair=currentMode==='shared'&&window.RPG_NYX_RANKED_FAIR!==false;
+    const pts = best.chainHexed ? (nyxFair ? (best.chainHexSummoned ? 0 : calcWordScore(best)) : calcMaximumHexWordScore(best)) : calcWordScore(best);
     guildCorrectThisRun++; // Counts real successful submitted words only.
     addScore(pts);
     // XP gain: 1 XP per correct word

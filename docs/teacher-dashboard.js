@@ -5,7 +5,7 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=148.9');
+await import('./online-spark.js?v=148.49');
 import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
@@ -145,6 +145,10 @@ async function health(){
  const thin=words.slice(0,4).some((n,i)=>pools[i]&&n<20);
  if(!missing.length&&thin)items.push({warn:true,text:'A word list has fewer than 20 active words',href:'vocabulary-admin.html',link:'Open word lists'});
  $('metaWords').textContent=missing.length?'Some lists missing':`${words[0]} · ${words[1]} · ${words[2]} · B ${words[3]} · All ${words[4]} active words`;
+ // v148.49: are the newest Firestore rules published? (rulesInfo/<mark> is readable only under them)
+ let rules='unknown';
+ try{await getDocFromServer(doc(db,'rulesInfo','v148-49'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
+ items.unshift(rules==='current'?{text:'Firebase rules up to date (v148.49)'}:rules==='old'?{bad:true,text:'Firebase rules are OUT OF DATE: pulls, rename and Ranked can fail. Publish FIRESTORE_RULES_V148_35_COMPLETE.txt from the newest zip (Firebase console → Firestore → Rules → paste → Publish)'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
  const config=await read('systemConfig','current');
  items.push(config?{text:'Game settings ready'}:{bad:true,text:'Game settings not set up',href:'setup-spark.html',link:'Run Firebase setup'});
  const story=await read('storyContent','published');

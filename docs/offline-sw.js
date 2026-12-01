@@ -114,7 +114,8 @@ self.addEventListener('fetch',evt=>{
    return saved;
   }
   const isCode=/\.(?:js|mjs|css|json)$/i.test(path);
-  if(isCode&&await trustedBuild()){
+  const trusted=isCode&&await trustedBuild();
+  if(trusted){
    const fresh=await cache.match(key);
    if(fresh){
     // Same build as the saved copy: use it now, re-check quietly for hand edits.
@@ -131,6 +132,10 @@ self.addEventListener('fetch',evt=>{
   }else network=fetch(evt.request,/\.(?:html|js|mjs|css|json)$/i.test(path)?{cache:'no-cache'}:undefined)
    .then(response=>{store(evt,cache,key,response,requestUrl);return response;});
   if(!saved||isMedia){try{return await network;}catch(e){if(saved)return saved;throw e;}}
+  // v148.49: code whose build could not be confirmed is never swapped in just because the network
+  // is slow (a busy classroom could otherwise mix old and new game code on some Chromebooks).
+  // It is used only when the network actually fails.
+  if(isCode){try{return await network;}catch(e){return saved;}}
   // Code/pages: fresh from the network, unless the network is very slow or down.
   let timer;
   const slow=new Promise(resolve=>{timer=setTimeout(()=>resolve(saved),NETWORK_WAIT_MS);});
