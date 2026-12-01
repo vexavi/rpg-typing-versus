@@ -3159,6 +3159,17 @@ async function startNormalWithOperatorSelect(){
   setMode('normal');showOverlay(false);startGame();
   runPauseGuide();
 }
+// v148.42 Practice: the same one-operator select screen as Normal Mode.
+let practiceSelectOpen=false;
+async function startPracticeWithOperatorSelect(){
+  if(practiceSelectOpen)return;practiceSelectOpen=true;
+  let picked=null;
+  try{picked=await chooseStorySquad(undefined,{slots:1,eyebrow:'PRACTICE',title:'OPERATOR SELECT',preselect:getSelectedOperator()});}
+  finally{practiceSelectOpen=false;}
+  if(!picked?.[0])return; // BACK: stay on Mode Select
+  selectOperator(picked[0]);
+  setMode('practice');showOverlay(false);startGame();
+}
 // v148.27 Ranked: PLAY RANKED → pick 2 operators (the Squad Assembly screen with two slots).
 let rankedSelectOpen=false;
 async function startRankedWithSquad(){
@@ -3299,7 +3310,8 @@ function showModeSelectScreen(){
   };
 
   // v86.35 — full-body operator is displayed to the LEFT of the mode menu.
-  // The same owned-only IDs and passive rules used by gameplay drive this UI.
+  // v148.42: strictly cosmetic. The showcase operator is its own setting (never used in battle;
+  // battles pick their operators on the squad/operator select screens) and shows no passives.
   overlayBox?.querySelector('.operator-showcase')?.remove();
   overlay.querySelector('.operator-selection-backdrop')?.remove();
   const operatorMeta=id=>{
@@ -3319,11 +3331,11 @@ function showModeSelectScreen(){
   };
   const hero=document.createElement('section');
   hero.className='operator-showcase';
-  hero.setAttribute('aria-label','Equipped operator');
-  hero.innerHTML=`<div class="operator-hero-heading"><div class="operator-hero-kicker">EQUIPPED OPERATOR</div>
+  hero.setAttribute('aria-label','Showcase operator');
+  hero.innerHTML=`<div class="operator-hero-heading"><div class="operator-hero-kicker">SHOWCASE</div>
       <div class="operator-hero-name"></div><div class="operator-hero-rarity"></div></div>
-    <button type="button" class="operator-hero-art" aria-label="Change operator"><img alt="" decoding="async"></button>
-    <div class="operator-hero-footer"><div class="operator-hero-passive"></div>
+    <button type="button" class="operator-hero-art" aria-label="Change showcase operator"><img alt="" decoding="async"></button>
+    <div class="operator-hero-footer">
       <button type="button" class="operator-hero-change">CHANGE OPERATOR <span aria-hidden="true">›</span></button></div>`;
   overlayBox?.insertBefore(hero,overlayTitle);
   const heroArt=hero.querySelector('.operator-hero-art');
@@ -3331,10 +3343,9 @@ function showModeSelectScreen(){
   const heroChange=hero.querySelector('.operator-hero-change');
   let shownId=null;
   const refreshHero=()=>{
-    const info=operatorMeta(getSelectedOperator());
+    const info=operatorMeta(getShowcaseOperator());
     hero.querySelector('.operator-hero-name').textContent=info.name;
     hero.querySelector('.operator-hero-rarity').textContent=info.rarity?'★'.repeat(info.rarity):'DEFAULT';
-    hero.querySelector('.operator-hero-passive').textContent=info.passive;
     if(shownId!==info.id){
       shownId=info.id;
       heroImg.classList.remove('operator-art-visible');
@@ -3347,17 +3358,16 @@ function showModeSelectScreen(){
   const openOperatorSelector=()=>{
     if(overlay.querySelector('.operator-selection-backdrop'))return;
     const ids=ownedOperatorIds();
-    let pending=getSelectedOperator();
+    let pending=getShowcaseOperator();
     const backdrop=document.createElement('div');
     backdrop.className='operator-selection-backdrop';
     backdrop.innerHTML=`<div class="operator-selection-dialog" role="dialog" aria-modal="true" aria-labelledby="operatorPickerTitle">
-      <div class="operator-selection-header"><h3 id="operatorPickerTitle">SELECT OPERATOR</h3>
+      <div class="operator-selection-header"><h3 id="operatorPickerTitle">SHOWCASE OPERATOR</h3>
         <button type="button" class="operator-selection-close" aria-label="Close operator selection">✕</button></div>
       <div class="operator-selection-body"><div class="operator-selection-list" aria-label="Owned operators"></div>
         <div class="operator-selection-detail"><div class="operator-detail-art"><img alt="" decoding="async"></div>
           <div class="operator-detail-name"></div><div class="operator-detail-rarity"></div>
-          <div class="operator-detail-passive"></div><p class="operator-detail-description"></p>
-          <button type="button" class="operator-selection-equip">EQUIP OPERATOR</button></div></div></div>`;
+          <button type="button" class="operator-selection-equip">SHOW ON MODE SELECT</button></div></div></div>`;
     overlay.appendChild(backdrop);
     const list=backdrop.querySelector('.operator-selection-list');
     const detailImg=backdrop.querySelector('.operator-detail-art img');
@@ -3391,25 +3401,23 @@ function showModeSelectScreen(){
       addOperatorImg(detailImg,info.fullArt);
       backdrop.querySelector('.operator-detail-name').textContent=info.name;
       backdrop.querySelector('.operator-detail-rarity').textContent=info.rarity?'★'.repeat(info.rarity):'DEFAULT';
-      backdrop.querySelector('.operator-detail-passive').textContent=info.passive;
-      backdrop.querySelector('.operator-detail-description').textContent=info.description;
     };
     for(const id of ids){
       const info=operatorMeta(id);
       const button=document.createElement('button');
       button.className='operator-selection-item';button.type='button';button.dataset.operatorId=id;
-      button.setAttribute('aria-label',`${info.name}, ${info.rarity?info.rarity+' stars':'default'}, ${info.passive}`);
+      button.setAttribute('aria-label',`${info.name}, ${info.rarity?info.rarity+' stars':'default'}`);
       const portrait=document.createElement('img');portrait.alt='';portrait.loading='lazy';
       portrait.dataset.fallbackPath='assets/profile-icons/mc.webp';
       addOperatorImg(portrait,info.icon);
       const labels=document.createElement('span');labels.className='operator-selection-item-labels';
       const name=document.createElement('strong');name.textContent=info.name;
-      const ability=document.createElement('small');ability.textContent=info.passive;
+      const ability=document.createElement('small');ability.textContent=info.rarity?'★'.repeat(info.rarity):'DEFAULT';
       labels.append(name,ability);button.append(portrait,labels);
       button.addEventListener('click',()=>{pending=id;updateDetail();});
       buttons.push(button);list.appendChild(button);
     }
-    equip.addEventListener('click',()=>{selectOperator(pending);refreshHero();close();});
+    equip.addEventListener('click',()=>{setShowcaseOperator(pending);refreshHero();close();});
     updateDetail();
     const selected=buttons.find(b=>b.dataset.operatorId===pending);
     backdrop.querySelector('.operator-selection-close').focus();
@@ -3420,9 +3428,7 @@ function showModeSelectScreen(){
   refreshHero();
 
   addMode('Normal Mode', {onClick:()=>{ void startNormalWithOperatorSelect(); }});
-  addMode('Practice', {onClick:()=>{
-    setMode('practice');showOverlay(false);startGame();
-  }});
+  addMode('Practice', {onClick:()=>{ void startPracticeWithOperatorSelect(); }}); // v148.42: same operator select as Normal
   addMode('Adventure', {disabled:!normalCleared,mystery:true,lockedReason:'Clear Normal Mode to unlock',onClick:()=>{
     if(!window.RPG_STORY){pushMsg('Story unavailable.',true);return;}
     window.RPG_STORY.openMap(launchStoryStage);
@@ -4420,6 +4426,20 @@ async function debugJumpTo(mode, idx){
       selectedOperatorId=roster.includes(saved)?saved:roster.includes(featured)?featured:'mc';
     }
     return selectedOperatorId;
+  }
+  // v148.42 Mode Select showcase: cosmetic only, saved separately from the battle operator.
+  let showcaseOperatorId=null;
+  function getShowcaseOperator(){
+    const roster=ownedOperatorIds();
+    if(!roster.includes(showcaseOperatorId)){
+      let saved='';try{saved=localStorage.getItem(adventureKey('showcaseOperator'))||'';}catch(_){}
+      showcaseOperatorId=roster.includes(saved)?saved:getSelectedOperator(); // first time: whoever was shown before
+    }
+    return showcaseOperatorId;
+  }
+  function setShowcaseOperator(id){
+    showcaseOperatorId=ownedOperatorIds().includes(id)?id:'mc';
+    try{localStorage.setItem(adventureKey('showcaseOperator'),showcaseOperatorId);}catch(_){}
   }
   function selectOperator(id){
     selectedOperatorId=ownedOperatorIds().includes(id)?id:'mc';
