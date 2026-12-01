@@ -196,6 +196,9 @@ function onCorrect(w){
  for(const l of S.listeners.slice()){if(l.pred(w)){S.listeners=S.listeners.filter(x=>x!==l);l.res(w);}}
 }
 function onMiss(){
+ // v148.56: lessons whose mistakes have big side effects (Kurone: viewers leave, double damage)
+ // only count the mistakes the lesson asks for ("oops"). Other typos just ask to try again.
+ if(S.forgive&&!S.allowMiss){log('Not quite. Try again! (Only the lesson\'s "oops" counts as a mistake here.)');input().classList.remove('wai-shake');void input().offsetWidth;input().classList.add('wai-shake');return;}
  S.misses++;S.streak=0;
  // Safeguard: after 3 resets the practice stops resetting (a real battle still would),
  // so a student who keeps slipping is never stuck on a streak step.
@@ -228,10 +231,11 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('button'))setTi
 
 // ---- reusable demo pieces -----------------------------------------------------------
 async function mistakeDemo(){
+ S.allowMiss=true;
  input().value='oops';input().readOnly=true;
  await say({formula:'❌ ?',text:'"oops" is wrong. Press ENTER and watch.',enter:true,arrows:[{sel:'.inputBar',dir:'left'},{sel:'#passiveChip',dir:'up'}],focus:['.inputBar']});
  await new Promise(res=>{const h=()=>{S.missHooks=S.missHooks.filter(x=>x!==h);res();};S.missHooks.push(h);});
- input().readOnly=false;
+ S.allowMiss=false;input().readOnly=false;
 }
 function lowest(filter=()=>true){return S.words.filter(w=>w.state==='fall'&&filter(w)).sort((a,b)=>b.y-a.y)[0]||null;}
 function longest(){return S.words.slice().sort((a,b)=>b.answer.length-a.answer.length)[0]||null;}
@@ -562,6 +566,7 @@ const SCRIPTS={
  },
  kurone:async()=>{
   const P=window.RPG_OPERATOR_PASSIVES;S.kurone=P.create('kurone','normal');S.hype=0;S.maxHp=8;S.hp=8;bars();kuroneHud();
+  S.forgive=true; // v148.56 only the shown "oops" mistakes count
   S.dangerShown=false;
   await say({title:'Glass cannon',formula:'❤️ 8 = LOWEST HP',text:"I'm strong but fragile! I have the lowest HP of everyone.",next:true,arrows:[{sel:'#tutorialPlayerRow',dir:'down'}],focus:['#tutorialPlayerRow']});
   await say({title:'Live Chat',formula:'✓ → 👁 +1',text:"I'm streaming! Every word you type brings 1 viewer.",next:true,arrows:[{sel:'#kuroneLive',dir:'down'}],focus:['#kuroneLive','#tutorialPlayerRow']});
@@ -601,7 +606,7 @@ const SCRIPTS={
   await count(3,{label:'📣'});
   await say({title:'Rage Quit',formula:'💀 → 💥 FULL (max 20) + 📣',text:'If I get knocked out, my post is FULL damage. More viewers = bigger post!',next:true});
   await squadRuleDemo();
-  S.hype=0;kuroneHud();
+  S.hype=0;S.forgive=false;kuroneHud();
  },
  heart:async()=>{
   // v148.19 Heart: no damage of his own. Escorts plain words, guards special words, and once per run makes the battle neutral.

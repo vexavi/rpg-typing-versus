@@ -40,3 +40,7 @@
 .wai-squad-demo .tut-arrow,.wai-squad-demo .tut-q{z-index:2147483646}
 .storySquadSelectScreen .tutorial-coach.wai-squad-coach{position:absolute;z-index:5;left:auto;right:auto;top:auto;bottom:auto;
   left:47%;top:30%;width:min(330px,24%);box-shadow:0 18px 50px #000c}
+
+/* v148.56 gentle shake for a typo that does not count */
+#answerInput.wai-shake{animation:waiShake .28s ease}
+@keyframes waiShake{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
