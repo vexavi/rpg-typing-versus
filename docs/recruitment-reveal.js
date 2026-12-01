@@ -165,6 +165,7 @@
  function lineup({fromReplay=false}={}){
   if(!session||!root)return;
   clearTimers();setStage('lineup');
+  if(session.skipLineup&&!fromReplay){close();return;} // v148.38: reveal only (e.g. Battle Pass exclusive)
   const n=session.count;
   view().innerHTML=`
    <section class="rv-lineup ${n===1?'is-single':'is-multi'} ${fromReplay?'from-replay':''}">
@@ -220,7 +221,7 @@
  // ---- Lifecycle -----------------------------------------------------------------------
  function start(operators,banner,real,options={}){
   close(true);priorFocus=document.activeElement;
-  session={count:operators.length,banner:String(banner||'FEATURED').slice(0,60),operators,real,stage:'intro',index:0,stepDone:false,replay:false,lockUntilResults:!!options.lockUntilResults,onComplete:typeof options.onComplete==='function'?options.onComplete:null};
+  session={count:operators.length,banner:String(banner||'FEATURED').slice(0,60),operators,real,stage:'intro',index:0,stepDone:false,replay:false,lockUntilResults:!!options.lockUntilResults,skipLineup:!!options.skipLineup,onComplete:typeof options.onComplete==='function'?options.onComplete:null};
   root=document.createElement('section');root.id='revealRoot';root.className='reveal-overlay rv';
   root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',real?'Recruitment results':'Recruitment visual preview');
   document.body.appendChild(root);document.documentElement.classList.add('rv-open');

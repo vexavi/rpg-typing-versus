@@ -167,7 +167,7 @@
  }
  // v148.38: the exclusive operator gets the same single-pull reveal as Recruitment (it is not
  // a pull: no coins, no pity). The reveal files are loaded only when needed.
- const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2'],js:'recruitment-reveal.js?v=154'};
+ const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2'],js:'recruitment-reveal.js?v=155'};
  let revealLoad=null;
  function loadReveal(){
   if(window.RPG_RECRUITMENT_REVEAL)return Promise.resolve(true);
@@ -183,7 +183,7 @@
    if(!await loadReveal())throw Error('reveal unavailable');
    const R=window.RPG_RECRUITMENT_REVEAL,art=/^assets\/recruitment\/[a-z0-9_-]+\.webp$/.test(op.art||'')?op.art:`assets/recruitment/${op.id}.webp`;
    R.configure({characters:[{id:op.id,name:op.name||op.id,rarity:6,art}]});
-   R.openResults([{id:op.id,rarity:6,duplicate:false,shards:0}],'BATTLE PASS · SEASON EXCLUSIVE',{onComplete:acquire});
+   R.openResults([{id:op.id,rarity:6,duplicate:false,shards:0}],'BATTLE PASS · SEASON EXCLUSIVE',{onComplete:acquire,skipLineup:true}); // reveal only, no result card
   }catch(e){console.warn('Operator reveal:',e?.message||e);acquire();}
  }
  async function claimLimited(e){

@@ -4,15 +4,15 @@
  *   kinds: coins · pp · shard4 · shard5 · shard6 · operator ({id,name})
  * Rewards that arrive close together (e.g. coins + pass points after a run) are merged into one
  * screen. If a screen is already open, new rewards wait for the next one.
- * Icons: assets/pass/coins.webp; placeholders in assets/acquire/ (replace the files, keep the names). */
+ * Icons: assets/pass/coins.webp and assets/acquire/{pass-points,shard-4,shard-5,shard-6}.webp (owner's art). */
 (function(){
  'use strict';
  const KINDS={
   coins:{name:'Guild Coins',icon:'assets/pass/coins.webp',ring:'#ffcf3a',order:0},
-  pp:{name:'Battle Pass Points',icon:'assets/acquire/pass-points.svg',ring:'#4fd6ff',order:1},
-  shard6:{name:'6★ Shards',icon:'assets/acquire/shard-6.svg',ring:'#ff8a3d',order:2},
-  shard5:{name:'5★ Shards',icon:'assets/acquire/shard-5.svg',ring:'#ffd45a',order:3},
-  shard4:{name:'4★ Shards',icon:'assets/acquire/shard-4.svg',ring:'#b57bff',order:4},
+  pp:{name:'Battle Pass Points',icon:'assets/acquire/pass-points.webp',ring:'#ff4fa3',order:1},
+  shard6:{name:'6★ Shards',icon:'assets/acquire/shard-6.webp',ring:'#ff3b3b',order:2},
+  shard5:{name:'5★ Shards',icon:'assets/acquire/shard-5.webp',ring:'#ffc21a',order:3},
+  shard4:{name:'4★ Shards',icon:'assets/acquire/shard-4.webp',ring:'#a970ff',order:4},
   operator:{name:'Operator',icon:'',ring:'#ffcf3a',order:-1}
  };
  const QUIET_MS=900,MAX_WAIT_MS=2600,STAGGER_MS=170;
@@ -23,7 +23,7 @@
  const reduced=()=>matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  function ensureCss(){
   if(document.querySelector('link[data-acquire-css]'))return;
-  const l=document.createElement('link');l.rel='stylesheet';l.href='acquire-fx.css?v=2';l.dataset.acquireCss='1';document.head.appendChild(l);
+  const l=document.createElement('link');l.rel='stylesheet';l.href='acquire-fx.css?v=3';l.dataset.acquireCss='1';document.head.appendChild(l);
  }
  function merge(list,items){
   for(const it of items||[]){
