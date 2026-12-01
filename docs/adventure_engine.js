@@ -3634,6 +3634,27 @@ function showModeSelectScreen(){
     if(currentMode==='shared'&&window.RPG_ENDLESS)return window.RPG_ENDLESS.scoreMult(endlessLevelNow());
     return 1;
   }
+  // v148.47 Passive score balance. Operators whose passive changes how fast words fall get a
+  // score multiplier, so no passive gives a scoring edge and none becomes unplayable.
+  //  · Faster (Kurone trending, Fletcher's overdrive): paid in full. A word that falls 25% faster
+  //    is on screen 25% shorter and is typed lower (smaller height bonus), so it is worth 25% more.
+  //    Extra spawns mostly pay for themselves (more words to score), so they add a quarter.
+  //  · Slower or frozen (Livia, Alden, Elise, Anodyne, Isolde, Nora, Mara, Kurone's hold…): half of
+  //    the slowdown comes off, never below ×0.75. Slowed words are typed higher up (bigger height
+  //    bonus), so this only takes back the extra points, not the passive itself. A word frozen on
+  //    its own (Nora, Mara) counts as frozen when it is typed.
+  //  Fewer spawns (Mira, Isolde, Anodyne) need nothing: fewer words already means fewer points.
+  const RISK_SPAWN_SHARE=0.25,EASE_SHARE=0.5,EASE_FLOOR=0.75;
+  function passiveRiskMultiplier(word){
+    if(!operatorPassive||currentMode==='story')return 1;
+    const t=stageElapsedSec();
+    let fall=Number(operatorPassive.getFallMultiplier?.(t));if(!Number.isFinite(fall))fall=1;
+    if(word&&operatorPassive.isWordFrozen?.(word,t))fall=0;
+    const interval=Number(operatorPassive.getSpawnIntervalMultiplier?.(t))||1;
+    const spawn=Math.max(1,interval>0?1/interval:1);
+    const speed=fall>=1?fall:Math.max(EASE_FLOOR,1-EASE_SHARE*(1-Math.max(0,fall)));
+    return Math.round(speed*(1+RISK_SPAWN_SHARE*(spawn-1))*100)/100;
+  }
   function resetRunScoring(){
 // Reset current mode run score + penalty.
     setActiveScore(0);
@@ -3685,7 +3706,7 @@ function showModeSelectScreen(){
     const posMult = (word?.state === "falling") ? fallingHeightMultiplier(word.y || 0) : 1.0;
     const pen = scorePenaltyMultiplier();
     const modeMult = scoreModeMultiplier();
-    return Math.max(1, Math.round(base * posMult * pen * modeMult));
+    return Math.max(1, Math.round(base * posMult * pen * modeMult * passiveRiskMultiplier(word)));
   }
   function calcMaximumHexWordScore(word){
     // Hex typing uses the original word's length tier at the highest normal
@@ -3693,14 +3714,14 @@ function showModeSelectScreen(){
     // Summoned words originate from the stage's shortest vocabulary entry.
     const answer=word?.chainHexOrigin?.answer||word?.answer||'';
     return Math.max(1,Math.round(basePointsForAnswer(answer)*2
-      *scorePenaltyMultiplier()*scoreModeMultiplier()));
+      *scorePenaltyMultiplier()*scoreModeMultiplier()*passiveRiskMultiplier(word)));
   }
   function calcMinimumWordScore(word){
     // Seraphine's automatically eliminated words use the LOW end (1.2x) of
     // the existing length-based scoring range, with normal mode/continue modifiers.
     // Example: 8 letters = 8 * 10 * 1.2 = 96 (Normal).
     return Math.max(1, Math.round(basePointsForAnswer(word?.answer || "") * 1.2
-      * scorePenaltyMultiplier() * scoreModeMultiplier()));
+      * scorePenaltyMultiplier() * scoreModeMultiplier() * passiveRiskMultiplier(word)));
   }
 
 
@@ -5385,6 +5406,7 @@ function updateUI(){
       uiCache.scoreStr = scoreStr;
       scoreText.textContent = scoreStr;
     }
+    if(currentMode==='shared')setEndlessScore(scoreStr); // v148.47
 
     const bestStr = String(getActiveHiScore());
     if(bestScoreText && bestStr !== uiCache.bestScoreStr){
@@ -5393,7 +5415,8 @@ function updateUI(){
     }
 
     const modeMult = scoreModeMultiplier();
-    const multStr = (modeMult !== 1) ? ` / Mode ×${modeMult}` : "";
+    const riskMult = passiveRiskMultiplier();
+    const multStr = ((modeMult !== 1) ? ` / Mode ×${modeMult}` : "") + ((riskMult !== 1) ? ` / Passive ×${riskMult.toFixed(2)}` : "");
     const penStr = multStr + ((continuesUsedThisRun > 0) ? ` / Penalty ×${scorePenaltyMultiplier().toFixed(2)}` : "");
     if(scorePenaltyText && penStr !== uiCache.penaltyStr){
       uiCache.penaltyStr = penStr;
@@ -7337,11 +7360,13 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(currentMode!=='shared'){endlessHudEl?.remove();endlessHudEl=null;document.body.classList.remove('endless-run');return;}
     if(!endlessHudEl||!endlessHudEl.isConnected){
       endlessHudEl=document.createElement('div');endlessHudEl.className='endless-hud';endlessHudEl.setAttribute('aria-live','off');
-      endlessHudEl.innerHTML='<span class="eh-tag">'+(rankedTutorialActive?'TUTORIAL · DOESN\'T COUNT':'RANKED · ENDLESS')+'</span><span class="eh-lv">LEVEL <b>1</b></span><span class="eh-time">0:00</span><span class="eh-bar"><i></i></span><span class="eh-next">NEXT LEVEL IN 30s</span>';
-      (document.querySelector('.bossInner')||wordLane)?.appendChild(endlessHudEl);endlessHudText='';
+      endlessHudEl.innerHTML='<span class="eh-tag">'+(rankedTutorialActive?'TUTORIAL · DOESN\'T COUNT':'RANKED · ENDLESS')+'</span><span class="eh-score"><small>SCORE</small><b>0</b><em class="eh-risk" hidden></em></span><span class="eh-lv">LEVEL <b>1</b></span><span class="eh-time">0:00</span><span class="eh-bar"><i></i></span><span class="eh-next">NEXT LEVEL IN 30s</span>';
+      (document.querySelector('.bossInner')||wordLane)?.appendChild(endlessHudEl);endlessHudText='';endlessScoreShown=-1;setEndlessScore(getActiveScore());
       document.body.classList.add('endless-run');
     }
     const E=window.RPG_ENDLESS,L=endlessLevelSec(),into=E?t%L:0,next=E?L-into:0;
+    const risk=passiveRiskMultiplier(),riskEl=endlessHudEl.querySelector('.eh-risk');
+    if(riskEl){const rt=risk>1?`RISK BONUS ×${risk.toFixed(2)}`:risk<1?`SLOWED ×${risk.toFixed(2)}`:'';if(riskEl.textContent!==rt){riskEl.textContent=rt;riskEl.hidden=!rt;riskEl.classList.toggle('is-low',risk<1);}}
     const text=`${endlessLevel}|${endlessClock(t)}|${Math.ceil(next)}`;
     if(text!==endlessHudText){
       endlessHudText=text;
@@ -7350,6 +7375,14 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       endlessHudEl.querySelector('.eh-next').textContent=`NEXT LEVEL IN ${Math.ceil(next)}s`;
       endlessHudEl.querySelector('.eh-bar i').style.width=`${E?Math.min(100,into/L*100):0}%`;
     }
+  }
+  // v148.47: the score sits big in the Level panel (the small Score / Best line is hidden in Ranked).
+  let endlessScoreShown=-1;
+  function setEndlessScore(v){
+    if(!endlessHudEl)return;v=Math.max(0,Math.floor(Number(v)||0));if(v===endlessScoreShown)return;
+    const el=endlessHudEl.querySelector('.eh-score b');if(!el)return;
+    const up=endlessScoreShown>=0&&v>endlessScoreShown;endlessScoreShown=v;el.textContent=v.toLocaleString('en-US');
+    if(up){el.classList.remove('is-up');void el.offsetWidth;el.classList.add('is-up');}
   }
   // Called each playing frame in All Grades. Returns true when the run just ended.
   function endlessFrame(t){

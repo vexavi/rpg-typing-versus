@@ -306,3 +306,16 @@ body.endless-run #bossImg{position:absolute!important;left:50%!important;top:3%!
  height:62%!important;width:auto!important;max-width:92%!important;object-fit:contain!important;animation:endless-sway 3.2s ease-in-out infinite;transform-origin:50% 100%}
 @keyframes endless-sway{0%,100%{rotate:-1.5deg}50%{rotate:1.5deg}}
 @media (prefers-reduced-motion:reduce){body.endless-run #bossImg{animation:none}}
+
+/* v148.47 Ranked: the score is the biggest thing in the Level panel; the small Score/Best line is hidden */
+body.endless-run #scoreLine{display:none}
+.endless-hud .eh-score{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;padding:4px 0 8px;border-bottom:1px solid rgba(255,61,154,.35)}
+.endless-hud .eh-score small{font:800 11px/1 inherit;letter-spacing:.3em;color:#ff7dbb}
+.endless-hud .eh-score b{display:block;font:900 46px/1 inherit;letter-spacing:.03em;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(255,61,154,.75),0 2px 0 #5b0f3a}
+.endless-hud .eh-score b.is-up{animation:ehScoreUp .32s cubic-bezier(.2,1.6,.4,1)}
+@keyframes ehScoreUp{0%{transform:scale(1)}40%{transform:scale(1.14);color:#ffd23f}100%{transform:scale(1)}}
+body.endless-run .endless-hud .eh-score b{font-size:42px}
+@media (prefers-reduced-motion:reduce){.endless-hud .eh-score b.is-up{animation:none}}
+.endless-hud .eh-risk{margin-top:3px;padding:2px 8px;border-radius:999px;background:#ffd23f;color:#2a0f1f;font:900 11px/1.2 inherit;font-style:normal;letter-spacing:.12em}
+.endless-hud .eh-risk[hidden]{display:none}
+.endless-hud .eh-risk.is-low{background:#6fb7ff;color:#08203a}
