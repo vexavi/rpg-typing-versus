@@ -73,13 +73,13 @@
   document.body.appendChild(el);
   const nodes=[...el.querySelectorAll('.acq-item')];
   let shown=0,done=false;const timers=[];
-  const reveal=i=>{const n=nodes[i];if(!n||n.classList.contains('is-in'))return;n.classList.add('is-in');shown=Math.max(shown,i+1);};
-  if(reduced())nodes.forEach((_,i)=>reveal(i));
+  const reveal=(i,quiet)=>{const n=nodes[i];if(!n||n.classList.contains('is-in'))return;n.classList.add('is-in');shown=Math.max(shown,i+1);if(!quiet)window.RPG_SFX?.item(i,items[i].kind);};
+  if(reduced()){nodes.forEach((_,i)=>reveal(i,true));window.RPG_SFX?.item(0,items[0]?.kind);}
   else nodes.forEach((_,i)=>timers.push(setTimeout(()=>reveal(i),260+i*STAGGER_MS)));
   const close=()=>{
    if(done)return;
-   if(shown<nodes.length){timers.forEach(clearTimeout);nodes.forEach((_,i)=>reveal(i));return;} // first tap: show everything
-   done=true;removeEventListener('keydown',key,true);el.classList.add('is-out');
+   if(shown<nodes.length){timers.forEach(clearTimeout);const from=shown;nodes.forEach((_,i)=>reveal(i,true));window.RPG_SFX?.item(from,items[from]?.kind);return;} // first tap: show everything (one ting)
+   done=true;window.RPG_SFX?.confirm();removeEventListener('keydown',key,true);el.classList.add('is-out');
    setTimeout(()=>{el.remove();open=false;const next=queue.shift();if(next)show(next);},260);
   };
   const key=e=>{if(['Enter',' ','Escape'].includes(e.key)){e.preventDefault();e.stopPropagation();close();}};

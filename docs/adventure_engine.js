@@ -2539,6 +2539,7 @@ let bgm = new Audio();
   function toggleMute(){
     isMuted = !isMuted;
     try{ bgm.muted = !!isMuted; }catch(_){/* ignore */}
+    globalThis.RPG_SFX?.setMuted?.(isMuted); // v148.41
     syncBgmVolume();
     bgmMuteBtn.textContent = isMuted ? "UNMUTE" : "MUTE";
     // Helpful on iOS/Safari: unmuting is a user gesture, so retry play.

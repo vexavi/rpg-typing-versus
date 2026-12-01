@@ -117,6 +117,7 @@
   const op=session.operators[i];if(!op){lineup();return;}
   session.index=i;session.replay=replay;session.stepDone=false;setStage(replay?'replay':'reveal');
   const r=op.rarity,t=timing(r),fx=bokeh(i,r);
+  const gen=generation;
   const pips=session.count>1&&!replay?`<div class="rv-pips">${session.operators.map((o,k)=>`<i class="${k<i?'done':''} ${k===i?'now':''} r${o.rarity}"></i>`).join('')}</div>`:'';
   const art=safeArt(op.art)?esc(op.art):'';
   view().innerHTML=`
@@ -142,6 +143,14 @@
     <div class="rv-hint">${replay?'TAP TO RETURN':'TAP TO CONTINUE'} <span aria-hidden="true">▸</span></div>
     ${pips}
    </section>`;
+  // v148.41: one sound per star, fired by that star's own animation (exact sync, also on slow
+  // Chromebooks); a whoosh with the white flash. Skipping removes the stars, so no stray sounds.
+  {const sec=view().querySelector('.rk-op'),stars=[...(sec?.querySelectorAll('.rk-stars-a .rk-star')||[])];
+   sec?.addEventListener('animationstart',e=>{
+    if(generation!==gen)return;
+    if(e.animationName==='rkStar'){const k=stars.indexOf(e.target);if(k>=0)setTimeout(()=>{if(generation===gen)window.RPG_SFX?.star(k,r,k===stars.length-1);},60);}
+    else if(e.animationName==='rkWhite'&&e.target.classList.contains('rk-white'))window.RPG_SFX?.whoosh();
+   });}
   live(`${op.name}, ${r} stars${session.real?(op.duplicate?`, duplicate, +${op.shards} ${r}-star shard${op.shards===1?'':'s'}`:', new recruit'):''}.`);
   const el=view().querySelector('.rk-op');
   if(reducedMotion())el.classList.add('is-instant');

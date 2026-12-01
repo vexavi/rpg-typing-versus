@@ -1,0 +1,124 @@
+/* v148.41 UI sound effects, synthesized with Web Audio (no files to download).
+ *   RPG_SFX.click() / back() / locked()          button presses (not used in battle)
+ *   RPG_SFX.item(index, kind)                    ITEMS ACQUIRED, one per badge (pitch climbs)
+ *   RPG_SFX.confirm()                            ✓ on ITEMS ACQUIRED
+ *   RPG_SFX.star(index, rarity, isLast)          gacha star landing (pitch climbs; 6★ last = impact)
+ *   RPG_SFX.whoosh()                             white flash before the operator card
+ * Classroom-safe: soft attacks, a limiter and no harsh highs; follows the game's MUTE.
+ * Button presses are picked up automatically on every page that loads this file, except the battle
+ * screen (word lane, input, battle HUD). */
+(function(){
+ 'use strict';
+ const MASTER=0.5; // v148.41: louder (was 0.28 in the preview)
+ let ctx=null,out=null,muted=false,noiseBuf=null;
+ function ac(){
+  if(muted)return null;
+  if(!ctx){
+   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+   try{ctx=new AC();}catch(_){return null;}
+   out=ctx.createGain();out.gain.value=MASTER;
+   // gentle safety: a soft compressor + lowpass keeps peaks and fizz down on Chromebook speakers
+   const comp=ctx.createDynamicsCompressor();comp.threshold.value=-20;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.15;
+   const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=9000;
+   out.connect(comp);comp.connect(lp);lp.connect(ctx.destination);
+  }
+  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+  return ctx;
+ }
+ function noise(){
+  if(noiseBuf)return noiseBuf;
+  const n=ctx.sampleRate*1.5|0;noiseBuf=ctx.createBuffer(1,n,ctx.sampleRate);const d=noiseBuf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return noiseBuf;
+ }
+ // one enveloped oscillator
+ function tone(t,{freq,to=null,type='sine',gain=.2,attack=.004,decay=.25,dest=out,detune=0}){
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=type;o.frequency.setValueAtTime(freq,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+Math.max(.02,decay*.8));o.detune.value=detune;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+attack+decay);
+  o.connect(g);g.connect(dest);o.start(t);o.stop(t+attack+decay+.05);
+ }
+ // one enveloped noise burst through a filter
+ function hiss(t,{type='bandpass',freq=3000,to=null,q=1,gain=.15,attack=.002,decay=.06}){
+  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+  s.buffer=noise();f.type=type;f.frequency.setValueAtTime(freq,t);if(to)f.frequency.exponentialRampToValueAtTime(to,t+attack+decay);f.Q.value=q;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+attack+decay);
+  s.connect(f);f.connect(g);g.connect(out);s.start(t,Math.random()*1.2);s.stop(t+attack+decay+.05);
+ }
+ const now=()=>ctx.currentTime+.005;
+ const semi=(base,n)=>base*Math.pow(2,n/12);
+ // major pentatonic steps: always sounds pleasant however many items/stars there are
+ const PENTA=[0,2,4,7,9,12,14,16,19,21,24,26,28,31];
+
+ // ---- buttons --------------------------------------------------------------------------------
+ function click(){if(!ac())return;const t=now();
+  tone(t,{freq:1500,to:950,gain:.22,attack:.002,decay:.035});
+  hiss(t,{freq:3200,q:1.4,gain:.09,decay:.018});
+ }
+ function back(){if(!ac())return;const t=now();
+  tone(t,{freq:520,to:300,gain:.26,attack:.003,decay:.06});
+  hiss(t,{type:'lowpass',freq:1400,gain:.08,decay:.03});
+ }
+ function locked(){if(!ac())return;const t=now();
+  tone(t,{freq:200,to:160,type:'triangle',gain:.14,attack:.003,decay:.05});
+  hiss(t,{type:'lowpass',freq:600,gain:.05,decay:.03});
+ }
+
+ // ---- ITEMS ACQUIRED -------------------------------------------------------------------------
+ // kind: 'coins' | 'pp' | 'shard4' | 'shard5' | 'shard6' | 'operator'
+ function item(i=0,kind='coins'){if(!ac())return;const t=now();
+  const f=semi(880,PENTA[Math.min(i,PENTA.length-1)]); // A5 and up
+  if(kind==='operator'){ // fuller chord, longer ring
+   [0,4,7,12].forEach((n,k)=>tone(t+k*.012,{freq:semi(f/2,n),type:k?'sine':'triangle',gain:k?.09:.12,attack:.006,decay:.9}));
+   hiss(t,{freq:6000,q:.7,gain:.05,decay:.35});
+   return;
+  }
+  tone(t,{freq:f,gain:.16,attack:.003,decay:.32});
+  tone(t,{freq:f*2,gain:.05,attack:.003,decay:.18});
+  hiss(t,{freq:5000,q:.8,gain:.035,decay:.05});
+  if(/^shard/.test(kind)){ // sparkle: a few tiny high pings scattered after the ting
+   const n=kind==='shard6'?4:kind==='shard5'?3:2;
+   for(let k=0;k<n;k++)tone(t+.04+k*.035+Math.random()*.02,{freq:f*(2.5+Math.random()*1.5),gain:.035,attack:.002,decay:.12});
+  }
+ }
+ function confirm(){if(!ac())return;const t=now();
+  tone(t,{freq:784,gain:.12,attack:.003,decay:.09});
+  tone(t+.06,{freq:1047,gain:.12,attack:.003,decay:.16});
+ }
+
+ // ---- gacha stars ----------------------------------------------------------------------------
+ const STAR_TONE={4:{base:659,bright:.5,cut:3200},5:{base:740,bright:.85,cut:5200},6:{base:784,bright:1,cut:7000}};
+ function star(i=0,rarity=4,isLast=false){if(!ac())return;const t=now();
+  const c=STAR_TONE[rarity]||STAR_TONE[4],f=semi(c.base,PENTA[Math.min(i,PENTA.length-1)]);
+  // "shing": metallic pair of partials + a short bright noise scrape
+  tone(t,{freq:f,gain:.15,attack:.002,decay:.28});
+  tone(t,{freq:f*2.76,gain:.06*c.bright,attack:.002,decay:.16});
+  hiss(t,{type:'highpass',freq:c.cut,gain:.07*c.bright,decay:.07});
+  if(rarity===6&&isLast){ // heavier landing + shimmer tail: you can hear the 6★ coming
+   tone(t,{freq:140,to:55,gain:.32,attack:.004,decay:.45});
+   hiss(t,{type:'lowpass',freq:900,to:200,gain:.14,attack:.004,decay:.4});
+   for(let k=0;k<6;k++)tone(t+.08+k*.07,{freq:semi(f,12+PENTA[k%5]),gain:.04,attack:.004,decay:.5});
+  }
+ }
+ function whoosh(){if(!ac())return;const t=now();
+  hiss(t,{freq:500,to:5000,q:.9,gain:.12,attack:.12,decay:.28});
+ }
+
+ // ---- automatic button sounds ------------------------------------------------------------------
+ const BUTTONS='button,[role="button"],a.td-btn,.student-mode-card,.storySquadRosterCard';
+ // the menus (#overlay) live inside #battlefield, so only the battle parts themselves are excluded
+ const BATTLE='.uiRow,#answerForm,.inputBar,#wordLane,.storySquadVisual,.bossWrap';
+ const inBattle=b=>!!b.closest(BATTLE)||(!!b.closest('#battlefield')&&!b.closest('#overlay'));
+ const QUIET='.acq,.acq-ok,[data-sfx="off"]'; // screens that play their own sounds
+ function isBack(b){const t=((b.getAttribute('aria-label')||'')+' '+b.className+' '+(b.textContent||'')).toLowerCase();
+  return /(^|\W)(back|close|cancel|exit|keep playing)(\W|$)|✕|×|rk-close|bp-close|-back\b/.test(t);}
+ function pressed(b){
+  if(!b||inBattle(b)||b.closest(QUIET))return;
+  if(b.disabled||b.getAttribute('aria-disabled')==='true'){locked();return;}
+  (isBack(b)?back:click)();
+ }
+ document.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;pressed(e.target.closest?.(BUTTONS));},true);
+ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){const a=document.activeElement;if(a&&a.matches?.(BUTTONS))pressed(a);}},true);
+
+ window.RPG_SFX=Object.freeze({click,back,locked,item,confirm,star,whoosh,
+  setMuted:v=>{muted=!!v;},isMuted:()=>muted,unlock:()=>{ac();}});
+})();
