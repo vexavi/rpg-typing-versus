@@ -3202,7 +3202,7 @@ async function startRankedWithSquad(opts={}){
   const g=window.RPG_TUTORIAL_GUIDE,K='RANKED TUTORIAL';
   let picked=null;
   try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':'RANKED · ALL GRADES ENDLESS',title:'SELECT 2 OPERATORS',
-    onOpen:tutorial&&g?({roster})=>g.show({target:()=>[...roster.querySelectorAll('.storySquadRosterCard')].slice(0,6),park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick 2 operators',
+    onOpen:tutorial&&g?({roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick 2 operators',
       text:'Ranked uses 2 operators. If the first one goes down, the second takes over. Tap one, then READY.'}):undefined,
     onPick:tutorial&&g?(id,ready)=>g.show({target:()=>ready,chibi:RANKED_CHIBI(),kicker:K,title:'Ready',text:'Tap READY to lock them in.',clearOnTarget:true}):undefined});}
   finally{rankedSelectOpen=false;if(tutorial)g?.clear?.();}
@@ -3498,11 +3498,16 @@ function showModeSelectScreen(){
   // (the tournament code itself is unchanged).
   startModeSelectTutorialGuide();
   // v148.44: once Ranked unlocks, point at it one time (per device) until the Ranked tutorial is done.
-  if(!rankedTile.disabled&&!rankedTutorialDone()){setTimeout(()=>{
+  // Mode Select is also built behind the title screen, so wait until it is really on screen.
+  if(!rankedTile.disabled&&!rankedTutorialDone()){const waitShown=setInterval(()=>{
+   if(!rankedTile.isConnected){clearInterval(waitShown);return;}
+   const r=__uiBox(rankedTile);
+   if(introOverlay.classList.contains('show')||gameState!=='modeselect'||!r.width||document.querySelector('.rk,.rk-gi,.rktv,.rk-result'))return;
+   clearInterval(waitShown);
    const g=window.RPG_TUTORIAL_GUIDE,key='rpgRankedUnlockSeen:'+tutorialPlayerId();
-   try{if(!g||g.active()||localStorage.getItem(key)==='1'||!rankedTile.isConnected)return;localStorage.setItem(key,'1');}catch(_){return;}
+   try{if(!g||g.active()||localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');}catch(_){return;}
    g.show({target:rankedTile,chibi:RANKED_CHIBI(),kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Ranked is open! Race your classmates for RP. Start with the quick tutorial inside, it does not count.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
-  },700);}
+  },400);}
   if(SHOW_TOURNAMENT_TILE)addMode('Tournament', {disabled:true,
     lockedReason:'Scan your teacher’s tournament QR code to join'});
   if(!ADVENTURE_CONTEXT.online){
