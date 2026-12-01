@@ -34,7 +34,7 @@
  let opts={},root=null,returnPending=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=4';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=5';document.head.appendChild(l);
  }
  const tierKey=e=>e?.challenger?'Challenger':e?.tier;
  function emblem(e,size='l'){
@@ -108,11 +108,37 @@
   document.addEventListener('keydown',onKey,true);
   window.RPG_MENU_BGM?.('ranked');
   render(null);void load();
-  if(withIntro)intro();
+  if(withIntro)void tvOn().then(intro); // v148.40: TV switch-on + static (preloads), then the stream intro
  }
 
  // ---- v148.29 entry animation (stream "NOW LOADING" → burst), skippable --------------------
  const DANMAKU=['GO GO GO!','わこつ','ranked time!!','前列確保！','LET’S GOOO','クロちゃんの配信だ','88888','first!','がんばれー','climb climb climb','今日こそダイヤ！','typing god incoming','初見です','W streamer','ランク戦きた！','skill issue lol','神回の予感','LESS TALKING MORE TYPING','すごい！','who’s ready?','応援してる！','GG','チャレンジャー目指せ','here we go!!'];
+ // ---- v148.40 TV switch-on: black → white line → picture → static. The static lasts until the
+ // ranked art has loaded (at least 0.6 s, at most 1.6 s), so the next screens appear instantly.
+ const PRELOAD=()=>[...Object.values(STICKERS).map(s=>s.file),...['bronze','silver','gold','platinum','diamond','challenger'].map(t=>`assets/ranks/${t}.webp`),'assets/bosses/ranked-scarecrow.webp'];
+ function preload(){
+  return Promise.all(PRELOAD().map(p=>new Promise(res=>{const i=new Image();i.decoding='async';i.onload=i.onerror=()=>res();i.src=media(p);})));
+ }
+ function tvOn(){
+  const loading=preload();
+  if(matchMedia?.('(prefers-reduced-motion: reduce)').matches)return Promise.race([loading,new Promise(r=>setTimeout(r,400))]);
+  return new Promise(resolve=>{
+   const el=document.createElement('div');el.className='rktv';el.setAttribute('aria-hidden','true');
+   el.innerHTML='<canvas class="rktv-noise" width="160" height="90"></canvas><i class="rktv-roll"></i><i class="rktv-lines"></i><i class="rktv-beam"></i><span class="rktv-ch">CH 03 · RANKED</span>';
+   document.body.appendChild(el);
+   const cv=el.querySelector('canvas'),cx=cv.getContext('2d'),img=cx.createImageData(160,90),buf=new Uint32Array(img.data.buffer);
+   let raf=0,done=false,ready=false;const t0=performance.now();
+   const draw=()=>{for(let i=0;i<buf.length;i++){const v=(Math.random()*255)|0;buf[i]=0xff000000|(v<<16)|(v<<8)|v;}cx.putImageData(img,0,0);raf=requestAnimationFrame(draw);};
+   raf=requestAnimationFrame(draw);
+   const finish=()=>{if(done)return;done=true;el.classList.add('is-off');resolve(); /* the stream intro starts underneath */setTimeout(()=>{cancelAnimationFrame(raf);el.remove();},200);removeEventListener('keydown',skip,true);};
+   const skip=e=>{if(e.type==='keydown'&&!['Enter',' ','Escape'].includes(e.key))return;e.preventDefault?.();e.stopPropagation?.();finish();};
+   el.addEventListener('pointerdown',skip);addEventListener('keydown',skip,true);
+   void loading.then(()=>{ready=true;});
+   const check=()=>{const t=performance.now()-t0;if(done)return;if((ready&&t>=900)||t>=1900)finish();else setTimeout(check,60);};
+   setTimeout(check,900); // 0.3 s switch-on + at least 0.6 s of static
+  });
+ }
+
  function intro(){
   const reduce=matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const el=document.createElement('div');el.className='rki'+(reduce?' is-reduced':'');el.setAttribute('aria-hidden','true');

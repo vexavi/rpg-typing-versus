@@ -187,3 +187,24 @@
 .rk-row .rk-pill{padding:2px 8px 2px 3px;font-size:11px}
 .rk-row .rk-pill.is-placing{padding-left:8px}
 .rk-row .rk-emblem--s{width:18px;height:18px;margin-right:4px}
+
+/* ---- v148.40 TV switch-on + static ------------------------------------------------------- */
+.rktv{position:fixed;inset:0;z-index:9650;background:#000;overflow:hidden;cursor:pointer}
+.rktv-noise{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;opacity:0;filter:contrast(1.25) brightness(.9);animation:rktv-pic .32s steps(1,end) .28s forwards}
+.rktv-lines{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.45) 0 2px,transparent 2px 4px);pointer-events:none}
+.rktv-roll{position:absolute;left:0;right:0;height:22%;top:-25%;background:linear-gradient(180deg,transparent,rgba(255,255,255,.18),transparent);animation:rktv-roll 1.1s linear .3s infinite;pointer-events:none}
+.rktv::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.75) 100%);pointer-events:none}
+/* power-on: a white dot → horizontal line → full screen flash */
+.rktv-beam{position:absolute;left:50%;top:50%;width:100vw;height:100vh;margin:-50vh 0 0 -50vw;background:#fff;box-shadow:0 0 40px #fff;transform:scale(.004,.004);
+ animation:rktv-beam .42s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rktv-beam{0%{transform:scale(.004,.004);opacity:1}30%{transform:scale(1,.006);opacity:1}62%{transform:scale(1,1);opacity:.95}100%{transform:scale(1,1);opacity:0}}
+@keyframes rktv-pic{to{opacity:.92}}
+@keyframes rktv-roll{to{top:105%}}
+.rktv-ch{position:absolute;right:4%;top:6%;z-index:2;font:800 clamp(16px,2.2vw,28px)/1 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);letter-spacing:.12em;color:#7dff8a;
+ text-shadow:0 0 6px #7dff8a,2px 0 0 rgba(255,0,80,.6),-2px 0 0 rgba(0,200,255,.6);opacity:0;animation:rktv-ch .2s steps(2,end) .45s forwards}
+@keyframes rktv-ch{to{opacity:1}}
+/* switch to the stream: the picture snaps (vertical squash + flash) */
+.rktv.is-off .rktv-noise{animation:rktv-snap .18s ease-in forwards}
+.rktv.is-off{animation:rktv-fade .18s ease-in forwards}
+@keyframes rktv-snap{to{transform:scale(1.04,.02);filter:brightness(4)}}
+@keyframes rktv-fade{70%{opacity:1}to{opacity:0}}
