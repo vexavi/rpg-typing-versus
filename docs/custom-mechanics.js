@@ -378,7 +378,7 @@ window.RPG_WORD_READABLE=(w,height=Infinity)=>!!w&&Number.isFinite(w.y)&&w.y>=0&
   {id:'blood_pact',label:'Blood Pact',description:'A marked word heals the boss once if it lands.',fields:[enable,n('chancePct','Chance (%)',0,100,1,15),n('healPct','Boss maximum HP restored (%)',0,15,1,3),n('maxActive','Maximum words',1,3,1,1),n('speedPct','Falling speed (%)',50,200,5,100)]},
   {id:'infiltration',label:'Infiltration',description:'A fast word bypasses the stack, inserts at the bottom and temporarily locks ordinary stacked words.',fields:[enable,n('chancePct','Chance (%)',0,100,1,10),n('speedPct','Falling speed (%)',100,300,5,200),n('lockSec','Maximum lockdown (sec)',1,10,1,5),n('maxActive','Maximum words',1,1,1,1),n('minGapSec','Minimum spawn gap (sec)',5,60,1,10)]},
   {id:'death_mark',label:'Death Mark',description:'Clear before its countdown ends. On expiry, one hit occurs and the word becomes normal.',fields:[enable,n('chancePct','Chance (%)',0,100,1,10),n('durationSec','Countdown (sec)',3,20,1,6),n('damage','Expiration damage (displayed HP)',0,100,1,10),n('maxActive','Maximum words',1,3,1,1),n('speedPct','Falling speed (%)',50,200,5,100)]},
-  {id:'moonlit_execution',label:'Moonlit Execution',description:'Freeze falling words and spawning while marked existing words must be cleared. Lupa’s passive cannot overlap.',fields:[enable,n('intervalSec','Interval (sec)',10,120,1,25),n('count','Maximum targets',1,5,1,3),n('durationSec','Countdown (sec)',4,20,1,8),n('damage','Damage per remaining target (displayed HP)',0,100,1,10),n('maxDamage','Maximum total damage (displayed HP)',0,100,1,30)]}
+  {id:'moonlit_execution',label:'Moonlit Execution',description:'Freeze falling words and spawning while marked existing words must be cleared. Lupa’s passive cannot overlap.',fields:[enable,n('intervalSec','Interval (sec)',10,120,1,25),n('count','Targets (extra words are summoned if too few)',1,5,1,3),n('durationSec','Countdown (sec)',4,20,1,8),n('damage','Damage per remaining target (displayed HP)',0,100,1,10),n('maxDamage','Maximum total damage (displayed HP)',0,100,1,30)]}
  ];
  for(const d of definitions)window.RPG_MECHANICS?.register({...d,modes:['story'],defaultEnabled:false});
  let active=false,settings={},lastTime=0,lastInfil=-Infinity,due=Infinity,execution=null,poison=null,lock=null,lane=null,fieldWords=[],lupaPending=false,weakPoints=new Set();
@@ -419,7 +419,7 @@ window.RPG_WORD_READABLE=(w,height=Infinity)=>!!w&&Number.isFinite(w.y)&&w.y>=0&
   else if(w.vesperKind==='infiltration'){lock={id:w.id,remaining:settings.infiltration.lockSec,clock:t};w.ignoreCollision=false;w.vesperBottom=true;refreshLocks();}
  }
  function removed(w,t=lastTime){if(!active||!w)return;if(poison?.id===w.id)poison=null;if(lock?.id===w.id){lock=null;refreshLocks();}if(execution?.ids.delete(w.id)&&!execution.ids.size)clearExecution(t);}
- function frame(t,{words=[],field=null,height=Infinity,lupaActive=false,lupaTargets=[],paused=false,grace=false,hold=false,damage=()=>{},notify=()=>{}}={}){
+ function frame(t,{words=[],field=null,height=Infinity,lupaActive=false,lupaTargets=[],paused=false,grace=false,hold=false,damage=()=>{},notify=()=>{},spawn=null}={}){
   if(!active)return false;fieldWords=words;lane=field||lane;const dt=Math.max(0,t-lastTime);lastTime=t;weakPoints=new Set(lupaTargets);let hits=0,executionHit=0;
   const wasExecution=!!execution;
   if(execution){for(const id of execution.ids)if(!words.some(w=>w.id===id&&window.RPG_WORD_READABLE(w,height))){execution.ids.delete(id);const w=words.find(v=>v.id===id);if(w){delete w.vesperExecution;klass(w,'vesper-execution-target',false);}}
@@ -429,7 +429,25 @@ window.RPG_WORD_READABLE=(w,height=Infinity)=>!!w&&Number.isFinite(w.y)&&w.y>=0&
   }
   // Resolve a due execution before ticking other threats; no concurrent deadline damage.
   if(!wasExecution&&!execution&&enabled('moonlit_execution')&&t>=due&&!lupaActive&&!lupaPending&&!paused){
-   const candidates=words.filter(w=>normal(w)&&(w.state==='landed'||w.state==='falling')&&window.RPG_WORD_READABLE(w,height)&&!has(w,'operator-hound-prey')&&!has(w,'operator-phantom-mark')).sort((a,b)=>(b.state==='landed')-(a.state==='landed')||b.y-a.y).slice(0,settings.moonlit_execution.count);
+   // v148.59: Poison / Blood Pact / Infiltration words are valid targets too (only Death Mark, which has
+   // its own countdown, is skipped). Before, only plain words counted, so with modifiers on the field the
+   // execution waited and then marked just the next plain word at the top: late, and usually 1 target.
+   const candidates=words.filter(w=>eligible(w)&&!w.vesperExecution&&w.vesperKind!=='death_mark'&&(w.state==='landed'||w.state==='falling')&&window.RPG_WORD_READABLE(w,height)&&!has(w,'operator-hound-prey')&&!has(w,'operator-phantom-mark')).sort((a,b)=>(b.state==='landed')-(a.state==='landed')||b.y-a.y).slice(0,settings.moonlit_execution.count);
+   // v148.60: the execution always has exactly "Targets" words. If too few are visible, the missing
+   // ones are summoned straight into free rows above the stack (plain words, no other mechanic marks).
+   const want=settings.moonlit_execution.count;
+   if(candidates.length<want&&typeof spawn==='function'){
+    const tall=w=>30*Math.max(1,Number(w.valcrestRows)||1);
+    const stackTop=words.reduce((m,w)=>w.state==='landed'?Math.min(m,w.y):m,height);
+    const busy=y=>words.some(w=>w.state==='falling'&&Number.isFinite(w.y)&&y<w.y+tall(w)+4&&y+34>w.y);
+    for(let y=34;candidates.length<want&&y+30<=Math.min(stackTop-4,height);y+=34){
+     if(busy(y))continue;
+     const w=spawn({state:'falling',y,countSpawn:false,skipMechanicHooks:true,vesperSummoned:true});
+     if(!w)break;
+     w.vesperSummoned=true;klass(w,'vesper-summoned',true);
+     if(window.RPG_WORD_READABLE(w,height))candidates.push(w);
+    }
+   }
    if(candidates.length){execution={ids:new Set(candidates.map(w=>w.id)),remaining:settings.moonlit_execution.durationSec};for(const w of candidates){w.vesperExecution=true;klass(w,'vesper-execution-target',true);}display(lane,'data-vesper-execution',`MOONLIT EXECUTION · ${execution.remaining.toFixed(1)}s · ${execution.ids.size}`);notify('MOONLIT EXECUTION');}
   }
   // v148.11: an operator field hold (Isolde's Frozen Domain, Kurone's DANGER pause) stops every
@@ -467,5 +485,5 @@ window.RPG_WORD_READABLE=(w,height=Infinity)=>!!w&&Number.isFinite(w.y)&&w.y>=0&
  function deferLupa(){if(!execution)return false;lupaPending=true;return true;}
  function takeLupa(){if(execution||!lupaPending)return false;lupaPending=false;return true;}
  function retireLupa(){lupaPending=false;weakPoints.clear();}
- window.RPG_VESPER=Object.freeze({start,reset,markSpawn,land,removed,frame,motion,neutralize,hold,locked,deferLupa,takeLupa,retireLupa,active:()=>active,executing:()=>!!execution,inspect:()=>({active,lock:lock?{...lock}:null,poison:poison?{...poison}:null,execution:execution?{remaining:execution.remaining,ids:[...execution.ids]}:null,lupaPending})});
+ window.RPG_VESPER=Object.freeze({start,reset,markSpawn,land,removed,frame,motion,neutralize,hold,locked,deferLupa,takeLupa,retireLupa,active:()=>active,executing:()=>!!execution,inspect:()=>({active,due,lastTime,lock:lock?{...lock}:null,poison:poison?{...poison}:null,execution:execution?{remaining:execution.remaining,ids:[...execution.ids]}:null,lupaPending})});
 })();

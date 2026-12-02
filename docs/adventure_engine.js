@@ -7700,7 +7700,7 @@ if(gameState === "paused"){
       const overflowSpawnPaused = overflow || (ts < overflowSpawnGraceUntilMs);
       const operatorPause = operatorSpawnPaused(elapsed);
       const vesperDebug=window.RPG_VESPER?.active()?operatorPassive?.debug?.():null;
-      const vesperEvent=heartNeutralNow?false:window.RPG_VESPER?.frame(elapsed,{words:wordsOnField,field:wordLane,height:readableHeight,lupaActive:!!vesperDebug?.lupaActive,lupaTargets:vesperDebug?.lupaTargets||[],paused:elapsed<storySquadGraceUntil||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),grace:elapsed<storySquadGraceUntil,hold:!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),damage:damagePlayer,notify:text=>pushMsg(text,true)})??false;
+      const vesperEvent=heartNeutralNow?false:window.RPG_VESPER?.frame(elapsed,{words:wordsOnField,field:wordLane,height:readableHeight,lupaActive:!!vesperDebug?.lupaActive,lupaTargets:vesperDebug?.lupaTargets||[],paused:elapsed<storySquadGraceUntil||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),grace:elapsed<storySquadGraceUntil,hold:!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),spawn:spawnOneWord,damage:damagePlayer,notify:text=>pushMsg(text,true)})??false;
       if(gameState!=='playing'){scheduleTick(true);return;}
       if(window.RPG_VESPER?.takeLupa()&&operatorPassive?.rule?.id==='lupa')operatorStartLupa();
       const valcrestEvent=heartNeutralNow?false:window.RPG_VALCREST?.frame(elapsed,{words:wordsOnField,height:laneHeight(),fallSpeed:(window.RPG_BALANCE?.get('fallSpeedPxPerSec',stage.fallSpeedPxPerSec)??stage.fallSpeedPxPerSec)*(operatorPassive?.getFallMultiplier(elapsed)||1),paused:overflowSpawnPaused||operatorPause||chapterBlackout||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),lupaActive:!!operatorPassive?.debug?.().lupaActive,spawn:spawnOneWord,notify:text=>pushMsg(text,true),field:wordLane})??false;
@@ -8013,6 +8013,7 @@ runCmd.addEventListener("click", () => {
         return launchStoryStage(simStage);
       },
       stop(){simStage=null;try{stopDefeatUI();}catch(_){}idle();}
+      ,field(){const h=laneHeight();return {h,words:wordsOnField.map(w=>({a:w.answer,s:w.state,y:Math.round(w.y),k:w.vesperKind||'',ex:!!w.vesperExecution,r:window.RPG_WORD_READABLE(w,h),c:String(w.el?.className||'').replace(/\bword\b/,'').trim().slice(0,80)}))};}
       ,state(){const e=stageElapsedSec();return {gameState,bossHp,bossMaxHp,playerHp,elapsed:e,words:wordsOnField.length,run:!!window.RPG_CONQUEST?.run,
         op:operatorPassive?.rule?.id||'',acts:operatorPassive?.debug?.()?.activations||0,squadIndex:storySquad?.index,knockedOut:[...(storySquad?.knockedOut||[])],
         spawnPaused:!!operatorPassive?.isSpawnPaused?.(e),fieldFrozen:!!operatorPassive?.isFieldFrozen?.(e),dangerHold:!!operatorPassive?.isDangerHold?.(e),

@@ -52,3 +52,8 @@ body.adventure-client .wordLane[data-vesper-execution]::before{content:attr(data
 body.adventure-client .wordLane[data-vesper-execution] .word:not(.vesper-execution-target){opacity:.65}
 body.adventure-client .word.vesper-execution-target{background:#59263c;border:2px solid #f08ba9;box-shadow:inset 0 0 0 1px #f4b4c6}
 body.adventure-client .word.vesper-execution-target .tag::before{content:'TARGET';color:#ffcade}
+
+/* v148.60 words summoned to fill a Moonlit Execution fade in */
+body.adventure-client .word.vesper-summoned{animation:vesperSummon .45s ease-out}
+@keyframes vesperSummon{from{opacity:0;filter:brightness(2.2)}to{opacity:1;filter:none}}
+@media (prefers-reduced-motion:reduce){body.adventure-client .word.vesper-summoned{animation:none}}

@@ -1,996 +1,624 @@
 {
-  "1": [
-    {
-      "prompt": "(...を)勉強する",
-      "answer": "study"
-    },
-    {
-      "prompt": "読む",
-      "answer": "read"
-    },
-    {
-      "prompt": "来る",
-      "answer": "come"
-    },
-    {
-      "prompt": "を持っている",
-      "answer": "have"
-    },
-    {
-      "prompt": "...を教える",
-      "answer": "teach"
-    },
-    {
-      "prompt": "泳ぐ",
-      "answer": "swim"
-    },
-    {
-      "prompt": "知っている",
-      "answer": "know"
-    },
-    {
-      "prompt": "...がわかる",
-      "answer": "see"
-    },
-    {
-      "prompt": "を書く",
-      "answer": "write"
-    },
-    {
-      "prompt": "...をする",
-      "answer": "do"
-    },
-    {
-      "prompt": "行く",
-      "answer": "go"
-    },
-    {
-      "prompt": "(ことば)を話す",
-      "answer": "speak"
-    },
-    {
-      "prompt": "...を得る",
-      "answer": "get"
-    },
-    {
-      "prompt": "大きい",
-      "answer": "big"
-    },
-    {
-      "prompt": "広い",
-      "answer": "large"
-    },
-    {
-      "prompt": "小さい",
-      "answer": "small"
-    },
-    {
-      "prompt": "高い",
-      "answer": "high"
-    },
-    {
-      "prompt": "背の高い",
-      "answer": "tall"
-    },
-    {
-      "prompt": "長い",
-      "answer": "long"
-    },
-    {
-      "prompt": "短い",
-      "answer": "short"
-    },
-    {
-      "prompt": "英語",
-      "answer": "English"
-    },
-    {
-      "prompt": "日本語",
-      "answer": "Japanese"
-    },
-    {
-      "prompt": "晴れた",
-      "answer": "sunny"
-    },
-    {
-      "prompt": "くもった",
-      "answer": "cloudy"
-    },
-    {
-      "prompt": "正しい、右",
-      "answer": "right"
-    },
-    {
-      "prompt": "左(に、へ)",
-      "answer": "left"
-    },
-    {
-      "prompt": "忙しい",
-      "answer": "busy"
-    },
-    {
-      "prompt": "ひまな",
-      "answer": "free"
-    },
-    {
-      "prompt": "よい",
-      "answer": "good"
-    },
-    {
-      "prompt": "すてきな",
-      "answer": "nice"
-    },
-    {
-      "prompt": "おもしろい",
-      "answer": "interesting"
-    },
-    {
-      "prompt": "美しい",
-      "answer": "beautiful"
-    },
-    {
-      "prompt": "遅く",
-      "answer": "late"
-    },
-    {
-      "prompt": "だれ",
-      "answer": "who"
-    },
-    {
-      "prompt": "何",
-      "answer": "what"
-    },
-    {
-      "prompt": "いつ",
-      "answer": "when"
-    },
-    {
-      "prompt": "どこ",
-      "answer": "where"
-    },
-    {
-      "prompt": "なぜ",
-      "answer": "why"
-    },
-    {
-      "prompt": "どちら",
-      "answer": "which"
-    },
-    {
-      "prompt": "だれの",
-      "answer": "whose"
-    },
-    {
-      "prompt": "どうやって",
-      "answer": "how"
-    },
-    {
-      "prompt": "すぐに",
-      "answer": "soon"
-    },
-    {
-      "prompt": "すべて",
-      "answer": "all"
-    },
-    {
-      "prompt": "ここで[に]",
-      "answer": "here"
-    },
-    {
-      "prompt": "そこに[で、へ]",
-      "answer": "there"
-    },
-    {
-      "prompt": "家へ",
-      "answer": "home"
-    },
-    {
-      "prompt": "速く",
-      "answer": "fast"
-    },
-    {
-      "prompt": "お願いします",
-      "answer": "please"
-    },
-    {
-      "prompt": "上手に",
-      "answer": "well"
-    },
-    {
-      "prompt": "確信している",
-      "answer": "sure"
-    }
-  ],
-  "2": [
-    {
-      "prompt": "(...を)勉強する",
-      "answer": "study"
-    },
-    {
-      "prompt": "読む",
-      "answer": "read"
-    },
-    {
-      "prompt": "来る",
-      "answer": "come"
-    },
-    {
-      "prompt": "を持っている",
-      "answer": "have"
-    },
-    {
-      "prompt": "...を教える",
-      "answer": "teach"
-    },
-    {
-      "prompt": "泳ぐ",
-      "answer": "swim"
-    },
-    {
-      "prompt": "知っている",
-      "answer": "know"
-    },
-    {
-      "prompt": "...がわかる",
-      "answer": "see"
-    },
-    {
-      "prompt": "を書く",
-      "answer": "write"
-    },
-    {
-      "prompt": "...をする",
-      "answer": "do"
-    },
-    {
-      "prompt": "行く",
-      "answer": "go"
-    },
-    {
-      "prompt": "(ことば)を話す",
-      "answer": "speak"
-    },
-    {
-      "prompt": "...を得る",
-      "answer": "get"
-    },
-    {
-      "prompt": "大きい",
-      "answer": "big"
-    },
-    {
-      "prompt": "広い",
-      "answer": "large"
-    },
-    {
-      "prompt": "小さい",
-      "answer": "small"
-    },
-    {
-      "prompt": "高い",
-      "answer": "high"
-    },
-    {
-      "prompt": "背の高い",
-      "answer": "tall"
-    },
-    {
-      "prompt": "長い",
-      "answer": "long"
-    },
-    {
-      "prompt": "短い",
-      "answer": "short"
-    },
-    {
-      "prompt": "英語",
-      "answer": "English"
-    },
-    {
-      "prompt": "日本語",
-      "answer": "Japanese"
-    },
-    {
-      "prompt": "晴れた",
-      "answer": "sunny"
-    },
-    {
-      "prompt": "くもった",
-      "answer": "cloudy"
-    },
-    {
-      "prompt": "正しい、右",
-      "answer": "right"
-    },
-    {
-      "prompt": "左(に、へ)",
-      "answer": "left"
-    },
-    {
-      "prompt": "忙しい",
-      "answer": "busy"
-    },
-    {
-      "prompt": "ひまな",
-      "answer": "free"
-    },
-    {
-      "prompt": "よい",
-      "answer": "good"
-    },
-    {
-      "prompt": "すてきな",
-      "answer": "nice"
-    },
-    {
-      "prompt": "おもしろい",
-      "answer": "interesting"
-    },
-    {
-      "prompt": "美しい",
-      "answer": "beautiful"
-    },
-    {
-      "prompt": "遅く",
-      "answer": "late"
-    },
-    {
-      "prompt": "だれ",
-      "answer": "who"
-    },
-    {
-      "prompt": "何",
-      "answer": "what"
-    },
-    {
-      "prompt": "いつ",
-      "answer": "when"
-    },
-    {
-      "prompt": "どこ",
-      "answer": "where"
-    },
-    {
-      "prompt": "なぜ",
-      "answer": "why"
-    },
-    {
-      "prompt": "どちら",
-      "answer": "which"
-    },
-    {
-      "prompt": "だれの",
-      "answer": "whose"
-    },
-    {
-      "prompt": "どうやって",
-      "answer": "how"
-    },
-    {
-      "prompt": "すぐに",
-      "answer": "soon"
-    },
-    {
-      "prompt": "すべて",
-      "answer": "all"
-    },
-    {
-      "prompt": "ここで[に]",
-      "answer": "here"
-    },
-    {
-      "prompt": "そこに[で、へ]",
-      "answer": "there"
-    },
-    {
-      "prompt": "家へ",
-      "answer": "home"
-    },
-    {
-      "prompt": "速く",
-      "answer": "fast"
-    },
-    {
-      "prompt": "お願いします",
-      "answer": "please"
-    },
-    {
-      "prompt": "上手に",
-      "answer": "well"
-    },
-    {
-      "prompt": "確信している",
-      "answer": "sure"
-    }
-  ],
-  "3": [
-    {
-      "prompt": "(...を)勉強する",
-      "answer": "study"
-    },
-    {
-      "prompt": "読む",
-      "answer": "read"
-    },
-    {
-      "prompt": "来る",
-      "answer": "come"
-    },
-    {
-      "prompt": "を持っている",
-      "answer": "have"
-    },
-    {
-      "prompt": "...を教える",
-      "answer": "teach"
-    },
-    {
-      "prompt": "泳ぐ",
-      "answer": "swim"
-    },
-    {
-      "prompt": "知っている",
-      "answer": "know"
-    },
-    {
-      "prompt": "...がわかる",
-      "answer": "see"
-    },
-    {
-      "prompt": "を書く",
-      "answer": "write"
-    },
-    {
-      "prompt": "...をする",
-      "answer": "do"
-    },
-    {
-      "prompt": "行く",
-      "answer": "go"
-    },
-    {
-      "prompt": "(ことば)を話す",
-      "answer": "speak"
-    },
-    {
-      "prompt": "...を得る",
-      "answer": "get"
-    },
-    {
-      "prompt": "大きい",
-      "answer": "big"
-    },
-    {
-      "prompt": "広い",
-      "answer": "large"
-    },
-    {
-      "prompt": "小さい",
-      "answer": "small"
-    },
-    {
-      "prompt": "高い",
-      "answer": "high"
-    },
-    {
-      "prompt": "背の高い",
-      "answer": "tall"
-    },
-    {
-      "prompt": "長い",
-      "answer": "long"
-    },
-    {
-      "prompt": "短い",
-      "answer": "short"
-    },
-    {
-      "prompt": "英語",
-      "answer": "English"
-    },
-    {
-      "prompt": "日本語",
-      "answer": "Japanese"
-    },
-    {
-      "prompt": "晴れた",
-      "answer": "sunny"
-    },
-    {
-      "prompt": "くもった",
-      "answer": "cloudy"
-    },
-    {
-      "prompt": "正しい、右",
-      "answer": "right"
-    },
-    {
-      "prompt": "左(に、へ)",
-      "answer": "left"
-    },
-    {
-      "prompt": "忙しい",
-      "answer": "busy"
-    },
-    {
-      "prompt": "ひまな",
-      "answer": "free"
-    },
-    {
-      "prompt": "よい",
-      "answer": "good"
-    },
-    {
-      "prompt": "すてきな",
-      "answer": "nice"
-    },
-    {
-      "prompt": "おもしろい",
-      "answer": "interesting"
-    },
-    {
-      "prompt": "美しい",
-      "answer": "beautiful"
-    },
-    {
-      "prompt": "遅く",
-      "answer": "late"
-    },
-    {
-      "prompt": "だれ",
-      "answer": "who"
-    },
-    {
-      "prompt": "何",
-      "answer": "what"
-    },
-    {
-      "prompt": "いつ",
-      "answer": "when"
-    },
-    {
-      "prompt": "どこ",
-      "answer": "where"
-    },
-    {
-      "prompt": "なぜ",
-      "answer": "why"
-    },
-    {
-      "prompt": "どちら",
-      "answer": "which"
-    },
-    {
-      "prompt": "だれの",
-      "answer": "whose"
-    },
-    {
-      "prompt": "どうやって",
-      "answer": "how"
-    },
-    {
-      "prompt": "すぐに",
-      "answer": "soon"
-    },
-    {
-      "prompt": "すべて",
-      "answer": "all"
-    },
-    {
-      "prompt": "ここで[に]",
-      "answer": "here"
-    },
-    {
-      "prompt": "そこに[で、へ]",
-      "answer": "there"
-    },
-    {
-      "prompt": "家へ",
-      "answer": "home"
-    },
-    {
-      "prompt": "速く",
-      "answer": "fast"
-    },
-    {
-      "prompt": "お願いします",
-      "answer": "please"
-    },
-    {
-      "prompt": "上手に",
-      "answer": "well"
-    },
-    {
-      "prompt": "確信している",
-      "answer": "sure"
-    }
-  ],
-  "b": [
-    {
-      "prompt": "(...を)勉強する",
-      "answer": "study"
-    },
-    {
-      "prompt": "読む",
-      "answer": "read"
-    },
-    {
-      "prompt": "来る",
-      "answer": "come"
-    },
-    {
-      "prompt": "を持っている",
-      "answer": "have"
-    },
-    {
-      "prompt": "...を教える",
-      "answer": "teach"
-    },
-    {
-      "prompt": "泳ぐ",
-      "answer": "swim"
-    },
-    {
-      "prompt": "知っている",
-      "answer": "know"
-    },
-    {
-      "prompt": "...がわかる",
-      "answer": "see"
-    },
-    {
-      "prompt": "を書く",
-      "answer": "write"
-    },
-    {
-      "prompt": "...をする",
-      "answer": "do"
-    },
-    {
-      "prompt": "行く",
-      "answer": "go"
-    },
-    {
-      "prompt": "(ことば)を話す",
-      "answer": "speak"
-    },
-    {
-      "prompt": "...を得る",
-      "answer": "get"
-    },
-    {
-      "prompt": "大きい",
-      "answer": "big"
-    },
-    {
-      "prompt": "広い",
-      "answer": "large"
-    },
-    {
-      "prompt": "小さい",
-      "answer": "small"
-    },
-    {
-      "prompt": "高い",
-      "answer": "high"
-    },
-    {
-      "prompt": "背の高い",
-      "answer": "tall"
-    },
-    {
-      "prompt": "長い",
-      "answer": "long"
-    },
-    {
-      "prompt": "短い",
-      "answer": "short"
-    },
-    {
-      "prompt": "英語",
-      "answer": "English"
-    },
-    {
-      "prompt": "日本語",
-      "answer": "Japanese"
-    },
-    {
-      "prompt": "晴れた",
-      "answer": "sunny"
-    },
-    {
-      "prompt": "くもった",
-      "answer": "cloudy"
-    },
-    {
-      "prompt": "正しい、右",
-      "answer": "right"
-    },
-    {
-      "prompt": "左(に、へ)",
-      "answer": "left"
-    },
-    {
-      "prompt": "忙しい",
-      "answer": "busy"
-    },
-    {
-      "prompt": "ひまな",
-      "answer": "free"
-    },
-    {
-      "prompt": "よい",
-      "answer": "good"
-    },
-    {
-      "prompt": "すてきな",
-      "answer": "nice"
-    },
-    {
-      "prompt": "おもしろい",
-      "answer": "interesting"
-    },
-    {
-      "prompt": "美しい",
-      "answer": "beautiful"
-    },
-    {
-      "prompt": "遅く",
-      "answer": "late"
-    },
-    {
-      "prompt": "だれ",
-      "answer": "who"
-    },
-    {
-      "prompt": "何",
-      "answer": "what"
-    },
-    {
-      "prompt": "いつ",
-      "answer": "when"
-    },
-    {
-      "prompt": "どこ",
-      "answer": "where"
-    },
-    {
-      "prompt": "なぜ",
-      "answer": "why"
-    },
-    {
-      "prompt": "どちら",
-      "answer": "which"
-    },
-    {
-      "prompt": "だれの",
-      "answer": "whose"
-    },
-    {
-      "prompt": "どうやって",
-      "answer": "how"
-    },
-    {
-      "prompt": "すぐに",
-      "answer": "soon"
-    },
-    {
-      "prompt": "すべて",
-      "answer": "all"
-    },
-    {
-      "prompt": "ここで[に]",
-      "answer": "here"
-    },
-    {
-      "prompt": "そこに[で、へ]",
-      "answer": "there"
-    },
-    {
-      "prompt": "家へ",
-      "answer": "home"
-    },
-    {
-      "prompt": "速く",
-      "answer": "fast"
-    },
-    {
-      "prompt": "お願いします",
-      "answer": "please"
-    },
-    {
-      "prompt": "上手に",
-      "answer": "well"
-    },
-    {
-      "prompt": "確信している",
-      "answer": "sure"
-    }
-  ],
-  "all": [
-    {
-      "prompt": "ねこ",
-      "answer": "cat"
-    },
-    {
-      "prompt": "いぬ",
-      "answer": "dog"
-    },
-    {
-      "prompt": "本",
-      "answer": "book"
-    },
-    {
-      "prompt": "魚",
-      "answer": "fish"
-    },
-    {
-      "prompt": "鳥",
-      "answer": "bird"
-    },
-    {
-      "prompt": "木",
-      "answer": "tree"
-    },
-    {
-      "prompt": "雨",
-      "answer": "rain"
-    },
-    {
-      "prompt": "泳ぐ",
-      "answer": "swim"
-    },
-    {
-      "prompt": "歩く",
-      "answer": "walk"
-    },
-    {
-      "prompt": "歌う",
-      "answer": "sing"
-    },
-    {
-      "prompt": "見る",
-      "answer": "look"
-    },
-    {
-      "prompt": "食べる",
-      "answer": "eat"
-    },
-    {
-      "prompt": "りんご",
-      "answer": "apple"
-    },
-    {
-      "prompt": "いす",
-      "answer": "chair"
-    },
-    {
-      "prompt": "学校",
-      "answer": "school"
-    },
-    {
-      "prompt": "家族",
-      "answer": "family"
-    },
-    {
-      "prompt": "友だち",
-      "answer": "friend"
-    },
-    {
-      "prompt": "動物",
-      "answer": "animal"
-    },
-    {
-      "prompt": "読むこと",
-      "answer": "reading"
-    },
-    {
-      "prompt": "書くこと",
-      "answer": "writing"
-    },
-    {
-      "prompt": "はなすこと",
-      "answer": "talking"
-    },
-    {
-      "prompt": "晴れた",
-      "answer": "sunny"
-    },
-    {
-      "prompt": "食べ物",
-      "answer": "food"
-    },
-    {
-      "prompt": "料理する",
-      "answer": "cooking"
-    },
-    {
-      "prompt": "美しい",
-      "answer": "beautiful"
-    },
-    {
-      "prompt": "サッカー",
-      "answer": "soccer"
-    },
-    {
-      "prompt": "バスケットボール",
-      "answer": "basketball"
-    },
-    {
-      "prompt": "おもしろい",
-      "answer": "interesting"
-    },
-    {
-      "prompt": "土曜日",
-      "answer": "Saturday"
-    },
-    {
-      "prompt": "日曜日",
-      "answer": "Sunday"
-    },
-    {
-      "prompt": "いちご",
-      "answer": "strawberry"
-    },
-    {
-      "prompt": "チョコレート",
-      "answer": "chocolate"
-    },
-    {
-      "prompt": "自転車",
-      "answer": "bicycle"
-    },
-    {
-      "prompt": "ふくしゅう",
-      "answer": "review"
-    },
-    {
-      "prompt": "じしょ",
-      "answer": "dictionary"
-    },
-    {
-      "prompt": "図書館",
-      "answer": "library"
-    },
-    {
-      "prompt": "すばらしい",
-      "answer": "wonderful"
-    },
-    {
-      "prompt": "しゅくだい",
-      "answer": "homework"
-    },
-    {
-      "prompt": "運動する",
-      "answer": "exercise"
-    },
-    {
-      "prompt": "きのう",
-      "answer": "yesterday"
-    },
-    {
-      "prompt": "明日",
-      "answer": "tomorrow"
-    },
-    {
-      "prompt": "先生",
-      "answer": "teacher"
-    },
-    {
-      "prompt": "しつもん",
-      "answer": "question"
-    },
-    {
-      "prompt": "まちがい",
-      "answer": "mistake"
-    },
-    {
-      "prompt": "かんたんな",
-      "answer": "easy"
-    },
-    {
-      "prompt": "むずかしい",
-      "answer": "difficult"
-    }
-  ]
+ "1": [
+  {
+   "prompt": "開く、開ける",
+   "answer": "open"
+  },
+  {
+   "prompt": "閉める、終える",
+   "answer": "close"
+  },
+  {
+   "prompt": "窓",
+   "answer": "window"
+  },
+  {
+   "prompt": "明かり、電灯",
+   "answer": "light"
+  },
+  {
+   "prompt": "…を借りる",
+   "answer": "borrow"
+  },
+  {
+   "prompt": "…を手伝う、助ける",
+   "answer": "help"
+  },
+  {
+   "prompt": "宿題",
+   "answer": "homework"
+  },
+  {
+   "prompt": "もちろん。いいですよ。",
+   "answer": "Sure"
+  },
+  {
+   "prompt": "明日",
+   "answer": "tomorrow"
+  },
+  {
+   "prompt": "計画、予定",
+   "answer": "plan"
+  },
+  {
+   "prompt": "ひまな、自由な",
+   "answer": "free"
+  },
+  {
+   "prompt": "忙しい",
+   "answer": "busy"
+  },
+  {
+   "prompt": "話す、しゃべる",
+   "answer": "talk"
+  },
+  {
+   "prompt": "問題ありません。いいですよ。",
+   "answer": "No problem"
+  },
+  {
+   "prompt": "少し",
+   "answer": "a little"
+  },
+  {
+   "prompt": "（スイッチを）入れる",
+   "answer": "turn on"
+  },
+  {
+   "prompt": "（スイッチを）消す",
+   "answer": "turn off"
+  },
+  {
+   "prompt": "わかりました。",
+   "answer": "All right"
+  },
+  {
+   "prompt": "…へようこそ",
+   "answer": "Welcome to"
+  },
+  {
+   "prompt": "場所",
+   "answer": "place"
+  },
+  {
+   "prompt": "現れる",
+   "answer": "appear"
+  },
+  {
+   "prompt": "あれら（それら）の",
+   "answer": "those"
+  },
+  {
+   "prompt": "…を買う",
+   "answer": "buy"
+  },
+  {
+   "prompt": "人々",
+   "answer": "people"
+  }
+ ],
+ "2": [
+  {
+   "prompt": "…に答える",
+   "answer": "answer"
+  },
+  {
+   "prompt": "…を説明する",
+   "answer": "explain"
+  },
+  {
+   "prompt": "終わり、最後",
+   "answer": "end"
+  },
+  {
+   "prompt": "注意深く",
+   "answer": "carefully"
+  },
+  {
+   "prompt": "…を紹介する",
+   "answer": "introduce"
+  },
+  {
+   "prompt": "博覧会、フェア",
+   "answer": "fair"
+  },
+  {
+   "prompt": "びん、ボトル",
+   "answer": "bottle"
+  },
+  {
+   "prompt": "公共の",
+   "answer": "public"
+  },
+  {
+   "prompt": "…にさわる、ふれる",
+   "answer": "touch"
+  },
+  {
+   "prompt": "製品",
+   "answer": "product"
+  },
+  {
+   "prompt": "（服などを）脱ぐ",
+   "answer": "take off"
+  },
+  {
+   "prompt": "お互いに",
+   "answer": "each other"
+  },
+  {
+   "prompt": "市役所",
+   "answer": "city hall"
+  },
+  {
+   "prompt": "スタッフ、職員",
+   "answer": "staff"
+  },
+  {
+   "prompt": "…を軽くたたく",
+   "answer": "tap"
+  },
+  {
+   "prompt": "両方",
+   "answer": "both"
+  },
+  {
+   "prompt": "役に立つ",
+   "answer": "useful"
+  },
+  {
+   "prompt": "若い、幼い",
+   "answer": "young"
+  },
+  {
+   "prompt": "階段",
+   "answer": "stairs"
+  },
+  {
+   "prompt": "アメリカの、アメリカ人の",
+   "answer": "American"
+  },
+  {
+   "prompt": "…を取りのぞく",
+   "answer": "remove"
+  },
+  {
+   "prompt": "立場、状況",
+   "answer": "situation"
+  },
+  {
+   "prompt": "…を創立する",
+   "answer": "found"
+  },
+  {
+   "prompt": "中心地、センター",
+   "answer": "center"
+  },
+  {
+   "prompt": "…を広げる、広める",
+   "answer": "spread"
+  }
+ ],
+ "3": [
+  {
+   "prompt": "人",
+   "answer": "person"
+  },
+  {
+   "prompt": "像、肖像",
+   "answer": "image"
+  },
+  {
+   "prompt": "～を印刷する",
+   "answer": "print"
+  },
+  {
+   "prompt": "リーダー、指導者",
+   "answer": "leader"
+  },
+  {
+   "prompt": "おおいに、非常に",
+   "answer": "greatly"
+  },
+  {
+   "prompt": "国の",
+   "answer": "national"
+  },
+  {
+   "prompt": "たたかう、たたかい",
+   "answer": "fight"
+  },
+  {
+   "prompt": "困難な、難しい",
+   "answer": "tough"
+  },
+  {
+   "prompt": "～を尊敬する",
+   "answer": "respect"
+  },
+  {
+   "prompt": "自由に",
+   "answer": "freely"
+  },
+  {
+   "prompt": "～を受け入れる",
+   "answer": "accept"
+  },
+  {
+   "prompt": "法律",
+   "answer": "law"
+  },
+  {
+   "prompt": "不公平な",
+   "answer": "unfair"
+  },
+  {
+   "prompt": "高価な",
+   "answer": "expensive"
+  },
+  {
+   "prompt": "支持者",
+   "answer": "follower"
+  },
+  {
+   "prompt": "千の",
+   "answer": "thousand"
+  },
+  {
+   "prompt": "…を生産する",
+   "answer": "produce"
+  },
+  {
+   "prompt": "税金",
+   "answer": "tax"
+  },
+  {
+   "prompt": "行進する",
+   "answer": "march"
+  },
+  {
+   "prompt": "塩、食塩",
+   "answer": "salt"
+  },
+  {
+   "prompt": "ニュース、知らせ",
+   "answer": "news"
+  },
+  {
+   "prompt": "…を続ける",
+   "answer": "continue"
+  },
+  {
+   "prompt": "たとえ…だとしても",
+   "answer": "even if"
+  },
+  {
+   "prompt": "…をする、始める",
+   "answer": "go on"
+  },
+  {
+   "prompt": "外出する",
+   "answer": "go out"
+  }
+ ],
+ "b": [
+  {
+   "prompt": "(...を)勉強する",
+   "answer": "study"
+  },
+  {
+   "prompt": "読む",
+   "answer": "read"
+  },
+  {
+   "prompt": "来る",
+   "answer": "come"
+  },
+  {
+   "prompt": "を持っている",
+   "answer": "have"
+  },
+  {
+   "prompt": "...を教える",
+   "answer": "teach"
+  },
+  {
+   "prompt": "泳ぐ",
+   "answer": "swim"
+  },
+  {
+   "prompt": "知っている",
+   "answer": "know"
+  },
+  {
+   "prompt": "...がわかる",
+   "answer": "see"
+  },
+  {
+   "prompt": "を書く",
+   "answer": "write"
+  },
+  {
+   "prompt": "...をする",
+   "answer": "do"
+  },
+  {
+   "prompt": "行く",
+   "answer": "go"
+  },
+  {
+   "prompt": "(ことば)を話す",
+   "answer": "speak"
+  },
+  {
+   "prompt": "...を得る",
+   "answer": "get"
+  },
+  {
+   "prompt": "大きい",
+   "answer": "big"
+  },
+  {
+   "prompt": "広い",
+   "answer": "large"
+  },
+  {
+   "prompt": "小さい",
+   "answer": "small"
+  },
+  {
+   "prompt": "高い",
+   "answer": "high"
+  },
+  {
+   "prompt": "背の高い",
+   "answer": "tall"
+  },
+  {
+   "prompt": "長い",
+   "answer": "long"
+  },
+  {
+   "prompt": "短い",
+   "answer": "short"
+  },
+  {
+   "prompt": "英語",
+   "answer": "English"
+  },
+  {
+   "prompt": "日本語",
+   "answer": "Japanese"
+  },
+  {
+   "prompt": "晴れた",
+   "answer": "sunny"
+  },
+  {
+   "prompt": "くもった",
+   "answer": "cloudy"
+  },
+  {
+   "prompt": "正しい、右",
+   "answer": "right"
+  },
+  {
+   "prompt": "左(に、へ)",
+   "answer": "left"
+  },
+  {
+   "prompt": "忙しい",
+   "answer": "busy"
+  },
+  {
+   "prompt": "ひまな",
+   "answer": "free"
+  },
+  {
+   "prompt": "よい",
+   "answer": "good"
+  },
+  {
+   "prompt": "すてきな",
+   "answer": "nice"
+  },
+  {
+   "prompt": "おもしろい",
+   "answer": "interesting"
+  },
+  {
+   "prompt": "美しい",
+   "answer": "beautiful"
+  },
+  {
+   "prompt": "遅く",
+   "answer": "late"
+  },
+  {
+   "prompt": "だれ",
+   "answer": "who"
+  },
+  {
+   "prompt": "何",
+   "answer": "what"
+  },
+  {
+   "prompt": "いつ",
+   "answer": "when"
+  },
+  {
+   "prompt": "どこ",
+   "answer": "where"
+  },
+  {
+   "prompt": "なぜ",
+   "answer": "why"
+  },
+  {
+   "prompt": "どちら",
+   "answer": "which"
+  },
+  {
+   "prompt": "だれの",
+   "answer": "whose"
+  },
+  {
+   "prompt": "どうやって",
+   "answer": "how"
+  },
+  {
+   "prompt": "すぐに",
+   "answer": "soon"
+  },
+  {
+   "prompt": "すべて",
+   "answer": "all"
+  },
+  {
+   "prompt": "ここで[に]",
+   "answer": "here"
+  },
+  {
+   "prompt": "そこに[で、へ]",
+   "answer": "there"
+  },
+  {
+   "prompt": "家へ",
+   "answer": "home"
+  },
+  {
+   "prompt": "速く",
+   "answer": "fast"
+  },
+  {
+   "prompt": "お願いします",
+   "answer": "please"
+  },
+  {
+   "prompt": "上手に",
+   "answer": "well"
+  },
+  {
+   "prompt": "確信している",
+   "answer": "sure"
+  }
+ ],
+ "all": [
+  {
+   "prompt": "忙しい",
+   "answer": "busy"
+  },
+  {
+   "prompt": "早い、早く",
+   "answer": "early"
+  },
+  {
+   "prompt": "遅い、遅く",
+   "answer": "late"
+  },
+  {
+   "prompt": "簡単な、やさしい",
+   "answer": "easy"
+  },
+  {
+   "prompt": "難しい",
+   "answer": "difficult"
+  },
+  {
+   "prompt": "お腹がすいた",
+   "answer": "hungry"
+  },
+  {
+   "prompt": "のどが渇いた",
+   "answer": "thirsty"
+  },
+  {
+   "prompt": "眠い",
+   "answer": "sleepy"
+  },
+  {
+   "prompt": "有名な",
+   "answer": "famous"
+  },
+  {
+   "prompt": "楽しい、面白い",
+   "answer": "fun"
+  },
+  {
+   "prompt": "～を買う",
+   "answer": "buy"
+  },
+  {
+   "prompt": "～を売る",
+   "answer": "sell"
+  },
+  {
+   "prompt": "～を借りる",
+   "answer": "borrow"
+  },
+  {
+   "prompt": "～を貸す",
+   "answer": "lend"
+  },
+  {
+   "prompt": "～を開ける",
+   "answer": "open"
+  },
+  {
+   "prompt": "～を閉める",
+   "answer": "close"
+  },
+  {
+   "prompt": "～を始める",
+   "answer": "start"
+  },
+  {
+   "prompt": "～を終える",
+   "answer": "finish"
+  },
+  {
+   "prompt": "～を手伝う、助ける",
+   "answer": "help"
+  },
+  {
+   "prompt": "美しい",
+   "answer": "beautiful"
+  },
+  {
+   "prompt": "おもしろい、興味深い",
+   "answer": "interesting"
+  },
+  {
+   "prompt": "すばらしい",
+   "answer": "wonderful"
+  },
+  {
+   "prompt": "大切な、重要な",
+   "answer": "important"
+  },
+  {
+   "prompt": "危険な",
+   "answer": "dangerous"
+  },
+  {
+   "prompt": "おいしい",
+   "answer": "delicious"
+  },
+  {
+   "prompt": "～を覚えている",
+   "answer": "remember"
+  },
+  {
+   "prompt": "～を練習する",
+   "answer": "practice"
+  },
+  {
+   "prompt": "明日",
+   "answer": "tomorrow"
+  },
+  {
+   "prompt": "誕生日",
+   "answer": "birthday"
+  }
+ ]
 }
