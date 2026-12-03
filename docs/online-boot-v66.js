@@ -174,7 +174,7 @@ async function load(identity,progress,{offline=false}={}){
  if(scriptsStarted)throw Error('Game startup interrupted. Reload to retry.');scriptsStarted=true;
  // Preload all required files together, then execute in dependency order. Preloads
  // have the exact same URLs as the injected scripts and use the HTTP cache.
- const scripts=['conquest-map.js','conquest-core.js','story-mode.js','adventure_rewards.js','guild-coins.js','squad-tutorial.js','adventure_engine.js'].map(file=>({file,url:file+'?v='+(file==='adventure_engine.js'?'147.0':file==='guild-coins.js'?'148.37':file==='conquest-map.js'?'145.0':file==='story-mode.js'?'148.52':file==='conquest-core.js'?'145.0':file==='squad-tutorial.js'?'131.0':'81')}));
+ const scripts=['conquest-map.js','conquest-core.js','story-mode.js','adventure_rewards.js','guild-coins.js','squad-tutorial.js','adventure_engine.js'].map(file=>({file,url:file+'?v='+(file==='adventure_engine.js'?'147.0':file==='guild-coins.js'?'148.37':file==='conquest-map.js'?'145.0':file==='story-mode.js'?'148.65':file==='conquest-core.js'?'145.0':file==='squad-tutorial.js'?'131.0':'81')}));
  for(const {url} of scripts){if(!Array.from(document.querySelectorAll('link[rel=preload]')).some(link=>link.href===new URL(url,document.baseURI).href)){const link=document.createElement('link');link.rel='preload';link.as='script';link.href=url;document.head.append(link);}}
  for(const {file,url} of scripts)await new Promise((resolve,reject)=>{
    const s=document.createElement('script');s.src=url;s.onload=resolve;s.onerror=()=>reject(Error(file+' not loaded. Reload to retry.'));document.body.appendChild(s);
@@ -182,9 +182,18 @@ async function load(identity,progress,{offline=false}={}){
  window.RPG_PERF?.end('Game scripts');
  gate.remove();
 }
+// v148.63: modes the teacher has not opened yet show "COMING SOON". The last known switches are
+// kept for offline play; with nothing known every mode stays open.
+function applyFeatures(f){
+ if(f&&typeof f==='object'){window.RPG_FEATURES={...f};try{localStorage.setItem('rpgFeatures',JSON.stringify(f));}catch(_){}}
+ else if(!window.RPG_FEATURES){try{const c=JSON.parse(localStorage.getItem('rpgFeatures')||'null');if(c&&typeof c==='object')window.RPG_FEATURES=c;}catch(_){}}
+}
+applyFeatures(null);
 async function finish(card,boot=null){
  status('Loading your saved progress…');
- const {progress,profile,vocab}=boot||await window.RPG_V66.call('/api/adventure/bootstrap',{card_code:code});
+ const fresh=boot||await window.RPG_V66.call('/api/adventure/bootstrap',{card_code:code});
+ const {progress,profile,vocab}=fresh;
+ applyFeatures(fresh.features);
  // A failed profile read must not bypass onboarding or overwrite the local identity.
  if(!progress?.ok||!profile?.ok||profile.public_id!==card.public_id)throw Error('Player profile unavailable. Retry sign-in.');
  const selectedCharacter=String(profile?.selected_character||profile?.cosmetics?.featured||'mc');

@@ -1802,7 +1802,7 @@ const achOverlay = document.getElementById("achOverlay");
     });
     overlayChoices.querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();void openRankings(btn.dataset.mode,rankingGrade==='all'?lastStandardRankingGrade:rankingGrade);}));
     overlayChoices.querySelectorAll('[data-grade]').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();void openRankings(btn.dataset.grade==='all'?'shared':rankingMode==='shared'?'normal':rankingMode,btn.dataset.grade);}));
-    overlayChoices.querySelector('[data-play-shared]')?.addEventListener('click',e=>{e.stopPropagation();closeRankings();if(window.RPG_RANKED?.open){showOverlay(false);openRankedLobby();}else void startRankedWithSquad();});
+    overlayChoices.querySelector('[data-play-shared]')?.addEventListener('click',e=>{e.stopPropagation();if(!featureOpen('ranked')){pushMsg('All Grades Challenge is coming soon.',true);return;}closeRankings();if(window.RPG_RANKED?.open){showOverlay(false);openRankedLobby();}else void startRankedWithSquad();});
     overlayChoices.querySelector('[data-refresh]')?.addEventListener('click',e=>{e.stopPropagation();void openRankings(rankingMode,rankingGrade);});
     overlayChoices.querySelector('[data-back]')?.addEventListener('click',e=>{e.stopPropagation();showModeSelectScreen();});
   }
@@ -3199,6 +3199,9 @@ function markRankedTutorialDone(){
   try{if(ADVENTURE_CONTEXT.card_code&&window.RPG_V66?.call)window.RPG_V66.call('/api/tutorial/squad',{card_code:ADVENTURE_CONTEXT.card_code,guide:'rankedTutorial'}).catch(()=>{});}catch(_){}
 }
 function rankedGrade(){const g=String(window.ADVENTURE_PLAYER?.grade||assignedVocabGrade||'').trim()[0]||'';return ['1','2','3'].includes(g)?g:'';}
+// v148.63: teacher game-mode switches (window.RPG_FEATURES from the bootstrap; missing = open).
+function featureOpen(key){const f=window.RPG_FEATURES;return !f||f[key]!==false;}
+function featureTeacherOnly(key){const f=window.RPG_FEATURES;return !!f?.bypass&&Array.isArray(f.closed)&&f.closed.includes(key);}
 function openRankedLobby(intro=true){
   window.RPG_RANKED?.open?.({intro,onPlay:startRankedWithSquad,onTutorial:()=>startRankedWithSquad({tutorial:true}),
     tutorialDone:rankedTutorialDone(),onTutorialDone:markRankedTutorialDone,myIcon:getShowcaseOperator(),myName:adventurePlayerDisplayName(),myGrade:rankedGrade()});
@@ -3330,19 +3333,25 @@ function showModeSelectScreen(){
   overlayChoices.innerHTML = "";
 
   const SHOW_TOURNAMENT_TILE = false;
-  const addMode = (title, {disabled=false, lockedReason='', onClick, mystery=false}={}) => {
+  const addMode = (title, {disabled=false, lockedReason='', onClick, mystery=false, soon=false, feature=''}={}) => {
+    const previewOnly = !!feature && featureTeacherOnly(feature);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'choiceBtn student-mode-card';
+    // v148.63: the teacher has not opened this mode yet (Teacher Dashboard → Game modes).
+    if(soon){disabled=true;mystery=false;lockedReason='Coming soon';button.classList.add('coming-soon');}
     // v148.9: modes that unlock after clearing Normal Mode stay a mystery ("???") until then.
     if(disabled && mystery) button.dataset.mystery = '1';
     button.disabled = !!disabled;
-    button.setAttribute('aria-label', disabled && mystery ? `Locked mode — ${lockedReason}` : disabled && lockedReason ? `${title} — ${lockedReason}` : title);
+    button.setAttribute('aria-label', soon ? 'Coming soon' : disabled && mystery ? `Locked mode — ${lockedReason}` : disabled && lockedReason ? `${title} — ${lockedReason}` : title);
     if(disabled && lockedReason) button.title = lockedReason;
     const label = document.createElement('span');
     label.className = 'title';
     label.textContent = title;
     button.appendChild(label);
+    if(soon){const tag=document.createElement('span');tag.className='soon-tag';tag.textContent='COMING SOON';button.appendChild(tag);}
+    // v148.64: teacher access — open here, but students still see COMING SOON.
+    if(!soon&&previewOnly){const tag=document.createElement('span');tag.className='preview-tag';tag.textContent='TEACHER ACCESS';tag.title='Students see COMING SOON';button.appendChild(tag);}
     if(!disabled && typeof onClick === 'function') button.addEventListener('click', (event) => {
       event.stopPropagation();
       onClick();
@@ -3469,15 +3478,15 @@ function showModeSelectScreen(){
   heroChange.addEventListener('click',openOperatorSelector);
   refreshHero();
 
-  addMode('Normal Mode', {onClick:()=>{ void startNormalWithOperatorSelect(); }});
-  addMode('Practice', {onClick:()=>{ void startPracticeWithOperatorSelect(); }}); // v148.42: same operator select as Normal
-  addMode('Adventure', {disabled:!normalCleared,mystery:true,lockedReason:'Clear Normal Mode to unlock',onClick:()=>{
+  addMode('Normal Mode', {soon:!featureOpen('normal'),feature:'normal',onClick:()=>{ void startNormalWithOperatorSelect(); }});
+  addMode('Practice', {soon:!featureOpen('practice'),feature:'practice',onClick:()=>{ void startPracticeWithOperatorSelect(); }}); // v148.42: same operator select as Normal
+  addMode('Adventure', {soon:!featureOpen('adventure'),feature:'adventure',disabled:!normalCleared,mystery:true,lockedReason:'Clear Normal Mode to unlock',onClick:()=>{
     if(!window.RPG_STORY){pushMsg('Story unavailable.',true);return;}
     window.RPG_STORY.openMap(launchStoryStage);
   }});
   // v148.9: Challenge Mode retired (like Extra in v147). All Grades Challenge stays.
   // All Grades Challenge also unlocks after clearing Normal Mode once.
-  const rankedTile=addMode('All Grades Challenge', {disabled:!normalCleared||!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,mystery:!normalCleared,lockedReason:!normalCleared?'Clear Normal Mode to unlock':'Needs internet',onClick:()=>{
+  const rankedTile=addMode('All Grades Challenge', {soon:!featureOpen('ranked'),feature:'ranked',disabled:!normalCleared||!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,mystery:!normalCleared,lockedReason:!normalCleared?'Clear Normal Mode to unlock':'Needs internet',onClick:()=>{
     // v148.25: the Ranked screen (rank + ladder) comes first; PLAY RANKED starts the run.
     if(window.RPG_RANKED?.open)openRankedLobby();else void startRankedWithSquad();
   }});

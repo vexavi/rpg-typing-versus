@@ -624,14 +624,22 @@ async function profile(b,verifiedPlayer=null){const p=verifiedPlayer||await curr
 
 
 // Share one freshly verified account snapshot only within this login request.
+// v148.63: teacher game-mode switches. Missing = open, so older setups keep every mode.
+const FEATURE_KEYS=['normal','practice','adventure','ranked'];
+function featureFlags(data){const f=data?.features&&typeof data.features==='object'?data.features:{};return Object.fromEntries(FEATURE_KEYS.map(k=>[k,f[k]!==false]));}
 async function bootstrapPlayer(b){
  const player=await currentPlayer(b),details=await profile(b,player);
  // Card identity lets a same-tab return to Mode Select skip a separate card check.
  const c=player.card,card=c?{ok:true,public_id:player.id,name:typeof c.username==='string'?c.username:'',grade:c.grade||null,card_code:player.session?.code||'',online:true,cloud:true}:null;
  let timer;
  try{
-  const words=await Promise.race([vocab({mode:'normal'},player),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),7500);})]).catch(()=>null);
-  return {ok:true,card,profile:details,progress:{ok:true,...details.adventure},vocab:words};
+  // v148.63: the teacher's game-mode switches (Coming soon) ride along with the bootstrap.
+  const [words,cfg]=await Promise.all([Promise.race([vocab({mode:'normal'},player),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),7500);})]).catch(()=>null),sharedRead('systemConfig','current').catch(()=>null)]);
+  // v148.64: a card the teacher marked "Teacher access" sees every mode; closed ones are listed so
+  // the game can mark them as hidden from students.
+  const flags=featureFlags(cfg);
+  const features=player?.player?.staffBypass===true?{...Object.fromEntries(FEATURE_KEYS.map(k=>[k,true])),bypass:true,closed:FEATURE_KEYS.filter(k=>!flags[k])}:flags;
+  return {ok:true,card,profile:details,progress:{ok:true,...details.adventure},vocab:words,features};
  }finally{clearTimeout(timer);}
 }
 // Each new profile has tutorial.version=0. Profiles created in older builds do not,

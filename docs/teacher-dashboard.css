@@ -109,3 +109,27 @@ body.td-busy .td-btn.primary{opacity:.6}
 .td-check input{width:17px;height:17px}
 .td-link{padding:0;border:0;background:none;color:var(--blue);text-decoration:underline;font-size:13px}
 #dNameInput{min-width:220px}
+button.tool{font:inherit;text-align:left;cursor:pointer;width:100%}button.tool:disabled{opacity:.7;cursor:progress}
+
+/* v148.63 Game modes (Coming soon switches) */
+.td-modes-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 18px}
+@media(max-width:900px){.td-modes-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.td-mode{position:relative;display:block;cursor:pointer}
+.td-mode input{position:absolute;opacity:0;width:1px;height:1px}
+.td-mode-box{display:flex;flex-direction:column;gap:4px;padding:12px 14px 12px 62px;border:1px solid var(--line);border-radius:8px;background:var(--card);position:relative;transition:border-color .15s,background .15s}
+.td-mode-box::before{content:'';position:absolute;left:14px;top:50%;width:36px;height:20px;margin-top:-10px;border-radius:999px;background:#c4c9d2;transition:background .15s}
+.td-mode-box::after{content:'';position:absolute;left:17px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0004;transition:transform .15s}
+.td-mode input:checked+.td-mode-box{border-color:var(--ok);background:var(--ok-bg)}
+.td-mode input:checked+.td-mode-box::before{background:var(--ok)}
+.td-mode input:checked+.td-mode-box::after{transform:translateX(16px)}
+.td-mode input:focus-visible+.td-mode-box{outline:3px solid var(--blue);outline-offset:2px}
+.td-mode input:disabled+.td-mode-box{opacity:.6;cursor:progress}
+.td-mode strong{font-size:15px}
+.td-mode small{font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--warn)}
+.td-mode input:checked+.td-mode-box small{color:var(--ok)}
+@media (prefers-reduced-motion:reduce){.td-mode-box,.td-mode-box::before,.td-mode-box::after{transition:none}}
+
+/* v148.64 Teacher access */
+.td-check{display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer}
+.td-check input{width:18px;height:18px;accent-color:var(--blue)}
+.td-tag-bypass{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--blue-2);color:var(--blue);font-size:10px;font-weight:800;letter-spacing:.06em;vertical-align:middle}

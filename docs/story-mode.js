@@ -106,9 +106,24 @@ function openConquestChapter(chIndex,preferred=null,requestedId=null,focus=false
  const starterClears=starterIds.filter(id=>cleared(chapters.find(c=>String(c.id)===id))).length;
  const startersComplete=starterClears===starterIds.length;
  const laterRegions=enabledRegions.filter(ch=>!starter(ch));
+ // v148.65: the starter banners open one at a time: Valcrest → Vesper → The Rift. A locked starter is
+ // not shown at all; a captured one always stays open. A starter that is not published is skipped.
+ // Cards with Teacher access (Teacher Dashboard) see and enter every territory.
+ const starterOrder=['2','3','1'];
+ const teacherAccess=!!window.RPG_FEATURES?.bypass;
+ const chapterById=id=>chapters.find(c=>String(c.id)===String(id));
+ const starterOpen=id=>{
+   if(teacherAccess)return true;
+   const k=starterOrder.indexOf(String(id));if(k<0)return false;
+   if(cleared(chapterById(id)))return true;
+   for(let j=k-1;j>=0;j--)if(enabledRegions.some(c=>String(c.id)===starterOrder[j]))return cleared(chapterById(starterOrder[j]));
+   return true;
+ };
+ const territoryVisible=id=>starterIds.includes(String(id))?starterOpen(id):teacherAccess||startersComplete;
  const available=(ch,i)=>{
    if(!enabledRegions.includes(ch))return false;
-   if(starter(ch))return true;
+   if(starter(ch))return starterOpen(ch.id);
+   if(teacherAccess)return true;
    if(!startersComplete)return false;
    const at=laterRegions.indexOf(ch);
    return cleared(ch)||at===0||cleared(laterRegions[at-1]);
@@ -117,7 +132,9 @@ function openConquestChapter(chIndex,preferred=null,requestedId=null,focus=false
  const isActive=id=>!!activeRun&&String(activeRun.chapter.id)===String(id);
  // Uncreated Rift/Valcrest/Vesper are visible as Coming Soon, never playable.
  // All other uncreated or retired stock slots are omitted.
- const choices=[...regions.map(c=>({id:c.id,name:atlas.byId(c.id)?.name||c.title})),...atlas.regions.filter(r=>['1','2','3'].includes(r.id)&&!chapters.some(c=>c.id===r.id)&&!retiredTerritoryIds.has(r.id)).map(r=>({id:r.id,name:r.name}))];
+ const orderOf=id=>{const k=starterOrder.indexOf(String(id));return k<0?starterOrder.length:k;};
+ const choices=[...regions.map(c=>({id:c.id,name:atlas.byId(c.id)?.name||c.title})),...atlas.regions.filter(r=>['1','2','3'].includes(r.id)&&!chapters.some(c=>c.id===r.id)&&!retiredTerritoryIds.has(r.id)).map(r=>({id:r.id,name:r.name}))]
+  .filter(c=>territoryVisible(c.id)||isActive(c.id)).map((c,i)=>({...c,i})).sort((a,b)=>orderOf(a.id)-orderOf(b.id)||a.i-b.i);
  if(!choices.length){show(`<div class="story-modal"><h1>ADVENTURE</h1><p>No territories available.</p><button id="story-close" type="button">BACK TO MODES</button></div>`);box.querySelector('#story-close').onclick=activeRun?intermission.back:leaveStoryToModes;return;}
  const preferredIndex=preferred?regions.findIndex(ch=>ch.stages.some(s=>s.id===preferred)):-1;
  activeChapter=preferredIndex>=0?preferredIndex:Math.max(0,Math.min(regions.length-1,chIndex));
@@ -149,7 +166,7 @@ function openConquestChapter(chIndex,preferred=null,requestedId=null,focus=false
  const stageProgress=`<div class="cq-stage-progress"><span>STAGES CLEARED</span><strong>${done} / ${battles.length}</strong><div class="cq-stage-meter" role="progressbar" aria-label="Stages cleared" aria-valuemin="0" aria-valuemax="${battles.length}" aria-valuenow="${done}"><i style="width:${battles.length?100*done/battles.length:0}%"></i></div></div>`;
  const lockHint=state(selected)==='locked'&&!starter(ch)&&!startersComplete?`<p class="cq-stage-status">Clear The Rift, Valcrest and Vesper (${starterClears}/3).</p>`:'';
  const actionLabel=activeRun?(isActive(selected)?`CONTINUE · STAGE ${stageNo(done)}`:'OPERATION ACTIVE'):allowed?(cleared(ch)?'REPLAY · STAGE 01':'START · STAGE 01'):(state(selected)==='unpublished'?'COMING SOON':'LOCKED');
- show(`<div class="story-world conquest-world cq-atlas cq-hall"><div class="story-world-top"><button id="story-close" class="story-map-back" type="button" aria-label="${activeRun?'Back to reward':'Back to Mode Select'}">‹ <span>${activeRun?'REWARD':'MODE SELECT'}</span></button><div class="story-map-title">ADVENTURE</div><div class="cq-progress">TERRITORIES <strong>${enabledRegions.filter(cleared).length} / ${enabledRegions.length}</strong></div></div><div class="cq-main"><section class="cq-map-panel cq-banner-panel" aria-label="Hall of Banners"><div class="cq-hall-heading">HALL OF BANNERS <small class="cq-hall-hint">· CHOOSE A TERRITORY</small></div><div class="cq-banner-row ${pageCount===1?'cq-single-page':''}">${pageCount>1?`<button id="cq-prev" type="button" aria-label="Previous banners" ${page===0?'disabled':''}>‹</button>`:''}<div class="cq-banner-grid cq-count-${pageItems.length}">${banners}</div>${pageCount>1?`<button id="cq-next" type="button" aria-label="Next banners" ${page===pageCount-1?'disabled':''}>›</button>`:''}</div><div class="cq-map-footer" ${pageCount===1?'hidden':''}><span class="cq-page">${page+1} / ${pageCount}</span><label class="cq-jump"><span class="cq-jump-label">Territory</span><select id="cq-territory-select" aria-label="Select territory">${choices.map(c=>`<option value="${esc(c.id)}" ${c.id===selected?'selected':''}>${esc(c.name)} · ${status[state(c.id)]}</option>`).join('')}</select></label></div></section><aside class="cq-side" style="--territory:${selectedColor}" aria-label="Selected territory"><div class="cq-side-head"><span class="cq-side-status">${status[state(selected)]}</span><h2>${esc(label)}</h2></div>${ch&&state(selected)!=='unpublished'?`${stageProgress}<div class="cq-encounters" role="list" aria-label="Stage order"><h3>STAGE ORDER</h3>${entries}</div>`:'<div class="cq-empty">Coming soon.</div>'}<div class="cq-actions">${lockHint}<button id="conquest-start" class="story-start" type="button" ${canStart?'':'disabled'}>${actionLabel} <span>${canStart?'››':''}</span></button></div></aside></div></div>`);
+ show(`<div class="story-world conquest-world cq-atlas cq-hall"><div class="story-world-top"><button id="story-close" class="story-map-back" type="button" aria-label="${activeRun?'Back to reward':'Back to Mode Select'}">‹ <span>${activeRun?'REWARD':'MODE SELECT'}</span></button><div class="story-map-title">ADVENTURE</div><div class="cq-progress">TERRITORIES <strong>${enabledRegions.filter(cleared).length} / ${enabledRegions.filter(c=>territoryVisible(c.id)||cleared(c)).length}</strong></div></div><div class="cq-main"><section class="cq-map-panel cq-banner-panel" aria-label="Hall of Banners"><div class="cq-hall-heading">HALL OF BANNERS <small class="cq-hall-hint">· CHOOSE A TERRITORY</small></div><div class="cq-banner-row ${pageCount===1?'cq-single-page':''}">${pageCount>1?`<button id="cq-prev" type="button" aria-label="Previous banners" ${page===0?'disabled':''}>‹</button>`:''}<div class="cq-banner-grid cq-count-${pageItems.length}">${banners}</div>${pageCount>1?`<button id="cq-next" type="button" aria-label="Next banners" ${page===pageCount-1?'disabled':''}>›</button>`:''}</div><div class="cq-map-footer" ${pageCount===1?'hidden':''}><span class="cq-page">${page+1} / ${pageCount}</span><label class="cq-jump"><span class="cq-jump-label">Territory</span><select id="cq-territory-select" aria-label="Select territory">${choices.map(c=>`<option value="${esc(c.id)}" ${c.id===selected?'selected':''}>${esc(c.name)} · ${status[state(c.id)]}</option>`).join('')}</select></label></div></section><aside class="cq-side" style="--territory:${selectedColor}" aria-label="Selected territory"><div class="cq-side-head"><span class="cq-side-status">${status[state(selected)]}</span><h2>${esc(label)}</h2></div>${ch&&state(selected)!=='unpublished'?`${stageProgress}<div class="cq-encounters" role="list" aria-label="Stage order"><h3>STAGE ORDER</h3>${entries}</div>`:'<div class="cq-empty">Coming soon.</div>'}<div class="cq-actions">${lockHint}<button id="conquest-start" class="story-start" type="button" ${canStart?'':'disabled'}>${actionLabel} <span>${canStart?'››':''}</span></button></div></aside></div></div>`);
  view='map';
  const list=box.querySelector('.cq-encounters'),currentRow=box.querySelector('.cq-stage-current');
  if(list?.getBoundingClientRect&&currentRow?.getBoundingClientRect){const a=__uiBox(list),b=__uiBox(currentRow);if(b.bottom>a.bottom)list.scrollTop+=b.bottom-a.bottom;}

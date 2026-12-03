@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Teacher Dashboard | Typing Adventure</title>
 <link rel="stylesheet" href="teacher-nav.css?v=148.9"><script defer src="teacher-nav.js?v=149.0"></script>
-<link rel="stylesheet" href="teacher-dashboard.css?v=148.45">
+<link rel="stylesheet" href="teacher-dashboard.css?v=148.64">
 </head><body>
 <div id="v66Startup" class="td-startup"><div>Connecting to Firebase…<p>Checking your teacher sign-in.</p></div></div>
 <main class="td">
@@ -39,6 +39,17 @@
    <form id="newCards" class="td-inline"><label>Make new cards <input type="number" id="newCount" min="1" max="50" value="5"></label><button class="td-btn primary" type="submit">Create cards</button></form>
    <span class="td-sub">Cards are blank: students choose their name the first time they scan. New cards are selected so you can print them straight away. Tick any students to print their cards again.</span>
   </div>
+ </section>
+
+ <section class="td-card td-modes" aria-labelledby="modesTitle">
+  <div class="td-card-head"><div><h2 id="modesTitle">Game modes</h2><p class="td-sub" id="modesInfo">Choose which modes students can play. Closed modes show “COMING SOON” on their button.</p></div></div>
+  <div class="td-modes-grid" id="modesGrid">
+   <label class="td-mode"><input type="checkbox" data-feature="normal"><span class="td-mode-box"><strong>Normal Mode</strong><small data-state></small></span></label>
+   <label class="td-mode"><input type="checkbox" data-feature="practice"><span class="td-mode-box"><strong>Practice</strong><small data-state></small></span></label>
+   <label class="td-mode"><input type="checkbox" data-feature="adventure"><span class="td-mode-box"><strong>Adventure</strong><small data-state></small></span></label>
+   <label class="td-mode"><input type="checkbox" data-feature="ranked"><span class="td-mode-box"><strong>All Grades Challenge</strong><small data-state></small></span></label>
+  </div>
+  <div class="td-card-foot"><span class="td-sub" id="modesStatus" role="status">Changes save at once. Students see them the next time they open the game.</span></div>
  </section>
 
  <section class="td-card td-pass" aria-labelledby="passTitle">
@@ -77,6 +88,7 @@
   <a class="tool" href="cloud-cards.html"><strong>Player cards</strong><span class="description">Print QR cards, backups, replace a lost card.</span></a>
   <a class="tool" href="setup-spark.html"><strong>Firebase setup</strong><span class="description">Create missing word lists and settings (safe to run again).</span></a>
   <a class="tool" href="traffic-budget.html"><strong>Traffic estimator</strong><span class="description">Check a class fits the free Firebase plan.</span></a>
+  <button type="button" class="tool" id="ptExport"><strong>Playtest content</strong><span class="description">Download the current game content for the Playtest Server (no student data).</span></button>
  </section>
 </main>
 
@@ -87,6 +99,8 @@
   <section class="td-box" id="dNameBox"><h3>Name</h3><p class="td-sub">Fix a name here. It changes in the game and on every leaderboard.</p>
    <div class="td-inline"><input type="text" id="dNameInput" maxlength="20" placeholder="Student name" aria-label="Student name"><button type="button" class="td-btn primary" id="dRename">Save name</button></div>
    <p class="td-sub"><button type="button" class="td-link" id="dClear">Let the student type a new name instead</button></p></section>
+  <section class="td-box"><h3>Teacher access</h3><p class="td-sub">For teacher accounts only. This card can see and play every mode, even ones marked “COMING SOON” for the class.</p>
+   <label class="td-check"><input type="checkbox" id="dBypass"> Bypass “COMING SOON” on this card</label></section>
   <section class="td-box"><h3>Grade</h3><p class="td-sub">Decides which word list the student gets. Changing it clears their old ranking scores.</p>
    <div class="td-inline"><select id="dGrade"><option value="">No grade</option><option value="1">1年生</option><option value="2">2年生</option><option value="3">3年生</option><option value="1b">1B</option><option value="2b">2B</option><option value="3b">3B</option></select><button type="button" class="td-btn primary" id="dGradeSave">Save grade</button></div></section>
   <section class="td-box"><h3>Give Guild Coins</h3><p class="td-sub">Coins buy recruitment pulls (100 per pull). Added to their current balance.</p>
@@ -101,5 +115,6 @@
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="cloud-qr.js"></script><script src="card-print.js?v=1"></script>
-<script type="module" src="teacher-dashboard.js?v=148.50"></script>
+<script type="module" src="teacher-dashboard.js?v=148.64"></script>
+<script type="module" src="playtest-export.js?v=148.62"></script>
 </body></html>

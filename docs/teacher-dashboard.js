@@ -32,7 +32,7 @@ async function loadStudents(){
   return {id:c.publicId,code:c.code,name:c.username||'',grade,registered:!!c.username,disabled:!!c.disabled||!!p?.disabled,hasPlayer:!!p,
    coins:count(r.coins),s4:count(r.shards),s5:count(r.shards5),s6:count(r.shards6),operators:Object.keys(r.owned||{}).length,
    xp:count(p?.adventure?.xp),best:count(p?.adventure?.best_normal),normalClear:!!p?.adventure?.normal_clear,
-   conquest:Array.isArray(p?.story?.completed)?p.story.completed.length:0,passSeason:count(p?.pass?.season),passTier:count(p?.pass?.tier),passPP:count(p?.pass?.pp),tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1};
+   conquest:Array.isArray(p?.story?.completed)?p.story.completed.length:0,passSeason:count(p?.pass?.season),passTier:count(p?.pass?.tier),passPP:count(p?.pass?.pp),tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1,bypass:p?.staffBypass===true};
  }).sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1)));
 }
 function statusOf(s){return s.disabled?'disabled':s.registered?'active':'blank';}
@@ -51,7 +51,7 @@ function render(){
    `${s.normalClear?'<span class="td-tag">Normal ✓</span>':'<span class="td-sub">Normal not cleared</span>'}${s.conquest?` <span class="td-tag" title="Adventure stages cleared">Adventure ${s.conquest} cleared</span>`:''}`;
   return `<tr data-id="${esc(s.id)}" class="${st}${picked.has(s.id)?' is-picked':''}">
    <td class="td-pick"><input type="checkbox" data-pick="${esc(s.id)}" ${picked.has(s.id)?'checked':''} ${s.disabled?'disabled':''} aria-label="Select ${esc(s.name||s.id)}"></td>
-   <td><button type="button" class="td-name" data-open="${esc(s.id)}"><b>${esc(s.name||'(no name yet)')}</b><small>${esc(s.id)}</small></button></td>
+   <td><button type="button" class="td-name" data-open="${esc(s.id)}"><b>${esc(s.name||'(no name yet)')}</b>${s.bypass?' <span class="td-tag-bypass" title="Teacher access: can play modes marked COMING SOON">TEACHER</span>':''}<small>${esc(s.id)}</small></button></td>
    <td><select class="td-grade${s.grade||!s.registered?'':' missing'}" data-grade="${esc(s.id)}" aria-label="Grade for ${esc(s.name||s.id)}" ${s.disabled?'disabled':''}><option value="">— choose —</option>${Object.entries(GRADES).map(([v,l])=>`<option value="${v}" ${s.grade===v?'selected':''}>${l}</option>`).join('')}</select></td>
    <td>${card}</td><td class="num">${s.hasPlayer?fmt(s.coins):'—'}</td>
    <td class="num">${s.hasPlayer?`${s.s4} · ${s.s5} · ${s.s6}`:'—'}</td><td>${progress}</td>
@@ -92,6 +92,7 @@ function openDrawer(id){
 $('dProgress').href=`player-management.html?player=${encodeURIComponent(s.id)}`;
  for(const b of [$('dCoinGive'),$('dShardGive')])b.disabled=!s.hasPlayer;
  $('dClear').hidden=!s.registered;
+ $('dBypass').checked=!!s.bypass;$('dBypass').disabled=!s.hasPlayer;
  dmsg(s.hasPlayer?'':'This card has not been used yet, so coins and shards can be given after the student registers.');
 }
 function closeDrawer(){$('drawer').hidden=true;openId=null;document.body.classList.remove('td-drawer-open');}
@@ -203,6 +204,52 @@ $('newCards').addEventListener('submit',e=>{e.preventDefault();const n=Number($(
   .then(ok=>{if(!ok)return;const fresh=students.filter(s=>!before.has(s.id));if(!fresh.length)return;picked.clear();fresh.forEach(s=>picked.add(s.id));render();$('bulk').scrollIntoView({block:'nearest',behavior:'smooth'});});});
 $('signOut').addEventListener('click',async()=>{await teacherSignOut();location.reload();});
 
+// ---------- v148.64 Teacher access: this card ignores COMING SOON ----------
+$('dBypass').addEventListener('change',()=>{
+ const id=openId,on=$('dBypass').checked,s=students.find(x=>x.id===id);
+ if(!id||!s?.hasPlayer){$('dBypass').checked=!on;return;}
+ void act(async()=>{
+  await runTransaction(db,async tx=>{const ref=doc(db,'players',id);const snap=await tx.get(ref);if(!snap.exists())throw Error('This student has not registered yet.');tx.update(ref,{staffBypass:on});});
+  s.bypass=on;render();
+  return on?`${s.name||id} now has teacher access: every mode is open on this card (next time it opens the game).`:`${s.name||id} is back to normal access.`;
+ });
+});
+
+// ---------- v148.63 Game modes: closed modes show COMING SOON in the game ----------
+// Stored in systemConfig/current.features (missing = open). The student game reads it with the
+// bootstrap it already does, so this costs no extra reads per student.
+const FEATURES=['normal','practice','adventure','ranked'];
+const featureBoxes=()=>[...document.querySelectorAll('#modesGrid input[data-feature]')];
+function paintFeatures(f){
+ for(const box of featureBoxes()){const on=f[box.dataset.feature]!==false;box.checked=on;box.closest('.td-mode').querySelector('[data-state]').textContent=on?'OPEN':'COMING SOON';}
+ const closed=FEATURES.filter(k=>f[k]===false).length;
+ $('modesInfo').textContent=closed?`${FEATURES.length-closed} open · ${closed} show “COMING SOON”. Students see changes the next time they open the game.`:'All modes are open. Switch one off to show “COMING SOON” on its button.';
+}
+async function featuresLoad(){
+ try{const s=await getDocFromServer(doc(db,'systemConfig','current'));paintFeatures(s.exists()?s.data().features||{}:{});featureBoxes().forEach(b=>b.disabled=!s.exists());if(!s.exists())$('modesStatus').textContent='Run Firebase setup first.';}
+ catch(e){$('modesStatus').textContent=errorMessage(e);}
+}
+async function featureSave(key,on){
+ const st=$('modesStatus');featureBoxes().forEach(b=>b.disabled=true);st.textContent='Saving…';
+ if(key==='normal'&&!on)st.textContent='Saving… (note: new students start their tutorial in Normal Mode)';
+ try{
+  const ref=doc(db,'systemConfig','current');let next={};
+  await runTransaction(db,async tx=>{
+   const cur=await tx.get(ref);if(!cur.exists())throw Error('Run Firebase setup first.');
+   const old=cur.data(),features=Object.fromEntries(FEATURES.map(k=>[k,(old.features||{})[k]!==false]));
+   features[key]=!!on;next=features;
+   const rev=Number(old.revision)||1,patch={features,revision:rev+1,updatedAt:serverTimestamp()};
+   // Older setups keep ranked revisions in "revision": pin them so this switch never voids a ranked run.
+   if(!old.modeRevisions)patch.modeRevisions={normal:rev,challenge:rev,shared:rev};
+   tx.update(ref,patch);
+  });
+  paintFeatures(next);
+  st.textContent=`${({normal:'Normal Mode',practice:'Practice',adventure:'Adventure',ranked:'All Grades Challenge'})[key]} is now ${on?'OPEN':'COMING SOON'}. Students see it the next time they open the game.${key==='normal'&&!on?' New students start their tutorial in Normal Mode, so keep it open while anyone is new.':''}`;
+ }catch(e){st.textContent=errorMessage(e);await featuresLoad();}
+ finally{featureBoxes().forEach(b=>b.disabled=false);}
+}
+$('modesGrid').addEventListener('change',e=>{const box=e.target.closest('input[data-feature]');if(box)void featureSave(box.dataset.feature,box.checked);});
+
 // ---------- v148.18 Battle Pass "Time Left" display ----------
 async function passDisplayLoad(){
  try{
@@ -270,7 +317,7 @@ $('rankedHard').addEventListener('click',async()=>{
  if(!await window.RPG_V66?.ready)return; // online-spark shows the sign-in screen
  teacher=await currentTeacher();
  $('who').textContent=teacher?`Signed in as ${teacher.name||teacher.email}${teacher.name&&teacher.email?` · ${teacher.email}`:''}`:'Not signed in';
- void passDisplayLoad();void rankedLoad();
+ void passDisplayLoad();void rankedLoad();void featuresLoad();
  try{await loadStudents();render();await health();}
  catch(e){$('rows').innerHTML=`<tr><td colspan="7" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
  // v148.9 backstop: quietly refresh leaderboard snapshots older than 4 hours.
