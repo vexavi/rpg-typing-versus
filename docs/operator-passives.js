@@ -42,8 +42,8 @@
       description:'Every 4–6 seconds, mark 1 word (75%) or 2 words (25%) as Wrath. Only manually typed Wrath words grant +1 Shield HP (maximum 5), which absorbs incoming damage. Clearing another Wrath word while already at 5 Shield HP consumes all 5 and deals +7 boss damage. Empty-field marks wait for natural spawns; no forced spawns.'}),
     hound: Object.freeze({id:'hound',name:'Hound',rarity:6,title:'Blood Hunt',every:4,preySec:6,chainSec:3,maxChain:3,bonusDamage:2,
       description:'After 4 consecutive correct words, type the marked Prey within 6 seconds to start Blood Hunt: complete up to 3 timed Prey (3 seconds each) for +2 boss damage apiece.'}),
-    cassian: Object.freeze({id:'cassian',name:'Cassian',rarity:6,title:"Sovereign’s Decree",every:6,maxEliminations:3,invulnerableSec:5,
-      description:'Every 6 correct words, instantly eliminate up to 3 falling words. Missing eliminations deal 1 boss damage each; 4+ available words grant 5 seconds of invulnerability.'}),
+    cassian: Object.freeze({id:'cassian',name:'Cassian',rarity:6,title:"Sovereign’s Decree",every:6,maxEliminations:3,invulnerableSec:5,rankedCooldownSec:6,
+      description:'Every 6 correct words, instantly eliminate up to 3 falling words. Missing eliminations deal 1 boss damage each; 4+ available words grant 5 seconds of invulnerability. In Ranked, Decree has a 6-second cooldown after each use, and invulnerability does not block overflow damage.'}),
     // v148.19 Heart (Battle Pass exclusive). Easiest 6★ for beginners: nothing to charge, mistakes never
     // reset anything, and he NEVER adds damage or score. The engine runs his effects (adventure_engine.js).
     heart: Object.freeze({id:'heart',name:'Heart',rarity:6,title:'Omertà / Made Men / Tip of the Hat',
@@ -97,7 +97,7 @@
     let foxfireProgress=0,foxfirePrimed=false,foxfireActive=false,foxfireQueue=[],foxfireCurrentId=null;
     let lupaProgress=0,lupaActive=false,lupaDeadline=0,lupaTargets=[];
     let houndProgress=0,houndPhase='none',houndMarked=null,houndDeadline=0,houndChainHits=0,houndNeedSpawn=false;
-    let cassianProgress=0,cassianGuardUntil=0;
+    let cassianProgress=0,cassianGuardUntil=0,cassianCooldownUntil=0;
     let anodyneProgress=0;
     let chainCleaveProgress=0,chainCleaveUntil=0;
     // Nitrate: pending marks are owed to naturally spawning words, never forced spawns.
@@ -348,7 +348,7 @@
       charged=false;awaitingMark=false;executionPendingUntil=0;
       foxfireProgress=0;foxfirePrimed=false;foxfireActive=false;foxfireQueue=[];foxfireCurrentId=null;
       endLupa();
-      endHound();cassianProgress=0;cassianGuardUntil=0;anodyneProgress=0;
+      endHound();cassianProgress=0;cassianGuardUntil=0;cassianCooldownUntil=0;anodyneProgress=0;
       chainCleaveProgress=0;chainCleaveUntil=0;
       shieldUpperUsed=false;shieldLowerUsed=false;shieldPending=null;releaseShieldFrozen();
       releaseCrossbowTarget();crossbowCombo=0;adrenalineActive=false;adrenalineTriggered=false;adrenalineLastStandUntil=0;
@@ -700,8 +700,10 @@
       }
       if(rule.id==='cassian'){
         if(t<cassianGuardUntil)return null; // no activation progress under invulnerability
+        if(t<cassianCooldownUntil)return null; // v148.69 Ranked: 6 s cooldown after each Decree
         if(++cassianProgress<rule.every)return null;
         cassianProgress=0;activations++;
+        if(mode==='shared')cassianCooldownUntil=t+rule.rankedCooldownSec;
         const eligible=(Array.isArray(words)?words:[]).filter(fallingWord).slice()
           .sort((a,b)=>b.y-a.y||a.id-b.id);
         const chosen=eligible.slice(0,rule.maxEliminations);
@@ -898,7 +900,7 @@
       lupaProgress,lupaActive,lupaDeadline,lupaTargets:lupaTargets.slice(),
       foxfireProgress,foxfirePrimed,foxfireActive,foxfireQueue:foxfireQueue.slice(),foxfireCurrentId,
       houndProgress,houndPhase,houndPreyId:houndMarked?.id??null,houndDeadline,houndChainHits,houndNeedSpawn,
-      cassianProgress,cassianGuardUntil,anodyneProgress,chainCleaveProgress,chainCleaveUntil,
+      cassianProgress,cassianGuardUntil,cassianCooldownUntil,anodyneProgress,chainCleaveProgress,chainCleaveUntil,
       wrathShield,wrathNextAt,wrathPending,wrathActivated,wrathMarkedIds:[...wrathMarked.keys()],
       shieldUpperUsed,shieldLowerUsed,shieldPending,shieldFrozenIds:[...shieldFrozenWords.keys()],
       crossbowCombo,crossbowTargetId:crossbowTarget?.id??null,adrenalineActive,

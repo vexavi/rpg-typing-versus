@@ -5134,6 +5134,7 @@ async function debugJumpTo(mode, idx){
     // another operator charge, typing streak, or server-side "correctWord" claim.
     const word=wordsOnField.find(w=>w.id===wordId&&w.state==='falling'&&!w.ex2Hacked&&!w.ex3ExpiredGhost);
     if(!word)return 0;
+    // Decree / Phantom Execution words always score the LOW end of the word's range (×1.2), wherever they are.
     const pts=grantRewards?calcMinimumWordScore(word):0;
     globalThis.RPG_FX?.autoClear?.(word.el,grantRewards?operatorId:'aveline');
     const slash=grantRewards?document.createElement('span'):null;
@@ -5188,6 +5189,8 @@ async function debugJumpTo(mode, idx){
   let overflow = false;
   let overflowAcc = 0;
   const OVERFLOW_SPAWN_RESUME_GRACE_MS = 1250;
+  const OVERFLOW_GRACE_LAST_RANKED_LEVEL = 9; // v148.66: ranked levels 1–9 keep the breather
+  const OVERFLOW_SPAWN_LAST_RANKED_LEVEL = 14; // v148.67: ranked levels 1–14 stop spawning during overflow
   let overflowSpawnGraceUntilMs = 0;
 
 
@@ -6536,7 +6539,10 @@ function storyIncomingDamage(key,fallback){
     // (A typo's own hit is scaled by the viewer count before half of them left.)
     const kuroneMult=activeOperatorId==='kurone'?(operatorPassive?.takeDamageMultiplier?.()||1):1;
     if(storySquad.enabled&&(gameState==='squad-deploy'||(gameState==='playing'&&stageElapsedSec()<storySquadGraceUntil)))return;
-    if(operatorPassive?.isInvulnerable(stageElapsedSec())&&gameState==='playing'){
+    // v148.70: in Ranked, Cassian's Royal Authority does not block OVERFLOW damage — crowding the field
+    // on purpose (4+ falling words) made overflow harmless. It still blocks every other kind of damage.
+    const cassianOverflow=reason==='overflow'&&currentMode==='shared'&&activeOperatorId==='cassian';
+    if(operatorPassive?.isInvulnerable(stageElapsedSec())&&gameState==='playing'&&!cassianOverflow){
       // Invulnerability means no lost HP and no recorded damage (including
       // special mechanics, overflow and incorrect submissions).
       globalThis.RPG_FX?.guard?.('immune');
@@ -7706,7 +7712,9 @@ if(gameState === "paused"){
       // Low-cost arena status indication, cleared when the timed freeze expires.
       wordLane?.classList?.toggle('operator-frozen-domain',!!operatorPassive?.isFieldFrozen(elapsed));
       wordLane?.classList?.toggle('operator-sovereign-guard',operatorPassive?.rule?.id==='cassian'&&!!operatorPassive?.isInvulnerable(elapsed));
-      const overflowSpawnPaused = overflow || (ts < overflowSpawnGraceUntilMs);
+      // v148.67: from ranked level 15 an overflow no longer stops new words; the stack keeps growing
+      // (extra rows queue above the top edge and slide into view as words are cleared).
+      const overflowSpawnPaused = (overflow && !(currentMode==='shared' && !rankedTutorialActive && endlessLevelNow() >= OVERFLOW_SPAWN_LAST_RANKED_LEVEL+1)) || (ts < overflowSpawnGraceUntilMs);
       const operatorPause = operatorSpawnPaused(elapsed);
       const vesperDebug=window.RPG_VESPER?.active()?operatorPassive?.debug?.():null;
       const vesperEvent=heartNeutralNow?false:window.RPG_VESPER?.frame(elapsed,{words:wordsOnField,field:wordLane,height:readableHeight,lupaActive:!!vesperDebug?.lupaActive,lupaTargets:vesperDebug?.lupaTargets||[],paused:elapsed<storySquadGraceUntil||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),grace:elapsed<storySquadGraceUntil,hold:!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),spawn:spawnOneWord,damage:damagePlayer,notify:text=>pushMsg(text,true)})??false;
@@ -7892,7 +7900,9 @@ if(gameState === "paused"){
           damagePlayer(ticks*storyIncomingDamage("overflowDamage",1), "overflow");
         }
       }else{
-        if(wasOverflowing){
+        // v148.66: from ranked level 10 the short "breather" after clearing an overflow is gone —
+        // spawning carries straight on (students were farming the pause to stretch runs).
+        if(wasOverflowing && !(currentMode==='shared' && !rankedTutorialActive && endlessLevelNow() >= OVERFLOW_GRACE_LAST_RANKED_LEVEL+1)){
           overflowSpawnGraceUntilMs = ts + OVERFLOW_SPAWN_RESUME_GRACE_MS;
           spawnAccMs = 0;
         }
