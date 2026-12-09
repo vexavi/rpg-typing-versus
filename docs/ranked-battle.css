@@ -84,36 +84,63 @@ body.ranked-run li:has(> #pauseCmd){display:none!important} /* v148.30 no pause 
 /* ---- v148.71 Ranked = GHOST DUELS ------------------------------------------------------------ */
 :root.ak-theme body.adventure-client.ranked-run #overlay:is([data-state="countdown"],[data-state="paused"],[data-state="stageclear"],[data-state="victory"]):not(.mode-select-active):not(.defeat-active)[data-state="countdown"] .overlayBox::before{content:"● LIVE · GHOST DUEL STARTING"}
 :root.ak-theme body.adventure-client.ranked-run #overlay:is([data-state="countdown"],[data-state="paused"],[data-state="stageclear"],[data-state="victory"]):not(.mode-select-active):not(.defeat-active)[data-state="victory"] .overlayBox::before{content:"● RANKED · DUEL REPORT"}
-/* the ghost in the boss column */
-/* v148.72 cheaper ghost look for Chromebooks: no blend mode, no drop-shadow (those re-raster the big picture) */
-body.duel-run #bossImg{filter:grayscale(.55) hue-rotate(235deg) saturate(1.6) brightness(1.15);opacity:.62;will-change:transform,opacity}
-@media (prefers-reduced-motion:no-preference){body.duel-run #bossImg{animation:duel-float 3.4s ease-in-out infinite}}
-@keyframes duel-float{0%,100%{translate:0 0;opacity:.58}50%{translate:0 -6px;opacity:.7}}
+/* v148.73 two lanes: squad | your lane | the ghost's screen | duel panel strip */
+body.duel-split #bossImg,body.duel-split #bossFallback{display:none!important}
+body.duel-split.story-squad-layout .storySquadVisual{width:16.5%}
+body.duel-split.story-squad-layout .wordLane,body.duel-split.story-squad-layout .inputBar{left:18.5%;width:43%}
+body.duel-split.story-squad-layout .laneLabel{left:calc(18.5% + 8px)}
+body.duel-split.story-squad-layout .bossWrap{width:14%;right:.5%}
+body.duel-split .overflowBadge{left:18.5%!important;width:43%!important;right:auto!important}
+.ghost-lane-wrap{position:absolute;z-index:3;left:62.5%;width:22%;top:22px;bottom:19px;pointer-events:none;font-family:var(--ak-display,"Roboto Condensed",system-ui,sans-serif)}
+.ghost-lane{position:absolute;left:0;right:0;top:0;bottom:61px;overflow:hidden;contain:strict;border:1px solid rgba(176,124,255,.45);
+ background:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px) 0 0/100% 34px,linear-gradient(180deg,rgba(20,8,30,.9),rgba(10,4,16,.94))}
+.ghost-lane.is-immune{box-shadow:inset 0 0 0 3px #8fb6ff,inset 0 0 34px rgba(143,182,255,.45)}
+.ghost-lane.is-danger{box-shadow:inset 0 -60px 50px -30px rgba(255,61,154,.45)}
+.gl-pile{position:absolute;left:5px;right:5px;bottom:0;display:flex;flex-direction:column-reverse;gap:2px}
+.gl-word{position:absolute;left:5px;right:5px;top:0;height:28px;display:flex;align-items:center;justify-content:center;padding:0 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+ background:linear-gradient(90deg,rgba(46,22,52,.95),rgba(28,12,34,.95));border-left:3px solid #b07cff;color:#e9dcf2;font:700 15px/1 ui-monospace,"Roboto Mono",monospace;letter-spacing:.04em;opacity:.9}
+.gl-block{position:relative;flex:0 0 auto;display:grid;place-items:center;border-radius:3px;overflow:hidden;white-space:nowrap;
+ background:linear-gradient(90deg,#7a2cff,#ff3d9a);color:#fff;font:900 12px/1 ui-monospace,"Roboto Mono",monospace;letter-spacing:.06em;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.gl-block.is-new{outline:2px solid #ffd23f;outline-offset:-2px}
+.ghost-input .gi-text.is-miss{color:#ff6b7f}
+.gl-block.is-blocked{position:absolute;left:5px;right:5px;top:6px;background:repeating-linear-gradient(-45deg,#8fb6ff 0 6px,#4f74e0 6px 12px);color:#0b0510}
+.gl-held{position:absolute;z-index:2;top:30px;left:50%;translate:-50% 0;padding:4px 10px;border-radius:999px;background:#8fb6ff;color:#0b0510;font:900 12px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.1em}
+.gl-held[hidden],.gl-ko[hidden]{display:none}
+.gl-ko{position:absolute;inset:0;z-index:3;display:grid;place-items:center;font:900 54px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);color:#fff;letter-spacing:.06em;text-shadow:4px 0 0 #ff3d9a,-4px 0 0 #7a2cff;background:rgba(11,5,16,.45)}
+.gl-shot{position:absolute;z-index:2;top:38%;left:12px;padding:4px 9px;border-radius:999px;background:#ffd23f;color:#1b0820;font:900 13px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);white-space:nowrap;will-change:transform,opacity}
+.ghost-input{position:absolute;left:0;right:0;bottom:0;height:52px;display:flex;align-items:center;gap:6px;padding:0 8px;
+ background:linear-gradient(90deg,rgba(14,5,22,.96),rgba(30,11,40,.94));border:1px solid rgba(176,124,255,.5);border-bottom:2px solid #b07cff}
+.ghost-input .gi-caret{color:#b07cff;font-size:20px}
+.ghost-input .gi-text{flex:1;min-width:0;color:#fff;font:700 17px/1 ui-monospace,"Roboto Mono",monospace;letter-spacing:.06em;white-space:nowrap;overflow:hidden}
+.ghost-input .gi-text::after{content:"";display:inline-block;width:2px;height:20px;margin-left:2px;vertical-align:-3px;background:#c9a8ff} /* v148.73: steady caret (a blinking one cost frames on Chromebooks) */
+.ghost-input .gi-tag{flex:0 1 auto;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 6px;border-radius:3px;background:#7a2cff;color:#fff;font:900 10px/1.2 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.08em}
+/* the duel panel becomes a strip on the right */
+body.duel-split.endless-run .endless-hud.duel-hud{top:2%;bottom:2%;transform:translateX(-50%);width:94%;justify-content:center;padding:10px 8px}
 /* ghost panel (replaces the Level panel) */
 body.endless-run .endless-hud.duel-hud{bottom:3%;width:min(250px,90%);gap:5px;padding:10px 12px 11px;border-color:#b07cff;box-shadow:0 0 26px rgba(176,124,255,.35)}
-.duel-hud .dh-tag{font:800 10px/1 inherit;letter-spacing:.24em;color:#c9a8ff}
+.duel-hud .dh-tag{font:800 12px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.24em;color:#c9a8ff}
 .duel-hud .dh-who{display:flex;flex-direction:column;align-items:center;gap:2px;max-width:100%}
-.duel-hud .dh-name{font:900 17px/1.1 inherit;letter-spacing:.04em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.duel-hud .dh-rating{font:700 11px/1 inherit;letter-spacing:.12em;color:#d6bccb}
+.duel-hud .dh-name{font:900 18px/1.1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.04em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duel-hud .dh-rating{font:700 12px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.12em;color:#d6bccb}
 .duel-hud .dh-ops{display:flex;gap:6px}
 .duel-hud .dh-op{width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.25);opacity:.45;filter:grayscale(.6)}
 .duel-hud .dh-op.is-on{opacity:1;filter:none;border-color:#b07cff;box-shadow:0 0 10px rgba(176,124,255,.8)}
-.duel-hud .dh-label{display:flex;justify-content:space-between;width:100%;font:800 10px/1 inherit;letter-spacing:.18em;color:#ff7dbb}
+.duel-hud .dh-label{display:flex;justify-content:space-between;width:100%;font:800 12px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.18em;color:#ff7dbb}
 .duel-hud .dh-label em{font-style:normal;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .duel-hud .dh-bar{position:relative;display:block;width:100%;height:14px;border-radius:7px;background:rgba(255,255,255,.1);overflow:hidden;border:1px solid rgba(255,125,187,.4)}
 .duel-hud .dh-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7a2cff,#ff3d9a 75%,#ffd23f);transition:width .25s ease-out}
 .duel-hud .dh-bar.is-danger i{background:linear-gradient(90deg,#ff3d9a,#ffd23f);animation:duel-pulse .6s ease-in-out infinite alternate}
 @keyframes duel-pulse{to{filter:brightness(1.35)}}
 .duel-hud .dh-shield[hidden]{display:none}
-.duel-hud .dh-shield{position:absolute;inset:0;display:grid;place-items:center;font:900 9px/1 inherit;letter-spacing:.2em;color:#fff;background:repeating-linear-gradient(-45deg,rgba(143,182,255,.55) 0 6px,rgba(80,120,255,.35) 6px 12px)}
-.duel-hud .dh-tug{font:700 10px/1 inherit;letter-spacing:.1em;color:#d6bccb}.duel-hud .dh-tug b{color:#fff;font-variant-numeric:tabular-nums}
-.duel-hud .dh-state{min-height:12px;font:800 11px/1 inherit;letter-spacing:.14em;color:#cfe8ff}
+.duel-hud .dh-shield{position:absolute;inset:0;display:grid;place-items:center;font:900 9px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.2em;color:#fff;background:repeating-linear-gradient(-45deg,rgba(143,182,255,.55) 0 6px,rgba(80,120,255,.35) 6px 12px)}
+.duel-hud .dh-tug{font:700 12px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.1em;color:#d6bccb}.duel-hud .dh-tug b{color:#fff;font-variant-numeric:tabular-nums}
+.duel-hud .dh-state{min-height:12px;font:800 12px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.14em;color:#cfe8ff}
 .duel-hud .dh-state.is-final{color:#ffd23f}
-.duel-hud .dh-time{font:900 20px/1 inherit;letter-spacing:.1em;color:#fff;font-variant-numeric:tabular-nums}
-.duel-hud .dh-note{min-height:26px;font:700 10.5px/1.25 inherit;color:#ffd6ea;opacity:0;transition:opacity .2s}
+.duel-hud .dh-time{font:900 20px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.1em;color:#fff;font-variant-numeric:tabular-nums}
+.duel-hud .dh-note{min-height:26px;font:700 12px/1.25 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);color:#ffd6ea;opacity:0;transition:opacity .2s}
 .duel-hud .dh-note.is-on{opacity:1}
-.duel-hud .dh-score{display:flex;align-items:baseline;gap:6px;font:700 10px/1 inherit;letter-spacing:.16em;color:#d6bccb}
-.duel-hud .dh-score b{font-size:15px;color:#fff;letter-spacing:.04em}
+.duel-hud .dh-score{display:flex;align-items:baseline;gap:6px;font:700 12px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.16em;color:#d6bccb}
+.duel-hud .dh-score b{font-size:16px;color:#fff;letter-spacing:.04em}
 /* words the ghost sent, and its marks */
 :where(:root.ak-theme) body.adventure-client .word.duel-attack{border-left-color:#b07cff!important;background:linear-gradient(90deg,rgba(70,30,110,.97),rgba(36,14,56,.97))!important;box-shadow:0 0 12px rgba(176,124,255,.45)}
 .word.duel-mark{outline:2px solid #ffd23f;outline-offset:2px}

@@ -120,8 +120,9 @@
   const recent=[];let mySerial=0;
   const marks=new Map();
   // stats for the result window
-  const stats={sent:0,blocked:0,attacks:0,marksHit:0,marksMissed:0,ghostCleared:0};
+  const stats={sent:0,sentBasic:0,blocked:0,attacks:0,marksHit:0,marksMissed:0,ghostCleared:0};
   let note='',noteAt=-9;
+  let gCount=0,gLastT=0,gLastOk=true; // v148.73 what the ghost's typing box shows
   const say=(text)=>{note=text;noteAt=T;};
   const opNow=()=>g.swap!=null&&T>=g.swap?g.ops[1]:g.ops[0];
   const cap=()=>D.cap*capMul*(['vern','shield'].includes(opNow())?1.15:1);
@@ -146,7 +147,7 @@
   const send=(n,why='type')=>{
    sfrac+=n*(1+fin());n=Math.floor(sfrac);sfrac-=n;
    for(let i=0;i<n;i++){
-    sends++;sentMin++;stats.sent++;st.lastSends.push(T);
+    sends++;sentMin++;stats.sent++;if(why==='basic')stats.sentBasic++;st.lastSends.push(T);
     const op=opNow();
     if(markActive>0){held++;continue;}
     if(immune>0&&canBlock()){blocked++;blockedMin++;stats.blocked++;continue;}
@@ -163,6 +164,7 @@
   };
   // the ghost typed a word (recorded)
   const ghostWord=e=>{
+   gCount++;gLastT=e.t;gLastOk=!!e.ok;
    const op=opNow();
    if(!e.ok){gStreak=0;if(op==='kurone')st.kur=st.kur>30?Math.floor(st.kur/2):Math.max(0,st.kur-5);return;}
    gWords++;gStreak++;if(op==='kurone')st.kur++;
@@ -258,7 +260,8 @@
    const c=cap();
    return {name:g.name,rating:g.rating,bot:g.bot,ops:g.ops.slice(),active:g.swap!=null&&T>=g.swap?1:0,back:Math.min(back,c),cap:c,fill:Math.min(1,back/c),
     immune:immune>0,frozen:frozen>0||hold>0,held,final:fin(),left:Math.max(0,(tut?D.tutorialSec:D.durSec)-T),viewers:opNow()==='kurone'?st.kur:null,
-    note:T-noteAt<3.2?note:'',pp:bucket/D.bucketMax,streak,marks:marks.size,finished,sent:stats.sent,cleared:Math.round(stats.ghostCleared)};
+    note:T-noteAt<3.2?note:'',pp:bucket/D.bucketMax,streak,marks:marks.size,finished,sent:stats.sent,cleared:Math.round(stats.ghostCleared),blocked:stats.blocked,sentBasic:stats.sentBasic,
+    gCount,gLastT,gLastOk,gNextT:ei<ev.length?ev[ei].t:synthT};
   }
   function recording(){return {ops:(cfg.myOps||[]).slice(0,2),w:rec.slice(0,D.maxEvents),swap:recSwap,dur:Math.round(T)};}
   return {tick,word,miss,swap,markHit,spawnMs,setLive:id=>{liveOp=id||liveOp;},view,outcome,recording,stats,ghost:g,get finished(){return finished;},get t(){return T;}};
@@ -304,7 +307,82 @@
   set('note',v.note,x=>{R.note.textContent=x;R.note.classList.toggle('is-on',!!x);});
   if(o.score!=null)set('score',Math.max(0,Math.floor(o.score)),x=>{R.score.textContent=x.toLocaleString('en-US');});
  }
- const api={D,GHOST,LIVE,OP_IDS,opName,createDuel,botGhost,cleanGhost,elo,renderPanel,enc,dec,rng,hash};
+ // ---- v148.73 the ghost's typing box: a second lane next to yours ------------------------------
+ // Shows what your attacks do: every word you send drops into the ghost's lane as a purple block
+ // and stacks at the bottom (the stack IS the backlog; a full lane = KO). The ghost types its own
+ // falling words at its recorded pace (letters appear in its input bar); 5/10 streaks and long
+ // words clear blocks from the bottom. Blocked words shatter at the top, held words wait frozen.
+ // Only the English answers are shown (narrow lane). (Its words come from the same word list; the
+ // recording keeps timing, not the words.)
+ function createLane(host,o={}){
+  if(!host)return null;
+  const wrap=document.createElement('div');wrap.className='ghost-lane-wrap';
+  wrap.innerHTML=`<div class="ghost-lane" aria-hidden="true"><div class="gl-pile"></div><div class="gl-held" hidden></div><div class="gl-ko" hidden>KO!</div></div>
+   <div class="ghost-input" aria-hidden="true"><span class="gi-caret">▶</span><span class="gi-text"></span><span class="gi-tag"></span></div>`;
+  wrap.querySelector('.gi-tag').textContent=`👻 ${String(o.name||'Ghost')}`;
+  host.appendChild(wrap);
+  const lane=wrap.querySelector('.ghost-lane'),pile=wrap.querySelector('.gl-pile'),
+   held=wrap.querySelector('.gl-held'),ko=wrap.querySelector('.gl-ko'),text=wrap.querySelector('.gi-text');
+  let H=lane.clientHeight||400,W=lane.clientWidth||400,cap=12;
+  const ro=typeof ResizeObserver!=='undefined'?new ResizeObserver(()=>{H=lane.clientHeight||H;W=lane.clientWidth||W;sizeBlocks();}):null;ro?.observe(lane);
+  // v148.73 perf (measured with the CPU slowed 4×): animating blocks cost frames, moving a few words
+  // did not. So the ghost's words fall frame by frame (one transform each, only when it changes) and
+  // the blocks just appear in the pile with a short outline flash: no animations in this lane.
+  const WH=30,words=[],blocks=[];let basicSeen=0,seen=0,blockedSeen=0,nextSpawn=0,lastT=-1,lastText='',shownHeld=-1;
+  const bh=()=>Math.max(14,(H-4)/cap);
+  const place=(el,y)=>{const v=`translateY(${Math.round(y)}px)`;if(el._y!==v){el._y=v;el.style.transform=v;}};
+  function sizeBlocks(){const h=Math.max(12,bh()-2)+'px';for(const b of blocks)if(b.style.height!==h)b.style.height=h;}
+  const pick=()=>{try{return o.pickWord?.()||null;}catch(_){return null;}};
+  function addWord(){
+   const w=pick();if(!w)return;
+   const el=document.createElement('div');el.className='gl-word';el.textContent=String(w.answer||''); // English only: the ghost's lane is narrow
+   lane.appendChild(el);const g={el,y:-WH,answer:String(w.answer||'')};words.push(g);place(el,g.y);
+  }
+  function addBlock(label){
+   const el=document.createElement('div');el.className='gl-block is-new';el.textContent=label||'SENT';el.style.height=Math.max(12,bh()-2)+'px';
+   pile.appendChild(el);blocks.push(el);setTimeout(()=>el.classList.remove('is-new'),450); // your word lands: a short flash
+  }
+  function shatter(){
+   const el=document.createElement('div');el.className='gl-block is-blocked';el.textContent='BLOCKED';el.style.height=Math.max(12,bh()-2)+'px';
+   lane.appendChild(el);setTimeout(()=>el.remove(),450);
+  }
+  function frame(t,v){
+   if(!v)return;
+   const dt=lastT<0?0:Math.max(0,Math.min(0.25,t-lastT));lastT=t;
+   if(Math.max(1,v.cap||12)!==cap){cap=Math.max(1,v.cap||12);sizeBlocks();}
+   // your sent words → blocks (the pile height is the real backlog)
+   const n=Math.min(Math.ceil(cap),Math.floor((v.back||0)+1e-6));
+   let basic=Math.max(0,(v.sentBasic||0)-basicSeen);basicSeen=v.sentBasic||0;
+   while(blocks.length<n){addBlock(basic>0?'⚡ SQUAD':(o.lastTyped?.()||'SENT'));basic--;} // your word, or your squad's PP send
+   while(blocks.length>n)blocks.shift().remove(); // the ghost cleared the bottom of its backlog
+   if((v.blocked||0)>blockedSeen){if(v.blocked-blockedSeen<=3)shatter();blockedSeen=v.blocked;}
+   const hv=v.frozen&&v.held?v.held:0;if(hv!==shownHeld){shownHeld=hv;held.hidden=!hv;held.textContent=hv?`❄ HELD ×${hv}`:'';}
+   const imm=!!v.immune,dan=(v.fill||0)>=0.75;
+   if(lane._imm!==imm){lane._imm=imm;lane.classList.toggle('is-immune',imm);}
+   if(lane._dan!==dan){lane._dan=dan;lane.classList.toggle('is-danger',dan);}
+   if(v.finished&&v.finished.win&&ko.hidden)ko.hidden=false;
+   // the ghost's own words fall at its pace and rest on the pile
+   if(t>=nextSpawn&&words.length<7){addWord();nextSpawn=t+Math.max(0.5,(o.spawnMs?.(t)||1600)/1000);}
+   // its recorded answers: letters appear in its input, then the lowest word goes
+   while(seen<(v.gCount||0)){seen++;
+    if(v.gLastOk||seen<v.gCount){const g=words.shift();if(g)g.el.remove();}
+    else{text.classList.add('is-miss');setTimeout(()=>text.classList.remove('is-miss'),260);} // the ghost made a typo
+   }
+   const top=H-blocks.length*bh(),speed=H/6;let floor=top;
+   for(const g of words){g.y=Math.min(g.y+speed*dt,floor-WH);floor=Math.min(floor,g.y);place(g.el,g.y);} // oldest first = lowest
+   const target=words[0]?.answer||'';
+   const span=Math.max(0.2,(v.gNextT||t)-(v.gLastT||0)),p=Math.max(0,Math.min(1,(t-(v.gLastT||0))/span));
+   const typed=target.slice(0,Math.ceil(p*target.length*0.95));
+   if(typed!==lastText){lastText=typed;text.textContent=typed;}
+  }
+  // the ghost attacked you: a short label at the left edge of its lane (no flying animation)
+  function attack(label){
+   const el=document.createElement('div');el.className='gl-shot';el.textContent=`← ${label}`;lane.appendChild(el);setTimeout(()=>el.remove(),900);
+  }
+  function destroy(){ro?.disconnect();wrap.remove();}
+  return {frame,attack,destroy,el:wrap};
+ }
+ const api={D,GHOST,LIVE,OP_IDS,opName,createDuel,botGhost,cleanGhost,elo,renderPanel,createLane,enc,dec,rng,hash};
  root.RPG_DUEL=Object.freeze(api);
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

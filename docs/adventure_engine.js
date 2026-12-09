@@ -6289,6 +6289,7 @@ if(state === "landed"){
     }catch(_){}
     damageBoss(dmg);
     if(duelRt&&currentMode==='shared'){ // v148.71 every typed word SENDS pressure to the ghost
+      duelLastTyped=String(best.answer||'').slice(0,24); // v148.73 shown on the block it sends
       const t=passiveEffect?.type,duelBonus=(passiveEffect?.bonusDamage||0)+(['boss-bonus','lupa-hit','lupa-complete','hound-next','hound-complete','nitrate-release'].includes(t)?(passiveEffect.damage||0):0);
       duelRt.word(stageElapsedSec(),{long:String(best.answerNorm||best.answer||'').replace(/\s+/g,'').length>=9,bonus:duelBonus,fieldFrac:duelFieldFrac(),attack:!!best.duelAttack});
     }
@@ -7405,7 +7406,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   // v148.71 Ranked = ghost duels: what each part of the screen means.
   const TUTORIAL_STEPS=[
    {at:.4,target:'#wordLane',title:'Type to attack',text:'Type the falling words like always. Streaks of 5 and 10 correct words and long words SEND words to the ghost, and your squad sends one every few seconds too. A typo breaks your streak!'},
-   {at:4,target:'.endless-hud',title:'The ghost',text:'This is a GHOST: a classmate\'s recorded duel. Fill its BACKLOG bar to knock it out. Its own recorded typing empties the bar, so keep typing!'},
+   {at:4,target:'.ghost-lane-wrap',title:'The ghost\'s screen',text:'This is a GHOST: a classmate\'s recorded duel, typing on its own screen. Words you send land here as purple blocks and stack up. Fill its screen to knock it out! Its streaks clear blocks, so keep typing.'},
    {at:14,target:'#wordLane',title:'It fights back',text:'Purple 👻 words were sent by the ghost. Its 2 operators use their passives against you. A 🎯 word must be typed before its ring runs out.'},
    {at:15,target:'.storySquadVisual',title:'Win or lose',text:'KO the ghost before 3:00. If both your operators go down, or time runs out, you lose. Real duels have no pause, and leaving counts as a loss.'}
   ];
@@ -7420,21 +7421,21 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   function endlessReset(){endlessLevel=1;endlessLevelReached=1;endlessEndReason='';endlessEndAt=0;endlessHudEl?.remove();endlessHudEl=null;endlessHudText='';document.body.classList.remove('endless-run');duelStop();}
   // ---- v148.71 Ghost duel (Ranked) -----------------------------------------------------------
   // duel-ghost.js decides; this part carries out its actions on the real field.
-  let duelRt=null,duelInfo=null,duelFx={},duelResult=null;
-  function duelStop(){duelRt=null;duelInfo=null;duelResult=null;duelFx={};globalThis.RPG_DUEL_LIVE=false;wordLane?.classList?.remove('duel-fog','duel-hide');document.body.classList.remove('duel-run');}
-  // The ghost's active operator stands in the boss column as a see-through ghost.
-  function duelArt(op){
-    if(!bossImg||duelFx.artOp===op)return;duelFx.artOp=op;
-    const src=op&&op!=='mc'?`assets/recruitment/${op}.webp`:'assets/characters/mc.webp';
-    document.body.classList.add('duel-run');
-    setImageSource(bossImg,window.RPG_MEDIA?.url?.(src)||src,{onload:()=>{bossImg.style.display='block';if(bossFallback)bossFallback.style.display='none';}});
-  }
+  let duelRt=null,duelInfo=null,duelFx={},duelResult=null,duelLane=null,duelLastTyped='';
+  function duelStop(){duelRt=null;duelInfo=null;duelResult=null;duelFx={};globalThis.RPG_DUEL_LIVE=false;wordLane?.classList?.remove('duel-fog','duel-hide');document.body.classList.remove('duel-run','duel-split');duelLane?.destroy();duelLane=null;duelLastTyped='';}
   function duelStart(){
     if(duelRt||!duelPending||currentMode!=='shared'||!window.RPG_DUEL)return;
     const p=duelPending;duelPending=null;
     duelInfo={ghost:window.RPG_DUEL.cleanGhost(p.ghost),tutorial:!!p.tutorial};duelResult=null;
     duelRt=window.RPG_DUEL.createDuel({ghost:p.ghost,tutorial:!!p.tutorial,seed:Date.now()&0x7fffffff,myOps:storySquad.ids.slice(0,2)});
     duelRt.setLive(activeOperatorId);duelFx={};globalThis.RPG_DUEL_LIVE=true; // field-clearing passives trigger less often in a duel
+    // v148.73 two lanes: yours, and the ghost's screen showing what your attacks do
+    document.body.classList.add('duel-run','duel-split');
+    const pool=typeof SHARED_WORDS!=='undefined'&&SHARED_WORDS.length?SHARED_WORDS:[];
+    duelLane=window.RPG_DUEL.createLane?.(document.getElementById('battlefield'),{name:duelInfo.ghost?.name||'Ghost',
+      spawnMs:t=>duelRt?duelRt.spawnMs(t):1600,lastTyped:()=>duelLastTyped,
+      pickWord:()=>pool.length?pool[Math.floor(Math.random()*pool.length)]:null})||null;
+    requestAnimationFrame(()=>{try{laneResized();}catch(_){}}); // your lane just got narrower
   }
   function duelFieldFrac(){const rows=wordsOnField.reduce((c,w)=>c+(w.state==='landed'?wordRows(w):0),0);return rows/Math.max(1,Math.floor(laneHeight()/30));}
   function duelHpFrac(){const n=storySquad.ids.length||2,left=Math.max(0,n-1-storySquad.knockedOut.length);return Math.max(0,Math.min(1,(left+playerHp/Math.max(1,playerMaxHp))/n));}
@@ -7455,17 +7456,19 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
         const w=spawnOneWord({forceOperatorSpawn:true,countSpawn:false,skipMechanicHooks:true,y:y0-i*36});
         if(!w)break;w.duelAttack=true;w.el.classList.add('duel-attack');duelTag(w,'👻');
       }
+      duelLane?.attack(`👻×${a.n}`);
       globalThis.RPG_SFX?.whoosh?.();
     }else if(a.type==='damage'){damagePlayer(a.n,'ghost '+(D?.opName(a.op)||''));}
-    else if(a.type==='fog')duelFx.fogUntil=t+a.sec;
-    else if(a.type==='hide')duelFx.hideUntil=t+a.sec;
-    else if(a.type==='haste'){duelFx.hasteUntil=t+a.sec;duelFx.hasteMult=a.mult||1.3;}
+    else if(a.type==='fog'){duelFx.fogUntil=t+a.sec;duelLane?.attack('🌫 FOG');}
+    else if(a.type==='hide'){duelFx.hideUntil=t+a.sec;duelLane?.attack('🦊 HIDE');}
+    else if(a.type==='haste'){duelFx.hasteUntil=t+a.sec;duelFx.hasteMult=a.mult||1.3;duelLane?.attack('⏩ FASTER');}
     else if(a.type==='rush'){duelFx.rushUntil=t+a.sec;duelFx.rushMult=a.mult||1.1;}
     else if(a.type==='mark'){
       let w=duelMarkTarget();
       if(!w){const top=wordsOnField.reduce((m,x)=>x.state==='falling'&&Number.isFinite(x.y)?Math.min(m,x.y):m,Infinity);
         w=spawnOneWord({forceOperatorSpawn:true,countSpawn:false,skipMechanicHooks:true,y:Math.min(-30,Number.isFinite(top)?top-36:-30)});}
       if(!w){duelRt?.markHit(a.key);return;}
+      duelLane?.attack('🎯');
       w.duelMark=a.key;w.el.classList.add('duel-mark');w.el.style.setProperty('--duel-mark-sec',a.sec+'s');duelTag(w,'🎯');
     }else if(a.type==='unmark'){
       const w=wordsOnField.find(x=>x.duelMark===a.key);
@@ -7477,14 +7480,16 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     duelStart();if(!duelRt)return false;
     let attacks=0;for(const w of wordsOnField)if(w.duelAttack)attacks++;
     const acts=duelRt.tick(t,{neutral:!!window.RPG_HEART_NEUTRAL?.(),attackOnField:attacks,hpFrac:duelHpFrac()});
-    const v=duelFx.view=duelRt.view();duelArt(v.ops[v.active]); // one view per frame (the panel reuses it)
+    const v=duelFx.view=duelRt.view(); // one view per frame (the panel and the ghost lane reuse it)
     for(const a of acts){duelAction(a,t);if(gameState!=='playing')return true;}
+    duelLane?.frame(t,v);
     wordLane?.classList?.toggle('duel-fog',(duelFx.fogUntil||0)>t);
     wordLane?.classList?.toggle('duel-hide',(duelFx.hideUntil||0)>t);
     const f=duelRt.finished;
     if(f&&!window.__adventureChallengeClearing){
       duelResult={won:!!f.win,how:f.how,t:f.t};
       if(endlessHudEl)window.RPG_DUEL.renderPanel(endlessHudEl,duelRt.view(),{tutorial:rankedTutorialActive,score:getActiveScore()}); // show the full bar
+      duelLane?.frame(t,duelRt.view());
       endlessFinish(rankedTutorialActive?'tutorial':f.win?'duel-win':'duel-time');return true;
     }
     return false;
