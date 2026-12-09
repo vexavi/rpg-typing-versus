@@ -7426,7 +7426,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   // ---- v148.71 Ghost duel (Ranked) -----------------------------------------------------------
   // duel-ghost.js decides; this part carries out its actions on the real field.
   let duelRt=null,duelInfo=null,duelFx={},duelResult=null,duelLane=null,duelLastTyped='',duelHpEl=null;
-  function duelStop(){duelRt=null;duelInfo=null;duelResult=null;duelFx={};globalThis.RPG_DUEL_LIVE=false;wordLane?.classList?.remove('duel-fog','duel-hide');document.body.classList.remove('duel-run','duel-split');duelLane?.destroy();duelLane=null;duelLastTyped='';duelHpEl?.remove();duelHpEl=null;}
+  function duelStop(){duelRt=null;duelInfo=null;duelResult=null;duelFx={};globalThis.RPG_DUEL_LIVE=false;wordLane?.classList?.remove('duel-fog','duel-hide');document.body.classList.remove('duel-run','duel-split');duelLane?.destroy();duelLane=null;duelLastTyped='';duelHpEl?.remove();duelHpEl=null;window.RPG_DUEL_FX?.reset?.();}
   // v148.74 the opponent's HP bar replaces the BGM bar (bottom right): full = empty backlog, 0 = KO.
   function duelHpBar(v){
     if(!duelHpEl){const slot=document.getElementById('storyEnemySlot');if(!slot)return;
@@ -7474,20 +7474,20 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
         const w=spawnOneWord({forceOperatorSpawn:true,countSpawn:false,skipMechanicHooks:true,y:y0-i*36});
         if(!w)break;w.duelAttack=true;w.el.classList.add('duel-attack');duelTag(w,'👻');
       }
-      duelLane?.attack(`👻×${a.n}`);
+      window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,n:a.n,tag:'👻'}); // v148.78 its operator throws the words at you
       globalThis.RPG_SFX?.whoosh?.();
     }else if(a.type==='ghost-ko'){pushMsg(`KO! ${String(D?.opName(a.op)||'ITS 2ND OPERATOR').toUpperCase()} TAKES OVER`,true);globalThis.RPG_SFX?.whoosh?.(); // v148.76 its 1st operator is down
     }else if(a.type==='damage'){damagePlayer(a.n,'ghost '+(D?.opName(a.op)||''));}
-    else if(a.type==='fog'){duelFx.fogUntil=t+a.sec;duelLane?.attack('🌫 FOG');}
-    else if(a.type==='hide'){duelFx.hideUntil=t+a.sec;duelLane?.attack('🦊 HIDE');}
-    else if(a.type==='haste'){duelFx.hasteUntil=t+a.sec;duelFx.hasteMult=a.mult||1.3;duelLane?.attack('⏩ FASTER');}
+    else if(a.type==='fog'){duelFx.fogUntil=t+a.sec;window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,tag:'🌫'});}
+    else if(a.type==='hide'){duelFx.hideUntil=t+a.sec;window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,tag:'🦊'});}
+    else if(a.type==='haste'){duelFx.hasteUntil=t+a.sec;duelFx.hasteMult=a.mult||1.3;window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,tag:'⏩'});}
     else if(a.type==='rush'){duelFx.rushUntil=t+a.sec;duelFx.rushMult=a.mult||1.1;}
     else if(a.type==='mark'){
       let w=duelMarkTarget();
       if(!w){const top=wordsOnField.reduce((m,x)=>x.state==='falling'&&Number.isFinite(x.y)?Math.min(m,x.y):m,Infinity);
         w=spawnOneWord({forceOperatorSpawn:true,countSpawn:false,skipMechanicHooks:true,y:Math.min(-30,Number.isFinite(top)?top-36:-30)});}
       if(!w){duelRt?.markHit(a.key);return;}
-      duelLane?.attack('🎯');
+      window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,tag:'🎯'});
       w.duelMark=a.key;w.el.classList.add('duel-mark');w.el.style.setProperty('--duel-mark-sec',a.sec+'s');duelTag(w,'🎯');
     }else if(a.type==='unmark'){
       const w=wordsOnField.find(x=>x.duelMark===a.key);
@@ -7502,6 +7502,10 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     const v=duelFx.view=duelRt.view(); // one view per frame (the panel and the ghost lane reuse it)
     for(const a of acts){duelAction(a,t);if(gameState!=='playing')return true;}
     duelLane?.frame(t,v);duelHpBar(v);
+    // v148.78 your active operator throws what you send (batched: at most one throw every 0.35 s)
+    window.RPG_DUEL_FX?.frame?.();
+    if((v.sent||0)>(duelFx.sentSeen||0)){duelFx.sendQ=(duelFx.sendQ||0)+(v.sent-(duelFx.sentSeen||0));duelFx.sentSeen=v.sent;}
+    if(duelFx.sendQ>0&&t-(duelFx.lastThrow??-9)>=0.35){window.RPG_DUEL_FX?.throwWord?.({from:'player',op:activeOperatorId,n:duelFx.sendQ,text:duelLastTyped,fill:v.fill});duelFx.sendQ=0;duelFx.lastThrow=t;}
     wordLane?.classList?.toggle('duel-fog',(duelFx.fogUntil||0)>t);
     wordLane?.classList?.toggle('duel-hide',(duelFx.hideUntil||0)>t);
     const f=duelRt.finished;
