@@ -272,40 +272,31 @@
  const media=p=>root.RPG_MEDIA?.url?.(p)||p;
  const icon=id=>media(`assets/profile-icons/${GHOST[id]?id:'mc'}.webp`);
  const clock=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
+ // v148.74 the opponent's panel mirrors your squad panel: its character, its username, its 2
+ // operators (ACTIVE / NEXT / KO) and the time left. Backlog, sent / cleared, phase and score are
+ // not shown here: the ghost's screen itself shows the backlog.
+ const artUrl=id=>media(id&&id!=='mc'&&GHOST[id]?`assets/recruitment/${id}.webp`:'assets/characters/mc.webp');
  function renderPanel(el,v,o={}){
   if(!el)return;
   let R=el._dh;
-  if(!R||el.dataset.duel!=='1'){
-   el.dataset.duel='1';el.classList.add('duel-hud');
-   el.innerHTML=`<span class="dh-tag">${o.tutorial?'TUTORIAL · DOESN\'T COUNT':'GHOST DUEL'}</span>
-    <span class="dh-who"><b class="dh-name"></b><small class="dh-rating"></small></span>
-    <span class="dh-ops">${v.ops.map((id,i)=>`<img class="dh-op" data-i="${i}" src="${esc(icon(id))}" alt="${esc(opName(id))}" title="${esc(opName(id))} · ${esc(GHOST[id]?.move||'')}" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'">`).join('')}</span>
-    <span class="dh-label">BACKLOG <em class="dh-count"></em></span>
-    <span class="dh-bar"><i></i><b class="dh-shield" hidden></b></span>
-    <span class="dh-tug">SENT <b class="dh-sent">0</b> · CLEARED <b class="dh-clr">0</b></span>
-    <span class="dh-state"></span>
-    <span class="dh-time"></span>
-    <span class="dh-note" aria-live="polite"></span>
-    <span class="dh-score"><small>SCORE</small><b>0</b></span>`;
+  if(!R||el.dataset.duel!=='2'){
+   el.dataset.duel='2';el.className='storySquadVisual ghostSquadVisual';el.hidden=false;el.setAttribute('aria-label','Opponent');
+   el.innerHTML=`<div class="storySquadHeading"><span class="gs-who">👻 <b class="gs-user"></b></span><span class="gs-time"></span></div>
+    <div class="storySquadHero"><img class="gs-art" alt="" decoding="async"><div class="storySquadHeroName"><span class="gs-name"></span><small class="gs-rating"></small></div></div>
+    <div class="storySquadRoster gs-roster">${v.ops.map((id,i)=>`<div class="storySquadCell" data-i="${i}"><img alt="" src="${esc(icon(id))}" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><span>${esc(opName(id))}</span><small></small></div>`).join('')}</div>`;
    const q=s=>el.querySelector(s);
-   // v148.72: element references and last written values are kept, so a frame writes only what changed
-   R=el._dh={name:q('.dh-name'),rating:q('.dh-rating'),ops:[...el.querySelectorAll('.dh-op')],count:q('.dh-count'),bar:q('.dh-bar'),fill:q('.dh-bar i'),shield:q('.dh-shield'),
-    sent:q('.dh-sent'),clr:q('.dh-clr'),state:q('.dh-state'),time:q('.dh-time'),note:q('.dh-note'),score:q('.dh-score b'),last:{}};
+   R=el._dh={user:q('.gs-user'),time:q('.gs-time'),art:q('.gs-art'),name:q('.gs-name'),rating:q('.gs-rating'),cells:[...el.querySelectorAll('.gs-roster .storySquadCell')],last:{}};
+   R.art.onerror=()=>{R.art.onerror=null;R.art.src='assets/characters/mc.webp';};
+   R.art.onload=()=>{const w=R.art.naturalWidth,h=R.art.naturalHeight;R.art.classList.toggle('storySquadArtWide',h>0&&w/h>=0.78);};
   }
   const L=R.last,set=(k,val,fn)=>{if(L[k]!==val){L[k]=val;fn(val);}};
-  set('name',v.name,x=>{R.name.textContent=x;});
-  set('rating',v.bot?'BOT':`${v.rating} rating`,x=>{R.rating.textContent=x;});
-  set('active',v.active,a=>R.ops.forEach(img=>img.classList.toggle('is-on',Number(img.dataset.i)===a)));
-  set('pct',Math.round(v.fill*100),p=>{R.fill.style.width=p+'%';R.bar.classList.toggle('is-danger',p>=75);});
-  set('count',`${Math.floor(v.back)} / ${Math.round(v.cap)}`,x=>{R.count.textContent=x;});
-  // a word you sent landed: the bar flashes (a tug of war you can see even when the ghost clears it fast)
-  set('sent',v.sent||0,x=>{R.sent.textContent=String(x);if(x&&R.bar.animate&&!matchMedia?.('(prefers-reduced-motion: reduce)').matches)R.bar.animate([{transform:'scaleY(1.45)'},{transform:'none'}],{duration:220,easing:'ease-out'});}); // compositor-only bump, no forced layout
-  set('clr',v.cleared||0,x=>{R.clr.textContent=String(x);});
-  set('shield',v.immune?'IMMUNE':v.frozen?`HELD ${v.held}`:'',x=>{R.shield.hidden=!x;R.shield.textContent=x;});
-  set('state',v.final>0?`FINAL PHASE ×${(1+v.final).toFixed(1)}`:v.viewers!=null?`👁 ${v.viewers} viewers`:'',x=>{R.state.textContent=x;R.state.classList.toggle('is-final',v.final>0);});
+  set('user',v.name,x=>{R.user.textContent=x;R.name.textContent=x;});
+  set('rating',v.bot?'TRAINING GHOST':`${v.rating} rating`,x=>{R.rating.textContent=x;});
   set('time',clock(v.left),x=>{R.time.textContent=x;});
-  set('note',v.note,x=>{R.note.textContent=x;R.note.classList.toggle('is-on',!!x);});
-  if(o.score!=null)set('score',Math.max(0,Math.floor(o.score)),x=>{R.score.textContent=x.toLocaleString('en-US');});
+  set('active',v.active,a=>{
+   const id=v.ops[a]||v.ops[0];R.art.src=artUrl(id);R.art.alt=opName(id);
+   R.cells.forEach((c,i)=>{c.className='storySquadCell'+(i<a?' ko':i===a?' active':'');c.querySelector('small').textContent=i<a?'KO':i===a?'ACTIVE':'NEXT';});
+  });
  }
  // ---- v148.73 the ghost's typing box: a second lane next to yours ------------------------------
  // Shows what your attacks do: every word you send drops into the ghost's lane as a purple block
@@ -318,8 +309,7 @@
   if(!host)return null;
   const wrap=document.createElement('div');wrap.className='ghost-lane-wrap';
   wrap.innerHTML=`<div class="ghost-lane" aria-hidden="true"><div class="gl-pile"></div><div class="gl-held" hidden></div><div class="gl-ko" hidden>KO!</div></div>
-   <div class="ghost-input" aria-hidden="true"><span class="gi-caret">▶</span><span class="gi-text"></span><span class="gi-tag"></span></div>`;
-  wrap.querySelector('.gi-tag').textContent=`👻 ${String(o.name||'Ghost')}`;
+   <div class="ghost-input" aria-hidden="true"><span class="gi-caret">▶</span><span class="gi-text"></span></div>`; // its name and character are on the opponent panel
   host.appendChild(wrap);
   const lane=wrap.querySelector('.ghost-lane'),pile=wrap.querySelector('.gl-pile'),
    held=wrap.querySelector('.gl-held'),ko=wrap.querySelector('.gl-ko'),text=wrap.querySelector('.gi-text');

@@ -7421,8 +7421,19 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   function endlessReset(){endlessLevel=1;endlessLevelReached=1;endlessEndReason='';endlessEndAt=0;endlessHudEl?.remove();endlessHudEl=null;endlessHudText='';document.body.classList.remove('endless-run');duelStop();}
   // ---- v148.71 Ghost duel (Ranked) -----------------------------------------------------------
   // duel-ghost.js decides; this part carries out its actions on the real field.
-  let duelRt=null,duelInfo=null,duelFx={},duelResult=null,duelLane=null,duelLastTyped='';
-  function duelStop(){duelRt=null;duelInfo=null;duelResult=null;duelFx={};globalThis.RPG_DUEL_LIVE=false;wordLane?.classList?.remove('duel-fog','duel-hide');document.body.classList.remove('duel-run','duel-split');duelLane?.destroy();duelLane=null;duelLastTyped='';}
+  let duelRt=null,duelInfo=null,duelFx={},duelResult=null,duelLane=null,duelLastTyped='',duelHpEl=null;
+  function duelStop(){duelRt=null;duelInfo=null;duelResult=null;duelFx={};globalThis.RPG_DUEL_LIVE=false;wordLane?.classList?.remove('duel-fog','duel-hide');document.body.classList.remove('duel-run','duel-split');duelLane?.destroy();duelLane=null;duelLastTyped='';duelHpEl?.remove();duelHpEl=null;}
+  // v148.74 the opponent's HP bar replaces the BGM bar (bottom right): full = empty backlog, 0 = KO.
+  function duelHpBar(v){
+    if(!duelHpEl){const slot=document.getElementById('storyEnemySlot');if(!slot)return;
+      duelHpEl=document.createElement('div');duelHpEl.className='statRow duelHpRow';
+      duelHpEl.innerHTML='<div class="name"></div><div class="bars"><div class="barLine"><span>HP</span><div class="meter"><div class="duelHpFill"></div></div><span><b class="duelHpText"></b></span></div></div>';
+      duelHpEl.querySelector('.name').textContent=v.name;slot.prepend(duelHpEl);duelHpEl._last='';}
+    const cap=Math.round(v.cap),hp=Math.max(0,Math.min(cap,Math.ceil(v.cap-v.back-1e-6))),key=hp+'/'+cap;
+    if(duelHpEl._last===key)return;duelHpEl._last=key;
+    duelHpEl.querySelector('.duelHpFill').style.width=`${cap?hp/cap*100:0}%`;duelHpEl.querySelector('.duelHpText').textContent=key;
+    duelHpEl.classList.toggle('is-low',hp<=cap*0.25);
+  }
   function duelStart(){
     if(duelRt||!duelPending||currentMode!=='shared'||!window.RPG_DUEL)return;
     const p=duelPending;duelPending=null;
@@ -7482,14 +7493,14 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     const acts=duelRt.tick(t,{neutral:!!window.RPG_HEART_NEUTRAL?.(),attackOnField:attacks,hpFrac:duelHpFrac()});
     const v=duelFx.view=duelRt.view(); // one view per frame (the panel and the ghost lane reuse it)
     for(const a of acts){duelAction(a,t);if(gameState!=='playing')return true;}
-    duelLane?.frame(t,v);
+    duelLane?.frame(t,v);duelHpBar(v);
     wordLane?.classList?.toggle('duel-fog',(duelFx.fogUntil||0)>t);
     wordLane?.classList?.toggle('duel-hide',(duelFx.hideUntil||0)>t);
     const f=duelRt.finished;
     if(f&&!window.__adventureChallengeClearing){
       duelResult={won:!!f.win,how:f.how,t:f.t};
       if(endlessHudEl)window.RPG_DUEL.renderPanel(endlessHudEl,duelRt.view(),{tutorial:rankedTutorialActive,score:getActiveScore()}); // show the full bar
-      duelLane?.frame(t,duelRt.view());
+      duelLane?.frame(t,duelRt.view());duelHpBar(duelRt.view());
       endlessFinish(rankedTutorialActive?'tutorial':f.win?'duel-win':'duel-time');return true;
     }
     return false;
@@ -7499,7 +7510,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(currentMode!=='shared'){endlessHudEl?.remove();endlessHudEl=null;document.body.classList.remove('endless-run');return;}
     if(!endlessHudEl||!endlessHudEl.isConnected){
       endlessHudEl=document.createElement('div');endlessHudEl.className='endless-hud';endlessHudEl.setAttribute('aria-live','off');
-      if(duelRt){(document.querySelector('.bossInner')||wordLane)?.appendChild(endlessHudEl);document.body.classList.add('endless-run');}
+      if(duelRt){document.getElementById('battlefield')?.appendChild(endlessHudEl);document.body.classList.add('endless-run');} // v148.74 the opponent's panel mirrors your squad panel
       else endlessHudEl.innerHTML='<span class="eh-tag">'+(rankedTutorialActive?'TUTORIAL · DOESN\'T COUNT':'RANKED · ENDLESS')+'</span><span class="eh-score"><small>SCORE</small><b>0</b><em class="eh-risk" hidden></em></span><span class="eh-lv">LEVEL <b>1</b></span><span class="eh-time">0:00</span><span class="eh-bar"><i></i></span><span class="eh-next">NEXT LEVEL IN 30s</span>';
       if(!duelRt){(document.querySelector('.bossInner')||wordLane)?.appendChild(endlessHudEl);endlessHudText='';endlessScoreShown=-1;setEndlessScore(getActiveScore());
       document.body.classList.add('endless-run');}

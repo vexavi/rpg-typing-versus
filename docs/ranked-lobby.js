@@ -135,7 +135,7 @@
  let tutArtP=null;
  const preloadTutorial=()=>tutArtP||(tutArtP=Promise.all(TUT_ART.map(p=>new Promise(res=>{const i=new Image();i.decoding='async';i.onload=i.onerror=()=>res();i.src=media(p);}))));
  // v148.71 how a duel works, in 6 pictures
- const DUEL_STEPS=[['👻','A ghost','A classmate’s recorded duel'],['⌨','Type','Streaks and long words send words'],['📊','Backlog','Fill its bar to KO it'],
+ const DUEL_STEPS=[['👻','A ghost','A classmate’s recorded duel'],['⌨','Type','Streaks and long words send words'],['📊','Its screen','Fill it with your words to KO it'],
   ['⚔','It fights back','Its 2 operators’ passives'],['🎯','Marks','Type them before the ring ends'],['⏱','3:00','KO it in time to win']];
  async function gradesIntro({grade}={}){
   ensureCss();

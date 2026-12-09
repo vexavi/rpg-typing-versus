@@ -86,12 +86,12 @@ body.ranked-run li:has(> #pauseCmd){display:none!important} /* v148.30 no pause 
 :root.ak-theme body.adventure-client.ranked-run #overlay:is([data-state="countdown"],[data-state="paused"],[data-state="stageclear"],[data-state="victory"]):not(.mode-select-active):not(.defeat-active)[data-state="victory"] .overlayBox::before{content:"● RANKED · DUEL REPORT"}
 /* v148.73 two lanes: squad | your lane | the ghost's screen | duel panel strip */
 body.duel-split #bossImg,body.duel-split #bossFallback{display:none!important}
-body.duel-split.story-squad-layout .storySquadVisual{width:16.5%}
-body.duel-split.story-squad-layout .wordLane,body.duel-split.story-squad-layout .inputBar{left:18.5%;width:43%}
-body.duel-split.story-squad-layout .laneLabel{left:calc(18.5% + 8px)}
-body.duel-split.story-squad-layout .bossWrap{width:14%;right:.5%}
-body.duel-split .overflowBadge{left:18.5%!important;width:43%!important;right:auto!important}
-.ghost-lane-wrap{position:absolute;z-index:3;left:62.5%;width:22%;top:22px;bottom:19px;pointer-events:none;font-family:var(--ak-display,"Roboto Condensed",system-ui,sans-serif)}
+body.duel-split.story-squad-layout .storySquadVisual{width:15.5%}
+body.duel-split.story-squad-layout .wordLane,body.duel-split.story-squad-layout .inputBar{left:17.5%;width:46%}
+body.duel-split.story-squad-layout .laneLabel{left:calc(17.5% + 8px)}
+body.duel-split.story-squad-layout .bossWrap{display:none}
+body.duel-split .overflowBadge{left:17.5%!important;width:46%!important;right:auto!important}
+.ghost-lane-wrap{position:absolute;z-index:3;left:64.5%;width:18%;top:22px;bottom:19px;pointer-events:none;font-family:var(--ak-display,"Roboto Condensed",system-ui,sans-serif)}
 .ghost-lane{position:absolute;left:0;right:0;top:0;bottom:61px;overflow:hidden;contain:strict;border:1px solid rgba(176,124,255,.45);
  background:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px) 0 0/100% 34px,linear-gradient(180deg,rgba(20,8,30,.9),rgba(10,4,16,.94))}
 .ghost-lane.is-immune{box-shadow:inset 0 0 0 3px #8fb6ff,inset 0 0 34px rgba(143,182,255,.45)}
@@ -115,7 +115,18 @@ body.duel-split .overflowBadge{left:18.5%!important;width:43%!important;right:au
 .ghost-input .gi-text::after{content:"";display:inline-block;width:2px;height:20px;margin-left:2px;vertical-align:-3px;background:#c9a8ff} /* v148.73: steady caret (a blinking one cost frames on Chromebooks) */
 .ghost-input .gi-tag{flex:0 1 auto;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 6px;border-radius:3px;background:#7a2cff;color:#fff;font:900 10px/1.2 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.08em}
 /* the duel panel becomes a strip on the right */
-body.duel-split.endless-run .endless-hud.duel-hud{top:2%;bottom:2%;transform:translateX(-50%);width:94%;justify-content:center;padding:10px 8px}
+/* v148.74 opponent panel = a mirror of your squad panel, on the right; same size */
+:root.ak-theme body.adventure-client.ranked-run.duel-split.story-squad-layout .storySquadVisual.ghostSquadVisual{left:auto;right:1%;border-color:#b07cff;box-shadow:-6px 6px 0 rgba(255,61,154,.45)}
+body.duel-split.story-squad-layout .storySquadVisual.ghostSquadVisual{left:auto;right:1%}
+:root.ak-theme body.adventure-client.ranked-run.duel-split .ghostSquadVisual .storySquadHeading{color:#c9a8ff;gap:6px;border-bottom-color:rgba(176,124,255,.4)}
+body.duel-split.story-squad-layout .ghostSquadVisual .gs-who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.duel-split.story-squad-layout .ghostSquadVisual .gs-user{color:#fff;letter-spacing:.04em}
+body.duel-split.story-squad-layout .ghostSquadVisual .gs-time{flex:0 0 auto;color:#fff;font-variant-numeric:tabular-nums;font-size:14px}
+body.duel-split.story-squad-layout .ghostSquadVisual .storySquadHero img{filter:grayscale(.35) hue-rotate(235deg) saturate(1.4) drop-shadow(0 7px 9px #07070bbd)}
+body.duel-split.story-squad-layout .ghostSquadVisual .storySquadHeroName{display:flex;flex-direction:column;align-items:center;gap:2px}
+body.duel-split.story-squad-layout .ghostSquadVisual .gs-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.duel-split.story-squad-layout .ghostSquadVisual .gs-rating{font-size:11px;font-weight:800;letter-spacing:.12em;color:#c9a8ff;text-shadow:none}
+body.duel-split.story-squad-layout .storySquadRoster{grid-template-columns:repeat(2,minmax(0,1fr))}
 /* ghost panel (replaces the Level panel) */
 body.endless-run .endless-hud.duel-hud{bottom:3%;width:min(250px,90%);gap:5px;padding:10px 12px 11px;border-color:#b07cff;box-shadow:0 0 26px rgba(176,124,255,.35)}
 .duel-hud .dh-tag{font:800 12px/1 var(--ak-display,'Roboto Condensed',system-ui,sans-serif);letter-spacing:.24em;color:#c9a8ff}
@@ -149,3 +160,17 @@ body.endless-run .endless-hud.duel-hud{bottom:3%;width:min(250px,90%);gap:5px;pa
 .wordLane.duel-fog .word .answer,.wordLane.duel-fog .word .prompt{filter:blur(2.2px);opacity:.7}
 .wordLane.duel-hide .word{opacity:.06}
 @media (prefers-reduced-motion:reduce){.word.duel-mark::after{animation:none}}
+
+/* v148.74 the opponent's HP bar in place of the BGM bar (bottom right) */
+body.duel-split #storyEnemyPanel .bgmRow,body.duel-split #storyEnemySlot .bgmRow{display:none!important}
+:root.ak-theme body.adventure-client.ranked-run.duel-split #storyEnemyPanel .panelHeader span::after{content:"OPPONENT"}
+body.duel-split .duelHpRow{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:6px;align-items:center;width:100%}
+body.duel-split .duelHpRow .name{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:900;color:#c9a8ff}
+body.duel-split .duelHpRow .meter{height:22px;min-height:22px;position:relative;overflow:hidden}
+.duelHpFill{height:100%;width:100%;background:linear-gradient(90deg,#7a2cff,#b07cff 70%,#e0c8ff);transition:width .25s ease-out}
+.duelHpRow.is-low .duelHpFill{background:linear-gradient(90deg,#ff3d9a,#ff7dbb)}
+
+/* v148.74 the ghost's lane: narrower (just wide enough for long words), lined up with your lane and input bar */
+:root.ui-short body.adventure-client .ghost-lane-wrap{top:10px;bottom:10px}
+:root.ui-short body.adventure-client .ghost-lane{bottom:50px}
+:root.ui-short body.adventure-client .ghost-input{height:42px}
