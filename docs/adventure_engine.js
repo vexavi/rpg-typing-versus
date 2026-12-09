@@ -7472,6 +7472,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       }
       duelLane?.attack(`👻×${a.n}`);
       globalThis.RPG_SFX?.whoosh?.();
+    }else if(a.type==='ghost-ko'){pushMsg(`KO! ${String(D?.opName(a.op)||'ITS 2ND OPERATOR').toUpperCase()} TAKES OVER`,true);globalThis.RPG_SFX?.whoosh?.(); // v148.76 its 1st operator is down
     }else if(a.type==='damage'){damagePlayer(a.n,'ghost '+(D?.opName(a.op)||''));}
     else if(a.type==='fog'){duelFx.fogUntil=t+a.sec;duelLane?.attack('🌫 FOG');}
     else if(a.type==='hide'){duelFx.hideUntil=t+a.sec;duelLane?.attack('🦊 HIDE');}

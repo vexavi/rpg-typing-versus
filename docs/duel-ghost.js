@@ -26,7 +26,9 @@
   // never more than drainMax in one go, whatever buffs it has
   drainPerWord:0.85,drain10:1,drainMax:1.5,
   // v148.75 words you sent HARDEN after hardenSec on its pile: hard blocks can't be cleared (real damage)
-  hardenSec:5,capPace:-0.25, // capPace: a faster ghost has a slightly smaller pile (fair at every speed)
+  hardenSec:5,capPace:-0.25,
+  lifeShare:0.55, // v148.76 the ghost has 2 lives like your squad: each operator gets this share of its HP
+  // capPace: a faster ghost has a slightly smaller pile (fair at every speed)
   finalSend:0.1,finalDrain:0.04, // full final phase: your sends ×(1+finalSend), its clearing ×(1−finalDrain)
   markHold:2.5,        // while a ghost mark is on your field your sends wait (max 2.5 s)
   spawnFrom:0.5,spawnTo:0.85,minSpawnMs:620,maxSpawnMs:2800, // your words fall at the ghost's pace × 0.5 → 0.85 over 3:00
@@ -139,9 +141,11 @@
   let note='',noteAt=-9;
   let gCount=0,gLastT=0,gLastOk=true; // v148.73 what the ghost's typing box shows
   const say=(text)=>{note=text;noteAt=T;};
-  const opNow=()=>g.swap!=null&&T>=g.swap?g.ops[1]:g.ops[0];
+  // v148.76 its 1st operator fights until you KO it, then the 2nd takes over with a fresh pile (like your squad)
+  let down=0,koAt=-9;
+  const opNow=()=>g.ops[Math.min(down,1)];
   const paceScale=tut?1:Math.pow(clamp(gRate/0.6,0.6,1.8),TU.capPace??D.capPace);
-  const cap=()=>D.cap*capMul*paceScale*(opNow()==='vern'?1.15:opNow()==='shield'?1.1:1);
+  const cap=()=>D.cap*capMul*paceScale*(tut?1:(TU.life??D.lifeShare))*(opNow()==='vern'?1.15:opNow()==='shield'?1.1:1);
   // the pile: soft words (the ghost can still clear them, newest first) on top of hardened ones
   const addPile=v=>{if(v<=0)return;softQ.push({t:T,v});softSum+=v;back=hard+softSum;};
   const clearSoft=n=>{let left=n;while(left>1e-9&&softQ.length){const e=softQ[softQ.length-1],k=Math.min(e.v,left);e.v-=k;left-=k;softSum-=k;if(e.v<=1e-9)softQ.pop();}softSum=Math.max(0,softSum);back=hard+softSum;return n-left;};
@@ -254,7 +258,13 @@
    pBucket=Math.max(0,Math.min(D.bucketMax,pBucket+(D.yourBudgetPerMin/60-tax)*dt));
    if(pBucket>=D.bucketMax-0.5*lm()&&pPay(1))send(1,'basic');
    if(tut&&T<D.tutorialKoFrom&&back>c-0.5)clearSoft(back-(c-0.5));
-   if(back>=c){finished={win:true,how:'ko',t:T};out.push({type:'ko',win:true});}
+   if(back>=c&&!tut&&down<1){ // its 1st operator is down: the 2nd deploys with an empty pile
+    down++;koAt=T;const next=opNow();
+    softQ.length=0;softSum=0;hard=0;back=0;held=0;frozen=0;hold=0;immune=0;anod=0;drainMul.length=0;
+    st.omerta=false; /* Alden's Second Wind stays once per duel */st.adren=false;st.rage=false;st.kur=0;st.nitr=0;st.maraT=0;st.escortT=20;
+    say(`KO! ${opName(next).toUpperCase()} TAKES OVER`);out.push({type:'ghost-ko',op:next,left:1});
+   }
+   else if(back>=c){finished={win:true,how:'ko',t:T};out.push({type:'ko',win:true});}
    else if(T>=(tut?D.tutorialSec:D.durSec)){finished=outcome(T);out.push({type:'ko',win:false,time:true});}
    return out;
   }
@@ -278,7 +288,7 @@
   function spawnMs(t){const share=(TU.spawnFrom??D.spawnFrom)+((TU.spawnTo??D.spawnTo)-(TU.spawnFrom??D.spawnFrom))*clamp(t/D.durSec,0,1);return Math.round(clamp(1000/(gRate*share*(tut?0.8:1)),D.minSpawnMs,D.maxSpawnMs));}
   function view(){
    const c=cap();
-   return {name:g.name,rating:g.rating,bot:g.bot,ops:g.ops.slice(),active:g.swap!=null&&T>=g.swap?1:0,back:Math.min(back,c),hard:Math.min(hard,c),cap:c,fill:Math.min(1,back/c),
+   return {name:g.name,rating:g.rating,bot:g.bot,ops:g.ops.slice(),active:Math.min(down,1),down,justKo:T-koAt<1.4,back:Math.min(back,c),hard:Math.min(hard,c),cap:c,fill:Math.min(1,back/c),
     immune:immune>0,frozen:frozen>0||hold>0,held,final:fin(),left:Math.max(0,(tut?D.tutorialSec:D.durSec)-T),viewers:opNow()==='kurone'?st.kur:null,
     note:T-noteAt<3.2?note:'',pp:bucket/D.bucketMax,streak,marks:marks.size,finished,sent:stats.sent,cleared:Math.round(stats.ghostCleared),blocked:stats.blocked,sentBasic:stats.sentBasic,
     gCount,gLastT,gLastOk,gNextT:ei<ev.length?ev[ei].t:synthT};
@@ -372,7 +382,7 @@
    const imm=!!v.immune,dan=(v.fill||0)>=0.75;
    if(lane._imm!==imm){lane._imm=imm;lane.classList.toggle('is-immune',imm);}
    if(lane._dan!==dan){lane._dan=dan;lane.classList.toggle('is-danger',dan);}
-   if(v.finished&&v.finished.win&&ko.hidden)ko.hidden=false;
+   const showKo=!!(v.justKo||(v.finished&&v.finished.win));if(ko.hidden===showKo){ko.hidden=!showKo;ko.textContent=v.finished?'KO!':`KO! ${opName(v.ops[1])} ▶`;} // v148.76 1st operator down: a short flash
    // the ghost's own words fall at its pace and rest on the pile
    if(t>=nextSpawn&&words.length<7){addWord();nextSpawn=t+Math.max(0.5,(o.spawnMs?.(t)||1600)/1000);}
    // its recorded answers: letters appear in its input, then the lowest word goes
