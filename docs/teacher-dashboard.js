@@ -148,8 +148,8 @@ async function health(){
  $('metaWords').textContent=missing.length?'Some lists missing':`${words[0]} · ${words[1]} · ${words[2]} · B ${words[3]} · All ${words[4]} active words`;
  // v148.49: are the newest Firestore rules published? (rulesInfo/<mark> is readable only under them)
  let rules='unknown';
- try{await getDocFromServer(doc(db,'rulesInfo','v148-54'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
- items.unshift(rules==='current'?{text:'Firebase rules up to date (v148.54)'}:rules==='old'?{bad:true,text:'Firebase rules are OUT OF DATE: pulls, rename and Ranked can fail. Publish FIRESTORE_RULES_V148_35_COMPLETE.txt from the newest zip (Firebase console → Firestore → Rules → paste → Publish)'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
+ try{await getDocFromServer(doc(db,'rulesInfo','v148-71'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
+ items.unshift(rules==='current'?{text:'Firebase rules up to date (v148.71)'}:rules==='old'?{bad:true,text:'Firebase rules are OUT OF DATE: ghost duels can only use training ghosts, and pulls, rename and Ranked can fail. Publish FIRESTORE_RULES_V148_35_COMPLETE.txt from the newest zip (Firebase console → Firestore → Rules → paste → Publish)'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
  const config=await read('systemConfig','current');
  items.push(config?{text:'Game settings ready'}:{bad:true,text:'Game settings not set up',href:'setup-spark.html',link:'Run Firebase setup'});
  const story=await read('storyContent','published');
@@ -269,7 +269,8 @@ $('passDisplay').addEventListener('submit',async e=>{
 
 // ---------- v148.35 Ranked results + reset ----------
 let rankedData=null;
-const rankLabel=e=>e.challenger?'Challenger':e.tier?`${e.tier} ${e.division}`:`Placement ${Math.min(e.games||0,rankedData?.placementGames||3)}/${rankedData?.placementGames||3}`;
+// v148.71 ghost duels: rating board, wins–losses (the ladder's avg field stores wins)
+const wlOf=e=>{const g=e.games||0,w=Math.min(g,e.wins??e.avg??0);return {w,l:g-w,pct:g?Math.round(w/g*100):0};};
 const whenText=ms=>{if(!ms)return '—';const d=new Date(ms);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});};
 async function rankedLoad(){
  const info=$('rankedInfo'),rows=$('rankedRows');info.textContent='Loading…';
@@ -277,11 +278,11 @@ async function rankedLoad(){
   // v148.54: send each student's grade so older ladder entries get their grade for the board
   const grades=students.length?Object.fromEntries(students.filter(x=>x.registered).map(x=>[x.id,x.grade||null])):undefined;
   rankedData=await window.RPG_V66.call('/api/ranked/admin',{action:'list',grades});
-  const list=rankedData.entries||[],runs=list.reduce((a,e)=>a+(e.games||0),0),placed=list.filter(e=>e.tier).length;
-  info.textContent=`Season ${rankedData.season} · ${list.length} player${list.length===1?'':'s'} · ${placed} ranked · ${fmt(runs)} run${runs===1?'':'s'}`+(rankedData.resetAt?` · reset ${whenText(rankedData.resetAt)}`:'');
-  rows.innerHTML=list.length?list.map(e=>`<tr><td>${e.position??'—'}</td><td><strong>${esc(e.name||'Player')}</strong><br><small class="td-sub">${esc(e.id)}</small></td>
-   <td>${esc(rankLabel(e))}</td><td>${fmt(e.rp)}</td><td>${fmt(e.games)}</td><td>${fmt(e.best)}</td><td>${fmt(e.lastScore)}</td><td>${fmt(e.avg)}</td><td>${whenText(e.updatedAt)}</td></tr>`).join('')
-   :'<tr><td colspan="9" class="td-empty">No ranked runs this season yet.</td></tr>';
+  const list=rankedData.entries||[],duels=list.reduce((a,e)=>a+(e.games||0),0);
+  info.textContent=`Season ${rankedData.season} · ${list.length} player${list.length===1?'':'s'} · ${fmt(duels)} duel${duels===1?'':'s'}`+(rankedData.resetAt?` · reset ${whenText(rankedData.resetAt)}`:'');
+  rows.innerHTML=list.length?list.map(e=>{const r=wlOf(e);return `<tr><td>${e.position??'—'}</td><td><strong>${esc(e.name||'Player')}</strong><br><small class="td-sub">${esc(e.id)}</small></td>
+   <td>${fmt(e.rp)}</td><td>${fmt(r.w)}–${fmt(r.l)}</td><td>${fmt(e.games)}</td><td>${r.pct}%</td><td>${fmt(e.best)}</td><td>${fmt(e.lastScore)}</td><td>${whenText(e.updatedAt)}</td></tr>`;}).join('')
+   :'<tr><td colspan="9" class="td-empty">No duels this season yet.</td></tr>';
   $('rankedCsv').disabled=!list.length;
  }catch(e){info.textContent=errorMessage(e);rows.innerHTML=`<tr><td colspan="9" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
 }
@@ -289,15 +290,15 @@ $('rankedRefresh').addEventListener('click',()=>void rankedLoad());
 $('rankedCsv').addEventListener('click',()=>{
  const list=rankedData?.entries||[];if(!list.length)return;
  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
- const lines=[['Position','Student','Player ID','Rank','RP','Games','Best','Last score','Average','Last played'].map(q).join(',')]
-  .concat(list.map(e=>[e.position??'',e.name,e.id,rankLabel(e),e.rp,e.games,e.best,e.lastScore,e.avg,e.updatedAt?new Date(e.updatedAt).toISOString():''].map(q).join(',')));
+ const lines=[['Position','Student','Player ID','Rating','Wins','Losses','Duels','Win %','Best score','Last score','Last played'].map(q).join(',')]
+  .concat(list.map(e=>{const r=wlOf(e);return [e.position??'',e.name,e.id,e.rp,r.w,r.l,e.games,r.pct,e.best,e.lastScore,e.updatedAt?new Date(e.updatedAt).toISOString():''].map(q).join(',');}));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));
  a.download=`ranked-season-${rankedData.season}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
 });
 $('rankedReset').addEventListener('click',async()=>{
  const st=$('rankedStatus'),btn=$('rankedReset'),n=rankedData?.entries?.length||0;
  const next=(rankedData?.season||1)+1;
- if(!confirm(`Start Season ${next}?\n\nSoft reset: each player's RP moves halfway back to 1000 (e.g. 1200 → 1100, 900 → 950) and everyone plays 3 placement games again.\nSeason ${next-1}'s results stay in the CSV you can download now.\n\nBattle Pass, operators and coins are not affected.`))return;
+ if(!confirm(`Start Season ${next}?\n\nSoft reset: each player's duel rating moves halfway back to 1000 (e.g. 1200 → 1100, 900 → 950) on their first duel of the new season, and wins–losses start again.\nSeason ${next-1}'s results stay in the CSV you can download now.\n\nBattle Pass, operators and coins are not affected.`))return;
  btn.disabled=true;st.textContent='Starting the next season…';
  try{const r=await window.RPG_V66.call('/api/ranked/admin',{action:'reset'});st.textContent=`Season ${r.season} has started (soft reset). Students see it within a minute.`;await rankedLoad();}
  catch(e){st.textContent=errorMessage(e);}finally{btn.disabled=false;}
@@ -305,7 +306,7 @@ $('rankedReset').addEventListener('click',async()=>{
 // Hard reset: for testing. Deletes every ranked result and goes back to Season 1.
 $('rankedHard').addEventListener('click',async()=>{
  const st=$('rankedStatus'),btn=$('rankedHard');
- if(!confirm('HARD RESET Ranked (testing)?\n\nThis DELETES every ranked result, for every season, and starts again at Season 1 with everyone at 1000 RP.\nIt cannot be undone.\n\nBattle Pass, operators and coins are not affected.'))return;
+ if(!confirm('HARD RESET Ranked (testing)?\n\nThis DELETES every ranked result and every saved ghost, for every season, and starts again at Season 1 with everyone at 1000 rating.\nIt cannot be undone.\n\nBattle Pass, operators and coins are not affected.'))return;
  if(prompt('Type RESET to confirm the hard reset.')?.trim().toUpperCase()!=='RESET'){st.textContent='Hard reset cancelled.';return;}
  btn.disabled=true;st.textContent='Deleting ranked results…';
  try{const r=await window.RPG_V66.call('/api/ranked/admin',{action:'hardReset'});st.textContent=`Hard reset done: ${r.deleted} result${r.deleted===1?'':'s'} deleted. Ranked is back to Season 1.`;await rankedLoad();}

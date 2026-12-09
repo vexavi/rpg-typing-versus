@@ -1,0 +1,305 @@
+/* v148.71 Ranked = GHOST DUELS (All Grades Challenge).
+ * A ghost is a recorded Ranked duel of a classmate: when each word was typed (or missed), which
+ * 2 operators they used, and when their 1st operator went down. In a duel the ghost is the boss:
+ *   – 5- and 10-word streaks and long words SEND words into the ghost's BACKLOG bar (your squad's
+ *     PP sends one every few seconds too); fill it to KO the ghost;
+ *   – the ghost's recorded typing DRAINS its backlog (5- and 10-word streaks, long words);
+ *   – the ghost attacks with its operators' passives, at the moments its owner triggered them,
+ *     paid from a PP budget (≈20 per minute) and scaled to YOUR typing speed;
+ *   – from 1:30 the FINAL PHASE ramps up (sends ×2 by 2:00, the ghost drains less);
+ *   – your 2 operators going down = you lose; the ghost still standing at 3:00 = you lose.
+ * Balance: prices were fitted with a duel model (same-skill duels at 3 typing speeds): every
+ * operator's ghost wins about 50 %, Mara's and Heart's about 55–58 % (the hidden meta). Prices live
+ * in GHOST[*].M (higher = its moves cost more PP, so they happen less) and LIVE[*]. Real classroom
+ * results will move them: change the numbers here.
+ * This file is pure logic + the in-battle panel; adventure_engine.js runs the actions. */
+(function(root){
+ 'use strict';
+ const D=Object.freeze({
+  durSec:180,finalFrom:90,finalFull:120,
+  cap:12,attackCap:5,bucketMax:10,budgetPerMin:20,startBucket:5,
+  blockShare:0.2,      // a ghost blocks at most 20 % of what you send each minute (at least 3 base)
+  // backlog drained by each word the ghost typed = C × (0.35 + half its streak/long-word sends),
+  // C = C0 × (ghost pace ÷ 0.95 words/s)^P
+  drainBase:0.35,drainC0:4.4,drainP:-0.5,
+  markHold:2.5,        // while a ghost mark is on your field your sends wait (max 2.5 s)
+  spawnFrom:0.62,spawnTo:1,minSpawnMs:520,maxSpawnMs:2600, // your words fall at the ghost's pace × 0.62 → 1.0 over 3:00
+  comebackFill:0.7,comebackMult:1.25, // your field 70 %+ full: sends ×1.25
+  startRating:1000,eloK:32,minDelta:-25,maxDelta:35,
+  tutorialSec:45,tutorialCap:8,tutorialKoFrom:16, // the tutorial ghost cannot fall before its demo attack
+  maxEvents:1000
+ });
+ // ---- ghost side: one entry per operator (game ids). M = price multiplier for its PP costs.
+ const GHOST=Object.freeze({
+  mc:{name:'Recruit',M:0.6,move:'Basic attacks',text:'Sends a word at you whenever its PP is full.'},
+  alden:{name:'Alden',M:0.65,move:'Second Wind',text:'Once, at 60 % backlog: clears 2 words and drains twice as fast for 5 s.'},
+  livia:{name:'Livia',M:0.58,move:'Gentle Pace',text:'Blocks 1 of your words every 20 s and drains a little faster.'},
+  elise:{name:'Elise',M:0.51,move:'Quick Recovery',text:'When you send 3 words within 1 s it drains 50 % faster for 3 s (20 s cooldown).'},
+  vern:{name:'Vern',M:0.59,move:'Toughness',text:'Its backlog bar is 15 % bigger.'},
+  kade:{name:'Kade',M:0.6,move:'Trickster',text:'Blocks the first word you send each minute.'},
+  nora:{name:'Nora',M:0.46,move:'Shadow Hold',text:'Every 6 words: your words fall 30 % faster for 2 s.'},
+  mira:{name:'Mira',M:0.38,move:'Breathing Room',text:'Every 7 words: holds your sends for 2 s; the last held word is cancelled.'},
+  vex:{name:'Vex',M:0.58,move:'Endurance',text:'Once a minute (after 8 words): clears 2 words from its backlog.'},
+  aveline:{name:'Aveline',M:0.51,move:'Weak Point',text:'Every 6 words: sends 2 words at you.'},
+  isolde:{name:'Isolde',M:0.32,move:'Frozen Domain',text:'6-word streak: freezes your sends for 2.5 s; 1 in 3 frozen words shatters.'},
+  shield:{name:'Mara',M:0.61,move:'Shield Advance',text:'15 % bigger bar. Reflects 2 backlog words back at you every 20 s (10 s when 70 % full), max 4 a minute.'},
+  hexaxe:{name:'Nyx',M:0.37,move:'Chain Cleave',text:'Every 6 words: fogs your words for 4 s.'},
+  crossbow:{name:'Fletcher',M:0.35,move:'Show-Off',text:'5-word streak: marks a word (3 s). Miss it: 2 words at you. At 75 % backlog: 3 s immune, then a word every 5 s.'},
+  anodyne:{name:'Anodyne',M:0.44,move:'Experimental Medicine',text:'Every 6 words: clears 1 backlog word, or halves your sends for 4 s.'},
+  seraphine:{name:'Seraphine',M:0.31,move:'Phantom Execution',text:'Every 5 words: marks a word (2.5 s). Miss it: 2 words at you.'},
+  tavi:{name:'Tavi',M:0.63,move:'Foxfire Rewind',text:'6-word streak: hides your words for 1.6 s.'},
+  lupa:{name:'Lupa',M:0.27,move:'Moonlit Ambush',text:'6-word streak: marks 3 words (4.5 s). Each one missed costs 1 HP.'},
+  nitrate:{name:'Nitrate',M:0.58,move:'Wrath',text:'Charges every 4–6 s and blocks 1 in 5 of your sends while charged. Full charge: 3 words at you.'},
+  hound:{name:'Hound',M:0.89,move:'Blood Hunt',text:'4-word streak: a chain of up to 4 marks. Miss one: 1 HP and the hunt ends.'},
+  cassian:{name:'Cassian',M:1.59,move:'Decree',text:'Every 6 words: 3 words at you (6 s cooldown). 4 sends within 2 s: immune for 3 s.'},
+  heart:{name:'Heart',M:0.55,move:'Omertà / Made Men',text:'Escorts 1 backlog word away for good every 6 s. Bodyguards bounce some sends back at you. Once at 60 %: immune for 8 s.'},
+  kurone:{name:'Kurone',M:0.54,move:'Live Chat',text:'Viewers grow with its words; more viewers = more attacks. At 30+ viewers your sends hit DOUBLE (max 4 extra a minute).'}
+ });
+ const OP_IDS=Object.keys(GHOST);
+ // ---- your side: price of passive bonus sends (lm) and a PP tax for always-on passives.
+ const LIVE=Object.freeze({shield:{tax:4},heart:{tax:8},aveline:{lm:1.35},lupa:{lm:1.4},hound:{lm:1.5},nitrate:{lm:1.35},crossbow:{lm:1.2},kurone:{lm:1.2}});
+ const lmOf=id=>LIVE[id]?.lm||1.3;
+ const opName=id=>GHOST[id]?.name||'Operator';
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const int=v=>Math.trunc(Number(v)||0);
+ function rng(seed){let s=(int(seed)||1)>>>0;return()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=(t+Math.imul(t^t>>>7,61|t))^t;return((t^t>>>14)>>>0)/4294967296;};}
+ const hash=str=>{let h=2166136261;for(const c of String(str))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
+
+ // ---- recording: one int per typed answer = tenths*4 + ok + 2*long
+ const enc=(t,ok,long)=>Math.round(clamp(t,0,600)*10)*4+(ok?1:0)+(long?2:0);
+ const dec=v=>({t:Math.floor(int(v)/4)/10,ok:!!(int(v)&1),long:!!(int(v)&2)});
+ function cleanGhost(g){
+  if(!g||typeof g!=='object')return null;
+  const w=Array.isArray(g.w)?g.w.filter(v=>Number.isInteger(v)&&v>=0).slice(0,D.maxEvents).sort((a,b)=>a-b):[];
+  const ops=(Array.isArray(g.ops)?g.ops:[]).map(String).filter(id=>GHOST[id]).slice(0,2);
+  while(ops.length<2)ops.push(ops[0]==='mc'?'alden':'mc');
+  return {id:String(g.id||g.public_id||''),name:String(g.name||'Ghost').slice(0,24),rating:int(g.rating)||D.startRating,ops,w,
+   swap:Number.isInteger(g.swap)&&g.swap>=0?g.swap/10:null,dur:clamp(int(g.dur)||0,0,600),bot:!!g.bot,grade:String(g.grade||'')};
+ }
+ /** A built-in ghost for a rating (nobody close enough yet, or the tutorial). */
+ function botGhost(rating=D.startRating,seed=Date.now(),o={}){
+  const R=rng(seed),r=o.rate||clamp(0.55+(int(rating)-800)/500*0.45,0.42,1.6),acc=o.acc||clamp(0.86+(r-0.5)*0.06,0.84,0.95);
+  const w=[];let t=1.2+R();
+  while(t<D.durSec&&w.length<D.maxEvents){w.push(enc(t,R()<acc,R()<0.14));t+=(0.55+R()*0.9)/r;}
+  const pool=OP_IDS.filter(id=>id!=='mc');
+  const a=o.ops?.[0]||pool[Math.floor(R()*pool.length)];let b=o.ops?.[1]||pool[Math.floor(R()*pool.length)];if(b===a)b=pool[(pool.indexOf(a)+7)%pool.length];
+  return cleanGhost({id:'bot',name:o.name||`Training Ghost · ${opName(a)}`,rating:int(rating),ops:[a,b],w,swap:-1,dur:D.durSec,bot:true});
+ }
+ /** Elo: about +16 / −16 against an equal ghost, more for an upset, clamped −25 … +35. */
+ function elo(mine,theirs,won){
+  const e=1/(1+Math.pow(10,(int(theirs)-int(mine))/400));
+  return clamp(Math.round(D.eloK*((won?1:0)-e)),D.minDelta,D.maxDelta);
+ }
+
+ // ---- the duel runtime ----------------------------------------------------------------------
+ /* cfg: {ghost, tutorial, seed, myOps:[id,id]}. The engine calls:
+  *   tick(t,ctx) every playing frame → array of actions to carry out
+  *   word(t,{long,bonus,fieldFrac}) / miss(t) / swap(t) / markHit(key) / setLive(opId)
+  *   view() for the panel, recording() for your ghost. */
+ function createDuel(cfg={}){
+  const g=cleanGhost(cfg.ghost)||botGhost(D.startRating,cfg.seed||1);
+  const tut=!!cfg.tutorial,R=rng(cfg.seed||hash(g.id+g.w.length));
+  const ev=g.w.map(dec);
+  const rec=[];let recSwap=-1;
+  const gRate=(()=>{const ok=ev.filter(e=>e.ok).length,dur=Math.max(20,g.dur||(ev.length?ev[ev.length-1].t:0));return ok?clamp(ok/dur,0.3,3):0.6;})();
+  const gAccR=ev.length?clamp(ev.filter(e=>e.ok).length/ev.length,0.6,1):0.9;
+  const TU=cfg.tune||{};
+  const drainC=(TU.drainC0??D.drainC0)*Math.pow(clamp(gRate/0.95,0.4,2.5),TU.drainP??D.drainP);
+  const gLong=ev.length?ev.filter(e=>e.long).length/ev.length:0.14;
+  const endAt=ev.length?ev[ev.length-1].t:0;
+  let synthT=Math.max(endAt,0)+1/gRate;
+  const out=[];let T=0,last=0,ei=0,finished=null;
+  // ghost
+  const capMul=(tut?D.tutorialCap/D.cap:1);
+  let back=0,gStreak=0,gWords=0,bucket=D.startBucket,immune=0,frozen=0,hold=0,held=0,markActive=0;
+  const drainMul=[];let anod=0,stunNote='';
+  const st={alden:false,elise:0,kadeMin:-1,vexMin:-1,liviaT:-99,mr:0,mrMin:-1,maraT:0,adren:false,adrenT:0,nitr:0,nitrT:4+R()*2,
+   omerta:false,mmMin:-1,mm:0,escortT:6,kur:0,kTimer:0,kx:0,kxMin:-1,rage:false,lastSends:[],cassCd:0,hunt:null,trend:0};
+  // you
+  let streak=0,pBucket=D.startBucket,sfrac=0,dfrac=0,liveOp=cfg.myOps?.[0]||'mc',sentMin=0,blockedMin=0,minute=0,attackOnField=0,sends=0,blocked=0;
+  const recent=[];let mySerial=0;
+  const marks=new Map();
+  // stats for the result window
+  const stats={sent:0,blocked:0,attacks:0,marksHit:0,marksMissed:0,ghostCleared:0};
+  let note='',noteAt=-9;
+  const say=(text)=>{note=text;noteAt=T;};
+  const opNow=()=>g.swap!=null&&T>=g.swap?g.ops[1]:g.ops[0];
+  const cap=()=>D.cap*capMul*(['vern','shield'].includes(opNow())?1.15:1);
+  const M=()=>(TU.M??GHOST[opNow()]?.M??0.7);
+  const fin=()=>T<D.finalFrom?0:Math.min(1,(T-D.finalFrom)/(D.finalFull-D.finalFrom));
+  const K=()=>{const win=recent.filter(x=>T-x<30).length,span=Math.min(30,Math.max(8,T));return T<8?1:clamp(win/span/0.95,0.6,1.8);};
+  const pay=c=>{c*=M();if(bucket>=c){bucket-=c;return true;}return false;};
+  const lm=()=>lmOf(liveOp);
+  const pPay=c=>{c*=lm();if(pBucket>=c){pBucket-=c;return true;}return false;};
+  const canBlock=()=>blockedMin<D.blockShare*Math.max(3,sentMin);
+  // attacks on you (cfg.neutral: Heart's Omertà nullifies enemy effects)
+  let neutral=false;
+  const dropRaw=(n,why)=>{if(neutral||tut&&T<12)return;dfrac+=n*K()*(1+0.5*fin());n=Math.floor(dfrac);dfrac-=n;
+   const room=Math.max(0,D.attackCap-attackOnField);n=Math.min(n,room);if(n<=0)return;attackOnField+=n;stats.attacks+=n;out.push({type:'drop',n,op:opNow(),why});};
+  const dropPaid=(n,why)=>{if(pay(n))dropRaw(n,why);};
+  const effect=(type,sec,extra={})=>{if(neutral)return;out.push({type,sec,op:opNow(),...extra});};
+  const mark=(n,sec,kind,fail,ok)=>{
+   if(neutral)return;markActive=Math.max(markActive,Math.min(sec,D.markHold));
+   for(let i=0;i<n;i++){const key=`m${++mySerial}`;marks.set(key,{key,until:T+sec,kind,fail,ok});out.push({type:'mark',key,sec,op:opNow(),kind});}
+  };
+  // a word you sent arrives at the ghost
+  const send=(n,why='type')=>{
+   sfrac+=n*(1+fin());n=Math.floor(sfrac);sfrac-=n;
+   for(let i=0;i<n;i++){
+    sends++;sentMin++;stats.sent++;st.lastSends.push(T);
+    const op=opNow();
+    if(markActive>0){held++;continue;}
+    if(immune>0&&canBlock()){blocked++;blockedMin++;stats.blocked++;continue;}
+    if(op==='kade'&&Math.floor(T/60)!==st.kadeMin&&canBlock()&&pay(1)){st.kadeMin=Math.floor(T/60);blocked++;blockedMin++;stats.blocked++;say('KADE · TRICKSTER blocked a word');continue;}
+    if(op==='nitrate'&&st.nitr>0&&R()<0.2&&canBlock()&&pay(1)){blocked++;blockedMin++;stats.blocked++;continue;}
+    if(op==='livia'&&T-st.liviaT>=20&&canBlock()&&pay(1)){st.liviaT=T;blocked++;blockedMin++;stats.blocked++;say('LIVIA · blocked a word');continue;}
+    if(op==='heart'&&R()<0.25&&canBlock()){if(Math.floor(T/60)!==st.mmMin){st.mmMin=Math.floor(T/60);st.mm=0;}if(st.mm<3&&pay(1)){st.mm++;blockedMin++;stats.blocked++;dropRaw(1,'made-men');say('HEART · MADE MEN bounced a word back');continue;}}
+    if(frozen>0||hold>0){held++;continue;}
+    let v=1;
+    if(op==='kurone'&&st.kur>=30){if(Math.floor(T/60)!==st.kxMin){st.kxMin=Math.floor(T/60);st.kx=0;}if(st.kx<4){v=2;st.kx++;}st.kur=Math.max(0,st.kur-3);}
+    if(op==='anodyne'&&anod>0)v=0.5;
+    back+=v;
+   }
+  };
+  // the ghost typed a word (recorded)
+  const ghostWord=e=>{
+   const op=opNow();
+   if(!e.ok){gStreak=0;if(op==='kurone')st.kur=st.kur>30?Math.floor(st.kur/2):Math.max(0,st.kur-5);return;}
+   gWords++;gStreak++;if(op==='kurone')st.kur++;
+   let gs=(TU.base??D.drainBase)+(gStreak%10===0?3:gStreak%5===0?1:0)*0.5+(e.long?0.5:0);
+   if(gs){const dm=drainMul.reduce((m,x)=>m*x.v,1),d=gs*drainC*(1-0.4*fin())*dm*(op==='livia'?1.05:1)*(tut?0.15:1);const before=back;back=Math.max(0,back-d);stats.ghostCleared+=before-back;}
+   if(tut)return;
+   const every=n=>gWords%n===0,streakAt=n=>gStreak>0&&gStreak%n===0;
+   switch(op){
+    case 'nora':if(every(6)&&pay(1)){effect('haste',2,{mult:1.3});say('NORA · SHADOW HOLD · words fall faster');}break;
+    case 'mira':if(every(7)&&pay(2)){hold=2;say('MIRA · BREATHING ROOM · your sends are held');}break;
+    case 'vex':if(gWords>=8&&Math.floor(T/60)!==st.vexMin&&pay(2)){st.vexMin=Math.floor(T/60);back=Math.max(0,back-2);say('VEX · ENDURANCE · −2 backlog');}break;
+    case 'aveline':if(every(6)&&pay(2)){dropRaw(2,'aveline');say('AVELINE · WEAK POINT · 2 words at you');}break;
+    case 'isolde':if(streakAt(6)&&pay(3)){frozen=2.5;say('ISOLDE · FROZEN DOMAIN · your sends freeze');}break;
+    case 'hexaxe':if(every(6)&&pay(3)){effect('fog',4);say('NYX · CHAIN CLEAVE · fog');}break;
+    case 'crossbow':if(streakAt(5)&&pay(2)){mark(1,3,'crossbow',()=>dropRaw(2,'crossbow'));say('FLETCHER · SHOW-OFF · type the marked word!');}break;
+    case 'anodyne':if(every(6)&&pay(2)){if(R()<0.5){back=Math.max(0,back-1);say('ANODYNE · SERUM · −1 backlog');}else{anod=4;say('ANODYNE · SUPPRESSION · your sends are halved');}}break;
+    case 'seraphine':if(every(5)&&pay(2)){mark(1,2.5,'seraphine',()=>dropRaw(2,'seraphine'));say('SERAPHINE · PHANTOM EXECUTION · type the marked word!');}break;
+    case 'tavi':if(streakAt(6)&&pay(2)){effect('hide',1.6);say('TAVI · FOXFIRE · your words vanish');}break;
+    case 'lupa':if(streakAt(6)&&pay(4)){mark(3,4.5,'lupa',()=>out.push({type:'damage',n:1,op:'lupa'}));say('LUPA · MOONLIT AMBUSH · clear all 3 marks!');}break;
+    case 'hound':if(streakAt(4)&&!st.hunt&&pay(3)){st.hunt=1;huntMark(4);say('HOUND · BLOOD HUNT · type the Prey!');}break;
+    case 'cassian':if(every(6)&&T>=st.cassCd&&pay(3)){st.cassCd=T+6;dropRaw(3,'cassian');say('CASSIAN · DECREE · 3 words at you');}break;
+   }
+  };
+  const huntMark=sec=>mark(1,sec,'hound',()=>{st.hunt=null;out.push({type:'damage',n:1,op:'hound'});},()=>{st.hunt++;if(st.hunt>4)st.hunt=null;else huntMark(2.5);});
+  const step=(dt)=>{
+   for(let i=drainMul.length-1;i>=0;i--)if((drainMul[i].until-=dt)<=0)drainMul.splice(i,1);
+   immune=Math.max(0,immune-dt);anod=Math.max(0,anod-dt);st.trend=Math.max(0,st.trend-dt);
+   if(markActive>0){markActive-=dt;if(markActive<=0&&frozen<=0&&hold<=0&&held){const h=held;held=0;back+=h;}}
+   if(frozen>0){frozen-=dt;if(frozen<=0){back+=held-Math.floor(held/3);held=0;}}
+   if(hold>0){hold-=dt;if(hold<=0&&frozen<=0){back+=Math.max(0,held-1);held=0;}}
+   bucket=Math.min(D.bucketMax,bucket+D.budgetPerMin/60*dt);
+   if(Math.floor(T/60)!==minute){minute=Math.floor(T/60);sentMin=0;blockedMin=0;}
+  };
+  function tick(t,ctx={}){
+   out.length=0;if(finished)return out;
+   neutral=!!ctx.neutral;attackOnField=Math.max(0,int(ctx.attackOnField??attackOnField));
+   let dt=Math.max(0,Math.min(0.5,t-last));last=t;T=t;
+   step(dt);
+   // marks run out
+   for(const m of [...marks.values()])if(T>=m.until){marks.delete(m.key);stats.marksMissed++;out.push({type:'unmark',key:m.key});m.fail?.();}
+   // recorded ghost words up to now (then a steady continuation at the owner's pace)
+   while(ei<ev.length&&ev[ei].t<=T)ghostWord(ev[ei++]);
+   while(ei>=ev.length&&synthT<=T){ghostWord({t:synthT,ok:R()<gAccR,long:R()<gLong});synthT+=(0.6+R()*0.8)/gRate;}
+   const op=opNow(),c=cap();
+   if(!tut){
+    if(op==='vern'||op==='livia')bucket=Math.max(0,bucket-(op==='vern'?4:2)*M()/60*dt);
+    if(op==='heart'){st.escortT-=dt;if(st.escortT<=0){st.escortT=6;if(back>=1&&pay(1)){back-=1;stats.ghostCleared+=1;say('HEART · TIP OF THE HAT · a word escorted away');}}
+     if(!st.omerta&&back>=0.6*c&&pay(8)){st.omerta=true;immune=8;say('HEART · OMERTÀ · immune for 8 s');}}
+    if(op==='alden'&&!st.alden&&back>=0.6*c&&pay(5)){st.alden=true;drainMul.push({v:2,until:5});back=Math.max(0,back-2);say('ALDEN · SECOND WIND');}
+    if(op==='elise'){st.lastSends=st.lastSends.filter(x=>T-x<1);if(st.lastSends.length>=3&&T>=st.elise&&pay(3)){st.elise=T+20;drainMul.push({v:1.5,until:3});say('ELISE · QUICK RECOVERY');}}
+    if(op==='shield'){st.maraT+=dt;if(Math.floor(T/60)!==st.mrMin){st.mrMin=Math.floor(T/60);st.mr=0;}
+     if(st.maraT>=(back>=0.7*c?10:20)&&back>=2&&st.mr<4&&pay(3)){st.maraT=0;st.mr+=2;back-=2;dropRaw(2,'mara');say('MARA · SHIELD ADVANCE · 2 words reflected at you');}}
+    if(op==='crossbow'&&!st.adren&&back>=0.75*c&&pay(3)){st.adren=true;immune=3;st.adrenT=T+3;say('FLETCHER · LAST STAND · immune for 3 s');}
+    if(op==='crossbow'&&st.adren&&T>st.adrenT&&Math.floor(T/5)!==Math.floor((T-dt)/5))dropPaid(1,'overdrive');
+    if(op==='cassian'){st.lastSends=st.lastSends.filter(x=>T-x<2);if(st.lastSends.length>=4&&immune<=0&&pay(3)){immune=3;st.lastSends=[];say('CASSIAN · ROYAL AUTHORITY · immune for 3 s');}}
+    if(op==='nitrate'){st.nitrT-=dt;if(st.nitrT<=0){st.nitrT=4+R()*2;st.nitr++;if(st.nitr>=6){st.nitr=1;dropPaid(3,'nitrate');say('NITRATE · WRATH · 3 words at you');}}}
+    if(op==='kurone'&&Math.floor(T)!==Math.floor(T-dt)){const v=st.kur,per=v>=50?5:v>=20?6:v>=10?8:0,n=v>=30?2:1;
+     st.kTimer++;if(per&&st.kTimer>=per){st.kTimer=0;dropPaid(n,'kurone');if(v>=50){st.trend=3;effect('rush',3,{mult:1.1});}say(`KURONE · ${v} VIEWERS · ${n} word${n>1?'s':''} at you`);}
+     if(!st.rage&&back>=0.8*c){st.rage=true;dropRaw(3,'rage');say('KURONE · RAGE QUIT · 3 words at you');}}
+    if(bucket>=D.bucketMax-0.5*M())dropPaid(1,'basic');
+   }else if(T>=12&&T<12.5&&!st.tutDemo){st.tutDemo=true;out.push({type:'drop',n:2,op:opNow(),why:'tutorial'});stats.attacks+=2;say('The ghost attacks! Clear its words too.');}
+   // your passive budget: when it is full it sends a basic word
+   const tax=(LIVE[liveOp]?.tax||0)*lm()/60;
+   pBucket=Math.max(0,Math.min(D.bucketMax,pBucket+(D.budgetPerMin/60-tax)*dt));
+   if(pBucket>=D.bucketMax-0.5*lm()&&pPay(1))send(1,'basic');
+   if(tut&&T<D.tutorialKoFrom)back=Math.min(back,c-0.5);
+   if(back>=c){finished={win:true,how:'ko',t:T};out.push({type:'ko',win:true});}
+   else if(T>=(tut?D.tutorialSec:D.durSec)){finished=outcome(T);out.push({type:'ko',win:false,time:true});}
+   return out;
+  }
+  function word(t,o={}){
+   T=Math.max(T,t);recent.push(t);if(recent.length>120)recent.shift();
+   if(rec.length<D.maxEvents)rec.push(enc(t,true,!!o.long));
+   if(finished)return;
+   streak++;
+   let n=streak%10===0?3:streak%5===0?1:0;if(o.long)n+=1;
+   if((o.fieldFrac||0)>=D.comebackFill)n*=D.comebackMult;
+   if(n)send(n,'type');
+   const bonus=Math.max(0,Number(o.bonus)||0);
+   if(bonus>0){let k=Math.floor(bonus+1e-9);while(k-->0&&pPay(1))send(1,'passive');}
+   if(o.attack)attackOnField=Math.max(0,attackOnField-1);
+  }
+  function miss(t){T=Math.max(T,t);if(rec.length<D.maxEvents)rec.push(enc(t,false,false));streak=0;}
+  function swap(t,opId){if(recSwap<0)recSwap=Math.round(t*10);if(opId)liveOp=opId;}
+  function markHit(key){const m=marks.get(key);if(!m)return false;marks.delete(key);stats.marksHit++;if(!marks.size&&markActive>0)markActive=Math.min(markActive,0.05);m.ok?.();return true;}
+  function outcome(t){return {win:false,how:'time',t,fill:Math.min(1,back/cap())};} // time up: the ghost survived
+  /** Your field spawns at the ghost's own typing pace (so a duel is fair at every skill level). */
+  function spawnMs(t){const share=(TU.spawnFrom??D.spawnFrom)+((TU.spawnTo??D.spawnTo)-(TU.spawnFrom??D.spawnFrom))*clamp(t/D.durSec,0,1);return Math.round(clamp(1000/(gRate*share*(tut?0.8:1)),D.minSpawnMs,D.maxSpawnMs));}
+  function view(){
+   const c=cap();
+   return {name:g.name,rating:g.rating,bot:g.bot,ops:g.ops.slice(),active:g.swap!=null&&T>=g.swap?1:0,back:Math.min(back,c),cap:c,fill:Math.min(1,back/c),
+    immune:immune>0,frozen:frozen>0||hold>0,held,final:fin(),left:Math.max(0,(tut?D.tutorialSec:D.durSec)-T),viewers:opNow()==='kurone'?st.kur:null,
+    note:T-noteAt<3.2?note:'',pp:bucket/D.bucketMax,streak,marks:marks.size,finished,sent:stats.sent,cleared:Math.round(stats.ghostCleared)};
+  }
+  function recording(){return {ops:(cfg.myOps||[]).slice(0,2),w:rec.slice(0,D.maxEvents),swap:recSwap,dur:Math.round(T)};}
+  return {tick,word,miss,swap,markHit,spawnMs,setLive:id=>{liveOp=id||liveOp;},view,outcome,recording,stats,ghost:g,get finished(){return finished;},get t(){return T;}};
+ }
+
+ // ---- in-battle ghost panel (replaces the Level panel during a duel) ---------------------------
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const media=p=>root.RPG_MEDIA?.url?.(p)||p;
+ const icon=id=>media(`assets/profile-icons/${GHOST[id]?id:'mc'}.webp`);
+ const clock=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
+ function renderPanel(el,v,o={}){
+  if(!el)return;
+  if(!el.dataset.duel){
+   el.dataset.duel='1';el.classList.add('duel-hud');
+   el.innerHTML=`<span class="dh-tag">${o.tutorial?'TUTORIAL · DOESN\'T COUNT':'GHOST DUEL'}</span>
+    <span class="dh-who"><b class="dh-name"></b><small class="dh-rating"></small></span>
+    <span class="dh-ops">${v.ops.map((id,i)=>`<img class="dh-op" data-i="${i}" src="${esc(icon(id))}" alt="${esc(opName(id))}" title="${esc(opName(id))} · ${esc(GHOST[id]?.move||'')}" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'">`).join('')}</span>
+    <span class="dh-label">BACKLOG <em class="dh-count"></em></span>
+    <span class="dh-bar"><i></i><b class="dh-shield" hidden></b></span>
+    <span class="dh-tug">SENT <b class="dh-sent">0</b> · CLEARED <b class="dh-clr">0</b></span>
+    <span class="dh-state"></span>
+    <span class="dh-time"></span>
+    <span class="dh-note" aria-live="polite"></span>
+    <span class="dh-score"><small>SCORE</small><b>0</b></span>`;
+  }
+  const q=s=>el.querySelector(s);
+  const name=v.name+(v.bot?'':''),rating=v.bot?'BOT':`${v.rating} rating`;
+  if(q('.dh-name').textContent!==name)q('.dh-name').textContent=name;
+  if(q('.dh-rating').textContent!==rating)q('.dh-rating').textContent=rating;
+  el.querySelectorAll('.dh-op').forEach(img=>img.classList.toggle('is-on',Number(img.dataset.i)===v.active));
+  const pct=Math.round(v.fill*100);q('.dh-bar i').style.width=pct+'%';
+  // a word you sent landed: the bar flashes (tug of war you can see even when the ghost clears it fast)
+  const sent=String(v.sent||0);if(q('.dh-sent').textContent!==sent){q('.dh-sent').textContent=sent;const b=q('.dh-bar');b.classList.remove('is-hit');void b.offsetWidth;b.classList.add('is-hit');}
+  const clr=String(v.cleared||0);if(q('.dh-clr').textContent!==clr)q('.dh-clr').textContent=clr;
+  q('.dh-bar').classList.toggle('is-danger',v.fill>=0.75);
+  q('.dh-count').textContent=`${Math.floor(v.back)} / ${Math.round(v.cap)}`;
+  const shield=q('.dh-shield');shield.hidden=!(v.immune||v.frozen);shield.textContent=v.immune?'IMMUNE':v.frozen?`HELD ${v.held}`:'';
+  const stateTxt=v.final>0?`FINAL PHASE ×${(1+v.final).toFixed(1)}`:v.viewers!=null?`👁 ${v.viewers} viewers`:'';
+  if(q('.dh-state').textContent!==stateTxt){q('.dh-state').textContent=stateTxt;q('.dh-state').classList.toggle('is-final',v.final>0);}
+  const tt=clock(v.left);if(q('.dh-time').textContent!==tt)q('.dh-time').textContent=tt;
+  if(q('.dh-note').textContent!==v.note){q('.dh-note').textContent=v.note;q('.dh-note').classList.toggle('is-on',!!v.note);}
+  if(o.score!=null){const s=Math.max(0,Math.floor(o.score)).toLocaleString('en-US');if(q('.dh-score b').textContent!==s)q('.dh-score b').textContent=s;}
+ }
+ const api={D,GHOST,LIVE,OP_IDS,opName,createDuel,botGhost,cleanGhost,elo,renderPanel,enc,dec,rng,hash};
+ root.RPG_DUEL=Object.freeze(api);
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);

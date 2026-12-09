@@ -1701,10 +1701,10 @@ const achOverlay = document.getElementById("achOverlay");
   function rankedPendingSave(){
     const run=rankedRun;
     if(!run||run.submitted||run.mode!=='shared'||currentMode!=='shared'||!run.run_token||run.invalid||runLocalOnly)return;
-    const sec=endlessEndAt||stageElapsedSec(),score=getActiveScore();
+    const sec=endlessEndAt||stageElapsedSec(),score=Math.max(duelRt||duelResult?1:0,getActiveScore()); // v148.71 a duel counts even with 0 points
     if(sec<10||!Number.isInteger(score)||score<=0){rankedPendingClear();return;}
     try{localStorage.setItem(RANKED_PENDING_KEY,JSON.stringify({v:1,card:ADVENTURE_CONTEXT.card_code,grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,
-      run_token:run.run_token,ruleset:run.sharedRuleset,lead:run.lead,score,level:endlessLevelReached,sec:Math.floor(sec),at:Date.now()}));}catch(_){}
+      run_token:run.run_token,ruleset:run.sharedRuleset,lead:run.lead,score,level:endlessLevelReached,sec:Math.floor(sec),at:Date.now(),duel:duelSubmitInfo()}));}catch(_){}
   }
   let rankedFlushing=null;
   function flushRankedPending(){
@@ -1715,10 +1715,10 @@ const achOverlay = document.getElementById("achOverlay");
     rankedFlushing=(async()=>{
       try{
         const r=await fetch('/api/rankings/submit',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({card_code:p.card,mode:'shared',grade:p.grade,vocab_pool:p.vocab_pool,vocab_revision:p.vocab_revision,run_token:p.run_token,ruleset:p.ruleset,lead:p.lead||undefined,score:p.score,completed:true})});
+          body:JSON.stringify({card_code:p.card,mode:'shared',grade:p.grade,vocab_pool:p.vocab_pool,vocab_revision:p.vocab_revision,run_token:p.run_token,ruleset:p.ruleset,lead:p.lead||undefined,score:p.score,completed:true,duel:p.duel||undefined})});
         const d=await r.json().catch(()=>({}));
         rankedPendingClear(); // answered (saved, or the run is no longer valid): never retry
-        if(r.ok&&d.ok){pushMsg(`LAST RANKED RUN COUNTED · ${p.score}`,true);return d.ranked||null;}
+        if(r.ok&&d.ok){pushMsg(p.duel?`LAST DUEL COUNTED · ${p.duel.won?'WIN':'LOSS'}`:`LAST RANKED RUN COUNTED · ${p.score}`,true);return d.ranked||null;}
       }catch(_){/* offline: keep it and try again later */}
       return null;
     })().finally(()=>{rankedFlushing=null;});
@@ -1726,6 +1726,19 @@ const achOverlay = document.getElementById("achOverlay");
   }
   addEventListener('pagehide',()=>{if(currentMode==='shared'&&['playing','squad-deploy','paused'].includes(gameState))rankedPendingSave();});
   addEventListener('beforeunload',()=>{if(currentMode==='shared'&&['playing','squad-deploy','paused'].includes(gameState))rankedPendingSave();});
+  // v148.71 what a duel sends with its result: won / lost and the ghost's rating (bots: about yours).
+  function duelSubmitInfo(){
+    if(!duelInfo||duelInfo.tutorial)return null;
+    const won=!!duelResult?.won,g=duelInfo.ghost;
+    return {won,opp:Math.trunc(Number(g?.rating)||1000),bot:!!g?.bot,ghost:g?.bot?undefined:String(g?.id||'').slice(0,40)};
+  }
+  function duelSaveGhost(rating){
+    try{
+      const r=duelRt?.recording?.()||duelInfo?.recording;if(!r||!window.RPG_V66?.call||!ADVENTURE_CONTEXT.card_code)return;
+      if(!(duelResult?.won||r.dur>=60)||r.w.length<20)return; // short, lost duels are not kept as ghosts
+      void window.RPG_V66.call('/api/duel/ghost/save',{card_code:ADVENTURE_CONTEXT.card_code,...r,rating}).catch(e=>console.warn('Ghost not saved:',e));
+    }catch(_){}
+  }
   async function submitRankedCompletion(){
     const run=rankedRun;
     if(!run||run.submitted||run.mode!==currentMode)return;
@@ -1734,16 +1747,18 @@ const achOverlay = document.getElementById("achOverlay");
     window.RPG_V66_COMPETITIVE_ACTIVE=false;window.dispatchEvent(new Event('rpg-v66-unlock-settings'));
     if(runLocalOnly||run.invalid || window.RPG_V66_DISCONNECTED || !run.run_token || !ADVENTURE_CONTEXT.card_code || !ADVENTURE_CONTEXT.online)return;
     if(run.stages.filter(Boolean).length!==(['shared','challenge'].includes(run.mode)?1:5))return;
-    const score=getActiveScore();
+    const duel=run.mode==='shared'?duelSubmitInfo():null;
+    const score=duel?Math.max(1,getActiveScore()):getActiveScore(); // v148.71 a duel counts even with 0 points
     if(!Number.isInteger(score)||score<=0)return;
     const ruleset=run.mode==='shared'?run.sharedRuleset
       : `v65-r${run.vocabRevision}-${rulesetHash(stableStringify({mode:run.mode,grade:run.grade,stages:run.stages}))}`;
     try{
       const r=await fetch('/api/rankings/submit',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:run.mode,
-          grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,run_token:run.run_token,ruleset,score,completed:true,lead:run.lead||undefined})});
+          grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,run_token:run.run_token,ruleset,score,completed:true,lead:run.lead||undefined,duel:duel||undefined})});
       const data=await r.json();if(run.mode==='shared')rankedPendingClear();if(!r.ok||!data.ok)throw Error(data.error||'Ranking save failed.');
       if(gameState==='victory')pushMsg('RANK SAVED');
+      if(duel&&data.ranked)duelSaveGhost(data.ranked.rp); // v148.71 your duel becomes your ghost
       return {ok:true,token:run.run_token,mode:run.mode,ranked:data.ranked||null};
     }catch(e){if(gameState==='victory')pushMsg('RANK NOT SAVED — '+String(e.message||'').slice(0,70),true);}
   }
@@ -3186,6 +3201,8 @@ let rankedSelectOpen=false;
 // v148.44 Ranked tutorial: required once (saved on the account), always available afterwards.
 // A 15-second practice run on the real ranked screens; nothing is saved.
 let rankedTutorialActive=false;
+// v148.71 Ranked = ghost duels: the ghost picked in the Ranked lobby (or the training ghost).
+let duelPending=null;
 const RANKED_CHIBI=()=>window.RPG_MEDIA?.url?.('assets/ranked/tutorial-chibi.webp')||'assets/ranked/tutorial-chibi.webp'; // v148.44 points at every Ranked tutorial window
 const RT_LOCAL=()=>'rpgRankedTutorialDone:'+tutorialPlayerId();
 function rankedTutorialDone(){
@@ -3203,18 +3220,21 @@ function rankedGrade(){const g=String(window.ADVENTURE_PLAYER?.grade||assignedVo
 function featureOpen(key){const f=window.RPG_FEATURES;return !f||f[key]!==false;}
 function featureTeacherOnly(key){const f=window.RPG_FEATURES;return !!f?.bypass&&Array.isArray(f.closed)&&f.closed.includes(key);}
 function openRankedLobby(intro=true){
-  window.RPG_RANKED?.open?.({intro,onPlay:startRankedWithSquad,onTutorial:()=>startRankedWithSquad({tutorial:true}),
+  window.RPG_RANKED?.open?.({intro,onPlay:ghost=>startRankedWithSquad({ghost}),onTutorial:()=>startRankedWithSquad({tutorial:true}),
     tutorialDone:rankedTutorialDone(),onTutorialDone:markRankedTutorialDone,myIcon:getShowcaseOperator(),myName:adventurePlayerDisplayName(),myGrade:rankedGrade()});
 }
 async function startRankedWithSquad(opts={}){
   if(rankedSelectOpen)return;rankedSelectOpen=true;
   const tutorial=!!opts.tutorial;
+  // v148.71: a duel needs a ghost (the lobby finds one); the tutorial uses a slow training ghost.
+  const D=window.RPG_DUEL;
+  const ghost=tutorial?D?.botGhost(800,7,{rate:0.42,acc:0.85,ops:['mc','alden'],name:'Training Ghost'}):(opts.ghost||D?.botGhost(1000,Date.now()));
   document.body.classList.add('ranked-run');
   const g=window.RPG_TUTORIAL_GUIDE,K='RANKED TUTORIAL';
   let picked=null;
-  try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':'RANKED · ALL GRADES ENDLESS',title:'SELECT 2 OPERATORS',
+  try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':`GHOST DUEL · VS ${String(ghost?.name||'GHOST').toUpperCase()}`,title:'SELECT 2 OPERATORS',
     onOpen:tutorial&&g?({roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick 2 operators',
-      text:'Ranked uses 2 operators. If the first one goes down, the second takes over. Tap one, then READY.'}):undefined,
+      text:'A duel uses 2 operators. Their passives work for you, and if the first one goes down the second takes over. Tap one, then READY.'}):undefined,
     onPick:tutorial&&g?(id,ready)=>g.show({target:()=>ready,chibi:RANKED_CHIBI(),kicker:K,title:'Ready',text:'Tap READY to lock them in.',clearOnTarget:true}):undefined,
     // v148.54: keep guiding until both are locked in (BACK / RESET / search stay blocked).
     onLocked:tutorial&&g?(n,{roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick your 2nd operator',
@@ -3223,6 +3243,7 @@ async function startRankedWithSquad(opts={}){
   if(!picked||picked.length!==2){document.body.classList.remove('ranked-run');openRankedLobby(false);return;} // BACK: return to the Ranked screen
   window.RPG_RANKED?.markReturn?.();
   rankedTutorialActive=tutorial;tutorialStep=0;tutorialHolding=false;
+  duelPending=ghost?{ghost,tutorial}:null;
   setMode('shared');storySquad.ids=picked.slice();showOverlay(false);startGame();
 }
 function tutorialPlayerId(){return String(window.ADVENTURE_PLAYER?.public_id||ADVENTURE_CONTEXT?.public_id||'');}
@@ -3528,7 +3549,7 @@ function showModeSelectScreen(){
    clearInterval(waitShown);
    const g=window.RPG_TUTORIAL_GUIDE,key='rpgRankedUnlockSeen:'+tutorialPlayerId();
    try{if(!g||g.active()||localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');}catch(_){return;}
-   g.show({target:rankedTile,chibi:RANKED_CHIBI(),kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Ranked is open! Race your classmates for RP. Start with the quick tutorial inside, it does not count.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
+   g.show({target:rankedTile,chibi:RANKED_CHIBI(),kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Ranked is open! Duel your classmates\' ghosts and climb the board. Start with the quick tutorial inside, it does not count.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
   },400);}
   if(SHOW_TOURNAMENT_TILE)addMode('Tournament', {disabled:true,
     lockedReason:'Scan your teacher’s tournament QR code to join'});
@@ -4200,6 +4221,7 @@ async function debugJumpTo(mode, idx){
       storySquadSwitchTimer=null;
       if(!storySquad.enabled||gameState!=='squad-deploy'||!(currentMode==='story'||currentMode==='shared'))return;
       activeOperatorId=storySquad.ids[next];
+      if(currentMode==='shared'&&typeof duelRt!=='undefined'&&duelRt)duelRt.swap(stageElapsedSec(),activeOperatorId); // v148.71 the ghost remembers when your 1st operator fell
       operatorPassive=window.RPG_OPERATOR_PASSIVES?.create(activeOperatorId,currentMode,undefined,!!window.RPG_CONQUEST?.run)||null;
       globalThis.RPG_FX?.prepare?.(activeOperatorId);
       playerMaxHp=BASE_PLAYER_MAX_HP+(operatorPassive?.getMaxHpBonus?.()||0);
@@ -6031,6 +6053,7 @@ if(state === "landed"){
     if(idx === -1) return;
 
     window.RPG_CH1_SPECIAL?.clearRepression?.(wordsOnField[idx]);
+    if(wordsOnField[idx].duelMark)duelMarkCleared(wordsOnField[idx]); // v148.71 a ghost mark was cleared in time
     window.RPG_VALCREST?.removed(wordsOnField[idx],stageElapsedSec());
     window.RPG_VESPER?.removed(wordsOnField[idx],stageElapsedSec());
     wordsOnField[idx].el.remove();
@@ -6265,6 +6288,10 @@ if(state === "landed"){
         display:currentMode==='story'&&window.RPG_CONQUEST?.run?window.RPG_CONQUEST.displayed(dmg):Math.round(dmg*10)/10});
     }catch(_){}
     damageBoss(dmg);
+    if(duelRt&&currentMode==='shared'){ // v148.71 every typed word SENDS pressure to the ghost
+      const t=passiveEffect?.type,duelBonus=(passiveEffect?.bonusDamage||0)+(['boss-bonus','lupa-hit','lupa-complete','hound-next','hound-complete','nitrate-release'].includes(t)?(passiveEffect.damage||0):0);
+      duelRt.word(stageElapsedSec(),{long:String(best.answerNorm||best.answer||'').replace(/\s+/g,'').length>=9,bonus:duelBonus,fieldFrac:duelFieldFrac(),attack:!!best.duelAttack});
+    }
     if(passiveEffect?.forceSpawn && gameState==='playing' && (bossHp>0||operatorStageWithoutBoss())){
       applyOperatorFieldEffect({type:'hound-force-spawn'});
     }
@@ -7369,15 +7396,17 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   // ---- v148.26 Endless All Grades Challenge -------------------------------------------------
   let endlessSavedSec=-1,endlessLevel=1,endlessLevelReached=1,endlessEndReason='',endlessEndAt=0,endlessHudEl=null,endlessHudText='';
   // v148.44 Ranked tutorial: 15 s, a new Level every 5 s, guide pop-ups that hold the game.
-  const TUTORIAL_SEC=15,TUTORIAL_LEVEL_SEC=5;
+  const TUTORIAL_SEC=45,TUTORIAL_LEVEL_SEC=15; // v148.71 a tutorial duel against a slow training ghost (ends at its KO or 0:45)
   const endlessLevelSec=()=>rankedTutorialActive?TUTORIAL_LEVEL_SEC:(window.RPG_ENDLESS?.levelSec||30);
   function endlessLevelAt(t){return rankedTutorialActive?Math.min(TUTORIAL_SEC/TUTORIAL_LEVEL_SEC,1+Math.floor(Math.max(0,t)/TUTORIAL_LEVEL_SEC)):window.RPG_ENDLESS.level(t);}
   function endlessLevelNow(){return currentMode==='shared'&&window.RPG_ENDLESS?endlessLevelAt(stageElapsedSec()):1;}
   let tutorialStep=0,tutorialHolding=false;
+  // v148.71 Ranked = ghost duels: what each part of the screen means.
   const TUTORIAL_STEPS=[
-   {at:.4,target:'#wordLane',title:'Survive!',text:'Type the falling words like always. In Ranked there is no end: survive as long as you can for a bigger score.'},
-   {at:5,target:'.endless-hud',title:'Level up',text:'Every Level the words come faster and fall faster. In real Ranked a new Level starts every 30 seconds.'},
-   {at:10,target:'.storySquadVisual',title:'The rules',text:'Real Ranked has NO pause, and leaving still counts your score. If your first operator goes down, your second one takes over.'}
+   {at:.4,target:'#wordLane',title:'Type to attack',text:'Type the falling words like always. Streaks of 5 and 10 correct words and long words SEND words to the ghost, and your squad sends one every few seconds too. A typo breaks your streak!'},
+   {at:4,target:'.endless-hud',title:'The ghost',text:'This is a GHOST: a classmate\'s recorded duel. Fill its BACKLOG bar to knock it out. Its own recorded typing empties the bar, so keep typing!'},
+   {at:14,target:'#wordLane',title:'It fights back',text:'Purple 👻 words were sent by the ghost. Its 2 operators use their passives against you. A 🎯 word must be typed before its ring runs out.'},
+   {at:15,target:'.storySquadVisual',title:'Win or lose',text:'KO the ghost before 3:00. If both your operators go down, or time runs out, you lose. Real duels have no pause, and leaving counts as a loss.'}
   ];
   function tutorialHold(step){
     const g=window.RPG_TUTORIAL_GUIDE;if(!g||tutorialHolding)return;
@@ -7387,16 +7416,87 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
         resumeStageClock();lastTs=0;gameState='playing';setInputsEnabled(true);answerInput?.focus?.();}}});
   }
   function endlessClock(sec){sec=Math.max(0,Math.floor(sec));return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;}
-  function endlessReset(){endlessLevel=1;endlessLevelReached=1;endlessEndReason='';endlessEndAt=0;endlessHudEl?.remove();endlessHudEl=null;endlessHudText='';document.body.classList.remove('endless-run');}
+  function endlessReset(){endlessLevel=1;endlessLevelReached=1;endlessEndReason='';endlessEndAt=0;endlessHudEl?.remove();endlessHudEl=null;endlessHudText='';document.body.classList.remove('endless-run');duelStop();}
+  // ---- v148.71 Ghost duel (Ranked) -----------------------------------------------------------
+  // duel-ghost.js decides; this part carries out its actions on the real field.
+  let duelRt=null,duelInfo=null,duelFx={},duelResult=null;
+  function duelStop(){duelRt=null;duelFx={};globalThis.RPG_DUEL_LIVE=false;wordLane?.classList?.remove('duel-fog','duel-hide');document.body.classList.remove('duel-run');}
+  // The ghost's active operator stands in the boss column as a see-through ghost.
+  function duelArt(op){
+    if(!bossImg||duelFx.artOp===op)return;duelFx.artOp=op;
+    const src=op&&op!=='mc'?`assets/recruitment/${op}.webp`:'assets/characters/mc.webp';
+    document.body.classList.add('duel-run');
+    setImageSource(bossImg,window.RPG_MEDIA?.url?.(src)||src,{onload:()=>{bossImg.style.display='block';if(bossFallback)bossFallback.style.display='none';}});
+  }
+  function duelStart(){
+    if(duelRt||!duelPending||currentMode!=='shared'||!window.RPG_DUEL)return;
+    const p=duelPending;duelPending=null;
+    duelInfo={ghost:window.RPG_DUEL.cleanGhost(p.ghost),tutorial:!!p.tutorial};duelResult=null;
+    duelRt=window.RPG_DUEL.createDuel({ghost:p.ghost,tutorial:!!p.tutorial,seed:Date.now()&0x7fffffff,myOps:storySquad.ids.slice(0,2)});
+    duelRt.setLive(activeOperatorId);duelFx={};globalThis.RPG_DUEL_LIVE=true; // field-clearing passives trigger less often in a duel
+  }
+  function duelFieldFrac(){const rows=wordsOnField.reduce((c,w)=>c+(w.state==='landed'?wordRows(w):0),0);return rows/Math.max(1,Math.floor(laneHeight()/30));}
+  function duelHpFrac(){const n=storySquad.ids.length||2,left=Math.max(0,n-1-storySquad.knockedOut.length);return Math.max(0,Math.min(1,(left+playerHp/Math.max(1,playerMaxHp))/n));}
+  function duelMarkCleared(w){if(duelRt)duelRt.markHit(w.duelMark);w.duelMark=null;}
+  function duelTag(w,text){try{if(w.tagEl)w.tagEl.textContent=text;}catch(_){}}
+  function duelMarkTarget(){
+    const H=laneHeight(),ok=w=>w&&!w.duelMark&&!w.foxfireHidden&&!/\boperator-/.test(w.el?.className||'')&&(w.state==='falling'||w.state==='landed')&&window.RPG_WORD_READABLE?.(w,H)!==false;
+    const falling=wordsOnField.filter(w=>ok(w)&&w.state==='falling').sort((a,b)=>b.y-a.y);
+    return falling[0]||wordsOnField.filter(w=>ok(w)).sort((a,b)=>b.y-a.y)[0]||null;
+  }
+  function duelAction(a,t){
+    const D=window.RPG_DUEL;
+    if(a.type==='drop'){
+      // queue above the highest falling word so ghost words never sit on top of other words
+      const top=wordsOnField.reduce((m,w)=>w.state==='falling'&&Number.isFinite(w.y)?Math.min(m,w.y):m,Infinity);
+      const y0=Math.min(-30,Number.isFinite(top)?top-36:-30);
+      for(let i=0;i<a.n;i++){
+        const w=spawnOneWord({forceOperatorSpawn:true,countSpawn:false,skipMechanicHooks:true,y:y0-i*36});
+        if(!w)break;w.duelAttack=true;w.el.classList.add('duel-attack');duelTag(w,'👻');
+      }
+      globalThis.RPG_SFX?.whoosh?.();
+    }else if(a.type==='damage'){damagePlayer(a.n,'ghost '+(D?.opName(a.op)||''));}
+    else if(a.type==='fog')duelFx.fogUntil=t+a.sec;
+    else if(a.type==='hide')duelFx.hideUntil=t+a.sec;
+    else if(a.type==='haste'){duelFx.hasteUntil=t+a.sec;duelFx.hasteMult=a.mult||1.3;}
+    else if(a.type==='rush'){duelFx.rushUntil=t+a.sec;duelFx.rushMult=a.mult||1.1;}
+    else if(a.type==='mark'){
+      let w=duelMarkTarget();
+      if(!w){const top=wordsOnField.reduce((m,x)=>x.state==='falling'&&Number.isFinite(x.y)?Math.min(m,x.y):m,Infinity);
+        w=spawnOneWord({forceOperatorSpawn:true,countSpawn:false,skipMechanicHooks:true,y:Math.min(-30,Number.isFinite(top)?top-36:-30)});}
+      if(!w){duelRt?.markHit(a.key);return;}
+      w.duelMark=a.key;w.el.classList.add('duel-mark');w.el.style.setProperty('--duel-mark-sec',a.sec+'s');duelTag(w,'🎯');
+    }else if(a.type==='unmark'){
+      const w=wordsOnField.find(x=>x.duelMark===a.key);
+      if(w){w.duelMark=null;w.el.classList.remove('duel-mark');duelTag(w,w.duelAttack?'👻':'');}
+    }
+  }
+  // Runs every playing frame in a duel. Returns true when the duel just ended.
+  function duelFrame(t){
+    duelStart();if(!duelRt)return false;
+    const acts=duelRt.tick(t,{neutral:!!window.RPG_HEART_NEUTRAL?.(),attackOnField:wordsOnField.filter(w=>w.duelAttack).length,hpFrac:duelHpFrac()});
+    {const v=duelRt.view();duelArt(v.ops[v.active]);}
+    for(const a of acts){duelAction(a,t);if(gameState!=='playing')return true;}
+    wordLane?.classList?.toggle('duel-fog',(duelFx.fogUntil||0)>t);
+    wordLane?.classList?.toggle('duel-hide',(duelFx.hideUntil||0)>t);
+    const f=duelRt.finished;
+    if(f&&!window.__adventureChallengeClearing){
+      duelResult={won:!!f.win,how:f.how,t:f.t};
+      endlessFinish(rankedTutorialActive?'tutorial':f.win?'duel-win':'duel-time');return true;
+    }
+    return false;
+  }
   // v148.27: the Level panel takes the boss's place on the right (no boss in Ranked endless).
   function renderEndlessHud(t){
     if(currentMode!=='shared'){endlessHudEl?.remove();endlessHudEl=null;document.body.classList.remove('endless-run');return;}
     if(!endlessHudEl||!endlessHudEl.isConnected){
       endlessHudEl=document.createElement('div');endlessHudEl.className='endless-hud';endlessHudEl.setAttribute('aria-live','off');
-      endlessHudEl.innerHTML='<span class="eh-tag">'+(rankedTutorialActive?'TUTORIAL · DOESN\'T COUNT':'RANKED · ENDLESS')+'</span><span class="eh-score"><small>SCORE</small><b>0</b><em class="eh-risk" hidden></em></span><span class="eh-lv">LEVEL <b>1</b></span><span class="eh-time">0:00</span><span class="eh-bar"><i></i></span><span class="eh-next">NEXT LEVEL IN 30s</span>';
-      (document.querySelector('.bossInner')||wordLane)?.appendChild(endlessHudEl);endlessHudText='';endlessScoreShown=-1;setEndlessScore(getActiveScore());
-      document.body.classList.add('endless-run');
+      if(duelRt){(document.querySelector('.bossInner')||wordLane)?.appendChild(endlessHudEl);document.body.classList.add('endless-run');}
+      else endlessHudEl.innerHTML='<span class="eh-tag">'+(rankedTutorialActive?'TUTORIAL · DOESN\'T COUNT':'RANKED · ENDLESS')+'</span><span class="eh-score"><small>SCORE</small><b>0</b><em class="eh-risk" hidden></em></span><span class="eh-lv">LEVEL <b>1</b></span><span class="eh-time">0:00</span><span class="eh-bar"><i></i></span><span class="eh-next">NEXT LEVEL IN 30s</span>';
+      if(!duelRt){(document.querySelector('.bossInner')||wordLane)?.appendChild(endlessHudEl);endlessHudText='';endlessScoreShown=-1;setEndlessScore(getActiveScore());
+      document.body.classList.add('endless-run');}
     }
+    if(duelRt){window.RPG_DUEL.renderPanel(endlessHudEl,duelRt.view(),{tutorial:rankedTutorialActive,score:getActiveScore()});return;}
     const E=window.RPG_ENDLESS,L=endlessLevelSec(),into=E?t%L:0,next=E?L-into:0;
     const risk=passiveRiskMultiplier(),riskEl=endlessHudEl.querySelector('.eh-risk');
     if(riskEl){const rt=risk>1?`RISK BONUS ×${risk.toFixed(2)}`:risk<1?`SLOWED ×${risk.toFixed(2)}`:'';if(riskEl.textContent!==rt){riskEl.textContent=rt;riskEl.hidden=!rt;riskEl.classList.toggle('is-low',risk<1);}}
@@ -7427,31 +7527,41 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       pushMsg(`LEVEL ${lv}! FASTER WORDS${E.healPerLevel>0?` · +${E.healPerLevel} HP`:''}`,true);
       updateUI();
     }
+    if(duelFrame(t))return true;
     renderEndlessHud(t);
     if(Math.floor(t)!==endlessSavedSec){endlessSavedSec=Math.floor(t);rankedPendingSave();} // v148.30 survives a closed tab
     if(E.capSec>0&&t>=E.capSec&&!window.__adventureChallengeClearing){endlessFinish('cap');return true;}
     if(rankedTutorialActive){
       const step=TUTORIAL_STEPS[tutorialStep];
       if(step&&t>=step.at&&!tutorialHolding){tutorialStep++;tutorialHold(step);return false;}
-      if(t>=TUTORIAL_SEC&&!window.__adventureChallengeClearing){endlessFinish('tutorial');return true;}
+      if(!duelRt&&t>=TUTORIAL_SEC&&!window.__adventureChallengeClearing){endlessFinish('tutorial');return true;} // no duel module: the old 15-second practice
     }
     return false;
   }
   function rankedConfirmEnd(){
-    const msg='End this ranked run now? It counts with your current score.';
-    return window.RPG_RANKED?.confirm?window.RPG_RANKED.confirm(msg,{title:'END_RUN.exe',yes:'END RUN',no:'KEEP PLAYING'}):Promise.resolve(window.confirm(msg));
+    const msg='Leave this duel now? It counts as a LOSS.';
+    return window.RPG_RANKED?.confirm?window.RPG_RANKED.confirm(msg,{title:'END_DUEL.exe',yes:'LEAVE DUEL',no:'KEEP FIGHTING'}):Promise.resolve(window.confirm(msg));
   }
   function endlessQuitCounts(){return currentMode==='shared'&&['playing','paused'].includes(gameState)&&!runLocalOnly&&!!rankedRun&&!rankedRun.submitted&&stageElapsedSec()>=10;}
   function endlessFinish(reason){
     if(window.__adventureChallengeClearing)return;
     window.__adventureChallengeClearing=true;
     endlessEndReason=reason;endlessEndAt=stageElapsedSec();endlessLevelReached=Math.max(endlessLevelReached,endlessLevel);
+    if(duelRt&&!duelResult)duelResult={won:false,how:reason,t:endlessEndAt}; // knocked out or left: a loss
     rankedPendingSave();
     pauseStageClock();
     setInputsEnabled(false);
     onVictory();
   }
 
+  // v148.71 what the Ranked result window shows about the duel
+  function duelView(){
+    if(!duelInfo)return null;
+    const g=duelInfo.ghost,st=duelRt?.stats||{};
+    return {won:!!duelResult?.won,how:endlessEndReason,name:g?.name||'Ghost',rating:g?.rating||1000,bot:!!g?.bot,ops:g?.ops||[],
+      sent:Math.round(st.sent||0),blocked:Math.round(st.blocked||0),attacks:Math.round(st.attacks||0),marksHit:st.marksHit||0,marksMissed:st.marksMissed||0,
+      fill:Math.round((duelRt?.view?.().fill||0)*100)};
+  }
   function onVictory(){
   if(window.RPG_V66_DISCONNECTED||!navigator.onLine||!ADVENTURE_CONTEXT.online)setLocalOnlyRun(true);
   if(runLocalOnly){try{window.RPG_LOCAL_PRACTICE?.record({mode:currentMode,score:getActiveScore()});}catch(_){}}
@@ -7498,9 +7608,12 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   const unlocked = firstNormalClear ? " · CHALLENGE UNLOCKED" : "";
   let desc = runLocalOnly?`${clearedCount} STAGES CLEARED · UNRANKED · NOT SAVED`:`${clearedCount} STAGES CLEARED${unlocked}`;
   let title = "VICTORY!";
-  if(currentMode==='shared'){ // v148.26 Endless
-    title = endlessEndReason==='cap' ? "TIME CAP!" : "RUN OVER";
-    desc = `LEVEL ${endlessLevelReached} · ${endlessClock(endlessEndAt)}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`;
+  if(currentMode==='shared'){ // v148.26 Endless → v148.71 ghost duel
+    const g=duelInfo?.ghost,won=!!duelResult?.won;
+    title = duelInfo ? (won?"GHOST KO!":"DEFEAT") : endlessEndReason==='cap' ? "TIME CAP!" : "RUN OVER";
+    desc = duelInfo ? `VS ${String(g?.name||'GHOST').toUpperCase()} · ${endlessClock(endlessEndAt)}${endlessEndReason==='duel-time'?' · TIME UP':endlessEndReason==='quit'?' · LEFT':''}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`
+      : `LEVEL ${endlessLevelReached} · ${endlessClock(endlessEndAt)}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`;
+    if(duelInfo&&duelRt)duelInfo.recording=duelRt.recording();
   }
 
   showOverlay(true);
@@ -7522,9 +7635,9 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   if(currentMode==='shared'&&window.RPG_RANKED?.result){
     if(rankedTutorialActive){ // v148.44: practice result, nothing saved; the tutorial counts as done
       markRankedTutorialDone();
-      window.RPG_RANKED.result(Promise.resolve(null),{tutorial:true,score:getActiveScore(),level:endlessLevelReached,time:endlessClock(endlessEndAt),reason:endlessEndReason,
+      window.RPG_RANKED.result(Promise.resolve(null),{tutorial:true,score:getActiveScore(),level:endlessLevelReached,time:endlessClock(endlessEndAt),reason:endlessEndReason,duel:duelView(),
         onDone:()=>{rankedTutorialActive=false;if(gameState==='victory')resetGame(false);}});
-    }else window.RPG_RANKED.result(Promise.resolve(guildSync).then(r=>r?.ranked||null),{score:getActiveScore(),level:endlessLevelReached,time:endlessClock(endlessEndAt),reason:endlessEndReason,onDone:()=>{if(gameState==='victory')resetGame(false);}});
+    }else window.RPG_RANKED.result(Promise.resolve(guildSync).then(r=>r?.ranked||null),{score:getActiveScore(),level:endlessLevelReached,time:endlessClock(endlessEndAt),reason:endlessEndReason,duel:duelView(),onDone:()=>{if(gameState==='victory')resetGame(false);}});
   }
 }
 
@@ -7600,6 +7713,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(!ok){
       mechanicEvent('onMistake',null,{input:raw});
       mistakes++;
+      if(duelRt&&currentMode==='shared')duelRt.miss(stageElapsedSec()); // v148.71 breaks your send streak
       pushMsg(`MISS: ${raw || "(blank)"}`);
       if(!operatorOnMistake())damagePlayer(storyIncomingDamage("missDamage",1), "input miss");
       updateUI();
@@ -7728,6 +7842,8 @@ if(gameState === "paused"){
         spawnAccMs = 0;
       }
       let spawnMs = currentMode === 'shared' ? (window.RPG_ENDLESS?.spawnMs(endlessLevelNow()) ?? stage.spawnEveryMs) : (window.RPG_BALANCE?.get('spawnEveryMs',stage.spawnEveryMs) ?? stage.spawnEveryMs);
+      // v148.71 duel: your words come at the ghost's own typing pace (fair at every skill level).
+      if(currentMode==='shared'&&duelRt)spawnMs=Math.round(duelRt.spawnMs(elapsed)/(duelFx.rushUntil>elapsed?(duelFx.rushMult||1.1):1));
       if(stageIndex === 4){
         spawnMs = stage5CurrentSpawnMs(elapsed);
       }
@@ -7789,6 +7905,7 @@ if(gameState === "paused"){
       if(currentMode === "challenge"){
         fallSpeed *= challengeRampMultiplier(elapsed);
       }
+      if(currentMode==='shared'&&duelRt&&duelFx.hasteUntil>elapsed)fallSpeed*=duelFx.hasteMult||1.3; // v148.71 ghost Nora
       // PERF: Avoid repeated .filter() inside the per-word loop.
       const words = wordsOnField;
       if(window.RPG_VALCREST?.active())words.sort((a,b)=>b.y-a.y);
@@ -7952,7 +8069,7 @@ window.addEventListener("keydown", (e) => {
   });
 runCmd.addEventListener("click", () => {
     // v148.54: the 15-second Ranked tutorial cannot be skipped by leaving (it would count as done).
-    if(rankedTutorialActive&&['playing','tutorial-hold','squad-deploy'].includes(gameState)){pushMsg('Finish the 15-second tutorial first!',true);return;}
+    if(rankedTutorialActive&&['playing','tutorial-hold','squad-deploy'].includes(gameState)){pushMsg('Finish the tutorial duel first!',true);return;}
     if(pauseGuideOn&&['playing','paused','squad-deploy','dialogue','countdown'].includes(gameState)){pushMsg('Follow the guide first: try PAUSE!',true);return;}
     // v148.26 Endless: leaving a ranked run ends it with the current score (no dodging a loss).
     // v148.30: no pause in Ranked, so Mode Select ends the run right away with the score so far.

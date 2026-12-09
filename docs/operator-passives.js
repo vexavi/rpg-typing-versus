@@ -15,8 +15,8 @@
       description:'The first wrong answer each stage does not cost HP.'}),
     nora: Object.freeze({id:'nora',name:'Nora',rarity:4,title:'Shadow Hold',every:6,durationSec:1.5,
       description:'Every 6 correct words, freeze the lowest falling word for 1.5 seconds.'}),
-    mira: Object.freeze({id:'mira',name:'Mira',rarity:4,title:'Breathing Room',every:7,durationSec:2,
-      description:'Every 7 correct words, pause new word spawns for 2 seconds.'}),
+    mira: Object.freeze({id:'mira',name:'Mira',rarity:4,title:'Breathing Room',every:7,duelEvery:28,durationSec:2,
+      description:'Every 7 correct words, pause new word spawns for 2 seconds. In Ranked duels it needs 28 correct words.'}),
     vex: Object.freeze({id:'vex',name:'Vex',rarity:4,title:'Endurance',every:8,heal:1,oncePerStage:true,
       description:'After 8 correct words, restore 1 missing HP once per stage.'}),
     aveline: Object.freeze({id:'aveline',name:'Aveline',rarity:5,title:'Weak Point Analysis',every:6,bonusDamage:2,
@@ -32,8 +32,8 @@
       description:'Show-Off: every 5 consecutive correct words mark the longest typeable word (+1 boss damage if typed). Adrenaline Rush: at 1 HP, gain 3 seconds of invulnerability with 90% slower falling and 90% fewer spawns. Afterward, while at 1 HP, falling speed increases by 25% and spawning frequency by 20%; type 3 consecutive correct words while vulnerable to unlock +1 boss damage on subsequent correctly typed words, stacking with Show-Off; mistakes reset progress. Last Stand never grants this damage. A fresh Last Stand activates at stage start if already at 1 HP. Last Stand triggers once per stage.'}),
     anodyne: Object.freeze({id:'anodyne',name:'Anodyne',rarity:5,title:'Experimental Medicine',every:6,heal:2,slowPct:30,slowSec:5,suppressSec:4,
       description:'Every 6 correct words, administer one of three random medicines: Recovery Serum (+2 HP, can overheal), Cryogenic Solution (30% slower falling for 5 seconds), or Suppression Formula (no new spawns for up to 4 seconds; ends when no falling or stacked words remain).'}),
-    seraphine: Object.freeze({id:'seraphine',name:'Seraphine',rarity:5,title:'Phantom Execution',every:5,pendingSec:3,
-      description:'Every 5 manually typed words, mark the lowest falling word. Typing it eliminates another word for its minimum length-based score and normal boss damage.'}),
+    seraphine: Object.freeze({id:'seraphine',name:'Seraphine',rarity:5,title:'Phantom Execution',every:5,duelEvery:15,pendingSec:3,
+      description:'Every 5 manually typed words, mark the lowest falling word. Typing it eliminates another word for its minimum length-based score and normal boss damage. In Ranked duels the mark comes every 15 words.'}),
     tavi: Object.freeze({id:'tavi',name:'Tavi',rarity:6,title:'Foxfire Rewind',every:6,
       description:'After 6 consecutive correct words, rewind and hide falling and stacked words, then release them one at a time from shortest to longest. Mistakes reset the combo; rewound words cannot recharge it.'}),
     lupa: Object.freeze({id:'lupa',name:'Lupa',rarity:6,title:'Moonlit Ambush',every:6,weakpointCount:3,weakpointSec:6,bonusDamage:2,fullClearBonus:3,selfDamage:2,
@@ -42,8 +42,8 @@
       description:'Every 4–6 seconds, mark 1 word (75%) or 2 words (25%) as Wrath. Only manually typed Wrath words grant +1 Shield HP (maximum 5), which absorbs incoming damage. Clearing another Wrath word while already at 5 Shield HP consumes all 5 and deals +7 boss damage. Empty-field marks wait for natural spawns; no forced spawns.'}),
     hound: Object.freeze({id:'hound',name:'Hound',rarity:6,title:'Blood Hunt',every:4,preySec:6,chainSec:3,maxChain:3,bonusDamage:2,
       description:'After 4 consecutive correct words, type the marked Prey within 6 seconds to start Blood Hunt: complete up to 3 timed Prey (3 seconds each) for +2 boss damage apiece.'}),
-    cassian: Object.freeze({id:'cassian',name:'Cassian',rarity:6,title:"Sovereign’s Decree",every:6,maxEliminations:3,invulnerableSec:5,rankedCooldownSec:6,
-      description:'Every 6 correct words, instantly eliminate up to 3 falling words. Missing eliminations deal 1 boss damage each; 4+ available words grant 5 seconds of invulnerability. In Ranked, Decree has a 6-second cooldown after each use, and invulnerability does not block overflow damage.'}),
+    cassian: Object.freeze({id:'cassian',name:'Cassian',rarity:6,title:"Sovereign’s Decree",every:6,duelEvery:15,maxEliminations:3,invulnerableSec:5,rankedCooldownSec:6,
+      description:'Every 6 correct words, instantly eliminate up to 3 falling words. Missing eliminations deal 1 boss damage each; 4+ available words grant 5 seconds of invulnerability. In Ranked, Decree has a 6-second cooldown after each use, needs 15 correct words in a duel, and invulnerability does not block overflow damage.'}),
     // v148.19 Heart (Battle Pass exclusive). Easiest 6★ for beginners: nothing to charge, mistakes never
     // reset anything, and he NEVER adds damage or score. The engine runs his effects (adventure_engine.js).
     heart: Object.freeze({id:'heart',name:'Heart',rarity:6,title:'Omertà / Made Men / Tip of the Hat',
@@ -88,6 +88,9 @@
   function create(characterId,mode,random=Math.random,preciseHp=false){
     const rule=ALLOWED_MODES.has(mode)?RULES[characterId]||null:null;
     const lowHp=(hp,threshold)=>preciseHp?Number(hp)>0&&Number(hp)<=threshold:Number(hp)===threshold;
+    // v148.71 Ranked ghost duels: the field-clearing passives (Mira, Seraphine, Cassian) trigger
+    // 2.5–4× less often, because clearing your own field is worth much more against a ghost.
+    const every=()=>mode==='shared'&&globalThis.RPG_DUEL_LIVE&&rule?.duelEvery?rule.duelEvery:rule?.every;
     let correct=0,activations=0,spawnPauseUntil=0,slowUntil=0,lastSlowAt=-Infinity;
     // Kurone's viewers are NOT cleared by reset(): the stream carries across stages.
     let viewers=0,chatHits=0,fifthHits=0,pendingTaken=0,speedNow=1,speedAt=-1,holdUntil=0;
@@ -701,7 +704,7 @@
       if(rule.id==='cassian'){
         if(t<cassianGuardUntil)return null; // no activation progress under invulnerability
         if(t<cassianCooldownUntil)return null; // v148.69 Ranked: 6 s cooldown after each Decree
-        if(++cassianProgress<rule.every)return null;
+        if(++cassianProgress<every())return null;
         cassianProgress=0;activations++;
         if(mode==='shared')cassianCooldownUntil=t+rule.rankedCooldownSec;
         const eligible=(Array.isArray(words)?words:[]).filter(fallingWord).slice()
@@ -743,7 +746,7 @@
         return {type:'heal',hp:rule.heal,characterId:rule.id};
       }
       if(rule.id==='mira'){
-        if(correct%rule.every!==0||isSpawnPaused(t))return null;
+        if(correct%every()!==0||isSpawnPaused(t))return null;
         spawnPauseUntil=t+rule.durationSec;activations++;
         return {type:'spawn-pause',seconds:rule.durationSec,characterId:rule.id};
       }
@@ -784,7 +787,7 @@
           return {type:'execution-pending',seconds:rule.pendingSec,characterId:rule.id};
         }
         if(marked&&!words.some(w=>w.id===marked.id))releaseMark();
-        if(correct%rule.every===0&&!marked&&!awaitingMark){
+        if(correct%every()===0&&!marked&&!awaitingMark){
           const next=markTarget(words);
           if(next)return applyMark(next);
           awaitingMark=true;

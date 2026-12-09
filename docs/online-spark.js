@@ -6,7 +6,7 @@ import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=86.30
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
-import {RANKED,applyRanked,softRP,standings as rankedStandings,outcome as rankedOutcome} from './ranked-core.mjs?v=4';
+import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,opponents as rankedOpponents} from './ranked-core.mjs?v=5';
 import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS,DAILY,WEEKLY} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
@@ -433,7 +433,9 @@ async function rankSubmit(b){const p=await currentPlayer(b);
  const id=p.id+'_'+b.mode,scoreRef=ref('rankEntries',id),runRef=ref('sparkRuns',uid());let run=null;
  // v148.25 Ranked ladder: the other players' form comes from the Ranked screen's board.
  let ladderPrep=null,ladderResult=null;
- if(b.mode==='shared'){try{
+ // v148.71 Ghost duels: the ladder only moves with a duel result (won / lost, the ghost's rating).
+ const duel=b.mode==='shared'&&b.duel&&typeof b.duel==='object'?{won:b.duel.won===true,opp:Number.isFinite(Number(b.duel.opp))?Math.max(0,Math.min(5000,Math.trunc(Number(b.duel.opp)))):null}:null;
+ if(b.mode==='shared'&&duel){try{
   // v148.36: read only the season fresh (a teacher may have reset); reuse the Ranked menu's board.
   const season=await rankedSeason(true),c=ladderCache();
   const lad=c&&c.season===season&&c.me_id===p.id&&Date.now()-c.at<RANKED.snapshotMs?c:await rankedLadder(b);
@@ -451,8 +453,8 @@ async function rankSubmit(b){const p=await currentPlayer(b);
   tx.update(runRef,{status:'submitted',score:b.score,finishedAt:serverTimestamp()});
   if(run.mode==='shared'&&ladderPrep){
    const prev=ladSnap?.exists?.()?ladSnap.data():null;
-   const next=applyRanked(prev,b.score,ladderPrep.season,ladderPrep.others,{carry:!!rankedConfigCache?.carry}); // v148.35 Next Season carry-over
-   ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap)}),delta:next.delta};
+   const next=applyDuel(prev,b.score,ladderPrep.season,duel,{carry:!!rankedConfigCache?.carry}); // v148.35 Next Season carry-over
+   ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap)}),delta:next.delta,won:next.won};
    tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,...(ladderGrade?{grade:p.player.grade||null}:{}),icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,updatedAt:serverTimestamp()});
   }
   if(run.mode!=='shared'&&(!old||old.vocabRevision!==fields.vocabRevision||old.configRevision!==fields.configRevision||old.grade!==fields.grade||b.score>old.score))tx.set(scoreRef,fields); // v148.36: Ranked keeps its best on the ladder
@@ -468,7 +470,7 @@ async function rankSubmit(b){const p=await currentPlayer(b);
  if(ladderResult&&ladderPrep){
   const others=ladderPrep.entries.filter(e=>e.id!==p.id);
   const o=rankedOutcome(others,ladderPrep.season,ladderResult.prev,ladderResult.next);
-  ranked={season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,before:o.before,after:o.after,change:o.change,placementGames:RANKED.placementGames};
+  ranked={season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,opp:duel.opp,before:o.before,after:o.after,change:o.change};
   // Show this result straight away on the Ranked screen (others refresh every 10 minutes).
   const list=rankedStandings([...others,ladderResult.next],ladderPrep.season);
   keepLadder({ok:true,season:ladderPrep.season,me_id:p.id,me:list.find(e=>e.id===p.id),entries:list,builtAt:Date.now(),rules:RANKED});
@@ -799,6 +801,36 @@ async function rankedLadder(b={}){
   entries:list,builtAt:board.builtAt,rules:RANKED};
  keepLadder(out);return out;
 }
+// ---- v148.71 Ghost duels ----------------------------------------------------------------------
+// duelGhosts/{publicId}: each player's newest good duel (2 operators + when each word was typed).
+// Finding a duel reads the Ranked board (usually cached) and at most 3 ghost documents.
+const DUEL_MARK='v148-71';
+const ghostOut=(id,d)=>d?{id,name:d.name,grade:d.grade||'',season:d.season,rating:d.rating,ops:d.ops,w:d.w,swap:d.swap,dur:d.dur}:null;
+async function duelFind(b={}){
+ const lad=await rankedLadder(b),me=lad.me||{id:lad.me_id,rp:RANKED.startRP};
+ const skip=new Set([lad.me_id,...(Array.isArray(b.exclude)?b.exclude.map(String).slice(0,10):[])]);
+ const list=rankedOpponents(lad.entries.filter(e=>!skip.has(e.id)),me,Math.random,6);
+ if((await rulesStatus(DUEL_MARK))!=='current')return {ok:true,ghost:null,me,rules:'old'};
+ let tries=0;
+ for(const e of list){if(tries++>=3)break;
+  let g=null;try{g=await read('duelGhosts',e.id);}catch(_){g=null;}
+  if(g&&Array.isArray(g.w)&&g.w.length>=20&&Array.isArray(g.ops)&&g.ops.length===2)
+   return {ok:true,me,ghost:{...ghostOut(e.id,g),rating:e.rp,name:e.name||g.name,grade:e.grade||g.grade||''}};
+ }
+ return {ok:true,ghost:null,me};
+}
+async function duelGhostSave(b={}){
+ if((await rulesStatus(DUEL_MARK))!=='current')return {ok:false,skipped:'rules'};
+ const p=await currentPlayer(b),season=await rankedSeason();
+ const ops=(Array.isArray(b.ops)?b.ops:[]).map(String).filter(x=>/^[a-z][a-z0-9_]{0,39}$/.test(x)).slice(0,2);
+ const w=(Array.isArray(b.w)?b.w:[]).filter(v=>Number.isInteger(v)&&v>=0&&v<=24004).slice(0,1000);
+ if(ops.length!==2||w.length<20)return {ok:false,skipped:'short'};
+ const doc={public_id:p.id,uid:uid(),name:p.player.username,grade:p.player.grade||null,season,
+  rating:Math.max(0,Math.min(5000,Math.trunc(Number(b.rating)||RANKED.startRP))),ops,w,
+  swap:Number.isInteger(b.swap)&&b.swap>=0&&b.swap<=6000?b.swap:-1,dur:Math.max(0,Math.min(600,Math.trunc(Number(b.dur)||0))),updatedAt:serverTimestamp()};
+ await setDoc(ref('duelGhosts',p.id),doc);
+ return {ok:true};
+}
 // v148.35 Ranked has its own season (rankedConfig/current), so a teacher can reset the ladder
 // without touching the Battle Pass. Before the first reset it follows the pass season, so
 // existing ladder entries stay valid.
@@ -824,6 +856,7 @@ async function rankedAdmin(body={}){
   const all=await getDocsFromServer(collection(db,'rankLadder'));
   for(let i=0;i<all.docs.length;i+=400){const wb=writeBatch(db);all.docs.slice(i,i+400).forEach(x=>wb.delete(x.ref));await wb.commit();}
   for(let s=1;s<=Math.max(cur,1);s++){try{await deleteDoc(ref('ladderSnapshots',`s${s}`));}catch(_){}}
+  try{const gh=await getDocsFromServer(collection(db,'duelGhosts'));for(let i=0;i<gh.docs.length;i+=400){const wb=writeBatch(db);gh.docs.slice(i,i+400).forEach(x=>wb.delete(x.ref));await wb.commit();}}catch(_){/* v148.71 ghosts (rules not published yet) */}
   await setDoc(ref('rankedConfig','current'),{season:1,carry:false,resetAt:serverTimestamp()});
   rankedConfigCache=null;try{sessionStorage.removeItem(LADDER_CACHE_KEY);}catch(_){}
   return {ok:true,season:1,previous:cur,kind:'hard',deleted:all.docs.length};
@@ -844,7 +877,7 @@ async function rankedAdmin(body={}){
  const raw=d.docs.map(x=>({...ladderEntry(x.id,x.data()),grade:gradeOf(x),lastScore:x.data().lastScore||0,updatedAt:x.data().updatedAt?.toMillis?.()||0}));
  const extra=new Map(raw.map(e=>[e.id,e]));
  const list=rankedStandings(raw,season).map(e=>({...e,lastScore:extra.get(e.id)?.lastScore||0,updatedAt:extra.get(e.id)?.updatedAt||0}));
- return {ok:true,season,resetAt:rankedConfigCache?.resetAt?.toMillis?.()||null,placementGames:RANKED.placementGames,entries:list};
+ return {ok:true,season,resetAt:rankedConfigCache?.resetAt?.toMillis?.()||null,entries:list};
 }
 async function passConfig(fresh=false){
  if(!fresh&&passConfigCache&&Date.now()-passConfigCache.at<300000)return passConfigCache.data;
@@ -1015,16 +1048,17 @@ async function storyProgress(b){
   delete out._stages;return out;
  },e=>{try{localStorage.removeItem(TERRITORY_KEY);}catch(_){}throw e;});
 }
-const READ_ONLY_PATHS=new Set(['ping','/api/rules/status','/api/ranked/ladder','/api/pass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
+const READ_ONLY_PATHS=new Set(['ping','/api/rules/status','/api/ranked/ladder','/api/duel/find','/api/pass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
 const readOnly=(path,body)=>READ_ONLY_PATHS.has(path)||(path==='/api/rankings/icon'&&body?.action!=='set')||(path==='/api/adventure/progress'&&body?.action==='load');
 // v148.49 Which Firebase rules are published? rulesInfo/<version> may only be read under the
 // newest rules (the document itself never exists). 'current' | 'old' | 'unknown'.
-const RULES_MARK='v148-54';let rulesKnown=null;
-async function rulesStatus(){
- if(rulesKnown)return rulesKnown;
- try{await getDocFromServer(ref('rulesInfo',RULES_MARK));rulesKnown='current';}
- catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))rulesKnown='old';else return 'unknown';}
- return rulesKnown;
+const RULES_MARK='v148-54';const rulesKnown={};
+// v148.71: one check per marker (v148-54 = Ranked grades, v148-71 = ghost duels).
+async function rulesStatus(mark=RULES_MARK){
+ if(rulesKnown[mark])return rulesKnown[mark];
+ try{await getDocFromServer(ref('rulesInfo',mark));rulesKnown[mark]='current';}
+ catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))rulesKnown[mark]='old';else return 'unknown';}
+ return rulesKnown[mark];
 }
 async function call(path,body={}){
  if(readOnly(path,body))return route(path,body);
@@ -1037,7 +1071,7 @@ async function route(path,body={}){
  if(!navigator.onLine || blocked)err('Online Firestore session required. Reconnect and reload.');
  if(path==='ping'){await currentConfig();return {ok:true,source:'firestore'};}
  if(path==='/api/config/version')return {ok:true,revision:await currentConfig()};
- if(path==='/api/rules/status')return {ok:true,rules:await rulesStatus(),mark:RULES_MARK};
+ if(path==='/api/rules/status')return {ok:true,rules:await rulesStatus(DUEL_MARK),mark:DUEL_MARK};
  if(path==='/api/adventure/card')return openCard(body);
  if(path==='/api/adventure/resume')return resumeCard();
  if(path==='/api/adventure/progress')return adventureProgress(body);
@@ -1069,6 +1103,8 @@ async function route(path,body={}){
  if(path==='/api/rankings')return ranking(body);
  if(path==='/api/ranked/ladder')return rankedLadder(body);
  if(path==='/api/ranked/admin')return rankedAdmin(body);
+ if(path==='/api/duel/find')return duelFind(body);
+ if(path==='/api/duel/ghost/save')return duelGhostSave(body);
  if(path==='/api/rankings/rebuild')return rebuildRankings(body);
  if(path==='/api/rankings/icon')return rankIcon(body);
  if(path.startsWith('/api/recruitment/')||path.startsWith('/api/rewards/'))err('Cloud rewards and recruitment are disabled on the zero-cost Spark plan.');
