@@ -6,7 +6,7 @@ import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=86.30
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
-import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,opponents as rankedOpponents} from './ranked-core.mjs?v=7';
+import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome} from './ranked-core.mjs?v=7';
 import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS,DAILY,WEEKLY} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
@@ -806,18 +806,28 @@ async function rankedLadder(b={}){
 // Finding a duel reads the Ranked board (usually cached) and at most 3 ghost documents.
 const DUEL_MARK='v148-71';
 const ghostOut=(id,d)=>d?{id,name:d.name,grade:d.grade||'',season:d.season,rating:d.rating,ops:d.ops,w:d.w,swap:d.swap,dur:d.dur}:null;
+// v148.79 matchmaking: the classmates just above you come first (nearest rating first). Each one's
+// ghost must be a fair fight for your pace (between ½× and 2× your words per second); the last
+// opponent goes to the back of the queue. Nobody fits → the client builds a training ghost from
+// your own pattern. At most 4 ghost documents are read.
+const duelPace=g=>{const w=Array.isArray(g?.w)?g.w:[],ok=w.filter(v=>v&1).length;return ok>=8?ok/Math.max(20,Number(g.dur)||0):0;};
 async function duelFind(b={}){
- const lad=await rankedLadder(b),me=lad.me||{id:lad.me_id,rp:RANKED.startRP};
- const skip=new Set([lad.me_id,...(Array.isArray(b.exclude)?b.exclude.map(String).slice(0,10):[])]);
- const list=rankedOpponents(lad.entries.filter(e=>!skip.has(e.id)),me,Math.random,6);
- if((await rulesStatus(DUEL_MARK))!=='current')return {ok:true,ghost:null,me,rules:'old'};
- let tries=0;
- for(const e of list){if(tries++>=3)break;
+ const lad=await rankedLadder(b),me=lad.me||{id:lad.me_id,rp:RANKED.startRP},myRp=Number(me.rp)||RANKED.startRP;
+ if((await rulesStatus(DUEL_MARK))!=='current')return {ok:true,ghost:null,me,rules:'old',why:'rules'};
+ const last=String(b.last||''),pace=Number(b.pace)>0&&Number(b.pace)<5?Number(b.pace):0;
+ const above=lad.entries.filter(e=>e.id!==lad.me_id&&(Number(e.rp)||0)>=myRp).sort((x,y)=>(x.rp-y.rp)||String(x.id).localeCompare(String(y.id)));
+ // the 3 nearest above you, then (a rematch beats no classmate at all) your last opponent if it is close
+ const queue=[...above.filter(e=>e.id!==last).slice(0,3),...above.slice(0,6).filter(e=>e.id===last)];
+ if(!queue.length)return {ok:true,ghost:null,me,why:'top'};
+ let why='no-ghost';
+ for(const e of queue){
   let g=null;try{g=await read('duelGhosts',e.id);}catch(_){g=null;}
-  if(g&&Array.isArray(g.w)&&g.w.length>=20&&Array.isArray(g.ops)&&g.ops.length===2)
-   return {ok:true,me,ghost:{...ghostOut(e.id,g),rating:e.rp,name:e.name||g.name,grade:e.grade||g.grade||''}};
+  if(!(g&&Array.isArray(g.w)&&g.w.length>=20&&Array.isArray(g.ops)&&g.ops.length===2))continue;
+  const gp=duelPace(g);
+  if(pace&&gp&&(gp>pace*2||gp<pace*0.5)){why='pace';continue;}
+  return {ok:true,me,why:'above',ghost:{...ghostOut(e.id,g),rating:e.rp,name:e.name||g.name,grade:e.grade||g.grade||'',above:above.indexOf(e)+1}};
  }
- return {ok:true,ghost:null,me};
+ return {ok:true,ghost:null,me,why};
 }
 async function duelGhostSave(b={}){
  if((await rulesStatus(DUEL_MARK))!=='current')return {ok:false,skipped:'rules'};

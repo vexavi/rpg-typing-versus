@@ -32,7 +32,7 @@
  let opts={},root=null,returnPending=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=11';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=12';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -80,48 +80,82 @@
  // keepMusic: going on into a Ranked run, so the Ranked music carries on until the battle starts.
  function close(keepMusic=false){root?.remove();root=null;document.removeEventListener('keydown',onKey,true);if(keepMusic!==true)window.RPG_MENU_BGM?.('modeSelect');}
  function onKey(e){if(e.key==='Escape'&&root){e.preventDefault();e.stopPropagation();close();}}
- // ---- v148.71 FIND DUEL: the closest classmate ghost (or a training ghost), shown before you pick ----
- const RECENT_KEY='rpgDuelRecent';
- const recent=()=>{try{return JSON.parse(sessionStorage.getItem(RECENT_KEY)||'[]').slice(-3);}catch(_){return [];}};
- const remember=id=>{if(!id||id==='bot')return;try{sessionStorage.setItem(RECENT_KEY,JSON.stringify([...recent().filter(x=>x!==id),id].slice(-3)));}catch(_){}};
+ // ---- v148.79 FIND DUEL = matchmaking: the classmate just above you first; if nobody above you fits,
+ // a training ghost built from your own pattern (pace, accuracy, how close your last duels were).
+ // The search shows what it is doing; there is no "another ghost" reroll.
+ const LAST_KEY='rpgDuelLast';
+ const lastOpp=()=>{try{return sessionStorage.getItem(LAST_KEY)||'';}catch(_){return '';}};
+ const remember=id=>{if(!id||id==='bot')return;try{sessionStorage.setItem(LAST_KEY,id);}catch(_){}};
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  let finding=false;
- async function findDuel(skip=[]){
+ function mmWindow(){
+  ensureCss();
+  const w=document.createElement('div');w.className='rk-result rk-vs rk-mm';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Matchmaking');
+  w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>MATCHMAKING.exe</span><i>— □ ×</i></div>
+   <div class="rk-res-in"><small>RANKED · GHOST DUEL</small><b class="rk-mm-title"><span class="rk-spin" aria-hidden="true"></span>FINDING YOUR MATCH</b>
+    <ol class="rk-mm-steps" aria-live="polite"></ol><button type="button" class="rk-vs-back">Cancel</button></div></div>`;
+  const ol=w.querySelector('.rk-mm-steps');let cancelled=false;
+  const end=()=>{cancelled=true;removeEventListener('keydown',key,true);w.remove();};
+  const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
+  w.querySelector('.rk-vs-back').addEventListener('click',end);addEventListener('keydown',key,true);document.body.appendChild(w);
+  return {get cancelled(){return cancelled||!w.isConnected;},
+   step(text){const li=document.createElement('li');li.textContent=text;ol.appendChild(li);return t=>{li.classList.add(t?'is-ok':'is-no');if(t&&t!==true){const s=document.createElement('span');s.textContent=t;li.appendChild(s);}};},
+   close(){removeEventListener('keydown',key,true);w.remove();}};
+ }
+ async function findDuel(){
   if(finding||!opts.onPlay)return;finding=true;
-  const btn=root?.querySelector('.rk-find');if(btn){btn.disabled=true;btn.innerHTML='<span class="rk-spin" aria-hidden="true"></span>SEARCHING…';}
-  const mine=lastData?.me?.rp??1000;let ghost=null;
-  try{const r=await call('/api/duel/find',{exclude:[...recent(),...skip]});ghost=r?.ghost||null;}catch(err){console.warn('Duel search:',err);}
-  if(!ghost&&DUEL())ghost=DUEL().botGhost(mine,Date.now()&0x7fffffff,{pace:DUEL().myPace?.(window.ADVENTURE_PLAYER?.card_code)}); // nobody close enough yet: a training ghost at your pace (v148.75)
-  finding=false;if(btn){btn.disabled=false;btn.innerHTML='FIND DUEL <span aria-hidden="true">▶</span>';}
+  const mine=lastData?.me?.rp??1000,D=DUEL(),card=window.ADVENTURE_PLAYER?.card_code,pace=D?.myPace?.(card)||0;
+  const mm=mmWindow(),t0=Date.now();let ghost=null,why='';
+  try{
+   const done=mm.step('Looking for the classmate just above you…');
+   let r=null;try{r=await call('/api/duel/find',{last:lastOpp(),pace});}catch(err){console.warn('Duel search:',err);}
+   await wait(Math.max(0,900-(Date.now()-t0)));if(mm.cancelled)return;
+   ghost=r?.ghost||null;why=r?.why||'';
+   done(ghost?`${ghost.name} · ${fmt(ghost.rating)}`:'');
+   if(!ghost){
+    mm.step(why==='top'?'Nobody is above you on the ladder yet.':why==='pace'?'The ghosts above you are not a fair match for your speed yet.':why==='rules'?'Classmate ghosts are not switched on yet.':'Nobody above you has a ghost yet.')(false);
+    await wait(500);if(mm.cancelled)return;
+    const read=mm.step('Reading your last duels…');
+    const f=D?.myForm?.(card)||{n:0,last:[],acc:0};
+    await wait(700);if(mm.cancelled)return;
+    read(pace?`${Math.round(pace*60)} words a minute${f.acc?` · ${Math.round(f.acc*100)}% right`:''}${f.last.length?` · last ${f.last.map(x=>x>0?'W':'L').join(' ')}`:''}`:'First duel: starting at an even pace');
+    const build=mm.step('Building a training ghost for a close fight…');
+    if(D)ghost=D.matchBot?D.matchBot(mine,card,Date.now()&0x7fffffff):D.botGhost(mine,Date.now()&0x7fffffff,{pace});
+    await wait(600);if(mm.cancelled)return;
+    build(true);
+   }
+   await wait(350);if(mm.cancelled)return;
+  }finally{finding=false;}
+  mm.close();
   if(!ghost||!root)return;
-  vsWindow(ghost,mine,skip);
+  vsWindow(ghost,mine);
  }
  function opCard(id){
   const G=DUEL()?.GHOST?.[id]||{name:'Operator',move:'',text:''};
   return `<li class="rk-vs-op"><img src="${esc(iconSrc(id))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><span><b>${esc(G.name)} <em>${esc(G.move)}</em></b><small>${esc(G.text)}</small></span></li>`;
  }
  // VS window: who the ghost is, what its operators do, what a win / loss is worth.
- function vsWindow(ghost,mine,skip){
+ function vsWindow(ghost,mine){
   ensureCss();window.RPG_SFX?.windowOpen?.();
   const D=DUEL(),bot=!!ghost.bot,win=D?D.elo(mine,ghost.rating,true,bot):16,lose=D?D.elo(mine,ghost.rating,false,bot):-16;
   const cap=D?.D?.botCap||1150;
   // v148.77 training ghosts: half rating, and they can't take you above the cap
   const botNote=bot?`<p class="rk-vs-note">${win<=0?`Training ghosts can't take you above ${fmt(cap)}. Beat a classmate's ghost to climb higher.`:`Training ghost: rating counts half, up to ${fmt(cap)}.`}</p>`:'';
   const w=document.createElement('div');w.className='rk-result rk-vs';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Ghost duel');
-  w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>GHOST_FOUND.exe</span><i>— □ ×</i></div>
+  w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>MATCH_FOUND.exe</span><i>— □ ×</i></div>
    <div class="rk-res-in"><small>RANKED · GHOST DUEL</small>
     <div class="rk-vs-row"><span class="rk-vs-side"><img src="${esc(iconSrc(opts.myIcon))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(opts.myName||'You')}</b><small>${fmt(mine)}</small></span>
      <i class="rk-vs-x" aria-hidden="true">VS</i>
-     <span class="rk-vs-side is-ghost"><img src="${esc(iconSrc(ghost.ops?.[0]))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(ghost.name||'Ghost')}</b><small>${ghost.bot?'TRAINING GHOST':fmt(ghost.rating)}</small>${gradeChip(ghost.grade)}</span></div>
+     <span class="rk-vs-side is-ghost"><img src="${esc(iconSrc(ghost.ops?.[0]))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(ghost.name||'Ghost')}</b><small>${ghost.bot?'TRAINING GHOST':`${fmt(ghost.rating)}${ghost.above?` · ${ghost.above===1?'next above you':`${ghost.above} spots above you`}`:''}`}</small>${gradeChip(ghost.grade)}</span></div>
     <p class="rk-vs-stakes"><span class="is-up">WIN +${Math.max(0,win)}</span><span class="is-down">LOSE −${Math.abs(Math.min(0,lose))}</span></p>${botNote}
     <p class="rk-vs-head">THE GHOST'S OPERATORS · 1st, then 2nd</p>
     <ol class="rk-vs-ops">${(ghost.ops||[]).slice(0,2).map(opCard).join('')}</ol>
-    <div class="rk-confirm-btns"><button type="button" class="rk-confirm-no rk-vs-again">ANOTHER GHOST</button><button type="button" class="rk-play rk-vs-go">PICK SQUAD <span aria-hidden="true">▶</span></button></div>
+    <div class="rk-confirm-btns"><button type="button" class="rk-play rk-vs-go">PICK SQUAD <span aria-hidden="true">▶</span></button></div>
     <button type="button" class="rk-vs-back">Back</button></div></div>`;
   // v148.72: Escape closes only this window (window capture runs before the Ranked screen's own Escape)
   const end=()=>{removeEventListener('keydown',key,true);w.remove();};
   const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
   w.querySelector('.rk-vs-back').addEventListener('click',end);
-  w.querySelector('.rk-vs-again').addEventListener('click',()=>{end();void findDuel([...skip,ghost.id].filter(x=>x&&x!=='bot').slice(-6));});
   w.querySelector('.rk-vs-go').addEventListener('click',()=>{end();remember(ghost.id);const go=opts.onPlay;close(true);go(ghost);}); // the game calls markReturn() once the duel really starts
   addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-vs-go').focus();
  }

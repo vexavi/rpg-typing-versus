@@ -36,6 +36,7 @@
   startRating:1000,eloK:32,minDelta:-25,maxDelta:35,
   botEloScale:0.5,botCap:1150,botPacePer100:0.05, // v148.77 training ghosts: half rating, max 1150, +5 % pace per 100 rating above 1000
   tutorialSec:45,tutorialCap:8,tutorialKoFrom:16, // the tutorial ghost cannot fall before its demo attack
+  adjMin:0.7,adjMax:1.8,adjStep:0.15,adjFast:4, // v148.79 matchmaking: each training duel nudges the next ghost (up to ±16 %, ±27 % in your first 4) toward a close fight
   botPaceMul:1.3, // a training ghost types at your duel pace ×1.3 minus its thinking pauses (≈ your speed)
   maxEvents:1000
  });
@@ -92,7 +93,8 @@
   // gentle curve (1000 rating ≈ 0.45 words/s). Bots also stop to think now and then, like students.
   // v148.77 climbing makes them harder: +5 % pace per 100 rating above 1000 (−5 % below, 0.75×–1.5×)
   const climb=clamp(1+(int(rating)-D.startRating)/100*D.botPacePer100,0.75,1.5);
-  const R=rng(seed),r=o.rate||(o.pace>0?clamp(o.pace*(o.paceMul||D.botPaceMul)*climb,0.2,2.4):clamp(0.3+(int(rating)-700)/600*0.3,0.22,1.2)),
+  const adj=o.adj>0?clamp(o.adj,D.adjMin,D.adjMax):1; // v148.79 matchmaking: how your last training duels went
+  const R=rng(seed),r=o.rate||(o.pace>0?clamp(o.pace*(o.paceMul||D.botPaceMul)*climb*adj,0.2,2.4):clamp((0.3+(int(rating)-700)/600*0.3)*adj,0.22,1.2)),
    acc=o.acc||clamp(0.84+(r-0.4)*0.08,0.8,0.94);
   const w=[];let t=1.5+R(),next=6+R()*8;
   while(t<D.durSec&&w.length<D.maxEvents){w.push(enc(t,R()<acc,R()<0.14));t+=(0.55+R()*0.9)/r;
@@ -106,6 +108,37 @@
  const PACE_KEY=card=>`rpgDuelPace:${card||'guest'}`;
  function myPace(card){try{const v=Number(localStorage.getItem(PACE_KEY(card)));return v>0&&v<5?v:0;}catch(_){return 0;}}
  function rememberPace(card,rec){const p=paceOf(rec);if(!p)return 0;const old=myPace(card),v=old?old*0.6+p*0.4:p;try{localStorage.setItem(PACE_KEY(card),v.toFixed(3));}catch(_){}return v;}
+ // ---- v148.79 matchmaking: your duel pattern (pace, accuracy, how close your training duels were) ----
+ /** Accuracy of a recording (correct / all answers), 0 when too short. */
+ function accOf(rec){const w=rec?.w||[];return w.length>=10?w.filter(v=>v&1).length/w.length:0;}
+ /** How one-sided a finished duel was, from your side: +1 = you crushed it (too easy), −1 = you were
+  *  crushed (too hard), around 0 = a close fight. r: {won, how, t, hp (your HP 0–1), down, fill (ghost)} */
+ function closeness(r={}){
+  const t=Number(r.t)||0,hp=clamp(Number(r.hp??0.5),0,1);
+  if(r.won)return clamp(0.15+0.45*hp+0.4*clamp((150-t)/60,0,1),0,1);   // fast win with HP left → too easy
+  if(r.how==='duel-time'){const pressed=(int(r.down)>=1?0.5:0)+0.5*clamp(Number(r.fill)||0,0,1);return -clamp(0.7-0.45*pressed,0.25,0.7);} // time ran out: how far you got
+  return -clamp(0.55+0.45*clamp((120-t)/90,0,1),0.55,1);                  // knocked out: earlier = harder
+ }
+ const FORM_KEY=card=>`rpgDuelForm:${card||'guest'}`;
+ /** {adj, acc, n, last:[+1/−1 …]} — adj scales the next training ghost's pace (0.75–1.3). */
+ function myForm(card){let f=null;try{f=JSON.parse(localStorage.getItem(FORM_KEY(card))||'null');}catch(_){f=null;}
+  f=f&&typeof f==='object'?f:{};return {adj:clamp(Number(f.adj)||1,D.adjMin,D.adjMax),acc:clamp(Number(f.acc)||0,0,1),n:int(f.n),last:Array.isArray(f.last)?f.last.slice(-5).map(x=>x>0?1:-1):[]};}
+ /** After every duel: pace and accuracy always; the difficulty only after training ghosts (classmates
+  *  are real recordings, nothing to tune). Returns the new form. */
+ function rememberDuel(card,rec,r={}){
+  if(r.tutorial)return myForm(card);
+  rememberPace(card,rec);
+  const f=myForm(card),a=accOf(rec);if(a)f.acc=f.acc?f.acc*0.6+a*0.4:a;
+  if(r.bot&&r.how!=='quit'){const c=closeness(r);f.adj=clamp(f.adj*Math.exp(D.adjStep*(f.n<D.adjFast?1.6:1)*c),D.adjMin,D.adjMax);f.n++;f.last=[...f.last,r.won?1:-1].slice(-5);}
+  try{localStorage.setItem(FORM_KEY(card),JSON.stringify({adj:+f.adj.toFixed(3),acc:+f.acc.toFixed(3),n:f.n,last:f.last}));}catch(_){}
+  return f;
+ }
+ /** The training ghost matchmaking builds for you: your pace × your form, your accuracy. */
+ function matchBot(rating,card,seed=Date.now()){
+  const pace=myPace(card),f=myForm(card),acc=f.acc?clamp(f.acc+0.02,0.8,0.95):0;
+  const g=botGhost(rating,seed,{pace,adj:f.adj,...(acc?{acc}:{})});
+  g.tuned={pace,acc:f.acc,adj:f.adj,n:f.n,last:f.last};return g;
+ }
  /** Elo: about +16 / −16 against an equal ghost, more for an upset, clamped −25 … +35. */
  function elo(mine,theirs,won,bot=false){
   const e=1/(1+Math.pow(10,(int(theirs)-int(mine))/400));
@@ -414,7 +447,7 @@
   function destroy(){ro?.disconnect();wrap.remove();}
   return {frame,attack,destroy,el:wrap};
  }
- const api={D,GHOST,LIVE,OP_IDS,opName,createDuel,botGhost,cleanGhost,elo,paceOf,myPace,rememberPace,renderPanel,createLane,enc,dec,rng,hash};
+ const api={D,GHOST,LIVE,OP_IDS,opName,createDuel,botGhost,cleanGhost,elo,paceOf,myPace,rememberPace,accOf,closeness,myForm,rememberDuel,matchBot,renderPanel,createLane,enc,dec,rng,hash};
  root.RPG_DUEL=Object.freeze(api);
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -331,3 +331,14 @@
 
 /* v148.77 training-ghost rating notes */
 .rk-vs-note,.rk-res-note{margin:0;font:700 12.5px/1.35 var(--ak-display,inherit);color:#ffd6ea;text-align:center;max-width:46ch}
+
+/* v148.79 matchmaking window */
+.rk-mm .rk-res-in{min-width:min(420px,86vw)}
+.rk-mm-title{display:flex;align-items:center;gap:10px;font:900 17px/1 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);letter-spacing:.14em;color:#fff}
+.rk-mm-steps{list-style:none;margin:4px 0 2px;padding:0;display:grid;gap:7px;width:100%}
+.rk-mm-steps li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:7px 10px 7px 30px;position:relative;border-left:3px solid #ff5aa8;background:rgba(255,255,255,.05);font:700 13px/1.3 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);color:#ffd6ea}
+.rk-mm-steps li::before{content:'…';position:absolute;left:10px;top:7px;color:#ff9ccf}
+.rk-mm-steps li.is-ok::before{content:'✓';color:#7dffb0}
+.rk-mm-steps li.is-no{opacity:.75}.rk-mm-steps li.is-no::before{content:'–'}
+.rk-mm-steps li span{font-weight:900;color:#fff}
+.rk-vs .rk-confirm-btns{display:flex;justify-content:center}

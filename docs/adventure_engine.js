@@ -3228,7 +3228,7 @@ async function startRankedWithSquad(opts={}){
   const tutorial=!!opts.tutorial;
   // v148.71: a duel needs a ghost (the lobby finds one); the tutorial uses a slow training ghost.
   const D=window.RPG_DUEL;
-  const ghost=tutorial?D?.botGhost(800,7,{rate:0.42,acc:0.85,ops:['mc','alden'],name:'Training Ghost'}):(opts.ghost||D?.botGhost(1000,Date.now(),{pace:D?.myPace?.(ADVENTURE_CONTEXT.card_code)}));
+  const ghost=tutorial?D?.botGhost(800,7,{rate:0.42,acc:0.85,ops:['mc','alden'],name:'Training Ghost'}):(opts.ghost||(D?.matchBot?D.matchBot(1000,ADVENTURE_CONTEXT.card_code,Date.now()):D?.botGhost(1000,Date.now(),{pace:D?.myPace?.(ADVENTURE_CONTEXT.card_code)})));
   document.body.classList.add('ranked-run');
   const g=window.RPG_TUTORIAL_GUIDE,K='RANKED TUTORIAL';
   let picked=null;
@@ -7644,7 +7644,9 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     title = duelInfo ? (won?"GHOST KO!":"DEFEAT") : endlessEndReason==='cap' ? "TIME CAP!" : "RUN OVER";
     desc = duelInfo ? `VS ${String(g?.name||'GHOST').toUpperCase()} · ${endlessClock(endlessEndAt)}${endlessEndReason==='duel-time'?' · TIME UP':endlessEndReason==='quit'?' · LEFT':''}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`
       : `LEVEL ${endlessLevelReached} · ${endlessClock(endlessEndAt)}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`;
-    if(duelInfo&&duelRt){duelInfo.recording=duelRt.recording();window.RPG_DUEL?.rememberPace?.(ADVENTURE_CONTEXT.card_code,duelInfo.recording);} // v148.75 training ghosts match your pace
+    if(duelInfo&&duelRt){duelInfo.recording=duelRt.recording();const v=duelRt.view(),D=window.RPG_DUEL; // v148.79 matchmaking learns your pattern (pace, accuracy, how close it was)
+      if(D?.rememberDuel)D.rememberDuel(ADVENTURE_CONTEXT.card_code,duelInfo.recording,{won,how:duelResult?.how==='ko'?'ko':endlessEndReason,t:endlessEndAt,hp:duelHpFrac(),down:v.down,fill:v.fill,bot:!!g?.bot,tutorial:!!duelInfo.tutorial});
+      else D?.rememberPace?.(ADVENTURE_CONTEXT.card_code,duelInfo.recording);}
   }
 
   showOverlay(true);
