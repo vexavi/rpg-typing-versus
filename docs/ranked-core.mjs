@@ -11,6 +11,7 @@
  */
 export const RANKED=Object.freeze({
  startRP:1000,minDelta:-25,maxDelta:35,eloK:32,placementGames:0,
+ botScale:0.5,botCap:1150, // v148.77 training ghosts: rating changes count half, and they can't take you above 1150
  snapshotMs:20*60*1000,maxEntries:500 // v148.36: shared board rebuilt at most every 20 min (own results update locally)
 });
 const int=v=>Math.trunc(Number(v)||0);
@@ -21,6 +22,14 @@ export function eloDelta(mine,theirs,won){
  const e=1/(1+Math.pow(10,(int(theirs)-int(mine))/400));
  return clamp(Math.round(RANKED.eloK*((won?1:0)-e)),RANKED.minDelta,RANKED.maxDelta);
 }
+/** v148.77 the change actually applied: half against a training ghost (at least ±1), and a training
+ *  ghost can't lift you above botCap (losses still count). Returns {delta, capped}. */
+export function duelDelta(mine,theirs,won,bot){
+ let d=eloDelta(mine,theirs,won);if(!bot)return {delta:d,capped:false};
+ d=Math.round(d*RANKED.botScale);if(d===0)d=won?1:-1;
+ if(won){const room=Math.max(0,RANKED.botCap-int(mine));if(d>room)return {delta:room,capped:true};}
+ return {delta:d,capped:false};
+}
 /** v148.35 Next Season (soft reset): the rating moves halfway back to 1000. */
 export function softRP(rp){return Math.round((RANKED.startRP+int(rp))/2);}
 /** The ladder entry after a duel. duel = {won, opp (ghost rating)}. opts.carry: Next Season carry-over. */
@@ -30,10 +39,10 @@ export function applyDuel(prev,score,season,duel={},opts={}){
  const base=carried?{rp:softRP(prev.rp),games:0,avg:0,best:0}:fresh?{rp:RANKED.startRP,games:0,avg:0,best:0}:prev;
  const wins0=int(base.avg)>int(base.games)?0:int(base.avg); // v148.72: an entry from the old score ladder (avg = average score) starts at 0 wins
  const won=!!duel.won,opp=Number.isFinite(Number(duel.opp))?clamp(int(duel.opp),0,5000):int(base.rp);
- const delta=eloDelta(base.rp,opp,won);
+ const {delta,capped}=duelDelta(base.rp,opp,won,!!duel.bot);
  score=Math.max(0,int(score));
  return {season:int(season),rp:Math.max(0,int(base.rp)+delta),games:int(base.games)+1,avg:wins0+(won?1:0),
-  best:Math.max(int(base.best),score),lastScore:score,delta,won};
+  best:Math.max(int(base.best),score),lastScore:score,delta,won,capped,bot:!!duel.bot};
 }
 /** Wins / losses of a ladder entry (avg stores wins). */
 export const record=e=>{const g=int(e?.games),a=int(e?.avg);if(a>g)return {wins:0,losses:0,legacy:true}; // v148.72 old score-ladder entry

@@ -6,7 +6,7 @@ import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=86.30
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
-import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,opponents as rankedOpponents} from './ranked-core.mjs?v=6';
+import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,opponents as rankedOpponents} from './ranked-core.mjs?v=7';
 import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS,DAILY,WEEKLY} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
@@ -434,7 +434,7 @@ async function rankSubmit(b){const p=await currentPlayer(b);
  // v148.25 Ranked ladder: the other players' form comes from the Ranked screen's board.
  let ladderPrep=null,ladderResult=null;
  // v148.71 Ghost duels: the ladder only moves with a duel result (won / lost, the ghost's rating).
- const duel=b.mode==='shared'&&b.duel&&typeof b.duel==='object'?{won:b.duel.won===true,opp:Number.isFinite(Number(b.duel.opp))?Math.max(0,Math.min(5000,Math.trunc(Number(b.duel.opp)))):null}:null;
+ const duel=b.mode==='shared'&&b.duel&&typeof b.duel==='object'?{won:b.duel.won===true,bot:b.duel.bot===true,opp:Number.isFinite(Number(b.duel.opp))?Math.max(0,Math.min(5000,Math.trunc(Number(b.duel.opp)))):null}:null;
  if(b.mode==='shared'&&duel){try{
   // v148.36: read only the season fresh (a teacher may have reset); reuse the Ranked menu's board.
   const season=await rankedSeason(true),c=ladderCache();
@@ -454,7 +454,7 @@ async function rankSubmit(b){const p=await currentPlayer(b);
   if(run.mode==='shared'&&ladderPrep){
    const prev=ladSnap?.exists?.()?ladSnap.data():null;
    const next=applyDuel(prev,b.score,ladderPrep.season,duel,{carry:!!rankedConfigCache?.carry}); // v148.35 Next Season carry-over
-   ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap)}),delta:next.delta,won:next.won};
+   ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap)}),delta:next.delta,won:next.won,capped:next.capped,bot:next.bot};
    tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,...(ladderGrade?{grade:p.player.grade||null}:{}),icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,updatedAt:serverTimestamp()});
   }
   if(run.mode!=='shared'&&(!old||old.vocabRevision!==fields.vocabRevision||old.configRevision!==fields.configRevision||old.grade!==fields.grade||b.score>old.score))tx.set(scoreRef,fields); // v148.36: Ranked keeps its best on the ladder
@@ -470,7 +470,7 @@ async function rankSubmit(b){const p=await currentPlayer(b);
  if(ladderResult&&ladderPrep){
   const others=ladderPrep.entries.filter(e=>e.id!==p.id);
   const o=rankedOutcome(others,ladderPrep.season,ladderResult.prev,ladderResult.next);
-  ranked={season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,opp:duel.opp,before:o.before,after:o.after,change:o.change};
+  ranked={season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,capped:!!ladderResult.capped,bot:!!ladderResult.bot,botCap:RANKED.botCap,opp:duel.opp,before:o.before,after:o.after,change:o.change};
   // Show this result straight away on the Ranked screen (others refresh every 10 minutes).
   const list=rankedStandings([...others,ladderResult.next],ladderPrep.season);
   keepLadder({ok:true,season:ladderPrep.season,me_id:p.id,me:list.find(e=>e.id===p.id),entries:list,builtAt:Date.now(),rules:RANKED});

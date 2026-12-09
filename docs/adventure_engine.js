@@ -4379,6 +4379,7 @@ async function debugJumpTo(mode, idx){
     if(!exit)return;
     if(exit.hype>0){kuroneHype=Math.max(kuroneHype,exit.hype);}
     if(exit.tier)globalThis.RPG_FX?.passive?.({type:kind==='swap'?'kurone-shoutout':'kurone-ragequit',burst:exit.burst,hype:exit.hype,viewers:exit.viewers,characterId:'kurone'});
+    if(exit.burst>0&&duelRt&&currentMode==='shared')duelRt.passive(stageElapsedSec(),exit.burst); // v148.77 parting post hits the ghost
     if(exit.burst>0&&!operatorStageWithoutBoss()&&gameState==='playing'){
       const conquest=kuroneConquest();
       const shown=conquest?window.RPG_CONQUEST.displayed(exit.burst):exit.burst;
@@ -4799,6 +4800,9 @@ async function debugJumpTo(mode, idx){
   function operatorStageWithoutBoss(){
     // Survival/time trials have a visible boss HP bar but no boss to defeat.
     const stage=STAGES[stageIndex];
+    // v148.77 a Ranked duel HAS a boss: the ghost. Boss-damage passives (Nitrate's full-shield release,
+    // Kurone's chat / Hype / parting post, Aveline's Weak Point) work and become words sent to it.
+    if(currentMode==='shared'&&typeof duelRt!=='undefined'&&duelRt)return false;
     return ['challenge','shared','practice'].includes(currentMode)
       || !!stage?.bossInvulnerable || !!stage?.endStageOnBgmEnd;
   }
@@ -4971,7 +4975,7 @@ async function debugJumpTo(mode, idx){
       pushMsg(`NITRATE · WRATH SHIELD (${effect.shield}/5)`,true);
       updateUI();
     }else if(effect.type==='nitrate-release'){
-      pushMsg('NITRATE · WRATH RELEASE (+7 BOSS DAMAGE)',true);
+      pushMsg(currentMode==='shared'&&duelRt?'NITRATE · WRATH RELEASE (+7 → THE GHOST)':'NITRATE · WRATH RELEASE (+7 BOSS DAMAGE)',true);
       nitrateReleaseVisual();
       updateUI();
     }else if(effect.type==='crossbow-showoff'){
@@ -6243,7 +6247,7 @@ if(state === "landed"){
     const fxRect=__uiBox(best.el),fxClasses=best.el?.className||'';
     removeWord(best.id);
     const passiveEffect=operatorOnCorrect(best);
-    let bonusDamage=0;
+    let bonusDamage=0,clearDamage=0; // clearDamage: words a passive cleared for you (not sent to a ghost)
     // Show-Off and Adrenaline Rush can both bonus the same manually typed word.
     // Only manual onCorrect awards these, never automatic clears or spawns.
     if(passiveEffect?.bonusDamage)bonusDamage+=passiveEffect.bonusDamage;
@@ -6254,18 +6258,18 @@ if(state === "landed"){
       bossHpText?.classList?.remove('operator-weak-point-ready');
       operatorCleaveLowest();
     }
-    if(passiveEffect?.type==='auto-eliminate')bonusDamage+=operatorAutoEliminate(passiveEffect.wordId,true);
+    if(passiveEffect?.type==='auto-eliminate'){const x=operatorAutoEliminate(passiveEffect.wordId,true);bonusDamage+=x;clearDamage+=x;}
     if(passiveEffect?.type==='hound-next'||passiveEffect?.type==='hound-complete'){
       bonusDamage+=passiveEffect.damage||0;
     }
     // Kurone's Hype: the operator after her deals +1 on each of the next few words.
     if(kuroneHype>0&&!operatorStageWithoutBoss()){bonusDamage+=1;kuroneHype--;kuroneSave();}
     if(passiveEffect?.type==='cassian-decree'){
-      bonusDamage+=passiveEffect.missingDamage;
+      bonusDamage+=passiveEffect.missingDamage;clearDamage+=passiveEffect.missingDamage;
       // Each word actually removed contributes one normal boss hit; missing
       // slots always deal exactly 1 direct damage.
       for(const id of passiveEffect.wordIds){
-        bonusDamage+=operatorAutoEliminate(id,true,'cassian');
+        const x=operatorAutoEliminate(id,true,'cassian');bonusDamage+=x;clearDamage+=x;
       }
     }
     // Combine manual and instant secondary damage into ONE boss hit. Otherwise
@@ -6290,7 +6294,7 @@ if(state === "landed"){
     damageBoss(dmg);
     if(duelRt&&currentMode==='shared'){ // v148.71 every typed word SENDS pressure to the ghost
       duelLastTyped=String(best.answer||'').slice(0,24); // v148.73 shown on the block it sends
-      const t=passiveEffect?.type,duelBonus=(passiveEffect?.bonusDamage||0)+(['boss-bonus','lupa-hit','lupa-complete','hound-next','hound-complete','nitrate-release'].includes(t)?(passiveEffect.damage||0):0);
+      const duelBonus=Math.max(0,bonusDamage-clearDamage); // every boss-damage passive (incl. Nitrate's release, Kurone, Hype) → sends
       duelRt.word(stageElapsedSec(),{long:String(best.answerNorm||best.answer||'').replace(/\s+/g,'').length>=9,bonus:duelBonus,fieldFrac:duelFieldFrac(),attack:!!best.duelAttack});
     }
     if(passiveEffect?.forceSpawn && gameState==='playing' && (bossHp>0||operatorStageWithoutBoss())){

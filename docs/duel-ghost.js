@@ -34,6 +34,7 @@
   spawnFrom:0.5,spawnTo:0.85,minSpawnMs:620,maxSpawnMs:2800, // your words fall at the ghost's pace × 0.5 → 0.85 over 3:00
   comebackFill:0.7,comebackMult:1.25, // your field 70 %+ full: sends ×1.25
   startRating:1000,eloK:32,minDelta:-25,maxDelta:35,
+  botEloScale:0.5,botCap:1150,botPacePer100:0.05, // v148.77 training ghosts: half rating, max 1150, +5 % pace per 100 rating above 1000
   tutorialSec:45,tutorialCap:8,tutorialKoFrom:16, // the tutorial ghost cannot fall before its demo attack
   botPaceMul:1.3, // a training ghost types at your duel pace ×1.3 minus its thinking pauses (≈ your speed)
   maxEvents:1000
@@ -41,27 +42,27 @@
  // ---- ghost side: one entry per operator (game ids). M = price multiplier for its PP costs.
  const GHOST=Object.freeze({
   mc:{name:'Recruit',M:0.58,move:'Basic attacks',text:'Sends a word at you whenever its PP is full.'},
-  alden:{name:'Alden',M:0.79,move:'Second Wind',text:'Once, at 60 % backlog: clears 2 words and drains twice as fast for 5 s.'},
-  livia:{name:'Livia',M:1.15,move:'Gentle Pace',text:'Blocks 1 of your words every 20 s and drains a little faster.'},
-  elise:{name:'Elise',M:0.79,move:'Quick Recovery',text:'When you send 3 words within 1 s it drains 50 % faster for 3 s (20 s cooldown).'},
+  alden:{name:'Alden',M:0.79,move:'Second Wind',text:'Once a duel, at 60 % full: removes 2 unlocked words and clears twice as fast for 5 s.'},
+  livia:{name:'Livia',M:1.15,move:'Gentle Pace',text:'Blocks 1 of your words every 20 s and clears a little faster.'},
+  elise:{name:'Elise',M:0.79,move:'Quick Recovery',text:'When you send 3 words within 1 s it clears 50 % faster for 3 s (20 s cooldown).'},
   vern:{name:'Vern',M:0.85,move:'Toughness',text:'15 % more HP.'},
   kade:{name:'Kade',M:0.62,move:'Trickster',text:'Blocks the first word you send each minute.'},
   nora:{name:'Nora',M:0.47,move:'Shadow Hold',text:'Every 6 words: your words fall 30 % faster for 2 s.'},
   mira:{name:'Mira',M:0.61,move:'Breathing Room',text:'Every 7 words: holds your sends for 2 s; the last held word is cancelled.'},
-  vex:{name:'Vex',M:0.61,move:'Endurance',text:'Once a minute (after 8 words): clears 2 words from its backlog.'},
+  vex:{name:'Vex',M:0.61,move:'Endurance',text:'Once a minute (after 8 words): removes 2 unlocked words from its pile.'},
   aveline:{name:'Aveline',M:0.62,move:'Weak Point',text:'Every 6 words: sends 2 words at you.'},
   isolde:{name:'Isolde',M:0.35,move:'Frozen Domain',text:'6-word streak: freezes your sends for 2.5 s; 1 in 3 frozen words shatters.'},
-  shield:{name:'Mara',M:1.45,move:'Shield Advance',text:'10 % more HP. Once a minute: knocks 1 word off its pile and reflects 2 words at you.'},
+  shield:{name:'Mara',M:1.45,move:'Shield Advance',text:'10 % more HP. Once a minute: removes 1 unlocked word and sends 2 words at you.'},
   hexaxe:{name:'Nyx',M:0.3,move:'Chain Cleave',text:'Every 6 words: fogs your words for 4 s.'},
-  crossbow:{name:'Fletcher',M:0.33,move:'Show-Off',text:'5-word streak: marks a word (3 s). Miss it: 2 words at you. At 75 % backlog: 3 s immune, then a word every 5 s.'},
-  anodyne:{name:'Anodyne',M:1.33,move:'Experimental Medicine',text:'Every 6 words: clears 1 backlog word, or halves your sends for 4 s.'},
-  seraphine:{name:'Seraphine',M:0.34,move:'Phantom Execution',text:'Every 5 words: marks a word (2.5 s). Miss it: 2 words at you.'},
+  crossbow:{name:'Fletcher',M:0.33,move:'Show-Off',text:'5-word streak: 🎯 marks a word (4 s). Miss it: 2 words at you. At 75 % full: 3 s immune, then a word every 5 s.'},
+  anodyne:{name:'Anodyne',M:1.33,move:'Experimental Medicine',text:'Every 6 words: removes 1 unlocked word, or halves your sends for 4 s.'},
+  seraphine:{name:'Seraphine',M:0.34,move:'Phantom Execution',text:'Every 5 words: 🎯 marks a word (3.5 s). Miss it: 2 words at you.'},
   tavi:{name:'Tavi',M:0.4,move:'Foxfire Rewind',text:'6-word streak: hides your words for 1.6 s.'},
-  lupa:{name:'Lupa',M:0.34,move:'Moonlit Ambush',text:'6-word streak: marks 3 words (4.5 s). Each one missed costs 1 HP.'},
+  lupa:{name:'Lupa',M:0.34,move:'Moonlit Ambush',text:'6-word streak: 🎯 marks 3 words (5.5 s). Each one missed costs you 1 HP.'},
   nitrate:{name:'Nitrate',M:1.59,move:'Wrath',text:'Charges every 4–6 s and blocks about 1 in 8 of your sends while charged. Full charge: 3 words at you.'},
-  hound:{name:'Hound',M:0.25,move:'Blood Hunt',text:'4-word streak: a chain of up to 4 marks. Miss one: 1 HP and the hunt ends.'},
+  hound:{name:'Hound',M:0.25,move:'Blood Hunt',text:'4-word streak: a chain of up to 4 🎯 marks (5 s, then 3.5 s). Miss one: 1 HP and the hunt ends.'},
   cassian:{name:'Cassian',M:0.71,move:'Decree',text:'Every 6 words: 3 words at you (6 s cooldown). 4 sends within 2 s: immune for 3 s.'},
-  heart:{name:'Heart',M:1.22,move:'Omertà / Made Men',text:'Escorts 1 word off its pile every 20 s. Bodyguards block 1 of your words a minute. Once at 60 %: immune for 4 s.'},
+  heart:{name:'Heart',M:1.22,move:'Omertà / Made Men',text:'Every 20 s: removes 1 unlocked word. Bodyguards block 1 of your words a minute. Once per life at 60 % full: immune for 4 s.'},
   kurone:{name:'Kurone',M:0.25,move:'Live Chat',text:'Viewers grow with its words; more viewers = more attacks. At 30+ viewers your sends hit DOUBLE (max 2 extra a minute).'}
  });
  const OP_IDS=Object.keys(GHOST);
@@ -89,7 +90,9 @@
  function botGhost(rating=D.startRating,seed=Date.now(),o={}){
   // v148.75 pace: your own measured duel pace when known (o.pace, words per second), else a
   // gentle curve (1000 rating ≈ 0.45 words/s). Bots also stop to think now and then, like students.
-  const R=rng(seed),r=o.rate||(o.pace>0?clamp(o.pace*(o.paceMul||D.botPaceMul),0.2,2):clamp(0.3+(int(rating)-700)/600*0.3,0.22,1.2)),
+  // v148.77 climbing makes them harder: +5 % pace per 100 rating above 1000 (−5 % below, 0.75×–1.5×)
+  const climb=clamp(1+(int(rating)-D.startRating)/100*D.botPacePer100,0.75,1.5);
+  const R=rng(seed),r=o.rate||(o.pace>0?clamp(o.pace*(o.paceMul||D.botPaceMul)*climb,0.2,2.4):clamp(0.3+(int(rating)-700)/600*0.3,0.22,1.2)),
    acc=o.acc||clamp(0.84+(r-0.4)*0.08,0.8,0.94);
   const w=[];let t=1.5+R(),next=6+R()*8;
   while(t<D.durSec&&w.length<D.maxEvents){w.push(enc(t,R()<acc,R()<0.14));t+=(0.55+R()*0.9)/r;
@@ -104,9 +107,14 @@
  function myPace(card){try{const v=Number(localStorage.getItem(PACE_KEY(card)));return v>0&&v<5?v:0;}catch(_){return 0;}}
  function rememberPace(card,rec){const p=paceOf(rec);if(!p)return 0;const old=myPace(card),v=old?old*0.6+p*0.4:p;try{localStorage.setItem(PACE_KEY(card),v.toFixed(3));}catch(_){}return v;}
  /** Elo: about +16 / −16 against an equal ghost, more for an upset, clamped −25 … +35. */
- function elo(mine,theirs,won){
+ function elo(mine,theirs,won,bot=false){
   const e=1/(1+Math.pow(10,(int(theirs)-int(mine))/400));
-  return clamp(Math.round(D.eloK*((won?1:0)-e)),D.minDelta,D.maxDelta);
+  let d=clamp(Math.round(D.eloK*((won?1:0)-e)),D.minDelta,D.maxDelta);
+  if(!bot)return d;
+  // v148.77 training ghost: half, at least ±1; a win can't take you above botCap (same as ranked-core)
+  d=Math.round(d*D.botEloScale);if(d===0)d=won?1:-1;
+  if(won)d=Math.min(d,Math.max(0,D.botCap-int(mine)));
+  return d;
  }
 
  // ---- the duel runtime ----------------------------------------------------------------------
@@ -280,6 +288,8 @@
    const bonus=Math.max(0,Number(o.bonus)||0);
    if(bonus>0){let k=Math.floor(bonus+1e-9);while(k-->0&&pPay(1))send(1,'passive');}
   }
+  // v148.77 a passive's boss damage outside a typed word (Kurone's parting post): sent, paid from your PP
+  function passive(t,n){T=Math.max(T,t);if(finished)return;let k=Math.floor(Math.max(0,Number(n)||0)+1e-9);while(k-->0&&pPay(1))send(1,'passive');}
   function miss(t){T=Math.max(T,t);if(rec.length<D.maxEvents)rec.push(enc(t,false,false));streak=0;}
   function swap(t,opId){if(recSwap<0)recSwap=Math.round(t*10);if(opId)liveOp=opId;}
   function markHit(key){const m=marks.get(key);if(!m)return false;marks.delete(key);stats.marksHit++;if(!marks.size&&markActive>0)markActive=Math.min(markActive,0.05);m.ok?.();return true;}
@@ -294,7 +304,7 @@
     gCount,gLastT,gLastOk,gNextT:ei<ev.length?ev[ei].t:synthT};
   }
   function recording(){return {ops:(cfg.myOps||[]).slice(0,2),w:rec.slice(0,D.maxEvents),swap:recSwap,dur:Math.round(T)};}
-  return {tick,word,miss,swap,markHit,spawnMs,setLive:id=>{liveOp=id||liveOp;},view,outcome,recording,stats,ghost:g,get finished(){return finished;},get t(){return T;}};
+  return {tick,word,miss,passive,swap,markHit,spawnMs,setLive:id=>{liveOp=id||liveOp;},view,outcome,recording,stats,ghost:g,get finished(){return finished;},get t(){return T;}};
  }
 
  // ---- in-battle ghost panel (replaces the Level panel during a duel) ---------------------------

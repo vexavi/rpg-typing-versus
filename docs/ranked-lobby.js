@@ -32,7 +32,7 @@
  let opts={},root=null,returnPending=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=10';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=11';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -102,14 +102,17 @@
  // VS window: who the ghost is, what its operators do, what a win / loss is worth.
  function vsWindow(ghost,mine,skip){
   ensureCss();window.RPG_SFX?.windowOpen?.();
-  const D=DUEL(),win=D?D.elo(mine,ghost.rating,true):16,lose=D?D.elo(mine,ghost.rating,false):-16;
+  const D=DUEL(),bot=!!ghost.bot,win=D?D.elo(mine,ghost.rating,true,bot):16,lose=D?D.elo(mine,ghost.rating,false,bot):-16;
+  const cap=D?.D?.botCap||1150;
+  // v148.77 training ghosts: half rating, and they can't take you above the cap
+  const botNote=bot?`<p class="rk-vs-note">${win<=0?`Training ghosts can't take you above ${fmt(cap)}. Beat a classmate's ghost to climb higher.`:`Training ghost: rating counts half, up to ${fmt(cap)}.`}</p>`:'';
   const w=document.createElement('div');w.className='rk-result rk-vs';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Ghost duel');
   w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>GHOST_FOUND.exe</span><i>— □ ×</i></div>
    <div class="rk-res-in"><small>RANKED · GHOST DUEL</small>
     <div class="rk-vs-row"><span class="rk-vs-side"><img src="${esc(iconSrc(opts.myIcon))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(opts.myName||'You')}</b><small>${fmt(mine)}</small></span>
      <i class="rk-vs-x" aria-hidden="true">VS</i>
      <span class="rk-vs-side is-ghost"><img src="${esc(iconSrc(ghost.ops?.[0]))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(ghost.name||'Ghost')}</b><small>${ghost.bot?'TRAINING GHOST':fmt(ghost.rating)}</small>${gradeChip(ghost.grade)}</span></div>
-    <p class="rk-vs-stakes"><span class="is-up">WIN +${Math.max(0,win)}</span><span class="is-down">LOSE −${Math.abs(Math.min(0,lose))}</span></p>
+    <p class="rk-vs-stakes"><span class="is-up">WIN +${Math.max(0,win)}</span><span class="is-down">LOSE −${Math.abs(Math.min(0,lose))}</span></p>${botNote}
     <p class="rk-vs-head">THE GHOST'S OPERATORS · 1st, then 2nd</p>
     <ol class="rk-vs-ops">${(ghost.ops||[]).slice(0,2).map(opCard).join('')}</ol>
     <div class="rk-confirm-btns"><button type="button" class="rk-confirm-no rk-vs-again">ANOTHER GHOST</button><button type="button" class="rk-play rk-vs-go">PICK SQUAD <span aria-hidden="true">▶</span></button></div>
@@ -322,6 +325,7 @@
    box.innerHTML=`<p class="rk-res-rp is-${up?'up':'down'}">${sign}${Math.abs(r.delta)} <span>RATING ${fmt(r.rp)}</span></p>
     <p class="rk-res-change is-${r.change==='up'||r.change==='first'?'up':r.change==='down'?'down':'held'}">${esc(moved)}</p>
     <p class="rk-res-line rk-res-wl">${fmt(r.wins)}–${fmt(r.losses)} this season</p>
+    ${r.capped?`<p class="rk-res-line rk-res-note">Training ghosts can't take you above ${fmt(r.botCap||1150)}. Beat a classmate's ghost to climb higher!</p>`:r.bot?'<p class="rk-res-line rk-res-note">Training ghost: rating counted half.</p>':''}
     <p class="rk-res-line"><img class="rk-res-kurone" src="${esc(media(STICKERS[RESULT_MOOD[kind]].file))}" alt="" aria-hidden="true"><span><b>Kurone:</b> ${esc(pick(KURONE[kind]))}</span></p>`;
   }).catch(()=>{box.innerHTML='<p class="rk-res-change is-held">RATING NOT SAVED</p>';}).finally(()=>{btn.disabled=false;btn.focus();});
  }
