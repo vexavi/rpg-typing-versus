@@ -221,3 +221,8 @@ body.duel-split .duelHpRow .meter .duelHpFill{position:absolute;left:0;top:0;bot
 .dfx-fang i{position:absolute;top:0;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:28px solid var(--c1);filter:drop-shadow(0 0 5px var(--c1))}
 .dfx-fang i:nth-child(1){left:4px}.dfx-fang i:nth-child(2){right:4px}
 .dfx-seal{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,var(--c1) 0 55%,#a07a18 56% 100%);color:var(--c2);font:900 28px/1 Georgia,serif;box-shadow:0 0 18px var(--c1)}
+
+/* v148.81 speed check finished */
+.calib-done{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:60;display:grid;justify-items:center;gap:6px;padding:16px 26px;border-radius:6px;background:rgba(18,8,24,.94);border:2px solid #ff5aa8;box-shadow:0 0 24px rgba(255,90,168,.45);text-align:center;pointer-events:none}
+.calib-done b{font:900 20px/1 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);letter-spacing:.12em;color:#7dffb0}
+.calib-done span{font:700 14px/1.3 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);color:#ffd6ea;max-width:34ch}

@@ -29,10 +29,10 @@
   time:['So close! Just a bit more pressure next time.','Time’s up… that ghost was tanky!']
  };
  const RESULT_MOOD={win:'excited',upset:'excited',loss:'confused',time:'hype'};
- let opts={},root=null,returnPending=false,lastData=null;
+ let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=12';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=13';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -88,6 +88,23 @@
  const remember=id=>{if(!id||id==='bot')return;try{sessionStorage.setItem(LAST_KEY,id);}catch(_){}};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  let finding=false;
+ // ---- v148.81 speed check before your first duel: a normal run (words fall, slowly faster) that
+ // ends when you fall behind. The game measures your real speed from it; the number stays hidden.
+ function calibIntro(){
+  return new Promise(resolve=>{
+   ensureCss();
+   const w=document.createElement('div');w.className='rk-result rk-vs rk-mm rk-place';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Speed check');
+   w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>SPEED_CHECK.exe</span><i>— □ ×</i></div>
+    <div class="rk-res-in"><small>RANKED · BEFORE YOUR FIRST DUEL</small><b class="rk-mm-title">SPEED CHECK</b>
+     <p class="rk-pl-text">Play like normal: words fall and slowly get faster. Type as many as you can. It ends when the words pile up (about 1–2 minutes). It doesn't count, and it helps the game find you a fair match.</p>
+     <div class="rk-confirm-btns rk-pl-btns"><button type="button" class="rk-play rk-pl-go">START <span aria-hidden="true">▶</span></button></div>
+     <button type="button" class="rk-vs-back">Later</button></div></div>`;
+   let done=false;const close=v=>{if(done)return;done=true;removeEventListener('keydown',key,true);w.remove();resolve(v);};
+   const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();close(false);}else if(ev.key==='Enter'){ev.preventDefault();ev.stopImmediatePropagation();close(true);}};
+   w.querySelector('.rk-pl-go').addEventListener('click',()=>close(true));w.querySelector('.rk-vs-back').addEventListener('click',()=>close(false));
+   addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-pl-go').focus();
+  });
+ }
  function mmWindow(){
   ensureCss();
   const w=document.createElement('div');w.className='rk-result rk-vs rk-mm';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Matchmaking');
@@ -105,6 +122,9 @@
  async function findDuel(){
   if(finding||!opts.onPlay)return;finding=true;
   const mine=lastData?.me?.rp??1000,D=DUEL(),card=window.ADVENTURE_PLAYER?.card_code,pace=D?.myPace?.(card)||0;
+  // v148.81 no typing speed yet → the speed check run first (Later = stay in the lobby)
+  if(D?.mySpeed&&!D.mySpeed(card)&&opts.onCalibrate){let go=false;try{go=await calibIntro();}finally{finding=false;}
+   if(go){const run=opts.onCalibrate;close(true);run();}return;}
   const mm=mmWindow(),t0=Date.now();let ghost=null,why='';
   try{
    const done=mm.step('Looking for the classmate just above you…');
@@ -118,7 +138,7 @@
     const read=mm.step('Reading your last duels…');
     const f=D?.myForm?.(card)||{n:0,last:[],acc:0};
     await wait(700);if(mm.cancelled)return;
-    read(pace?`${Math.round(pace*60)} words a minute${f.acc?` · ${Math.round(f.acc*100)}% right`:''}${f.last.length?` · last ${f.last.map(x=>x>0?'W':'L').join(' ')}`:''}`:'First duel: starting at an even pace');
+    read(f.n||f.acc?`${f.acc?`${Math.round(f.acc*100)}% right`:''}${f.acc&&f.last.length?' · ':''}${f.last.length?`last ${f.last.map(x=>x>0?'W':'L').join(' ')}`:''}`:'First duel: starting at an even pace');
     const build=mm.step('Building a training ghost for a close fight…');
     if(D)ghost=D.matchBot?D.matchBot(mine,card,Date.now()&0x7fffffff):D.botGhost(mine,Date.now()&0x7fffffff,{pace});
     await wait(600);if(mm.cancelled)return;
@@ -130,26 +150,19 @@
   if(!ghost||!root)return;
   vsWindow(ghost,mine);
  }
- function opCard(id){
-  const G=DUEL()?.GHOST?.[id]||{name:'Operator',move:'',text:''};
-  return `<li class="rk-vs-op"><img src="${esc(iconSrc(id))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><span><b>${esc(G.name)} <em>${esc(G.move)}</em></b><small>${esc(G.text)}</small></span></li>`;
- }
- // VS window: who the ghost is, what its operators do, what a win / loss is worth.
+ // VS window: who the ghost is and what a win / loss is worth.
  function vsWindow(ghost,mine){
   ensureCss();window.RPG_SFX?.windowOpen?.();
   const D=DUEL(),bot=!!ghost.bot,win=D?D.elo(mine,ghost.rating,true,bot):16,lose=D?D.elo(mine,ghost.rating,false,bot):-16;
-  const cap=D?.D?.botCap||1150;
-  // v148.77 training ghosts: half rating, and they can't take you above the cap
-  const botNote=bot?`<p class="rk-vs-note">${win<=0?`Training ghosts can't take you above ${fmt(cap)}. Beat a classmate's ghost to climb higher.`:`Training ghost: rating counts half, up to ${fmt(cap)}.`}</p>`:'';
+
+  // v148.80 the training-ghost note and the ghost's operator list are gone (not useful to students)
   const w=document.createElement('div');w.className='rk-result rk-vs';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Ghost duel');
   w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>MATCH_FOUND.exe</span><i>— □ ×</i></div>
    <div class="rk-res-in"><small>RANKED · GHOST DUEL</small>
     <div class="rk-vs-row"><span class="rk-vs-side"><img src="${esc(iconSrc(opts.myIcon))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(opts.myName||'You')}</b><small>${fmt(mine)}</small></span>
      <i class="rk-vs-x" aria-hidden="true">VS</i>
      <span class="rk-vs-side is-ghost"><img src="${esc(iconSrc(ghost.ops?.[0]))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(ghost.name||'Ghost')}</b><small>${ghost.bot?'TRAINING GHOST':`${fmt(ghost.rating)}${ghost.above?` · ${ghost.above===1?'next above you':`${ghost.above} spots above you`}`:''}`}</small>${gradeChip(ghost.grade)}</span></div>
-    <p class="rk-vs-stakes"><span class="is-up">WIN +${Math.max(0,win)}</span><span class="is-down">LOSE −${Math.abs(Math.min(0,lose))}</span></p>${botNote}
-    <p class="rk-vs-head">THE GHOST'S OPERATORS · 1st, then 2nd</p>
-    <ol class="rk-vs-ops">${(ghost.ops||[]).slice(0,2).map(opCard).join('')}</ol>
+    <p class="rk-vs-stakes"><span class="is-up">WIN +${Math.max(0,win)}</span><span class="is-down">LOSE −${Math.abs(Math.min(0,lose))}</span></p>
     <div class="rk-confirm-btns"><button type="button" class="rk-play rk-vs-go">PICK SQUAD <span aria-hidden="true">▶</span></button></div>
     <button type="button" class="rk-vs-back">Back</button></div></div>`;
   // v148.72: Escape closes only this window (window capture runs before the Ranked screen's own Escape)
@@ -250,6 +263,9 @@
  function open(o){
   const withIntro=!!o&&o.intro!==false;introDone=!withIntro;
   if(o)opts=o;ensureCss();root?.remove();guided=false;window.RPG_TUTORIAL_GUIDE?.clear?.();
+  // v148.81 back from the speed check: go straight into matchmaking (once the ladder has loaded)
+  if(autoFind){autoFind=false;const card=window.ADVENTURE_PLAYER?.card_code;
+   if(DUEL()?.mySpeed?.(card)){const go=n=>{if(!root)return;if(!lastData&&n<12)return void setTimeout(()=>go(n+1),300);void findDuel();};setTimeout(()=>go(0),500);}}
   const mood=pick(MOODS),st=STICKERS[mood];
   root=document.createElement('div');root.className='rk';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Ranked');
   root.innerHTML=`<div class="rk-bg" aria-hidden="true"></div>
@@ -385,5 +401,5 @@
    document.addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-confirm-no').focus();
   });
  }
- window.RPG_RANKED=Object.freeze({open,result,gradesIntro,confirm:confirmBox,markReturn:()=>{returnPending=true;},consumeReturn:()=>{const r=returnPending;returnPending=false;return r;}});
+ window.RPG_RANKED=Object.freeze({open,result,gradesIntro,confirm:confirmBox,markReturn:o=>{returnPending=true;autoFind=!!o?.find;},consumeReturn:()=>{const r=returnPending;returnPending=false;return r;}});
 })();

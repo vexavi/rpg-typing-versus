@@ -1660,7 +1660,7 @@ const achOverlay = document.getElementById("achOverlay");
   function startRankedRun(){
     // Operator passives are allowed in ranked runs. Offline/locally cached runs remain unranked.
     if(runLocalOnly){rankedRun=null;window.RPG_V66_COMPETITIVE_ACTIVE=false;return;}
-    if(currentMode==='shared'&&rankedTutorialActive){rankedRun=null;window.RPG_V66_COMPETITIVE_ACTIVE=false;return;} // v148.44 tutorial: nothing is saved
+    if(currentMode==='shared'&&(rankedTutorialActive||rankedCalibActive)){rankedRun=null;window.RPG_V66_COMPETITIVE_ACTIVE=false;return;} // v148.44 tutorial: nothing is saved
     rankedRun=['normal','challenge','shared'].includes(currentMode)
       ? {mode:currentMode,grade:currentMode==='shared'?'all':(assignedRankGrade||cleanClassYear(profile?.classYear)),
          vocabPool:currentMode==='shared'?'all':assignedVocabPool,
@@ -2370,6 +2370,8 @@ const iconDef = PROFILE_ICON_PRESETS.find(x=>x.id===iconId) || PROFILE_ICON_PRES
   const msgBox = document.getElementById("msgBox");
   const answerForm = document.getElementById("answerForm");
   const answerInput = document.getElementById("answerInput");
+  // v148.81 the first keystroke of each word starts the duel typing-speed clock
+  answerInput?.addEventListener('input',()=>{if(duelMeter&&answerInput.value)duelMeter.key(performance.now());},{passive:true});
 
 
   const startCmd = document.getElementById("startCmd");
@@ -3201,6 +3203,7 @@ let rankedSelectOpen=false;
 // v148.44 Ranked tutorial: required once (saved on the account), always available afterwards.
 // A 15-second practice run on the real ranked screens; nothing is saved.
 let rankedTutorialActive=false;
+let rankedCalibActive=false; // v148.81 speed check before your first duel: a normal run that slowly speeds up, nothing saved
 // v148.71 Ranked = ghost duels: the ghost picked in the Ranked lobby (or the training ghost).
 let duelPending=null;
 const RANKED_CHIBI=()=>window.RPG_MEDIA?.url?.('assets/ranked/tutorial-chibi.webp')||'assets/ranked/tutorial-chibi.webp'; // v148.44 points at every Ranked tutorial window
@@ -3220,7 +3223,7 @@ function rankedGrade(){const g=String(window.ADVENTURE_PLAYER?.grade||assignedVo
 function featureOpen(key){const f=window.RPG_FEATURES;return !f||f[key]!==false;}
 function featureTeacherOnly(key){const f=window.RPG_FEATURES;return !!f?.bypass&&Array.isArray(f.closed)&&f.closed.includes(key);}
 function openRankedLobby(intro=true){
-  window.RPG_RANKED?.open?.({intro,onPlay:ghost=>startRankedWithSquad({ghost}),onTutorial:()=>startRankedWithSquad({tutorial:true}),
+  window.RPG_RANKED?.open?.({intro,onPlay:ghost=>startRankedWithSquad({ghost}),onTutorial:()=>startRankedWithSquad({tutorial:true}),onCalibrate:startRankedCalibration,
     tutorialDone:rankedTutorialDone(),onTutorialDone:markRankedTutorialDone,myIcon:getShowcaseOperator(),myName:adventurePlayerDisplayName(),myGrade:rankedGrade()});
 }
 async function startRankedWithSquad(opts={}){
@@ -3245,6 +3248,14 @@ async function startRankedWithSquad(opts={}){
   rankedTutorialActive=tutorial;tutorialStep=0;tutorialHolding=false;
   duelPending=ghost?{ghost,tutorial}:null;
   setMode('shared');storySquad.ids=picked.slice();showOverlay(false);startGame();
+}
+// v148.81 speed check: the Recruit (no passive) twice, no ghost, no squad pick; words ramp until you fall behind.
+function startRankedCalibration(){
+  if(rankedSelectOpen)return;
+  document.body.classList.add('ranked-run');
+  window.RPG_RANKED?.markReturn?.({find:true}); // back to Ranked afterwards, straight into matchmaking
+  rankedTutorialActive=false;rankedCalibActive=true;tutorialStep=0;tutorialHolding=false;duelPending=null;
+  setMode('shared');storySquad.ids=['mc','mc'];showOverlay(false);startGame();
 }
 function tutorialPlayerId(){return String(window.ADVENTURE_PLAYER?.public_id||ADVENTURE_CONTEXT?.public_id||'');}
 // First Normal Mode run after the tutorial: Pause → Resume → Pause → Mode Select.
@@ -6821,11 +6832,11 @@ function storyIncomingDamage(key,fallback){
     if(gameState !== "playing") return;
     if(storySquad.enabled){
       if(swapToNextStoryOperator())return;
-      if(currentMode==='shared'){ endlessFinish('knockout'); return; } // v148.27: both Ranked operators down
+      if(currentMode==='shared'){ if(rankedCalibActive){calibFinish('knockout');return;} endlessFinish('knockout'); return; } // v148.27: both Ranked operators down
       hardLoseNoContinues();return;
     }
     if(activeOperatorId==='kurone')operatorPassive?.setViewers?.(0); // knocked out: the stream crashes
-    if(currentMode==='shared'){ endlessFinish('knockout'); return; } // v148.26: a knockout ends the Endless run (it still counts)
+    if(currentMode==='shared'){ if(rankedCalibActive){calibFinish('knockout');return;} endlessFinish('knockout'); return; } // v148.26: a knockout ends the Endless run (it still counts)
     if(continuesLeft > 0){ showContinuePrompt(); return; }
     hardLoseNoContinues();
   }
@@ -7278,6 +7289,7 @@ setMode("normal");
 
   function resetGame(reopenStoryMap = false){
     cancelPendingRun();
+    rankedCalibActive=false; // v148.81 leaving the speed check: nothing saved, back to Ranked
     if(rankedTutorialActive&&gameState!=='victory'){rankedTutorialActive=false;if(tutorialHolding){tutorialHolding=false;window.RPG_TUTORIAL_GUIDE?.clear?.();}} // v148.44
     heartOmertaUntil=0;heartEscorts=[];wordLane?.classList?.remove('operator-heart-omerta');heartStatusEl?.remove();heartStatusEl=null;heartStatusText='';
     closeRankings();
@@ -7402,9 +7414,37 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   // ---- v148.26 Endless All Grades Challenge -------------------------------------------------
   let endlessSavedSec=-1,endlessLevel=1,endlessLevelReached=1,endlessEndReason='',endlessEndAt=0,endlessHudEl=null,endlessHudText='';
   // v148.44 Ranked tutorial: 15 s, a new Level every 5 s, guide pop-ups that hold the game.
-  const TUTORIAL_SEC=45,TUTORIAL_LEVEL_SEC=15; // v148.71 a tutorial duel against a slow training ghost (ends at its KO or 0:45)
-  const endlessLevelSec=()=>rankedTutorialActive?TUTORIAL_LEVEL_SEC:(window.RPG_ENDLESS?.levelSec||30);
-  function endlessLevelAt(t){return rankedTutorialActive?Math.min(TUTORIAL_SEC/TUTORIAL_LEVEL_SEC,1+Math.floor(Math.max(0,t)/TUTORIAL_LEVEL_SEC)):window.RPG_ENDLESS.level(t);}
+  const TUTORIAL_SEC=45,TUTORIAL_LEVEL_SEC=15;
+  // v148.81 speed check ramp: words arrive at 0.3/s, +0.016/s every second (1.26/s at 1:00, 2.2/s at 2:00);
+  // it ends once 7+ words have stayed on the field for 4 s (you fell behind), at a knockout, or at 2:30.
+  const CALIB=Object.freeze({rate0:0.3,ratePerSec:0.016,minSpawnMs:300,levelSec:15,behindWords:7,behindSec:4,maxSec:150,windowSec:20});
+  let calibBehind=0,calibClears=[],calibDone=false;
+  const calibSpawnMs=t=>Math.max(CALIB.minSpawnMs,Math.round(1000/(CALIB.rate0+CALIB.ratePerSec*Math.max(0,t))));
+  function calibFinish(reason){
+    if(calibDone||!rankedCalibActive)return;calibDone=true;
+    const t=stageElapsedSec(),m=duelMeter?.result?.()||{n:0,miss:0,chars:0,sec:0};
+    pauseStageClock();setInputsEnabled(false);gameState='calib-done';
+    // your speed = keystroke meter and, when you were behind, what you actually cleared in the last 20 s
+    const meterAps=m.n>=5&&m.sec>0?m.n/m.sec:0,from=Math.max(0,t-CALIB.windowSec),late=calibClears.filter(x=>x>=from).length;
+    const tputAps=reason!=='max'&&late>=6?late/Math.min(CALIB.windowSec,Math.max(1,t)):0;
+    const aps=meterAps&&tputAps?(meterAps+tputAps)/2:(meterAps||tputAps);
+    const ok=aps>0&&window.RPG_DUEL?.rememberPlacement?.(ADVENTURE_CONTEXT.card_code,{n:m.n,miss:m.miss,chars:m.chars,sec:m.n/aps});
+    if(!ok)window.RPG_RANKED?.markReturn?.(); // too few words: back to Ranked, no matchmaking
+    const b=document.createElement('div');b.className='calib-done';b.innerHTML=ok?'<b>✓ SPEED CHECK DONE</b><span>Finding your match…</span>':'<b>SPEED CHECK</b><span>Not enough words to check. Try again when you are ready.</span>';
+    (document.getElementById('battlefield')||document.body).appendChild(b);
+    setTimeout(()=>{b.remove();rankedCalibActive=false;resetGame(false);},ok?1500:2600);
+  }
+  // each frame of the speed check: falling behind or the time limit ends it
+  function calibFrame(t){
+    if(!rankedCalibActive||calibDone)return false;
+    if(!duelMeter)duelMeter=window.RPG_DUEL?.createMeter?.()||null;
+    calibBehind=wordsOnField.length>=CALIB.behindWords?calibBehind+Math.max(0,t-(calibFrame.last??t)):0;calibFrame.last=t;
+    if(calibBehind>=CALIB.behindSec&&t>20){calibFinish('behind');return true;}
+    if(t>=CALIB.maxSec){calibFinish('max');return true;}
+    return false;
+  } // v148.71 a tutorial duel against a slow training ghost (ends at its KO or 0:45)
+  const endlessLevelSec=()=>rankedCalibActive?CALIB.levelSec:rankedTutorialActive?TUTORIAL_LEVEL_SEC:(window.RPG_ENDLESS?.levelSec||30);
+  function endlessLevelAt(t){if(rankedCalibActive)return 1+Math.floor(Math.max(0,t)/CALIB.levelSec);return rankedTutorialActive?Math.min(TUTORIAL_SEC/TUTORIAL_LEVEL_SEC,1+Math.floor(Math.max(0,t)/TUTORIAL_LEVEL_SEC)):window.RPG_ENDLESS.level(t);}
   function endlessLevelNow(){return currentMode==='shared'&&window.RPG_ENDLESS?endlessLevelAt(stageElapsedSec()):1;}
   let tutorialStep=0,tutorialHolding=false;
   // v148.71 Ranked = ghost duels: what each part of the screen means.
@@ -7422,11 +7462,11 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
         resumeStageClock();lastTs=0;gameState='playing';setInputsEnabled(true);answerInput?.focus?.();}}});
   }
   function endlessClock(sec){sec=Math.max(0,Math.floor(sec));return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;}
-  function endlessReset(){endlessLevel=1;endlessLevelReached=1;endlessEndReason='';endlessEndAt=0;endlessHudEl?.remove();endlessHudEl=null;endlessHudText='';document.body.classList.remove('endless-run');duelStop();}
+  function endlessReset(){calibBehind=0;calibClears=[];calibDone=false;calibFrame.last=undefined;endlessLevel=1;endlessLevelReached=1;endlessEndReason='';endlessEndAt=0;endlessHudEl?.remove();endlessHudEl=null;endlessHudText='';document.body.classList.remove('endless-run');duelStop();}
   // ---- v148.71 Ghost duel (Ranked) -----------------------------------------------------------
   // duel-ghost.js decides; this part carries out its actions on the real field.
-  let duelRt=null,duelInfo=null,duelFx={},duelResult=null,duelLane=null,duelLastTyped='',duelHpEl=null;
-  function duelStop(){duelRt=null;duelInfo=null;duelResult=null;duelFx={};globalThis.RPG_DUEL_LIVE=false;wordLane?.classList?.remove('duel-fog','duel-hide');document.body.classList.remove('duel-run','duel-split');duelLane?.destroy();duelLane=null;duelLastTyped='';duelHpEl?.remove();duelHpEl=null;window.RPG_DUEL_FX?.reset?.();}
+  let duelMeter=null,duelRt=null,duelInfo=null,duelFx={},duelResult=null,duelLane=null,duelLastTyped='',duelHpEl=null;
+  function duelStop(){duelMeter=null;duelRt=null;duelInfo=null;duelResult=null;duelFx={};globalThis.RPG_DUEL_LIVE=false;wordLane?.classList?.remove('duel-fog','duel-hide');document.body.classList.remove('duel-run','duel-split');duelLane?.destroy();duelLane=null;duelLastTyped='';duelHpEl?.remove();duelHpEl=null;window.RPG_DUEL_FX?.reset?.();}
   // v148.74 the opponent's HP bar replaces the BGM bar (bottom right): full = empty backlog, 0 = KO.
   function duelHpBar(v){
     if(!duelHpEl){const slot=document.getElementById('storyEnemySlot');if(!slot)return;
@@ -7446,6 +7486,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     const p=duelPending;duelPending=null;
     duelInfo={ghost:window.RPG_DUEL.cleanGhost(p.ghost),tutorial:!!p.tutorial};duelResult=null;
     duelRt=window.RPG_DUEL.createDuel({ghost:p.ghost,tutorial:!!p.tutorial,seed:Date.now()&0x7fffffff,myOps:storySquad.ids.slice(0,2)});
+    duelMeter=window.RPG_DUEL.createMeter?.()||null; // v148.81 your real typing speed (hidden)
     duelRt.setLive(activeOperatorId);duelFx={};globalThis.RPG_DUEL_LIVE=true; // field-clearing passives trigger less often in a duel
     // v148.73 two lanes: yours, and the ghost's screen showing what your attacks do
     document.body.classList.add('duel-run','duel-split');
@@ -7523,7 +7564,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(!endlessHudEl||!endlessHudEl.isConnected){
       endlessHudEl=document.createElement('div');endlessHudEl.className='endless-hud';endlessHudEl.setAttribute('aria-live','off');
       if(duelRt){document.getElementById('battlefield')?.appendChild(endlessHudEl);document.body.classList.add('endless-run');} // v148.74 the opponent's panel mirrors your squad panel
-      else endlessHudEl.innerHTML='<span class="eh-tag">'+(rankedTutorialActive?'TUTORIAL · DOESN\'T COUNT':'RANKED · ENDLESS')+'</span><span class="eh-score"><small>SCORE</small><b>0</b><em class="eh-risk" hidden></em></span><span class="eh-lv">LEVEL <b>1</b></span><span class="eh-time">0:00</span><span class="eh-bar"><i></i></span><span class="eh-next">NEXT LEVEL IN 30s</span>';
+      else endlessHudEl.innerHTML='<span class="eh-tag">'+(rankedCalibActive?'SPEED CHECK · DOESN\'T COUNT':rankedTutorialActive?'TUTORIAL · DOESN\'T COUNT':'RANKED · ENDLESS')+'</span><span class="eh-score"><small>SCORE</small><b>0</b><em class="eh-risk" hidden></em></span><span class="eh-lv">LEVEL <b>1</b></span><span class="eh-time">0:00</span><span class="eh-bar"><i></i></span><span class="eh-next">NEXT LEVEL IN 30s</span>';
       if(!duelRt){(document.querySelector('.bossInner')||wordLane)?.appendChild(endlessHudEl);endlessHudText='';endlessScoreShown=-1;setEndlessScore(getActiveScore());
       document.body.classList.add('endless-run');}
     }
@@ -7559,6 +7600,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       updateUI();
     }
     if(duelStep(t))return true;
+    if(calibFrame(t))return true;
     renderEndlessHud(t);
     if(Math.floor(t)!==endlessSavedSec){endlessSavedSec=Math.floor(t);rankedPendingSave();} // v148.30 survives a closed tab
     if(E.capSec>0&&t>=E.capSec&&!window.__adventureChallengeClearing){endlessFinish('cap');return true;}
@@ -7645,7 +7687,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     desc = duelInfo ? `VS ${String(g?.name||'GHOST').toUpperCase()} · ${endlessClock(endlessEndAt)}${endlessEndReason==='duel-time'?' · TIME UP':endlessEndReason==='quit'?' · LEFT':''}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`
       : `LEVEL ${endlessLevelReached} · ${endlessClock(endlessEndAt)}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`;
     if(duelInfo&&duelRt){duelInfo.recording=duelRt.recording();const v=duelRt.view(),D=window.RPG_DUEL; // v148.79 matchmaking learns your pattern (pace, accuracy, how close it was)
-      if(D?.rememberDuel)D.rememberDuel(ADVENTURE_CONTEXT.card_code,duelInfo.recording,{won,how:duelResult?.how==='ko'?'ko':endlessEndReason,t:endlessEndAt,hp:duelHpFrac(),down:v.down,fill:v.fill,bot:!!g?.bot,tutorial:!!duelInfo.tutorial});
+      if(D?.rememberDuel)D.rememberDuel(ADVENTURE_CONTEXT.card_code,duelInfo.recording,{won,how:duelResult?.how==='ko'?'ko':endlessEndReason,t:endlessEndAt,hp:duelHpFrac(),down:v.down,fill:v.fill,bot:!!g?.bot,tutorial:!!duelInfo.tutorial,meter:duelMeter?.result?.()});
       else D?.rememberPace?.(ADVENTURE_CONTEXT.card_code,duelInfo.recording);}
   }
 
@@ -7743,6 +7785,9 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     const norm = normalizeAnswer(raw);
 
     const ok = findMatchAndClear(raw);
+    // v148.81 duel typing speed: Enter ends the word (waiting = more words were already there)
+    if(ok&&rankedCalibActive)calibClears.push(stageElapsedSec());
+    if(duelMeter&&(duelRt||rankedCalibActive)&&currentMode==='shared')duelMeter.submit(ok,raw.length,performance.now(),wordsOnField.length>0);
     if(!ok){
       mechanicEvent('onMistake',null,{input:raw});
       mistakes++;
@@ -7876,6 +7921,7 @@ if(gameState === "paused"){
       }
       let spawnMs = currentMode === 'shared' ? (window.RPG_ENDLESS?.spawnMs(endlessLevelNow()) ?? stage.spawnEveryMs) : (window.RPG_BALANCE?.get('spawnEveryMs',stage.spawnEveryMs) ?? stage.spawnEveryMs);
       // v148.71 duel: your words come at the ghost's own typing pace (fair at every skill level).
+      if(currentMode==='shared'&&rankedCalibActive)spawnMs=calibSpawnMs(elapsed);
       if(currentMode==='shared'&&duelRt)spawnMs=Math.round(duelRt.spawnMs(elapsed)/(duelFx.rushUntil>elapsed?(duelFx.rushMult||1.1):1));
       if(stageIndex === 4){
         spawnMs = stage5CurrentSpawnMs(elapsed);

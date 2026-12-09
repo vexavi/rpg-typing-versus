@@ -37,6 +37,7 @@
   botEloScale:0.5,botCap:1150,botPacePer100:0.05, // v148.77 training ghosts: half rating, max 1150, +5 % pace per 100 rating above 1000
   tutorialSec:45,tutorialCap:8,tutorialKoFrom:16, // the tutorial ghost cannot fall before its demo attack
   adjMin:0.7,adjMax:1.8,adjStep:0.15,adjFast:4, // v148.79 matchmaking: each training duel nudges the next ghost (up to ±16 %, ±27 % in your first 4) toward a close fight
+  botSpeedMul:1.2,botSpeedSlope:0.35, // v148.81 training ghost answers/s = your typing speed × (1.2 at 0.7 answers/s, more for fast typists, 1.05–1.6)
   botPaceMul:1.3, // a training ghost types at your duel pace ×1.3 minus its thinking pauses (≈ your speed)
   maxEvents:1000
  });
@@ -128,16 +129,46 @@
  function rememberDuel(card,rec,r={}){
   if(r.tutorial)return myForm(card);
   rememberPace(card,rec);
+  // v148.81 typing speed from this duel's keystrokes, smoothed into the placement / earlier duels
+  const d=speedOf(r.meter);if(d){const o=mySpeed(card),k=o?0.35:1,mix=(a,b)=>o?a*(1-k)+b*k:b;
+   saveSpeed(card,{aps:mix(o?.aps,d.aps),wpm:mix(o?.wpm,d.wpm),acc:mix(o?.acc,d.acc),src:'duel',n:(o?.n||0)+1});}
   const f=myForm(card),a=accOf(rec);if(a)f.acc=f.acc?f.acc*0.6+a*0.4:a;
   if(r.bot&&r.how!=='quit'){const c=closeness(r);f.adj=clamp(f.adj*Math.exp(D.adjStep*(f.n<D.adjFast?1.6:1)*c),D.adjMin,D.adjMax);f.n++;f.last=[...f.last,r.won?1:-1].slice(-5);}
   try{localStorage.setItem(FORM_KEY(card),JSON.stringify({adj:+f.adj.toFixed(3),acc:+f.acc.toFixed(3),n:f.n,last:f.last}));}catch(_){}
   return f;
  }
- /** The training ghost matchmaking builds for you: your pace × your form, your accuracy. */
+ // ---- v148.81 real typing speed (hidden from students) ----
+ // Duel pace (words cleared / minute) is capped by how fast words fall, so it can't show how fast you
+ // type. Speed = answers per second *while you are typing*: the placement check (words come one after
+ // another, no waiting) sets it, then every duel measures it from your keystrokes and smooths it in.
+ const SPEED_KEY=card=>`rpgDuelSpeed:${card||'guest'}`;
+ /** {aps (answers/s while typing), wpm (5 letters = 1 word), acc, src, n} or null before the placement check. */
+ function mySpeed(card){let v=null;try{v=JSON.parse(localStorage.getItem(SPEED_KEY(card))||'null');}catch(_){v=null;}
+  return v&&Number(v.aps)>0?{aps:clamp(Number(v.aps),0.1,4),wpm:Math.round(Number(v.wpm)||0),acc:clamp(Number(v.acc)||0,0,1),src:String(v.src||''),n:int(v.n)}:null;}
+ /** Turns a sample {n answers right, miss, chars typed (incl. Enter), sec} into a speed, or null if too few. */
+ function speedOf(m,minN=8){const n=int(m?.n),t=Number(m?.sec)||0;if(n<minN||t<=0)return null;
+  return {aps:n/t,wpm:(Number(m.chars)||0)/5/(t/60),acc:n/Math.max(1,n+int(m.miss))};}
+ function saveSpeed(card,v){try{localStorage.setItem(SPEED_KEY(card),JSON.stringify({aps:+v.aps.toFixed(3),wpm:Math.round(v.wpm),acc:+v.acc.toFixed(3),src:v.src,n:v.n}));}catch(_){}return mySpeed(card);}
+ /** Placement check result. It replaces any older speed and resets the form, so matchmaking starts even. */
+ function rememberPlacement(card,m){const v=speedOf(m,5);if(!v)return null;
+  try{localStorage.removeItem(FORM_KEY(card));}catch(_){}
+  return saveSpeed(card,{...v,src:'placement',n:1});}
+ /** One duel's keystroke meter. key(now) on the first keystroke of a word; submit(ok,chars,now,waiting)
+  *  on Enter (waiting = words were still on the field). Each right answer counts from the first keystroke,
+  *  plus the time it took you to start typing it (up to 1 s; 0.5 s when you had to wait for a word). */
+ function createMeter(){let first=null,prev=null,prevWaiting=false;const m={n:0,miss:0,chars:0,sec:0};
+  return {key(now){if(first==null)first=now;},
+   submit(ok,chars,now,waiting){
+    if(first!=null){const react=prev!=null&&prevWaiting?clamp((first-prev)/1000,0.15,1):0.5,sec=(now-first)/1000+react;
+     if(ok&&sec>0.2&&sec<12){m.n++;m.chars+=int(chars)+1;m.sec+=sec;}else if(!ok)m.miss++;}
+    first=null;prev=now;prevWaiting=!!waiting;},
+   result(){return {...m};}};}
+ /** The training ghost matchmaking builds for you: your typing speed (or, before any, your duel pace)
+  *  × your form, your accuracy. */
  function matchBot(rating,card,seed=Date.now()){
-  const pace=myPace(card),f=myForm(card),acc=f.acc?clamp(f.acc+0.02,0.8,0.95):0;
-  const g=botGhost(rating,seed,{pace,adj:f.adj,...(acc?{acc}:{})});
-  g.tuned={pace,acc:f.acc,adj:f.adj,n:f.n,last:f.last};return g;
+  const sp=mySpeed(card),pace=myPace(card),f=myForm(card),a=sp?.acc||f.acc,acc=a?clamp(a+0.02,0.8,0.95):0;
+  const g=botGhost(rating,seed,sp?{pace:sp.aps,paceMul:clamp(D.botSpeedMul+D.botSpeedSlope*(sp.aps-0.7),1.05,1.6),adj:f.adj,...(acc?{acc}:{})}:{pace,adj:f.adj,...(acc?{acc}:{})});
+  g.tuned={speed:sp?.aps||0,pace,acc:a,adj:f.adj,n:f.n,last:f.last};return g;
  }
  /** Elo: about +16 / −16 against an equal ghost, more for an upset, clamped −25 … +35. */
  function elo(mine,theirs,won,bot=false){
@@ -447,7 +478,7 @@
   function destroy(){ro?.disconnect();wrap.remove();}
   return {frame,attack,destroy,el:wrap};
  }
- const api={D,GHOST,LIVE,OP_IDS,opName,createDuel,botGhost,cleanGhost,elo,paceOf,myPace,rememberPace,accOf,closeness,myForm,rememberDuel,matchBot,renderPanel,createLane,enc,dec,rng,hash};
+ const api={D,GHOST,LIVE,OP_IDS,opName,createDuel,botGhost,cleanGhost,elo,paceOf,myPace,rememberPace,accOf,mySpeed,speedOf,rememberPlacement,createMeter,closeness,myForm,rememberDuel,matchBot,renderPanel,createLane,enc,dec,rng,hash};
  root.RPG_DUEL=Object.freeze(api);
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

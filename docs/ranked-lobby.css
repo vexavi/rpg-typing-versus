@@ -342,3 +342,8 @@
 .rk-mm-steps li.is-no{opacity:.75}.rk-mm-steps li.is-no::before{content:'–'}
 .rk-mm-steps li span{font-weight:900;color:#fff}
 .rk-vs .rk-confirm-btns{display:flex;justify-content:center}
+
+/* v148.81 speed check (placement) */
+.rk-pl-text{margin:2px 0;max-width:44ch;text-align:center;font:700 14px/1.45 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);color:#ffd6ea}
+.rk-pl-text kbd{padding:1px 6px;border-radius:4px;background:#2a1030;border:1px solid #ff5aa8;color:#fff;font:800 12px/1.3 ui-monospace,monospace}
+.rk-pl-btns[hidden],.rk-vs-back[hidden]{display:none}
