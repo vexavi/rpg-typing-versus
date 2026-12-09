@@ -181,12 +181,13 @@
     case 'anodyne':if(every(6)&&pay(2)){if(R()<0.5){back=Math.max(0,back-1);say('ANODYNE · SERUM · −1 backlog');}else{anod=4;say('ANODYNE · SUPPRESSION · your sends are halved');}}break;
     case 'seraphine':if(every(5)&&pay(2)){mark(1,2.5,'seraphine',()=>dropRaw(2,'seraphine'));say('SERAPHINE · PHANTOM EXECUTION · type the marked word!');}break;
     case 'tavi':if(streakAt(6)&&pay(2)){effect('hide',1.6);say('TAVI · FOXFIRE · your words vanish');}break;
-    case 'lupa':if(streakAt(6)&&pay(4)){mark(3,4.5,'lupa',()=>out.push({type:'damage',n:1,op:'lupa'}));say('LUPA · MOONLIT AMBUSH · clear all 3 marks!');}break;
+    case 'lupa':if(streakAt(6)&&pay(4)){mark(3,4.5,'lupa',()=>hurt(1,'lupa'));say('LUPA · MOONLIT AMBUSH · clear all 3 marks!');}break;
     case 'hound':if(streakAt(4)&&!st.hunt&&pay(3)){st.hunt=1;huntMark(4);say('HOUND · BLOOD HUNT · type the Prey!');}break;
     case 'cassian':if(every(6)&&T>=st.cassCd&&pay(3)){st.cassCd=T+6;dropRaw(3,'cassian');say('CASSIAN · DECREE · 3 words at you');}break;
    }
   };
-  const huntMark=sec=>mark(1,sec,'hound',()=>{st.hunt=null;out.push({type:'damage',n:1,op:'hound'});},()=>{st.hunt++;if(st.hunt>4)st.hunt=null;else huntMark(2.5);});
+  const hurt=(n,op)=>{if(!neutral)out.push({type:'damage',n,op});};
+  const huntMark=sec=>mark(1,sec,'hound',()=>{st.hunt=null;hurt(1,'hound');},()=>{st.hunt++;if(st.hunt>4)st.hunt=null;else huntMark(2.5);});
   const step=(dt)=>{
    for(let i=drainMul.length-1;i>=0;i--)if((drainMul[i].until-=dt)<=0)drainMul.splice(i,1);
    immune=Math.max(0,immune-dt);anod=Math.max(0,anod-dt);st.trend=Math.max(0,st.trend-dt);
@@ -201,6 +202,8 @@
    neutral=!!ctx.neutral;attackOnField=Math.max(0,int(ctx.attackOnField??attackOnField));
    let dt=Math.max(0,Math.min(0.5,t-last));last=t;T=t;
    step(dt);
+   // Heart's Omertà nullifies enemy effects: ghost marks on your field simply go away
+   if(neutral&&marks.size){for(const m of marks.values())out.push({type:'unmark',key:m.key});marks.clear();st.hunt=null;markActive=Math.min(markActive,0.05);}
    // marks run out
    for(const m of [...marks.values()])if(T>=m.until){marks.delete(m.key);stats.marksMissed++;out.push({type:'unmark',key:m.key});m.fail?.();}
    // recorded ghost words up to now (then a steady continuation at the owner's pace)
@@ -268,7 +271,8 @@
  const clock=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
  function renderPanel(el,v,o={}){
   if(!el)return;
-  if(!el.dataset.duel){
+  let R=el._dh;
+  if(!R||el.dataset.duel!=='1'){
    el.dataset.duel='1';el.classList.add('duel-hud');
    el.innerHTML=`<span class="dh-tag">${o.tutorial?'TUTORIAL · DOESN\'T COUNT':'GHOST DUEL'}</span>
     <span class="dh-who"><b class="dh-name"></b><small class="dh-rating"></small></span>
@@ -280,24 +284,25 @@
     <span class="dh-time"></span>
     <span class="dh-note" aria-live="polite"></span>
     <span class="dh-score"><small>SCORE</small><b>0</b></span>`;
+   const q=s=>el.querySelector(s);
+   // v148.72: element references and last written values are kept, so a frame writes only what changed
+   R=el._dh={name:q('.dh-name'),rating:q('.dh-rating'),ops:[...el.querySelectorAll('.dh-op')],count:q('.dh-count'),bar:q('.dh-bar'),fill:q('.dh-bar i'),shield:q('.dh-shield'),
+    sent:q('.dh-sent'),clr:q('.dh-clr'),state:q('.dh-state'),time:q('.dh-time'),note:q('.dh-note'),score:q('.dh-score b'),last:{}};
   }
-  const q=s=>el.querySelector(s);
-  const name=v.name+(v.bot?'':''),rating=v.bot?'BOT':`${v.rating} rating`;
-  if(q('.dh-name').textContent!==name)q('.dh-name').textContent=name;
-  if(q('.dh-rating').textContent!==rating)q('.dh-rating').textContent=rating;
-  el.querySelectorAll('.dh-op').forEach(img=>img.classList.toggle('is-on',Number(img.dataset.i)===v.active));
-  const pct=Math.round(v.fill*100);q('.dh-bar i').style.width=pct+'%';
-  // a word you sent landed: the bar flashes (tug of war you can see even when the ghost clears it fast)
-  const sent=String(v.sent||0);if(q('.dh-sent').textContent!==sent){q('.dh-sent').textContent=sent;const b=q('.dh-bar');b.classList.remove('is-hit');void b.offsetWidth;b.classList.add('is-hit');}
-  const clr=String(v.cleared||0);if(q('.dh-clr').textContent!==clr)q('.dh-clr').textContent=clr;
-  q('.dh-bar').classList.toggle('is-danger',v.fill>=0.75);
-  q('.dh-count').textContent=`${Math.floor(v.back)} / ${Math.round(v.cap)}`;
-  const shield=q('.dh-shield');shield.hidden=!(v.immune||v.frozen);shield.textContent=v.immune?'IMMUNE':v.frozen?`HELD ${v.held}`:'';
-  const stateTxt=v.final>0?`FINAL PHASE ×${(1+v.final).toFixed(1)}`:v.viewers!=null?`👁 ${v.viewers} viewers`:'';
-  if(q('.dh-state').textContent!==stateTxt){q('.dh-state').textContent=stateTxt;q('.dh-state').classList.toggle('is-final',v.final>0);}
-  const tt=clock(v.left);if(q('.dh-time').textContent!==tt)q('.dh-time').textContent=tt;
-  if(q('.dh-note').textContent!==v.note){q('.dh-note').textContent=v.note;q('.dh-note').classList.toggle('is-on',!!v.note);}
-  if(o.score!=null){const s=Math.max(0,Math.floor(o.score)).toLocaleString('en-US');if(q('.dh-score b').textContent!==s)q('.dh-score b').textContent=s;}
+  const L=R.last,set=(k,val,fn)=>{if(L[k]!==val){L[k]=val;fn(val);}};
+  set('name',v.name,x=>{R.name.textContent=x;});
+  set('rating',v.bot?'BOT':`${v.rating} rating`,x=>{R.rating.textContent=x;});
+  set('active',v.active,a=>R.ops.forEach(img=>img.classList.toggle('is-on',Number(img.dataset.i)===a)));
+  set('pct',Math.round(v.fill*100),p=>{R.fill.style.width=p+'%';R.bar.classList.toggle('is-danger',p>=75);});
+  set('count',`${Math.floor(v.back)} / ${Math.round(v.cap)}`,x=>{R.count.textContent=x;});
+  // a word you sent landed: the bar flashes (a tug of war you can see even when the ghost clears it fast)
+  set('sent',v.sent||0,x=>{R.sent.textContent=String(x);if(x&&R.bar.animate&&!matchMedia?.('(prefers-reduced-motion: reduce)').matches)R.bar.animate([{transform:'scaleY(1.45)'},{transform:'none'}],{duration:220,easing:'ease-out'});}); // compositor-only bump, no forced layout
+  set('clr',v.cleared||0,x=>{R.clr.textContent=String(x);});
+  set('shield',v.immune?'IMMUNE':v.frozen?`HELD ${v.held}`:'',x=>{R.shield.hidden=!x;R.shield.textContent=x;});
+  set('state',v.final>0?`FINAL PHASE ×${(1+v.final).toFixed(1)}`:v.viewers!=null?`👁 ${v.viewers} viewers`:'',x=>{R.state.textContent=x;R.state.classList.toggle('is-final',v.final>0);});
+  set('time',clock(v.left),x=>{R.time.textContent=x;});
+  set('note',v.note,x=>{R.note.textContent=x;R.note.classList.toggle('is-on',!!x);});
+  if(o.score!=null)set('score',Math.max(0,Math.floor(o.score)),x=>{R.score.textContent=x.toLocaleString('en-US');});
  }
  const api={D,GHOST,LIVE,OP_IDS,opName,createDuel,botGhost,cleanGhost,elo,renderPanel,enc,dec,rng,hash};
  root.RPG_DUEL=Object.freeze(api);

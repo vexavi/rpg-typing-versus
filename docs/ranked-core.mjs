@@ -28,14 +28,16 @@ export function applyDuel(prev,score,season,duel={},opts={}){
  const fresh=!prev||int(prev.season)!==int(season);
  const carried=fresh&&!!opts.carry&&prev&&int(prev.season)===int(season)-1;
  const base=carried?{rp:softRP(prev.rp),games:0,avg:0,best:0}:fresh?{rp:RANKED.startRP,games:0,avg:0,best:0}:prev;
+ const wins0=int(base.avg)>int(base.games)?0:int(base.avg); // v148.72: an entry from the old score ladder (avg = average score) starts at 0 wins
  const won=!!duel.won,opp=Number.isFinite(Number(duel.opp))?clamp(int(duel.opp),0,5000):int(base.rp);
  const delta=eloDelta(base.rp,opp,won);
  score=Math.max(0,int(score));
- return {season:int(season),rp:Math.max(0,int(base.rp)+delta),games:int(base.games)+1,avg:int(base.avg)+(won?1:0),
+ return {season:int(season),rp:Math.max(0,int(base.rp)+delta),games:int(base.games)+1,avg:wins0+(won?1:0),
   best:Math.max(int(base.best),score),lastScore:score,delta,won};
 }
 /** Wins / losses of a ladder entry (avg stores wins). */
-export const record=e=>{const g=int(e?.games),w=Math.min(g,int(e?.avg));return {wins:w,losses:g-w};};
+export const record=e=>{const g=int(e?.games),a=int(e?.avg);if(a>g)return {wins:0,losses:0,legacy:true}; // v148.72 old score-ladder entry
+ const w=Math.max(0,a);return {wins:w,losses:g-w};};
 
 /** Board order: rating, then more duels, then name. Everyone with a duel gets a position. */
 export function standings(entries,season){

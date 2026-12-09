@@ -114,12 +114,13 @@
     <ol class="rk-vs-ops">${(ghost.ops||[]).slice(0,2).map(opCard).join('')}</ol>
     <div class="rk-confirm-btns"><button type="button" class="rk-confirm-no rk-vs-again">ANOTHER GHOST</button><button type="button" class="rk-play rk-vs-go">PICK SQUAD <span aria-hidden="true">▶</span></button></div>
     <button type="button" class="rk-vs-back">Back</button></div></div>`;
-  const end=()=>{document.removeEventListener('keydown',key,true);w.remove();};
-  const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();end();}};
+  // v148.72: Escape closes only this window (window capture runs before the Ranked screen's own Escape)
+  const end=()=>{removeEventListener('keydown',key,true);w.remove();};
+  const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
   w.querySelector('.rk-vs-back').addEventListener('click',end);
   w.querySelector('.rk-vs-again').addEventListener('click',()=>{end();void findDuel([...skip,ghost.id].filter(x=>x&&x!=='bot').slice(-6));});
   w.querySelector('.rk-vs-go').addEventListener('click',()=>{end();remember(ghost.id);const go=opts.onPlay;close(true);go(ghost);}); // the game calls markReturn() once the duel really starts
-  document.addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-vs-go').focus();
+  addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-vs-go').focus();
  }
  // v148.44 Ranked tutorial: required once (TUTORIAL replaces PLAY RANKED), always available after.
  const tutorialDone=()=>!!opts.tutorialDone||(lastData?.me?.games||0)>0;

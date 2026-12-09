@@ -4624,7 +4624,7 @@ async function debugJumpTo(mode, idx){
   function heartSpecial(w){
     if(!w)return false;
     const cl=w.el?.classList;
-    return !!(w.chapterPanic||w.valcrestKind||w.valcrestArmor>0||w.vesperKind||w.vesperExecution||w.ex1Highlighted||w.challengeComet||w.challengeStarStruck||w.ex5StarStruck
+    return !!(w.duelMark||w.duelAttack||w.chapterPanic||w.valcrestKind||w.valcrestArmor>0||w.vesperKind||w.vesperExecution||w.ex1Highlighted||w.challengeComet||w.challengeStarStruck||w.ex5StarStruck
       ||cl?.contains?.('rift-repressed')||cl?.contains?.('story-drifting-word'));
   }
   const HEART_OPERATOR_MARKS=['operator-phantom-mark','operator-hound-prey','operator-hound-chain','operator-lupa-weakpoint','operator-nitrate-wrath','operator-crossbow-bullseye'];
@@ -7276,6 +7276,7 @@ setMode("normal");
     if(rankedTutorialActive&&gameState!=='victory'){rankedTutorialActive=false;if(tutorialHolding){tutorialHolding=false;window.RPG_TUTORIAL_GUIDE?.clear?.();}} // v148.44
     heartOmertaUntil=0;heartEscorts=[];wordLane?.classList?.remove('operator-heart-omerta');heartStatusEl?.remove();heartStatusEl=null;heartStatusText='';
     closeRankings();
+    try{endlessReset();}catch(_){/* v148.72 leaving a duel clears its panel, ghost picture and duel rules */}
     window.RPG_MEDIA?.next(null);
     stopStorySquad();
     const returnToStoryMap = currentMode === "story" && reopenStoryMap;
@@ -7420,7 +7421,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   // ---- v148.71 Ghost duel (Ranked) -----------------------------------------------------------
   // duel-ghost.js decides; this part carries out its actions on the real field.
   let duelRt=null,duelInfo=null,duelFx={},duelResult=null;
-  function duelStop(){duelRt=null;duelFx={};globalThis.RPG_DUEL_LIVE=false;wordLane?.classList?.remove('duel-fog','duel-hide');document.body.classList.remove('duel-run');}
+  function duelStop(){duelRt=null;duelInfo=null;duelResult=null;duelFx={};globalThis.RPG_DUEL_LIVE=false;wordLane?.classList?.remove('duel-fog','duel-hide');document.body.classList.remove('duel-run');}
   // The ghost's active operator stands in the boss column as a see-through ghost.
   function duelArt(op){
     if(!bossImg||duelFx.artOp===op)return;duelFx.artOp=op;
@@ -7472,16 +7473,18 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     }
   }
   // Runs every playing frame in a duel. Returns true when the duel just ended.
-  function duelFrame(t){
+  function duelStep(t){
     duelStart();if(!duelRt)return false;
-    const acts=duelRt.tick(t,{neutral:!!window.RPG_HEART_NEUTRAL?.(),attackOnField:wordsOnField.filter(w=>w.duelAttack).length,hpFrac:duelHpFrac()});
-    {const v=duelRt.view();duelArt(v.ops[v.active]);}
+    let attacks=0;for(const w of wordsOnField)if(w.duelAttack)attacks++;
+    const acts=duelRt.tick(t,{neutral:!!window.RPG_HEART_NEUTRAL?.(),attackOnField:attacks,hpFrac:duelHpFrac()});
+    const v=duelFx.view=duelRt.view();duelArt(v.ops[v.active]); // one view per frame (the panel reuses it)
     for(const a of acts){duelAction(a,t);if(gameState!=='playing')return true;}
     wordLane?.classList?.toggle('duel-fog',(duelFx.fogUntil||0)>t);
     wordLane?.classList?.toggle('duel-hide',(duelFx.hideUntil||0)>t);
     const f=duelRt.finished;
     if(f&&!window.__adventureChallengeClearing){
       duelResult={won:!!f.win,how:f.how,t:f.t};
+      if(endlessHudEl)window.RPG_DUEL.renderPanel(endlessHudEl,duelRt.view(),{tutorial:rankedTutorialActive,score:getActiveScore()}); // show the full bar
       endlessFinish(rankedTutorialActive?'tutorial':f.win?'duel-win':'duel-time');return true;
     }
     return false;
@@ -7496,7 +7499,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       if(!duelRt){(document.querySelector('.bossInner')||wordLane)?.appendChild(endlessHudEl);endlessHudText='';endlessScoreShown=-1;setEndlessScore(getActiveScore());
       document.body.classList.add('endless-run');}
     }
-    if(duelRt){window.RPG_DUEL.renderPanel(endlessHudEl,duelRt.view(),{tutorial:rankedTutorialActive,score:getActiveScore()});return;}
+    if(duelRt){window.RPG_DUEL.renderPanel(endlessHudEl,duelFx.view||duelRt.view(),{tutorial:rankedTutorialActive,score:getActiveScore()});return;}
     const E=window.RPG_ENDLESS,L=endlessLevelSec(),into=E?t%L:0,next=E?L-into:0;
     const risk=passiveRiskMultiplier(),riskEl=endlessHudEl.querySelector('.eh-risk');
     if(riskEl){const rt=risk>1?`RISK BONUS ×${risk.toFixed(2)}`:risk<1?`SLOWED ×${risk.toFixed(2)}`:'';if(riskEl.textContent!==rt){riskEl.textContent=rt;riskEl.hidden=!rt;riskEl.classList.toggle('is-low',risk<1);}}
@@ -7527,7 +7530,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       pushMsg(`LEVEL ${lv}! FASTER WORDS${E.healPerLevel>0?` · +${E.healPerLevel} HP`:''}`,true);
       updateUI();
     }
-    if(duelFrame(t))return true;
+    if(duelStep(t))return true;
     renderEndlessHud(t);
     if(Math.floor(t)!==endlessSavedSec){endlessSavedSec=Math.floor(t);rankedPendingSave();} // v148.30 survives a closed tab
     if(E.capSec>0&&t>=E.capSec&&!window.__adventureChallengeClearing){endlessFinish('cap');return true;}
@@ -8073,7 +8076,8 @@ runCmd.addEventListener("click", () => {
     if(pauseGuideOn&&['playing','paused','squad-deploy','dialogue','countdown'].includes(gameState)){pushMsg('Follow the guide first: try PAUSE!',true);return;}
     // v148.26 Endless: leaving a ranked run ends it with the current score (no dodging a loss).
     // v148.30: no pause in Ranked, so Mode Select ends the run right away with the score so far.
-    if(endlessQuitCounts()){ endlessFinish('quit'); return; }
+    // v148.72 duel: ask first (a mis-tap would be a loss); the duel keeps running behind the question.
+    if(endlessQuitCounts()){ void rankedConfirmEnd().then(ok=>{if(ok&&endlessQuitCounts())endlessFinish('quit');}); return; }
     if(currentMode==='shared'&&['playing','squad-deploy'].includes(gameState)){ resetGame(false); return; } // under 10 s: not counted
     if(gameState === 'playing' && !window.RPG_TUTORIAL_GUIDE?.active?.() && !window.confirm('Leave this run and return to Mode Select?')) return;
     resetGame(false);
