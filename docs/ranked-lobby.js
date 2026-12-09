@@ -90,7 +90,7 @@
   const btn=root?.querySelector('.rk-find');if(btn){btn.disabled=true;btn.innerHTML='<span class="rk-spin" aria-hidden="true"></span>SEARCHING…';}
   const mine=lastData?.me?.rp??1000;let ghost=null;
   try{const r=await call('/api/duel/find',{exclude:[...recent(),...skip]});ghost=r?.ghost||null;}catch(err){console.warn('Duel search:',err);}
-  if(!ghost&&DUEL())ghost=DUEL().botGhost(mine,Date.now()&0x7fffffff); // nobody close enough yet: a training ghost at your rating
+  if(!ghost&&DUEL())ghost=DUEL().botGhost(mine,Date.now()&0x7fffffff,{pace:DUEL().myPace?.(window.ADVENTURE_PLAYER?.card_code)}); // nobody close enough yet: a training ghost at your pace (v148.75)
   finding=false;if(btn){btn.disabled=false;btn.innerHTML='FIND DUEL <span aria-hidden="true">▶</span>';}
   if(!ghost||!root)return;
   vsWindow(ghost,mine,skip);

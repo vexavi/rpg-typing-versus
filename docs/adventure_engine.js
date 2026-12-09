@@ -3228,7 +3228,7 @@ async function startRankedWithSquad(opts={}){
   const tutorial=!!opts.tutorial;
   // v148.71: a duel needs a ghost (the lobby finds one); the tutorial uses a slow training ghost.
   const D=window.RPG_DUEL;
-  const ghost=tutorial?D?.botGhost(800,7,{rate:0.42,acc:0.85,ops:['mc','alden'],name:'Training Ghost'}):(opts.ghost||D?.botGhost(1000,Date.now()));
+  const ghost=tutorial?D?.botGhost(800,7,{rate:0.42,acc:0.85,ops:['mc','alden'],name:'Training Ghost'}):(opts.ghost||D?.botGhost(1000,Date.now(),{pace:D?.myPace?.(ADVENTURE_CONTEXT.card_code)}));
   document.body.classList.add('ranked-run');
   const g=window.RPG_TUTORIAL_GUIDE,K='RANKED TUTORIAL';
   let picked=null;
@@ -7406,7 +7406,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   // v148.71 Ranked = ghost duels: what each part of the screen means.
   const TUTORIAL_STEPS=[
    {at:.4,target:'#wordLane',title:'Type to attack',text:'Type the falling words like always. Streaks of 5 and 10 correct words and long words SEND words to the ghost, and your squad sends one every few seconds too. A typo breaks your streak!'},
-   {at:4,target:'.ghost-lane-wrap',title:'The ghost\'s screen',text:'This is a GHOST: a classmate\'s recorded duel, typing on its own screen. Words you send land here as purple blocks and stack up. Fill its screen to knock it out! Its streaks clear blocks, so keep typing.'},
+   {at:4,target:'.ghost-lane-wrap',title:'The ghost\'s screen',text:'This is a GHOST: a classmate\'s recorded duel, typing on its own screen. Words you send land here as purple blocks. Its typing clears the newest ones, but a block that stays 5 seconds locks 🔒 for good. Fill its screen to knock it out!'},
    {at:14,target:'#wordLane',title:'It fights back',text:'Purple 👻 words were sent by the ghost. Its 2 operators use their passives against you. A 🎯 word must be typed before its ring runs out.'},
    {at:15,target:'.storySquadVisual',title:'Win or lose',text:'KO the ghost before 3:00. If both your operators go down, or time runs out, you lose. Real duels have no pause, and leaving counts as a loss.'}
   ];
@@ -7427,11 +7427,14 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   function duelHpBar(v){
     if(!duelHpEl){const slot=document.getElementById('storyEnemySlot');if(!slot)return;
       duelHpEl=document.createElement('div');duelHpEl.className='statRow duelHpRow';
-      duelHpEl.innerHTML='<div class="name"></div><div class="bars"><div class="barLine"><span>HP</span><div class="meter"><div class="duelHpFill"></div></div><span><b class="duelHpText"></b></span></div></div>';
+      duelHpEl.innerHTML='<div class="name"></div><div class="bars"><div class="barLine"><span>HP</span><div class="meter"><div class="duelHpFill"></div><div class="duelHpSoft"></div></div><span><b class="duelHpText"></b></span></div></div>';
       duelHpEl.querySelector('.name').textContent=v.name;slot.prepend(duelHpEl);duelHpEl._last='';}
-    const cap=Math.round(v.cap),hp=Math.max(0,Math.min(cap,Math.ceil(v.cap-v.back-1e-6))),key=hp+'/'+cap;
+    // v148.75 solid = HP left; pale part = words still on its pile that it may yet clear (they harden after 5 s)
+    const cap=Math.round(v.cap),hp=Math.max(0,Math.min(cap,Math.ceil(v.cap-v.back-1e-6))),soft=Math.max(0,Math.round((v.back-(v.hard||0))*2)/2),key=hp+'/'+cap+'/'+soft;
     if(duelHpEl._last===key)return;duelHpEl._last=key;
-    duelHpEl.querySelector('.duelHpFill').style.width=`${cap?hp/cap*100:0}%`;duelHpEl.querySelector('.duelHpText').textContent=key;
+    duelHpEl.querySelector('.duelHpFill').style.width=`${v.cap?hp/v.cap*100:0}%`;
+    const sEl=duelHpEl.querySelector('.duelHpSoft');sEl.style.left=`${v.cap?hp/v.cap*100:0}%`;sEl.style.width=`${v.cap?Math.min(soft,v.cap-hp)/v.cap*100:0}%`;
+    duelHpEl.querySelector('.duelHpText').textContent=hp+'/'+cap;
     duelHpEl.classList.toggle('is-low',hp<=cap*0.25);
   }
   function duelStart(){
@@ -7632,7 +7635,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     title = duelInfo ? (won?"GHOST KO!":"DEFEAT") : endlessEndReason==='cap' ? "TIME CAP!" : "RUN OVER";
     desc = duelInfo ? `VS ${String(g?.name||'GHOST').toUpperCase()} · ${endlessClock(endlessEndAt)}${endlessEndReason==='duel-time'?' · TIME UP':endlessEndReason==='quit'?' · LEFT':''}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`
       : `LEVEL ${endlessLevelReached} · ${endlessClock(endlessEndAt)}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`;
-    if(duelInfo&&duelRt)duelInfo.recording=duelRt.recording();
+    if(duelInfo&&duelRt){duelInfo.recording=duelRt.recording();window.RPG_DUEL?.rememberPace?.(ADVENTURE_CONTEXT.card_code,duelInfo.recording);} // v148.75 training ghosts match your pace
   }
 
   showOverlay(true);

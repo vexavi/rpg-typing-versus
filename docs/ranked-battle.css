@@ -99,7 +99,7 @@ body.duel-split .overflowBadge{left:17.5%!important;width:46%!important;right:au
 .gl-pile{position:absolute;left:5px;right:5px;bottom:0;display:flex;flex-direction:column-reverse;gap:2px}
 .gl-word{position:absolute;left:5px;right:5px;top:0;height:28px;display:flex;align-items:center;justify-content:center;padding:0 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
  background:linear-gradient(90deg,rgba(46,22,52,.95),rgba(28,12,34,.95));border-left:3px solid #b07cff;color:#e9dcf2;font:700 15px/1 ui-monospace,"Roboto Mono",monospace;letter-spacing:.04em;opacity:.9}
-.gl-block{position:relative;flex:0 0 auto;display:grid;place-items:center;border-radius:3px;overflow:hidden;white-space:nowrap;
+.gl-block{position:relative;flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:3px;overflow:hidden;white-space:nowrap;
  background:linear-gradient(90deg,#7a2cff,#ff3d9a);color:#fff;font:900 12px/1 ui-monospace,"Roboto Mono",monospace;letter-spacing:.06em;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
 .gl-block.is-new{outline:2px solid #ffd23f;outline-offset:-2px}
 .ghost-input .gi-text.is-miss{color:#ff6b7f}
@@ -174,3 +174,8 @@ body.duel-split .duelHpRow .meter{height:22px;min-height:22px;position:relative;
 :root.ui-short body.adventure-client .ghost-lane-wrap{top:10px;bottom:10px}
 :root.ui-short body.adventure-client .ghost-lane{bottom:50px}
 :root.ui-short body.adventure-client .ghost-input{height:42px}
+.duelHpSoft{position:absolute;top:0;bottom:0;left:0;width:0;background:rgba(224,200,255,.45);transition:width .25s ease-out,left .25s ease-out}
+body.duel-split .duelHpRow .meter .duelHpFill{position:absolute;left:0;top:0;bottom:0}
+/* v148.75 hardened words on the ghost's pile: real damage, it can't clear them */
+.gl-block.is-hard{background:linear-gradient(90deg,#3a1460,#5a1a48);color:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(255,125,187,.35)}
+.gl-block.is-hard::before{content:"🔒";font-size:10px}
