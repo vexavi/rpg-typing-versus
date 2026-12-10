@@ -94,3 +94,14 @@
 
 .kurone-notify-count{margin:6px 0 0;font:900 15px/1 var(--ak-mono,ui-monospace,monospace);letter-spacing:.12em;color:#ffd84f}
 .kurone-notify-count[hidden]{display:none}
+
+/* v148.83 Not On Stream!: the panic sticker shakes, and the Shoutout button begs to be pressed */
+.kurone-notify.is-panic .kurone-notify-text{font-size:40px;overflow-wrap:anywhere}
+.kurone-notify-sub[hidden]{display:none}
+.kurone-notify.is-panic{border-color:#ffd84f;box-shadow:0 18px 50px #000c,0 0 0 6px #ffd84f44}
+.kurone-notify.is-panic .kurone-notify-sticker{animation:kuroneSticker .5s .25s cubic-bezier(.2,1.8,.4,1) both,kuronePanic .18s .8s linear 8}
+@keyframes kuronePanic{0%,100%{translate:0 0}25%{translate:-3px 1px}50%{translate:3px -1px}75%{translate:-2px -1px}}
+.kurone-shoutout.is-urgent{animation:kuroneUrgent .45s ease-in-out infinite;outline:3px solid #ffd84f;outline-offset:2px}
+@keyframes kuroneUrgent{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.kurone-clutch-hp{filter:drop-shadow(0 0 6px #ffd84f)}
+@media (prefers-reduced-motion:reduce){.kurone-notify.is-panic .kurone-notify-sticker,.kurone-shoutout.is-urgent{animation:none}}

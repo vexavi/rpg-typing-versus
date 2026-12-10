@@ -4295,6 +4295,7 @@ async function debugJumpTo(mode, idx){
   var kuroneSpeedEl=document.getElementById('kuroneSpeed');
   var kuroneDangerShown=-1;     // stage index where the DANGER ZONE notification last showed
   var kuroneHype=0;            // words left with +1 damage for the operator after Kurone
+  var kuroneClutchUsed=false,kuroneClutchUntil=-1; // v148.83 Not On Stream!: once per run, 3 s at 1 HP
   var kuroneHudKey='';
   var kuroneConquest=()=>currentMode==='story'?window.RPG_CONQUEST?.run||null:null;
   // Adventure keeps the stream in the run (it carries across stages; a new run starts at 0).
@@ -4304,7 +4305,7 @@ async function debugJumpTo(mode, idx){
   }
   function kuroneRestore(){
     const run=kuroneConquest(),st=run?.kurone;
-    kuroneDangerShown=-1;
+    kuroneDangerShown=-1;kuroneClutchUsed=!!window.RPG_CONQUEST?.run?.kuroneClutch;kuroneClutchUntil=-1;kuroneShoutBtn?.classList.remove('is-urgent');
     if(!run){kuroneHype=0;storySquad.bench={};return;}
     kuroneHype=Math.max(0,Number(st?.hype)||0);
     storySquad.bench={...(st?.bench||{})};
@@ -4400,6 +4401,28 @@ async function debugJumpTo(mode, idx){
     }
     if(exit.hype>0)pushMsg(`📣 HYPE: +1 DAMAGE ON THE NEXT ${kuroneHype} WORDS`,true);
     kuroneSave();kuroneHudKey='';kuroneHud();
+  }
+  // v148.83 Not On Stream!: once per run, a hit that would knock Kurone out leaves her at 1 HP and
+  // nothing hurts her for 3 s. Her panic sticker tells you to press SHOUTOUT (or just panics when
+  // there is nobody to swap to). Returns true when it caught the hit.
+  const KURONE_CLUTCH_SEC=3;
+  function kuroneClutchActive(t=stageElapsedSec()){return activeOperatorId==='kurone'&&gameState==='playing'&&t<kuroneClutchUntil;}
+  function kuroneClutch(hpDamage,conquest){
+    if(activeOperatorId!=='kurone'||!operatorPassive?.rule||kuroneClutchUsed||gameState!=='playing'||playerHp-hpDamage>0)return false;
+    kuroneClutchUsed=true;if(window.RPG_CONQUEST?.run)window.RPG_CONQUEST.run.kuroneClutch=true;
+    const one=conquest?0.1:1,took=Math.max(0,playerHp-one),t=stageElapsedSec();
+    damageTakenThisStage+=took;damageTakenThisRun+=took;playerHp=one;kuroneClutchUntil=t+KURONE_CLUTCH_SEC;
+    if(took>0){globalThis.RPG_FX?.player?.({amount:took,reason:'kurone-clutch',display:conquest?window.RPG_CONQUEST.displayed(took):took});playPlayerHitSfx();flashPlayerDamage();}
+    globalThis.RPG_FX?.guard?.('immune');
+    const canShout=storySquad.enabled&&storyNextAvailable()>=0&&!!kuroneShoutBtn;
+    if(canShout)window.RPG_KURONE_NOTIFY?.('SHOUTOUT!','📣 SHOUTOUT NOW!!!!! 😭📣',{sticker:'panic',seconds:KURONE_CLUTCH_SEC,countLabel:'🛡 NO DAMAGE FOR'});
+    else window.RPG_KURONE_NOTIFY?.('AHHHHHHHHHHHH!','',{sticker:'panic',seconds:KURONE_CLUTCH_SEC,countLabel:'🛡 NO DAMAGE FOR'});
+    kuroneShoutBtn?.classList.toggle('is-urgent',canShout);
+    document.getElementById('playerMeter')?.classList.add('kurone-clutch-hp');
+    setTimeout(()=>{kuroneShoutBtn?.classList.remove('is-urgent');document.getElementById('playerMeter')?.classList.remove('kurone-clutch-hp');},KURONE_CLUTCH_SEC*1000);
+    pushMsg(`KURONE · NOT ON STREAM! 1 HP, NO DAMAGE FOR ${KURONE_CLUTCH_SEC}s`,true);
+    kuroneHudKey='';updateUI();
+    return true;
   }
   // Shoutout: pause, pick an available squad member, swap Kurone out (no grace period).
   var kuronePickEl=null,kuronePickKeys=null;
@@ -6584,6 +6607,7 @@ function storyIncomingDamage(key,fallback){
     if(storySquad.enabled&&(gameState==='squad-deploy'||(gameState==='playing'&&stageElapsedSec()<storySquadGraceUntil)))return;
     // v148.70: in Ranked, Cassian's Royal Authority does not block OVERFLOW damage — crowding the field
     // on purpose (4+ falling words) made overflow harmless. It still blocks every other kind of damage.
+    if(kuroneClutchActive()){globalThis.RPG_FX?.guard?.('immune');return;} // v148.83 Not On Stream! (3 s)
     const cassianOverflow=reason==='overflow'&&currentMode==='shared'&&activeOperatorId==='cassian';
     if(operatorPassive?.isInvulnerable(stageElapsedSec())&&gameState==='playing'&&!cassianOverflow){
       // Invulnerability means no lost HP and no recorded damage (including
@@ -6600,6 +6624,7 @@ function storyIncomingDamage(key,fallback){
     const hpDamage=conquest?window.RPG_CONQUEST.q(scaled-shieldAbsorbed):scaled-shieldAbsorbed;
     if(shieldAbsorbed){nitrateBlockVisual(shieldAbsorbed);globalThis.RPG_FX?.guard?.('block',conquest?window.RPG_CONQUEST.displayed(shieldAbsorbed):shieldAbsorbed);}
     if(hpDamage<=0){updateUI();return;}
+    if(kuroneClutch(hpDamage,conquest))return;
     damageTakenThisStage += hpDamage;
     damageTakenThisRun += hpDamage;
     const previousHp=playerHp;
@@ -7071,7 +7096,7 @@ function storyIncomingDamage(key,fallback){
     // Mara queues Emergency Readiness if already below her HP threshold.
     // Both are initialized after the countdown, with a fresh stage clock.
     const fletcherStageEffect=operatorPassive?.onStageStart?.(playerHp,stageElapsedSec(),wordsOnField);
-    heartStageStart(stageElapsedSec());
+    heartStageStart(stageElapsedSec());kuroneClutchUntil=-1;kuroneShoutBtn?.classList.remove('is-urgent');
     if(fletcherStageEffect?.type==='fletcher-last-stand'){
       spawnAccMs=0;
       pushMsg('FLETCHER · LAST STAND (3s INVULNERABLE)',true);
