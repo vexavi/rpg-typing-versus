@@ -78,7 +78,7 @@
   window.RPG_AURA?.refresh?.();
   // v148.9: 5★/6★ operators have a "Who Am I?" lesson.
   $('dWho').hidden=c.rarity<5;
-  if(guideStep==='pick'){guideStep='aura';guideChar=c.id;guideLock(700);setTimeout(guideAura,450);}
+  if(guideStep==='pick'){guideChar=c.id;guideLock(700);setTimeout(guideBack,450);} // v148.86 the tour skips auras
   else if(guideStep==='pick56'&&c.rarity>=5){guideStep='who';guideLock(700);setTimeout(guideWho,450);}
  }
 
@@ -97,7 +97,7 @@
   filter='all';ownedOnly=false;$('ownedOnly').checked=false;render();
   guideStep='owned';
   g.show({target:()=>$('grid').querySelector('.cl-card:not(.is-locked)'),kicker:KG,title:'Your characters',
-   text:'Color cards = your characters.',
+   text:'These are yours!',
    button:{label:'NEXT ▸',onClick:guideLocked}});
  }
  function guideLocked(){
@@ -105,7 +105,7 @@
   if(!locked){guidePick();return;}
   locked.scrollIntoView({block:'nearest'});
   G().show({target:()=>$('grid').querySelector('.cl-card.is-locked'),kicker:KG,title:'Not recruited yet',
-   text:'Gray cards with a 🔒 = not yours yet.',
+   text:'🔒 = not yours yet.',
    button:{label:'NEXT ▸',onClick:guidePick}});
  }
  function guidePick(){
@@ -114,11 +114,11 @@
   const has4=catalog.some(c=>c.rarity===4&&owned(c.id)>0);
   filter=has4?'4':'all';ownedOnly=true;$('ownedOnly').checked=true;render();window.scrollTo({top:0});
   G().show({target:()=>[...$('grid').querySelectorAll('.cl-card:not(.is-locked)')],park:true,kicker:KG,title:'Open a character',
-   text:has4?'Tap a 4★ character.':'Tap one of your characters.'});
+   text:'Tap one!'});
  }
  function guideAura(){
   G().show({target:'#dAuras',kicker:KG,title:'Auras',
-   text:'AURA = a glow for your character. It costs ◆ shards. You get shards from the same character again.',
+   text:'AURA = a glow. Costs ◆ shards.',
    button:{label:'NEXT ▸',onClick:guideFree}});
  }
  function guideFree(){
@@ -131,7 +131,7 @@
  }
  function guideEquipped(){
   G().show({target:'#dArt',kicker:KG,title:'Aura unlocked!',
-   text:'Your character glows now! Tap NONE to turn it off.',
+   text:'It glows! Tap NONE to turn it off.',
    button:{label:'NEXT ▸',onClick:guideBack}});
  }
  function guideFreeFailed(){
@@ -140,27 +140,27 @@
  }
  function guideBack(){
   guideStep='back';
-  G().show({target:'#detail [data-close]',kicker:KG,title:'Go back',text:'Tap ‹ to go back.'});
+  G().show({target:'#detail [data-close]',kicker:KG,title:'Go back',text:'Tap ‹'});
  }
  function guidePick56(){
   const has=catalog.some(c=>c.rarity>=5&&owned(c.id)>0);
   if(!has){guideExit();return;}
   guideStep='pick56';filter='all';ownedOnly=true;$('ownedOnly').checked=true;render();window.scrollTo({top:0});
   G().show({target:()=>[...$('grid').querySelectorAll('.cl-card.r5:not(.is-locked),.cl-card.r6:not(.is-locked)')],park:true,kicker:KG,title:'Your best characters',
-   text:'Now tap a 5★ or 6★ character.'});
+   text:'Tap a 5★ or 6★!'});
  }
  function guideWho(){
   try{$('dWho').scrollIntoView({block:'nearest'});}catch(_){} // v148.51: always on screen for the guide
   // v148.55: the tour only shows WHO AM I?; it is played later (the box cannot be tapped here).
   G().show({target:'#dWho',allowTarget:false,kicker:KG,title:'Who am I?',
-   text:'WHO AM I? shows this character\'s skill. Finish it once = 🪙 +100 coins! Play it later from here.',
-   button:{label:'LATER ▸',onClick:()=>{guideStep='back2';G().show({target:'#detail [data-close]',kicker:KG,title:'Go back',text:'You can play WHO AM I? any time. Tap ‹ to go back.'});}}});
+   text:'Play it later: 🪙 +100!',
+   button:{label:'LATER ▸',onClick:()=>{guideStep='back2';G().show({target:'#detail [data-close]',kicker:KG,title:'Go back',text:'Tap ‹'});}}});
  }
  function guideExit(){
   guideStep='exit';filter='all';ownedOnly=false;$('ownedOnly').checked=false;render();
   G().done(pid(),'collection',code);
   try{sessionStorage.setItem('rpgTutorialJustDone','1');}catch(_){}
-  G().show({target:'.cl-back',kicker:KG,title:'Back to Mode Select',text:'All done! Tap ‹ MODE SELECT.'});
+  G().show({target:'.cl-back',kicker:KG,title:'All done!',text:'Tap ‹ MODE SELECT'});
  }
 
  // ---- Aura row (former Aura Workshop) -------------------------------------------

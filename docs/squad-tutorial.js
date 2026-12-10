@@ -35,20 +35,23 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   return {show(items){targets=items;observer?.disconnect();for(const [node] of items)if(node?.isConnected)observer?.observe(node);schedule();},close(){closed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);canvas.remove();}};
  }
  const labels=['first','second','final'];
- const chooseText=['Choose your first operator.','Choose your second operator. They enter if the first falls.','Choose your final operator. If all three fall, the battle ends.'];
+ const chooseText=['Tap your 1st operator','Tap your 2nd operator','Tap your 3rd operator']; // v148.86 short + an arrow
  function createPicker({screen,mount,roster,ready,footer}){
   if(completed('squadAssembly')){sync('squadAssembly');return null;}
   const coach=el('div','squadGuideCoach');coach.setAttribute('role','status');
   const copy=el('div','squadGuideCopy'),step=el('span','squadGuideStep'),line=el('strong','squadGuideText');copy.append(step,line);
   const skip=el('button','squadGuideButton','SKIP');skip.type='button';coach.append(copy,skip);
   mount.before(coach);
-  const veil=spotlight(screen);let closed=false;
-  function close(){if(closed)return;closed=true;veil.close();coach.remove();}
+  const veil=spotlight(screen);let closed=false,arrow=null;
+  // v148.86 a big arrow on exactly what to tap (first roster card, then READY)
+  const point=t=>{arrow?.remove();arrow=window.RPG_TUTORIAL_GUIDE?.pointer?.(t)||null;};
+  function close(){if(closed)return;closed=true;arrow?.remove();arrow=null;veil.close();coach.remove();}
   skip.addEventListener('click',()=>{mark('squadAssembly');close();});
   return {update(index,hasChoice){if(closed||index>2)return;step.textContent=`${index*2+(hasChoice?2:1)} / 6`;
-    line.textContent=hasChoice?(index===2?'Press READY to start the battle.':`Press READY to lock in your ${labels[index]} operator.`):chooseText[index];
+    line.textContent=hasChoice?'Tap READY':chooseText[index];
     // Keep reset/back available. The spotlight changes only when an actual choice or lock-in occurs.
     veil.show([[hasChoice?ready:roster,true],[coach,false],[footer,false]]);
+    point(hasChoice?ready:()=>roster.querySelector('.storySquadRosterCard:not(.is-disabled):not([disabled])')||roster.querySelector('.storySquadRosterCard'));
    },finish(){if(!closed)mark('squadAssembly');close();},close};
  }
  let knockout=null;
@@ -57,12 +60,13 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   if(completed('squadKnockout')){sync('squadKnockout');return false;}
   cancelKnockout();
   const host=el('div','squadGuideKnockout');host.setAttribute('role','dialog');host.setAttribute('aria-modal','true');host.setAttribute('aria-label','Next operator tutorial');document.body.append(host);
-  const coach=el('div','squadGuideCoach squadGuideBattleCoach');const copy=el('div','squadGuideCopy');copy.append(el('span','squadGuideStep','NEXT OPERATOR'),el('strong','squadGuideText','Your next operator has their own HP and ability. The battle continues.'));
+  const coach=el('div','squadGuideCoach squadGuideBattleCoach');const copy=el('div','squadGuideCopy');copy.append(el('span','squadGuideStep','NEXT OPERATOR'),el('strong','squadGuideText','Next operator in! Keep going!'));
   const next=el('button','squadGuideButton primary','CONTINUE');next.type='button';coach.append(copy,next);host.append(coach);
   const veil=spotlight(host);veil.show([[document.querySelector('.storySquadHero'),true],[document.querySelector('#storyStatusPanel'),true],[coach,false]]);
   const acknowledge=()=>{if(knockout?.host!==host)return;mark('squadKnockout');cancelKnockout();resume();};
   const onKey=e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();acknowledge();}else if(e.key==='Tab'){e.preventDefault();next.focus({preventScroll:true});}};
-  const close=()=>{window.removeEventListener('keydown',onKey,true);veil.close();host.remove();};knockout={close,host};
+  const arrow=window.RPG_TUTORIAL_GUIDE?.pointer?.(next)||null; // v148.86 arrow on CONTINUE
+  const close=()=>{window.removeEventListener('keydown',onKey,true);arrow?.remove();veil.close();host.remove();};knockout={close,host};
   window.addEventListener('keydown',onKey,true);next.addEventListener('click',acknowledge);next.focus({preventScroll:true});return true;
  }
  window.RPG_SQUAD_TUTORIAL={createPicker,showKnockout,cancelKnockout,completed,mark,sync};

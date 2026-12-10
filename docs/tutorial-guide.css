@@ -11,6 +11,8 @@
 .tutorial-coach-kicker{font:800 11px/1 var(--ak-mono,ui-monospace,monospace);letter-spacing:.14em;color:#5a5b60;margin-bottom:7px}
 .tutorial-coach h3{margin:0 0 6px;font-size:19px;font-weight:900;letter-spacing:.02em;text-transform:uppercase}
 .tutorial-coach p{margin:0;font-size:14.5px;line-height:1.45}
+/* v148.86 the one instruction line is big and bold */
+.tutorial-coach #lessonObjective{font-size:22px;font-weight:900;line-height:1.25;margin:4px 0 2px}
 .tutorial-coach-feedback{margin-top:8px!important;font-weight:800;min-height:1.2em;color:#1d4fa0}
 .tutorial-coach-progress{margin-top:6px;font:700 12px/1 var(--ak-mono,ui-monospace,monospace);letter-spacing:.08em;color:#55565c}
 .tutorial-coach-status{font-size:12.5px;margin-top:4px;color:#7a3a10}
@@ -26,18 +28,25 @@
 
 /* Guard-rail layer used on the real Mode Select and Recruitment pages. */
 .rpg-guide-veil{position:fixed;inset:0;width:calc(100 * var(--vw, 1vw));height:calc(100 * var(--vh, 1dvh));z-index:2147483645;pointer-events:none}
-.rpg-guide-coach{position:fixed;z-index:2147483646;width:min(360px,calc(calc(100 * var(--vw, 1vw)) - 24px));box-sizing:border-box;
+.rpg-guide-coach{position:fixed;z-index:2147483646;width:min(300px,calc(calc(100 * var(--vw, 1vw)) - 24px));box-sizing:border-box;
   background:#f3f2ec;color:#1b1c20;border-left:7px solid #fff200;padding:12px 16px 14px;
   box-shadow:0 14px 34px rgba(0,0,0,.6);font-family:var(--ak-sans,'Roboto',system-ui,sans-serif);
   animation:rpgGuideIn .22s ease-out}
 .rpg-guide-coach .rpg-guide-kicker{display:block;font:800 11px/1 var(--ak-mono,ui-monospace,monospace);letter-spacing:.14em;color:#5a5b60;margin-bottom:7px}
-.rpg-guide-coach h3{margin:0 0 6px;font-size:18px;font-weight:900;letter-spacing:.02em;text-transform:uppercase}
-.rpg-guide-coach p{margin:0;font-size:14.5px;line-height:1.45}
-.rpg-guide-arrow{position:fixed;z-index:2147483646;pointer-events:none;color:#fff200;font:900 30px/1 system-ui,sans-serif;
-  text-shadow:0 2px 8px #000;animation:rpgGuideNudge .9s ease-in-out infinite alternate}
+.rpg-guide-coach h3{margin:0 0 6px;font-size:22px;font-weight:900;letter-spacing:.02em;text-transform:uppercase}
+.rpg-guide-coach p{margin:0;font-size:19px;font-weight:700;line-height:1.35}
+.rpg-guide-arrow{position:fixed;z-index:2147483646;pointer-events:none;width:88px;height:88px}
+.rpg-guide-arrow[hidden]{display:none}
+.rpg-guide-arrow svg{width:100%;height:100%;fill:#fff200;stroke:#1a1a1a;stroke-width:3;stroke-linejoin:round;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6));animation:rpgArrowBob .6s ease-in-out infinite alternate}
+/* the SVG points up; dir = where the arrow points, and it bobs 18px toward its target */
+.rpg-guide-arrow[data-dir="up"] svg{--bx:0px;--by:-18px}
+.rpg-guide-arrow[data-dir="down"] svg{rotate:180deg;--bx:0px;--by:18px}
+.rpg-guide-arrow[data-dir="left"] svg{rotate:-90deg;--bx:-18px;--by:0px}
+.rpg-guide-arrow[data-dir="right"] svg{rotate:90deg;--bx:18px;--by:0px}
+@keyframes rpgArrowBob{from{translate:0 0;scale:1}to{translate:var(--bx) var(--by);scale:1.08}}
 @keyframes rpgGuideIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes rpgGuideNudge{from{transform:translate(0,0)}to{transform:translate(var(--nx,0),var(--ny,0))}}
-@media (prefers-reduced-motion:reduce){.rpg-guide-coach,.rpg-guide-arrow{animation:none}}
+@media (prefers-reduced-motion:reduce){.rpg-guide-coach,.rpg-guide-arrow svg{animation:none}}
 
 /* Recruitment tutorial, last step: show the × that leads back to Mode Select. */
 body.tutorial-recruitment.tutorial-exit a.close{visibility:visible!important;pointer-events:auto!important}
@@ -100,14 +109,14 @@ body.tutorial-recruitment.tutorial-exit a.close{visibility:visible!important;poi
 
 /* Tutorial pointer arrows + "?" badge (tutorial.js setArrows). */
 .tut-arrow,.tut-q{position:fixed;left:0;top:0;z-index:65;pointer-events:none;will-change:transform}
-.tut-arrow{width:66px;height:66px}
+.tut-arrow{width:92px;height:92px}
 .tut-arrow svg{width:100%;height:100%;fill:#fff200;stroke:#1a1a1a;stroke-width:3;stroke-linejoin:round;
-  filter:drop-shadow(0 4px 6px rgba(0,0,0,.55));animation:tutNudge .75s ease-in-out infinite alternate}
-.tut-arrow[data-dir="up"] svg{--nx:0px;--ny:12px;transform:rotate(0deg)}
-.tut-arrow[data-dir="down"] svg{--nx:0px;--ny:-12px;rotate:180deg}
-.tut-arrow[data-dir="left"] svg{--nx:12px;--ny:0px;rotate:-90deg}
-.tut-arrow[data-dir="right"] svg{--nx:-12px;--ny:0px;rotate:90deg}
-@keyframes tutNudge{from{translate:0 0}to{translate:var(--nx) var(--ny)}}
+  filter:drop-shadow(0 4px 6px rgba(0,0,0,.55));animation:tutNudge .6s ease-in-out infinite alternate}
+.tut-arrow[data-dir="up"] svg{--nx:0px;--ny:20px;transform:rotate(0deg)}
+.tut-arrow[data-dir="down"] svg{--nx:0px;--ny:-20px;rotate:180deg}
+.tut-arrow[data-dir="left"] svg{--nx:20px;--ny:0px;rotate:-90deg}
+.tut-arrow[data-dir="right"] svg{--nx:-20px;--ny:0px;rotate:90deg}
+@keyframes tutNudge{from{translate:0 0;scale:1}to{translate:var(--nx) var(--ny);scale:1.08}}
 .tut-q{width:56px;height:56px}
 .tut-q span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#e5372f;color:#fff;
   font:900 38px/1 system-ui,sans-serif;box-shadow:0 0 0 4px #fff,0 6px 14px rgba(0,0,0,.5);animation:tutWobble 1.1s ease-in-out infinite}

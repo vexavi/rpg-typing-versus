@@ -3192,11 +3192,11 @@ async function startNormalWithOperatorSelect(){
       onOpen:({roster})=>{
         if(!guided)return;
         g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,kicker:K,title:'Operator Select',
-          text:'Pick your character for this battle. Tap one!'});
+          text:'Tap a character!'});
       },
       onPick:(id,ready)=>{
         if(!guided)return;
-        g.show({target:()=>ready,kicker:K,title:'Ready',text:'Good! Tap READY to start.',
+        g.show({target:()=>ready,kicker:K,title:'Ready',text:'Tap READY',
           clearOnTarget:true});
       }});
   }finally{normalSelectOpen=false;if(guided&&!picked)g.clear();}
@@ -3255,11 +3255,11 @@ async function startRankedWithSquad(opts={}){
   let picked=null;
   try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':`GHOST DUEL · VS ${String(ghost?.name||'GHOST').toUpperCase()}`,title:'SELECT 2 OPERATORS',
     onOpen:tutorial&&g?({roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick 2 operators',
-      text:'A duel uses 2 operators. Their passives work for you, and if the first one goes down the second takes over. Tap one, then READY.'}):undefined,
-    onPick:tutorial&&g?(id,ready)=>g.show({target:()=>ready,chibi:RANKED_CHIBI(),kicker:K,title:'Ready',text:'Tap READY to lock them in.',clearOnTarget:true}):undefined,
+      text:'Pick 2 operators. Tap one!'}):undefined,
+    onPick:tutorial&&g?(id,ready)=>g.show({target:()=>ready,chibi:RANKED_CHIBI(),kicker:K,title:'Ready',text:'Tap READY',clearOnTarget:true}):undefined,
     // v148.54: keep guiding until both are locked in (BACK / RESET / search stay blocked).
     onLocked:tutorial&&g?(n,{roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick your 2nd operator',
-      text:'Now pick a different operator for slot 2, then tap READY.'}):undefined});}
+      text:'Pick your 2nd, then READY.'}):undefined});}
   finally{rankedSelectOpen=false;if(tutorial)g?.clear?.();}
   if(!picked||picked.length!==2){document.body.classList.remove('ranked-run');openRankedLobby(false);return;} // BACK: return to the Ranked screen
   window.RPG_RANKED?.markReturn?.();
@@ -3286,14 +3286,14 @@ function runPauseGuide(){
   clearInterval(pauseGuideTimer);
   pauseGuideTimer=setInterval(()=>{
     if(step===0&&gameState==='playing'){step=1;
-      g.show({target:'#pauseCmd',allowKeys:['Escape'],kicker:K,title:'Pause',text:'Need a break? Tap PAUSE (or press ESC). Words stop.'});}
+      g.show({target:'#pauseCmd',allowKeys:['Escape'],kicker:K,title:'Pause',text:'Tap PAUSE'});}
     else if(step===1&&gameState==='paused'){step=2;
-      g.show({target:()=>overlayChoices.querySelector('[data-act="resume"]'),allowKeys:['Escape'],kicker:K,title:'Resume',text:'Paused! Tap RESUME to play again.'});}
+      g.show({target:()=>overlayChoices.querySelector('[data-act="resume"]'),allowKeys:['Escape'],kicker:K,title:'Resume',text:'Tap RESUME'});}
     else if(step===2&&gameState==='playing'){step=3;
-      g.show({target:'#pauseCmd',allowKeys:['Escape'],kicker:K,title:'Pause again',text:'Great! Pause one more time.'});}
+      g.show({target:'#pauseCmd',allowKeys:['Escape'],kicker:K,title:'Pause again',text:'Tap PAUSE again'});}
     else if(step===3&&gameState==='paused'){step=4;pauseGuideOn=false;
       g.done(id,'pause',ADVENTURE_CONTEXT?.card_code);
-      g.show({target:'#runCmd',kicker:K,title:'Back to Mode Select',text:'To leave the battle, tap MODE SELECT.'});}
+      g.show({target:'#runCmd',kicker:K,title:'Leave',text:'Tap MODE SELECT'});}
     else if(step===4&&gameState==='modeselect'){clearInterval(pauseGuideTimer);}
     // Run ended another way (lost/won) or took too long: stop; the guide returns next Normal run.
     if(Date.now()-started>900000||(step<4&&['gameover','victory','stageclear'].includes(gameState))){clearInterval(pauseGuideTimer);pauseGuideOn=false;g.clear();}
@@ -3306,9 +3306,9 @@ function startModeSelectTutorialGuide(){
       setTimeout(()=>document.querySelectorAll('#overlayChoices .student-mode-card').forEach(b=>{if(b!==modeTile('Recruitment'))b.disabled=true;}),0);
       return;
     }
-    whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Recruitment'),kicker:'TUTORIAL · LESSON 05 / 05',
-      title:'Mode Select',
-      text:'This is Mode Select. Tap RECRUITMENT to get 10 free characters!'}));
+    whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Recruitment'),kicker:'TUTORIAL · LESSON 04 / 04',
+      title:'Recruitment',
+      text:'Tap here: 10 free characters!'}));
     return;
   }
   // Follow-up guides after the first-time tutorial (this device only, once each).
@@ -3316,20 +3316,20 @@ function startModeSelectTutorialGuide(){
   if(guide&&pending.includes('pause')){
     whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Normal Mode'),kicker:'GUIDE · NORMAL MODE',
       title:'Normal Mode',
-      text:'Tap NORMAL MODE. You will pick a character and learn PAUSE.'}));
+      text:'Tap NORMAL MODE'}));
     return;
   }
   if(guide&&pending.includes('collection')){
     whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Collection'),kicker:'GUIDE · COLLECTION',
       title:'Collection',
-      text:'Tap COLLECTION to see your characters. A free gift is waiting!'}));
+      text:'Tap COLLECTION'}));
     return;
   }
   let done=false;try{done=sessionStorage.getItem('rpgTutorialJustDone')==='1';sessionStorage.removeItem('rpgTutorialJustDone');}catch(_){}
   if(done&&guide){
     whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Normal Mode'),kicker:'TUTORIAL COMPLETE',
       title:'You are ready!',
-      text:'Play NORMAL MODE. Win it once to open more modes!',
+      text:'Win NORMAL MODE to open more modes!',
       button:{label:'GOT IT',onClick:()=>guide.clear()}}));
   }
 }
@@ -3578,7 +3578,7 @@ function showModeSelectScreen(){
    clearInterval(waitShown);
    const g=window.RPG_TUTORIAL_GUIDE,key='rpgRankedUnlockSeen:'+tutorialPlayerId();
    try{if(!g||g.active()||localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');}catch(_){return;}
-   g.show({target:rankedTile,chibi:RANKED_CHIBI(),kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Ranked is open! Duel your classmates\' ghosts and climb the board. Start with the quick tutorial inside, it does not count.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
+   g.show({target:rankedTile,chibi:RANKED_CHIBI(),kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Ranked is open! Tap here.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
   },400);}
   if(SHOW_TOURNAMENT_TILE)addMode('Tournament', {disabled:true,
     lockedReason:'Scan your teacher’s tournament QR code to join'});
@@ -7496,10 +7496,10 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   let tutorialStep=0,tutorialHolding=false;
   // v148.71 Ranked = ghost duels: what each part of the screen means.
   const TUTORIAL_STEPS=[
-   {at:.4,target:'#wordLane',title:'Type to attack',text:'Type the falling words like always. Streaks of 5 and 10 correct words and long words SEND words to the ghost, and your squad sends one every few seconds too. A typo breaks your streak!'},
-   {at:4,target:'.ghost-lane-wrap',title:'The ghost\'s screen',text:'This is a GHOST: a classmate\'s recorded duel, typing on its own screen. Words you send land here as purple blocks. Its typing clears the newest ones, but a block that stays 5 seconds locks 🔒 for good. Fill its screen to knock it out!'},
-   {at:14,target:'#wordLane',title:'It fights back',text:'Purple 👻 words were sent by the ghost. Its 2 operators use their passives against you. A 🎯 word must be typed before its ring runs out.'},
-   {at:15,target:'.storySquadVisual',title:'Win or lose',text:'KO the ghost before 3:00. If both your operators go down, or time runs out, you lose. Real duels have no pause, and leaving counts as a loss.'}
+   {at:.4,target:'#wordLane',title:'Type to attack',text:'Type fast! Streaks send words to the ghost.'},
+   {at:4,target:'.ghost-lane-wrap',title:'The ghost',text:'Fill its screen to KO it!'},
+   {at:14,target:'#wordLane',title:'It fights back',text:'👻 words come from the ghost. Type 🎯 fast!'},
+   {at:15,target:'.storySquadVisual',title:'Win or lose',text:'KO the ghost before 3:00. No pause!'}
   ];
   function tutorialHold(step){
     const g=window.RPG_TUTORIAL_GUIDE;if(!g||tutorialHolding)return;

@@ -115,7 +115,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     tutorialGuide('PREVIEW ONLY · No characters are awarded.','FINISH DEMO',()=>location.assign('tutorial.html?complete=1&demo=1'));
     return;
    }
-   if(!tutorialState||Number(tutorialState.step)!==4){tutorialGuide('Finish Lessons 1–3 first.');return;}
+   if(!tutorialState||Number(tutorialState.step)!==4){tutorialGuide('Finish the lessons first.');return;}
    if(tutorialState.tutorialClaimed){await showSavedTutorialDraw();return;}
    pullBusy=true;
    try{
@@ -172,23 +172,23 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
 
  // v148.9 guided steps on the real Recruitment page (guard rails from tutorial-guide.js).
  const G=()=>window.RPG_TUTORIAL_GUIDE;
- const KICK='TUTORIAL · LESSON 05 / 05';
+ const KICK='TUTORIAL · LESSON 04 / 04';
  function guideCoins(){
-  const g=G();if(!g){tutorialGuide('Select RECRUIT ×10 below. Your first pull uses a free Starter Permit.');return;}
+  const g=G();if(!g){tutorialGuide('Tap RECRUIT ×10 (free!)');return;}
   g.show({target:()=>$('walletCoins')?.closest('.wallet-item')||$('walletCoins'),kicker:KICK,title:'Guild Coins',
-   text:'These are your COINS. Finish games to fill your BATTLE PASS: every tier gives 1,000 coins = 10 characters. Levelling up early also gives free 10-pulls.',
+   text:'Your coins. Play to earn more!',
    button:{label:'NEXT ▸',onClick:guidePermits}});
  }
  function guidePermits(){
   const g=G();if(!g)return guidePull();
   g.show({target:()=>$('walletPermits')?.closest('.wallet-item')||$('walletPermits'),kicker:KICK,title:'Recruitment Permits',
-   text:'This ticket is a PERMIT: one free ×10. You get one at levels 2, 4, 6, 8, 10, 12, 14, 17 and 20. Permits are always used before coins.',
+   text:'A PERMIT = 1 free ×10.',
    button:{label:'NEXT ▸',onClick:guidePull}});
  }
  function guidePull(){
   const g=G();if(!g)return;
   g.show({target:'[data-pull="10"]',kicker:KICK,title:'Recruit ×10',
-   text:'Here is a STARTER PERMIT. See the ticket on the button? Tap RECRUIT ×10 to use it.'});
+   text:'Tap RECRUIT ×10 (free!)'});
  }
  function guideResults(){
   const g=G();if(!g)return;g.clear();
@@ -197,7 +197,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const timer=setInterval(()=>{
    const back=document.querySelector('#revealRoot[data-stage="lineup"] .rv-lu-foot [data-reveal="close"]');
    if(back){clearInterval(timer);g.show({target:()=>document.querySelector('#revealRoot .rv-lu-foot [data-reveal="close"]'),kicker:KICK,title:'Your new characters!',dim:false,
-    text:'These 10 characters are yours now! Tap BACK TO RECRUITMENT.'});}
+    text:'They are yours! Tap here.'});}
    else if(!document.getElementById('revealRoot')||Date.now()-started>600000)clearInterval(timer);
   },250);
  }
@@ -207,9 +207,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   try{const id=JSON.parse(sessionStorage.getItem('rpgAdventureContext')||'{}').public_id;if(id)g.setPending(id,['pause','collection']);}catch(_){}
   document.body.classList.add('tutorial-exit'); // reveal the × that the tutorial hid
   g.show({target:'a.close[data-return-modes]',kicker:KICK,title:'Back to Mode Select',
-   text:'Great job! Tap × to go back.'});
+   text:'Great! Tap ×'});
  }
- function tutorialGuide(message='Select RECRUIT ×10 to get your first characters.',action='',callback=null){
+ function tutorialGuide(message='Tap RECRUIT ×10 (free!)',action='',callback=null){
   if(G()){
    // Status / error messages: a centred card. During the reveal no card is shown.
    if(document.getElementById('revealRoot'))return;
@@ -262,7 +262,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   document.querySelectorAll('.banner-actions button').forEach(el=>{el.disabled=true;el.setAttribute('aria-disabled','true')});
   document.querySelectorAll('[data-pull="1"]').forEach(el=>{el.disabled=true;el.setAttribute('aria-disabled','true')});
   if(tutorialDemo){
-   tutorialGuide('Press RECRUIT ×10 to preview the real reveal. No rewards on replay.');
+   tutorialGuide('Tap RECRUIT ×10 (preview only)');
    const note=document.querySelector('.pity-note');if(note)note.textContent='TUTORIAL PREVIEW · FREE ×10';
    setCost(document.querySelector('[data-pull="10"]'),'permit','PREVIEW ×10');
    return;

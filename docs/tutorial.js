@@ -1,10 +1,10 @@
-/* Guided first-time tutorial (v148.9).
-   Lessons 1–4 run on a battle screen that uses the SAME stylesheets and layout as Normal
-   Mode, so students meet exactly what they will see later:
-     1 Type a word   · 2 Taking damage · 3 Falling words · 4 Defeat the boss
-   Lesson 5 is the REAL Mode Select + Recruitment with guard rails (tutorial-guide.js).
-   Saved checkpoints (Firestore tutorial.step): 2 after Lesson 2, 3 after Lesson 3,
-   4 after Lesson 4. Training never awards HP, XP, Guild Coins or rankings.
+/* Guided first-time tutorial (v148.9; v148.86: the damage lesson removed, short texts, big arrows).
+   The battle lessons use the SAME stylesheets and layout as Normal Mode:
+     LESSON 1 Type a word · LESSON 2 Falling words · LESSON 3 Defeat the boss
+   LESSON 4 is the REAL Mode Select + Recruitment with guard rails (tutorial-guide.js).
+   Internally the old numbers stay (stages 1, 3, 4; Mode Select = 5) so saved checkpoints keep
+   working: tutorial.step 2 after Lesson 1, 3 after Falling words, 4 after the boss.
+   Training never awards HP, XP, Guild Coins or rankings.
 */
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 const $=id=>document.getElementById(id);
@@ -15,16 +15,16 @@ const replay=query.has('replay')||demo;
 const context=demo?(window.RPG_TUTORIAL_DEMO_CONTEXT||{}):(()=>{try{return JSON.parse(sessionStorage.getItem('rpgAdventureContext')||'{}')}catch{return {}}})();
 const cloud=window.RPG_V66;
 const code=context.card_code;
-const TOTAL=5;
+const TOTAL=4;
+const shownNo={1:1,2:1,3:2,4:3,5:4}; // v148.86 internal stage → lesson number on screen
 const samples={
   1:[{prompt:'りんご',answer:'apple'}],
-  2:[{prompt:'りんご',answer:'apple'}],
-  3:[{prompt:'ねこ',answer:'cat'},{prompt:'たいよう',answer:'sun'},{prompt:'ほん',answer:'book'}],
+   3:[{prompt:'ねこ',answer:'cat'},{prompt:'たいよう',answer:'sun'},{prompt:'ほん',answer:'book'}],
   4:[{prompt:'みどり',answer:'green'},{prompt:'みず',answer:'water'},{prompt:'うれしい',answer:'happy'}]
 };
-const titles={1:'Type a word',2:'Taking damage',3:'Falling words',4:'Defeat the boss'};
+const titles={1:'Type a word',3:'Falling words',4:'Defeat the boss'};
 // Firestore checkpoint saved when a lesson is finished (Lesson 1 continues straight into 2).
-const saveStepAfter={2:2,3:3,4:4};
+const saveStepAfter={1:2,3:3,4:4};
 const lessonForStep=s=>s>=3?4:s>=2?3:1;
 
 let stage=1,stepCount=0,playerHP=10,bossHP=3,misses=0,score=0,frameId=null,startMs=0,busy=false;
@@ -73,7 +73,7 @@ function placeArrows(){
   const el=arrowEls[i],t=document.querySelector(a.sel);
   if(!el)return;
   if(!t||!t.getClientRects().length){el.style.visibility='hidden';return;}
-  const r=__uiBox(t),S=a.mark?56:66,g=a.gap??10;
+  const r=__uiBox(t),S=a.mark?56:92,g=a.gap??8;
   let x,y;
   if(a.mark){x=r.right-S-(a.inset??14);y=r.top+r.height/2-S/2;}
   else if(a.dir==='up'){x=r.left+r.width/2-S/2;y=r.bottom+g;}
@@ -169,67 +169,13 @@ function spawnWord(record,{falling=false}={}){
 }
 function clearWord(){stop();$('wordLane').replaceChildren();}
 
-// Lesson 2 demo: a rush of fast words piles up until OVERFLOW, then HP ticks down to 1.
-const RUSH=[['いぬ','dog'],['あか','red'],['やま','mountain'],['うみ','sea'],['ほし','star'],['はな','flower'],['くるま','car'],['とり','bird'],
- ['そら','sky'],['き','tree'],['かわ','river'],['つき','moon'],['あめ','rain'],['ゆき','snow'],['かぜ','wind'],['ひ','fire'],['いし','stone'],['みち','road'],
- ['まど','window'],['いす','chair'],['つくえ','desk'],['かさ','umbrella'],['ふね','ship'],['くつ','shoes'],['かぎ','key'],['さかな','fish']];
-let demoTimers=[];
-function demoLater(fn,ms){const t=setTimeout(fn,ms);demoTimers.push(t);return t;}
-function overflowDemo(){
- phase='l2-overflow';setInput({enabled:false});clearWord();
- coach({focus:['.wordLane','#tutorialPlayerRow'],formula:'⬇️ ⬇️ ⬇️ → 📚',text:'Words you do not type fall down and pile up. Watch!'});
- const lane=$('wordLane'),rowH=30;
- const rows=Math.floor(lane.clientHeight/rowH);   // same OVERFLOW rule as the real game
- const words=[];let i=0;
- const spawn=()=>{
-  if(i>=rows){startOverflow();return;}
-  const [jp,en]=RUSH[i%RUSH.length];
-  const w=document.createElement('div');w.className='word';
-  w.innerHTML=`<div class="prompt">${escapeHtml(jp)}</div><div class="right"><span class="tag"></span><span class="answer muted">${escapeHtml(en)}</span></div>`;
-  w.style.setProperty('--y','-30px');lane.appendChild(w);
-  const target=lane.clientHeight-rowH*(i+1)-4;   // pile from the bottom up
-  words.push({w,target,start:performance.now()});i++;
-  demoLater(spawn,170);
- };
- const fall=ts=>{
-  let moving=false;
-  for(const o of words){
-   const t=Math.min(1,(ts-o.start)/520),y=-30+(o.target+30)*t*t;
-   o.w.style.setProperty('--y',`${y}px`);
-   if(t<1)moving=true;else o.w.classList.add('landed');
-  }
-  if(phase==='l2-overflow'&&(moving||i<rows))frameId=requestAnimationFrame(fall);else frameId=null;
- };
- frameId=requestAnimationFrame(fall);spawn();
-}
-function startOverflow(){
- $('overflowBadge').classList.add('show');
- coach({focus:['.wordLane','#overflowBadge','#tutorialPlayerRow'],arrows:[{sel:'#overflowBadge',dir:'up'},{sel:'#tutorialPlayerRow',dir:'down'}],
-  formula:'📚 FULL → ❤️ -1 / sec',text:'OVERFLOW! The pile is full. You lose 1 HP every second. Look at your HP!'});
- const tickHp=()=>{
-  if(phase!=='l2-overflow')return;
-  if(playerHP>1){playerHP--;updateBars();flashDamage();log(`OVERFLOW · HP ${playerHP}/10`);demoLater(tickHp,1000);return;}
-  // Stop at 1 HP: the tutorial never makes them lose.
-  coach({focus:['#tutorialPlayerRow','#overflowBadge'],arrows:[{sel:'#overflowBadge',dir:'up'},{sel:'#tutorialPlayerRow',dir:'down'}],
-   formula:'❤️ 0 = ✖',text:'Your HP is 1! At 0 HP, you lose. Type words fast so the pile stays small.',
-   next:()=>{
-    demoTimers.forEach(clearTimeout);demoTimers=[];stop();
-    $('overflowBadge').classList.remove('show');clearWord();
-    playerHP=10;updateBars();log('HP restored for the tutorial.');
-    spawnWord(samples[2][0]);phase='l2-fix';setInput({enabled:true});
-    coach({focus:['.inputBar','#trainingWord'],arrows:[{sel:'.inputBar',dir:'left'}],enter:true,formula:'❤️ 10 · ⌨️ apple ⏎',text:'Your HP is 10 again. Now type apple and press ENTER.'});
-   }});
- };
- demoLater(tickHp,900);
-}
-
 // ---- lessons ----------------------------------------------------------------------
 function lesson(i){
  stop();stage=i;stepCount=0;busy=false;phase='';setArrows([]);
  bossHP=3;
  $('retryTutorialSave').hidden=true;$('overflowBadge').classList.remove('show');
- $('stepCounter').textContent=`LESSON ${String(i).padStart(2,'0')} / ${String(TOTAL).padStart(2,'0')}`;
- $('stageName').textContent=`Lesson ${i}`;
+ $('stepCounter').textContent=`LESSON ${String(shownNo[i]||i).padStart(2,'0')} / ${String(TOTAL).padStart(2,'0')}`;
+ $('stageName').textContent=`Lesson ${shownNo[i]||i}`;
  $('lessonTitle').textContent=titles[i]||'';
  log('');status('');clearWord();updateBars();updateProgress();
  if(i>=5){
@@ -238,7 +184,7 @@ function lesson(i){
   if(!demo){routeMenu();return;}
   showDemoModeSelect();return;
  }
- ({1:lesson1,2:lesson2,3:fallingLesson,4:fallingLesson})[i]();
+ ({1:lesson1,3:fallingLesson,4:fallingLesson})[i]();
 }
 // Pip (the tutorial bot) introduces itself before Lesson 1, using the real boss speech bubble.
 function pipSays(text){const b=$('bossBubble');b.textContent=text;b.classList.remove('show');void b.offsetWidth;b.classList.add('show');}
@@ -257,24 +203,17 @@ function lesson1Word(){
  spawnWord(samples[1][0]);setInput({enabled:false});
  phase='l1-answer';
  coach({title:'Type a word',focus:['#trainingWord .answer'],arrows:[{sel:'#trainingWord .answer',dir:'up'}],
-  formula:'りんご → apple ⌨️',text:'Japanese is on the left. English is on the right. You type the ENGLISH word!',
+  formula:'りんご → apple ⌨️',text:'Type the ENGLISH word.',
   next:()=>{
    phase='l1-type';setInput({enabled:true});
-   coach({focus:['.inputBar','#trainingWord'],arrows:[{sel:'.inputBar',dir:'left'}],formula:'⌨️ apple',text:'Type here. Type apple.'});
+   coach({focus:['.inputBar','#trainingWord'],arrows:[{sel:'.inputBar',dir:'left'}],formula:'⌨️ apple',text:'Type: apple'});
   }});
-}
-function lesson2(){
- spawnWord(samples[2][0]);
- phase='l2-wrong';
- setInput({enabled:true,value:'aple',readOnly:true});
- coach({title:'Taking damage',focus:['.inputBar','#trainingWord'],enter:true,arrows:[{sel:'#trainingWord .answer',dir:'up'},{sel:'.inputBar',dir:'left'},{sel:'.inputBar',mark:'?'}],
-  formula:'aple ≠ apple ❌',text:'"aple" is wrong! Press ENTER. Watch your HP.'});
 }
 function fallingLesson(){
  phase='falling';
  const isBoss=stage===4;
- coach({title:titles[stage],arrows:isBoss?[{sel:'#storyBossHpRow',dir:'down'},{sel:'.inputBar',dir:'left'}]:[],focus:isBoss?['#trainingWord','.inputBar','.wordLane','#bossWrap','#storyStatusPanel']:['#trainingWord','.inputBar','.wordLane'],
-  formula:isBoss?'✓ → 💥 BOSS':'⬇️ ⌨️ ⏎',text:isBoss?'Each correct word hits the boss. Type all 3 words to win!':'Words fall down. Type the English word, then press ENTER.'});
+ coach({title:titles[stage],arrows:isBoss?[{sel:'#storyBossHpRow',dir:'down'},{sel:'.inputBar',dir:'left'}]:[{sel:'.inputBar',dir:'left'}],focus:isBoss?['#trainingWord','.inputBar','.wordLane','#bossWrap','#storyStatusPanel']:['#trainingWord','.inputBar','.wordLane'],
+  formula:isBoss?'✓ → 💥 BOSS':'⬇️ ⌨️ ⏎',text:isBoss?'Each word hits the boss!':'Type the falling words.'});
  nextFallingWord();
 }
 function nextFallingWord(){
@@ -286,13 +225,13 @@ async function advance(){
  busy=true;stop();input().disabled=true;
  const finished=stage,save=saveStepAfter[finished];
  $('retryTutorialSave').hidden=true;
- if(!save){status('');log('Lesson complete!');await new Promise(r=>setTimeout(r,700));busy=false;lesson(finished+1);return;}
+ if(!save){status('');log('Lesson complete!');await new Promise(r=>setTimeout(r,700));busy=false;lesson(finished===1?3:finished+1);return;}
  status('Saving lesson progress…');
  try{
   if(!replay)await cloud.call('/api/tutorial/progress',{card_code:code,step:save});
   status('');log('Lesson complete!');
   await new Promise(r=>setTimeout(r,700));
-  busy=false;lesson(finished+1);
+  busy=false;lesson(finished===1?3:finished+1); // v148.86 no Lesson 2 any more
  }catch(e){
   busy=false;
   log('Lesson cleared. Progress could not be confirmed: '+String(e?.message||e));
@@ -307,8 +246,8 @@ $('retryTutorialSave').addEventListener('click',()=>{busy=false;void advance();}
 input().addEventListener('input',()=>{
  if(stage!==1)return;
  const ok=input().value.trim().toLowerCase()==='apple';
- if(phase==='l1-type'&&ok){phase='l1-enter';coach({focus:['.inputBar','#trainingWord'],enter:true,formula:'⏎ ENTER',text:'Good! Now press ENTER.'});}
- else if(phase==='l1-enter'&&!ok){phase='l1-type';coach({focus:['.inputBar','#trainingWord'],arrows:[{sel:'.inputBar',dir:'left'}],formula:'⌨️ apple',text:'Type apple.'});}
+ if(phase==='l1-type'&&ok){phase='l1-enter';coach({focus:['.inputBar','#trainingWord'],arrows:[{sel:'#enterKey .tutorial-keycap',dir:'left'}],enter:true,formula:'⏎ ENTER',text:'Press ENTER!'});}
+ else if(phase==='l1-enter'&&!ok){phase='l1-type';coach({focus:['.inputBar','#trainingWord'],arrows:[{sel:'.inputBar',dir:'left'}],formula:'⌨️ apple',text:'Type: apple'});}
 });
 
 $('answerForm').addEventListener('submit',e=>{
@@ -316,28 +255,14 @@ $('answerForm').addEventListener('submit',e=>{
  const value=input().value.trim().toLowerCase();
  const keycap=$('enterKey').querySelector('.tutorial-keycap');keycap.classList.add('is-pressed');
  if(stage===1){
-  if(phase!=='l1-enter'||value!=='apple'){log('Type apple, then press ENTER.');keycap.classList.remove('is-pressed');return;}
+  if(phase!=='l1-enter'||value!=='apple'){log('Type: apple');keycap.classList.remove('is-pressed');return;}
   stepCount=1;score+=100;updateBars();updateProgress();clearWord();input().value='';
-  log('Correct! The word is cleared.');coach({focus:[],formula:'✓ → ✨ +100',text:'Great! The word is gone. You get points!'});
+  log('Correct!');coach({focus:[],formula:'✓ → ✨ +100',text:'Great!'});
   void advance();return;
- }
- if(stage===2){
-  if(phase==='l2-wrong'){
-   // Same rule as the real game: a wrong answer is a miss and costs 1 HP.
-   misses++;playerHP=Math.max(1,playerHP-1);updateBars();flashDamage();input().value='';input().readOnly=true;
-   log('MISS: aple');phase='l2-hp';
-   coach({focus:['#tutorialPlayerRow'],
-    formula:'❌ → ❤️ -1',text:'Ouch! Wrong answer = -1 HP (10 → 9). At 0 HP, you lose.',
-    next:()=>overflowDemo()});
-   return;
-  }
-  if(phase!=='l2-fix')return;
-  if(value!=='apple'){log('Wrong. Type apple, then press ENTER.');keycap.classList.remove('is-pressed');input().select();return;}
-  stepCount=1;score+=100;updateBars();clearWord();log('Correct!');void advance();return;
  }
  // Lessons 3–4: falling words. Mistakes here are free (practice).
  const current=samples[stage]?.[stepCount];if(!current)return;
- if(value!==current.answer){misses++;updateBars();log('Wrong. Look at the English word. Try again!');input().select();return;}
+ if(value!==current.answer){misses++;updateBars();log('Try again!');input().select();return;}
  stop();stepCount++;score+=100;
  if(stage===4){
   bossHP=Math.max(0,3-stepCount);

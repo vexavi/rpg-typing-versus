@@ -76,26 +76,48 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    r={left:Math.min(r.left,q.left),top:Math.min(r.top,q.top),right:Math.max(r.right,q.right),bottom:Math.max(r.bottom,q.bottom)};
   }
   r.width=r.right-r.left;r.height=r.bottom-r.top;
-  const cw=coach.offsetWidth,ch=coach.offsetHeight,gap=34;
+  const cw=coach.offsetWidth,ch=coach.offsetHeight,S=ARROW,gap=S+14;
   let left,top,dir;
-  if(opts_park(r,vw,vh)){left=12;top=vh-ch-12;coach.style.left=left+'px';coach.style.top=top+'px';arrow.hidden=true;placeChibi('left');return;}
+  if(opts_park(r,vw,vh)){left=12;top=vh-ch-12;coach.style.left=left+'px';coach.style.top=top+'px';
+   // v148.86 parked card: the arrow still points at the first target (from above, or below if no room)
+   const f=__uiBox(els[0]),down=f.top-S-6>=0;
+   pointArrow(arrow,down?'down':'up',f.left+f.width/2-S/2,down?f.top-S-6:f.bottom+6);placeChibi('left');return;}
   if(r.right+gap+cw+12<=vw){left=r.right+gap;top=r.top+r.height/2-ch/2;dir='left';}
   else if(r.left-gap-cw>=12){left=r.left-gap-cw;top=r.top+r.height/2-ch/2;dir='right';}
   else if(r.bottom+gap+ch+12<=vh){left=r.left+r.width/2-cw/2;top=r.bottom+gap;dir='up';}
   else{left=r.left+r.width/2-cw/2;top=r.top-gap-ch;dir='down';}
   left=Math.max(12,Math.min(vw-cw-12,left));top=Math.max(12,Math.min(vh-ch-12,top));
   coach.style.left=left+'px';coach.style.top=top+'px';
-  arrow.hidden=false;
-  const glyph={left:'◀',right:'▶',up:'▲',down:'▼'}[dir];
-  if(arrow.textContent!==glyph)arrow.textContent=glyph;
-  const ax=dir==='left'?r.right+6:dir==='right'?r.left-30:r.left+r.width/2-12;
-  const ay=dir==='up'?r.bottom+4:dir==='down'?r.top-32:r.top+r.height/2-15;
-  arrow.style.left=ax+'px';arrow.style.top=ay+'px';
-  arrow.style.setProperty('--nx',dir==='left'?'-6px':dir==='right'?'6px':'0');
-  arrow.style.setProperty('--ny',dir==='up'?'-6px':dir==='down'?'6px':'0');
+  // v148.86 big animated arrow, tip on the target (dir = where it points)
+  const ax=dir==='left'?r.right+6:dir==='right'?r.left-S-6:r.left+r.width/2-S/2;
+  const ay=dir==='up'?r.bottom+6:dir==='down'?r.top-S-6:r.top+r.height/2-S/2;
+  pointArrow(arrow,dir,ax,ay);
   placeChibi(dir==='left'?'left':dir==='right'?'right':null);
  }
  const opts_park=(r,vw,vh)=>cur.park===true;
+ // v148.86 one big yellow arrow (SVG) that bobs toward what it points at
+ const ARROW=88;
+ const ARROW_SVG='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 60 34H43v26H21V34H4z"/></svg>';
+ function pointArrow(el,dir,x,y){
+  if(!el.firstChild)el.innerHTML=ARROW_SVG;
+  el.hidden=false;el.dataset.dir=dir;el.style.width=el.style.height=ARROW+'px';
+  el.style.left=Math.round(x)+'px';el.style.top=Math.round(y)+'px';
+ }
+ /** A standalone arrow for other guides: pointer(target, {dir}) → {remove}. dir 'auto' picks above / below / beside. */
+ function pointer(target,o={}){
+  const el=document.createElement('div');el.className='rpg-guide-arrow is-free';el.setAttribute('aria-hidden','true');document.body.append(el);
+  let raf=0,last=0,gone=false;
+  const tick=ts=>{raf=0;if(gone)return;if(ts-last>=100){last=ts;
+    const t=typeof target==='function'?target():typeof target==='string'?document.querySelector(target):target;
+    if(!t||!t.isConnected||!t.getClientRects().length){el.hidden=true;}
+    else{const r=__uiBox(t),S=ARROW,vw=__uiW(),vh=__uiH();let d=o.dir||'auto';
+     if(d==='auto')d=r.top-S-6>=0?'down':r.bottom+S+6<=vh?'up':r.left-S-6>=0?'right':'left';
+     const x=d==='left'?r.right+6:d==='right'?r.left-S-6:r.left+r.width/2-S/2,y=d==='up'?r.bottom+6:d==='down'?r.top-S-6:r.top+r.height/2-S/2;
+     pointArrow(el,d,Math.max(0,Math.min(vw-S,x)),Math.max(0,Math.min(vh-S,y)));}}
+   raf=requestAnimationFrame(tick);};
+  raf=requestAnimationFrame(tick);
+  return {remove(){gone=true;if(raf)cancelAnimationFrame(raf);el.remove();}};
+ }
  let raf=0,last=0;
  function loop(ts){raf=0;if(!cur)return;if(ts-last>=110){last=ts;place();}raf=requestAnimationFrame(loop);}
  function clear(){
@@ -138,5 +160,5 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   // Also remember it on the account (one small save; ignored if the rules are older).
   try{if(cardCode&&window.RPG_V66?.call)window.RPG_V66.call('/api/tutorial/squad',{card_code:cardCode,guide:kind+'Guide'}).catch(()=>{});}catch(_){}
  }
- window.RPG_TUTORIAL_GUIDE={show,clear,active:()=>!!cur,pending,setPending,done};
+ window.RPG_TUTORIAL_GUIDE={show,clear,active:()=>!!cur,pending,setPending,done,pointer};
 })();

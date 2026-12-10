@@ -862,6 +862,24 @@ async function duelFind(b={}){
  const lad=await rankedLadder(b),me=lad.me||{id:lad.me_id,rp:RANKED.startRP},myRp=Number(me.rp)||RANKED.startRP;
  if((await rulesStatus(DUEL_MARK))!=='current')return {ok:true,ghost:null,me,rules:'old',why:'rules'};
  const last=String(b.last||''),pace=Number(b.pace)>0&&Number(b.pace)<5?Number(b.pace):0;
+ // v148.87 ask the ghosts directly (their rating is saved with every duel), nearest above you first.
+ // The shared board is rebuilt only every 20 min, so a classmate who just passed you was missing from it,
+ // and only 3 board entries were tried, so ghosts further up were never reached.
+ try{
+  const q=await getDocsFromServer(query(collection(db,'duelGhosts'),where('rating','>=',myRp),orderBy('rating'),limit(10)));
+  const season=lad.season,cand=q.docs.map(x=>({id:x.id,g:x.data()})).filter(({id,g})=>id!==lad.me_id&&Number(g?.season)===Number(season)&&Array.isArray(g?.w)&&g.w.length>=20&&Array.isArray(g?.ops)&&g.ops.length===2);
+  // nothing usable among 10 old-season ghosts → let the board decide; otherwise this list is the answer
+  if(cand.length||q.docs.length<10){
+   const order=[...cand.filter(c=>c.id!==last),...cand.filter(c=>c.id===last)];let why2=cand.length?'no-ghost':'top';
+   for(const c of order){
+    const gp=duelPace(c.g);
+    if(pace&&gp&&(gp>pace*2||gp<pace*0.5)){why2='pace';continue;}
+    const e=lad.entries.find(x=>x.id===c.id);
+    return {ok:true,me,why:'above',ghost:{...ghostOut(c.id,c.g),rating:Math.max(Number(c.g.rating)||0,Number(e?.rp)||0),name:e?.name||c.g.name,grade:e?.grade||c.g.grade||'',above:cand.indexOf(c)+1}};
+   }
+   return {ok:true,ghost:null,me,why:why2};
+  }
+ }catch(e){/* older rules (ghost list is teacher-only): use the board below */}
  const above=lad.entries.filter(e=>e.id!==lad.me_id&&(Number(e.rp)||0)>=myRp).sort((x,y)=>(x.rp-y.rp)||String(x.id).localeCompare(String(y.id)));
  // the 3 nearest above you, then (a rematch beats no classmate at all) your last opponent if it is close
  const queue=[...above.filter(e=>e.id!==last).slice(0,3),...above.slice(0,6).filter(e=>e.id===last)];

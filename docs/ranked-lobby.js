@@ -291,8 +291,8 @@
   if(!g||guided||!root||!introDone||!lastData||tutorialDone()||!root.querySelector('.rk-tut-main'))return;
   guided=true;const K='KURO CH. RANKED';
   const steps=[
-   {target:'.rk-comments',title:'The board',text:'Everyone playing Ranked is here, sorted by duel rating. Every duel you play becomes a GHOST your classmates can fight.'},
-   {target:'.rk-tut-main',title:'Tutorial first',text:'Start with the tutorial: how ghost duels work, then a practice duel against a training ghost. It does not count!',last:true}];
+   {target:'.rk-comments',title:'The board',text:'Your class ranking.'},
+   {target:'.rk-tut-main',title:'Tutorial first',text:'Tap TUTORIAL first!',last:true}];
   const show=i=>{const st=steps[i];if(!st||!root)return;
    g.show({target:st.target,allowTarget:!!st.last,clearOnTarget:true,chibi:CHIBI(),kicker:K,title:st.title,text:st.text,
     button:st.last?null:{label:'NEXT',onClick:()=>show(i+1)}});}; // v148.54: the first time, TUTORIAL is the way forward
