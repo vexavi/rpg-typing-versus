@@ -857,6 +857,7 @@ const ghostOut=(id,d)=>d?{id,name:d.name,grade:d.grade||'',season:d.season,ratin
 // opponent goes to the back of the queue. Nobody fits → the client builds a training ghost from
 // your own pattern. At most 4 ghost documents are read.
 const duelPace=g=>{const w=Array.isArray(g?.w)?g.w:[],ok=w.filter(v=>v&1).length;return ok>=8?ok/Math.max(20,Number(g.dur)||0):0;};
+let ghostSearch=null; // v148.87 last ghost search (2 minutes)
 async function duelFind(b={}){
  const info=await rankedSeasonInfo(true);if(info.closed)return {ok:true,ghost:null,closed:true,endsAt:info.endsAt,season:info.season,why:'closed'}; // v148.84
  const lad=await rankedLadder(b),me=lad.me||{id:lad.me_id,rp:RANKED.startRP},myRp=Number(me.rp)||RANKED.startRP;
@@ -866,10 +867,19 @@ async function duelFind(b={}){
  // The shared board is rebuilt only every 20 min, so a classmate who just passed you was missing from it,
  // and only 3 board entries were tried, so ghosts further up were never reached.
  try{
-  const q=await getDocsFromServer(query(collection(db,'duelGhosts'),where('rating','>=',myRp),orderBy('rating'),limit(10)));
-  const season=lad.season,cand=q.docs.map(x=>({id:x.id,g:x.data()})).filter(({id,g})=>id!==lad.me_id&&Number(g?.season)===Number(season)&&Array.isArray(g?.w)&&g.w.length>=20&&Array.isArray(g?.ops)&&g.ops.length===2);
-  // nothing usable among 10 old-season ghosts → let the board decide; otherwise this list is the answer
-  if(cand.length||q.docs.length<10){
+  // v148.87 the search is remembered for 2 minutes (back-to-back duels reuse it). Reused only when your
+  // rating did not drop since (a lower rating could bring new ghosts into range) and something still fits.
+  const season=lad.season,c=ghostSearch,usable=g=>Number(g?.rating)>=myRp;
+  let docs,full;
+  if(c&&Date.now()-c.at<120000&&c.season===season&&c.me===lad.me_id&&myRp>=c.fromRp&&(c.docs.some(d=>usable(d.g))||!c.full)){docs=c.docs.filter(d=>usable(d.g));full=c.full;}
+  else{
+   const q=await getDocsFromServer(query(collection(db,'duelGhosts'),where('rating','>=',myRp),orderBy('rating'),limit(4)));
+   docs=q.docs.map(x=>({id:x.id,g:x.data()}));full=q.docs.length>=4;
+   ghostSearch={at:Date.now(),season,me:lad.me_id,fromRp:myRp,docs,full};
+  }
+  const cand=docs.filter(({id,g})=>id!==lad.me_id&&Number(g?.season)===Number(season)&&Array.isArray(g?.w)&&g.w.length>=20&&Array.isArray(g?.ops)&&g.ops.length===2);
+  // nothing usable among 4 old-season ghosts → let the board decide; otherwise this list is the answer
+  if(cand.length||!full){
    const order=[...cand.filter(c=>c.id!==last),...cand.filter(c=>c.id===last)];let why2=cand.length?'no-ghost':'top';
    for(const c of order){
     const gp=duelPace(c.g);
