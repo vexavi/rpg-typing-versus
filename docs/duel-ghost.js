@@ -8,9 +8,10 @@
  *     paid from a PP budget (≈20 per minute) and scaled to YOUR typing speed;
  *   – from 1:30 the FINAL PHASE ramps up (sends ×2 by 2:00, the ghost drains less);
  *   – your 2 operators going down = you lose; the ghost still standing at 3:00 = you lose.
- * Balance (v148.75 re-fit, same-skill duels at 0.45 / 0.7 / 1.1 answers per second): a classmate's
- * ghost wins about 30–40 % (you have the edge), Mara's and Heart's about 36–38 % (the hidden meta);
- * a training ghost at your pace wins about 20–30 %. Prices live
+ * Balance (v148.89 both-sides re-fit with the stronger ramp, same-skill duels at 0.45 / 0.7 / 1.1
+ * answers per second): playing any operator you win about 52–71 %, a classmate's ghost wins about
+ * 30–45 % whatever operators it has; a training ghost at your pace wins about 20–30 %. A 👻 word you
+ * clear only protects you: it sends nothing and doesn't charge your operator's passive. Prices live
  * in GHOST[*].M (higher = its moves cost more PP, so they happen less) and LIVE[*]. Real classroom
  * results will move them: change the numbers here.
  * This file is pure logic + the in-battle panel; adventure_engine.js runs the actions. */
@@ -24,14 +25,17 @@
   blockShare:0.2,      // a ghost blocks at most 20 % of what you send each minute (at least 3 base)
   // each word the ghost types clears drainPerWord of its pile (+drain10 on a 10-word streak),
   // never more than drainMax in one go, whatever buffs it has
-  drainPerWord:0.85,drain10:1,drainMax:1.5,
+  // v148.89 0.85 → 0.88 with the stronger ramp (more words for you = more sends: keeps ghosts at ≈ today's strength)
+  drainPerWord:0.88,drain10:1,drainMax:1.5,
   // v148.75 words you sent HARDEN after hardenSec on its pile: hard blocks can't be cleared (real damage)
   hardenSec:5,capPace:-0.25,
   lifeShare:0.55, // v148.76 the ghost has 2 lives like your squad: each operator gets this share of its HP
   // capPace: a faster ghost has a slightly smaller pile (fair at every speed)
   finalSend:0.1,finalDrain:0.04, // full final phase: your sends ×(1+finalSend), its clearing ×(1−finalDrain)
   markHold:2.5,        // while a ghost mark is on your field your sends wait (max 2.5 s)
-  spawnFrom:0.5,spawnTo:0.85,minSpawnMs:620,maxSpawnMs:2800, // your words fall at the ghost's pace × 0.5 → 0.85 over 3:00
+  // v148.89 stronger ramp: words appear at the ghost's pace × 0.55 → 1.05 over 3:00 (was 0.5 → 0.85) and fall
+  // +10 % every 30 s (was +7 %). Moderate on purpose: the strong ramp (0.6 → 1.25) left slow typists at 47 %.
+  spawnFrom:0.55,spawnTo:1.05,minSpawnMs:620,maxSpawnMs:2800,levelSec:30,fallStep:0.10,
   comebackFill:0.7,comebackMult:1.25, // your field 70 %+ full: sends ×1.25
   startRating:1000,eloK:32,minDelta:-25,maxDelta:35,
   botEloScale:0.5,botCap:1150,botPacePer100:0.05, // v148.77 training ghosts: half rating, max 1150, +5 % pace per 100 rating above 1000
@@ -46,7 +50,7 @@
   mc:{name:'Recruit',M:0.58,move:'Basic attacks',text:'Sends a word at you whenever its PP is full.'},
   alden:{name:'Alden',M:0.79,move:'Second Wind',text:'Once a duel, at 60 % full: removes 2 unlocked words and clears twice as fast for 5 s.'},
   livia:{name:'Livia',M:1.15,move:'Gentle Pace',text:'Blocks 1 of your words every 20 s and clears a little faster.'},
-  elise:{name:'Elise',M:0.79,move:'Quick Recovery',text:'When you send 3 words within 1 s it clears 50 % faster for 3 s (20 s cooldown).'},
+  elise:{name:'Elise',M:0.72,move:'Quick Recovery',text:'When you send 3 words within 1 s it clears 50 % faster for 3 s (20 s cooldown).'},
   vern:{name:'Vern',M:0.85,move:'Toughness',text:'15 % more HP.'},
   kade:{name:'Kade',M:0.62,move:'Trickster',text:'Blocks the first word you send each minute.'},
   nora:{name:'Nora',M:0.47,move:'Shadow Hold',text:'Every 6 words: your words fall 30 % faster for 2 s.'},
@@ -54,14 +58,14 @@
   vex:{name:'Vex',M:0.61,move:'Endurance',text:'Once a minute (after 8 words): removes 2 unlocked words from its pile.'},
   aveline:{name:'Aveline',M:0.62,move:'Weak Point',text:'Every 6 words: sends 2 words at you.'},
   isolde:{name:'Isolde',M:0.35,move:'Frozen Domain',text:'6-word streak: freezes your sends for 2.5 s; 1 in 3 frozen words shatters.'},
-  shield:{name:'Mara',M:1.45,move:'Shield Advance',text:'10 % more HP. Once a minute: removes 1 unlocked word and sends 2 words at you.'},
+  shield:{name:'Mara',M:1.8,move:'Shield Advance',text:'10 % more HP. Once a minute: removes 1 unlocked word and sends 2 words at you.'},
   hexaxe:{name:'Nyx',M:0.3,move:'Chain Cleave',text:'Every 6 words: fogs your words for 4 s.'},
   crossbow:{name:'Fletcher',M:0.33,move:'Show-Off',text:'5-word streak: 🎯 marks a word (4 s). Miss it: 2 words at you. At 75 % full: 3 s immune, then a word every 5 s.'},
-  anodyne:{name:'Anodyne',M:1.33,move:'Experimental Medicine',text:'Every 6 words: removes 1 unlocked word, or halves your sends for 4 s.'},
-  seraphine:{name:'Seraphine',M:0.34,move:'Phantom Execution',text:'Every 5 words: 🎯 marks a word (3.5 s). Miss it: 2 words at you.'},
+  anodyne:{name:'Anodyne',M:1.05,move:'Experimental Medicine',text:'Every 6 words: removes 1 unlocked word, or halves your sends for 4 s.'},
+  seraphine:{name:'Seraphine',M:0.27,move:'Phantom Execution',text:'Every 5 words: 🎯 marks a word (3.5 s). Miss it: 2 words at you.'},
   tavi:{name:'Tavi',M:0.4,move:'Foxfire Rewind',text:'6-word streak: hides your words for 1.6 s.'},
   lupa:{name:'Lupa',M:0.34,move:'Moonlit Ambush',text:'6-word streak: 🎯 marks 3 words (5.5 s). Each one missed costs you 1 HP.'},
-  nitrate:{name:'Nitrate',M:1.59,move:'Wrath',text:'Charges every 4–6 s and blocks about 1 in 8 of your sends while charged. Full charge: 3 words at you.'},
+  nitrate:{name:'Nitrate',M:1.15,move:'Wrath',text:'Charges every 4–6 s and blocks about 1 in 8 of your sends while charged. Full charge: 3 words at you.'},
   hound:{name:'Hound',M:0.25,move:'Blood Hunt',text:'4-word streak: a chain of up to 4 🎯 marks (5 s, then 3.5 s). Miss one: 1 HP and the hunt ends.'},
   cassian:{name:'Cassian',M:0.71,move:'Decree',text:'Every 6 words: 3 words at you (6 s cooldown). 4 sends within 2 s: immune for 3 s.'},
   heart:{name:'Heart',M:1.22,move:'Omertà / Made Men',text:'Every 20 s: removes 1 unlocked word. Bodyguards block 1 of your words a minute. Once per life at 60 % full: immune for 4 s.'},
@@ -69,7 +73,12 @@
  });
  const OP_IDS=Object.keys(GHOST);
  // ---- your side: price of passive bonus sends (lm) and a PP tax for always-on passives.
- const LIVE=Object.freeze({shield:{tax:4},heart:{tax:8},aveline:{lm:1.35},lupa:{lm:1.4},hound:{lm:1.5},nitrate:{lm:1.35},crossbow:{lm:1.2},kurone:{lm:1.2}});
+ // ---- your side (v148.89 both-sides re-fit): lm = PP price of each send while that operator is out
+ // (default 1.3), tax = PP per minute an always-on passive costs, cap = most words ONE typed word can
+ // send from a passive. Sends that land together beat steady ones (the ghost can't clear them before they
+ // harden), so burst passives pay more; defence barely decides duels, so Mara and Heart lost their tax.
+ const LIVE=Object.freeze({shield:{tax:0.5},heart:{tax:0},aveline:{lm:1.85},lupa:{lm:1.4},hound:{lm:1.9},
+  nitrate:{lm:2.1,cap:4},crossbow:{lm:1.45},kurone:{lm:1.5},anodyne:{lm:1.25},isolde:{lm:1.2}});
  const lmOf=id=>LIVE[id]?.lm||1.3;
  const opName=id=>GHOST[id]?.name||'Operator';
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -350,7 +359,7 @@
    if((o.fieldFrac||0)>=D.comebackFill)n*=D.comebackMult;
    if(n)send(n,'type');
    const bonus=Math.max(0,Number(o.bonus)||0);
-   if(bonus>0){let k=Math.floor(bonus+1e-9);while(k-->0&&pPay(1))send(1,'passive');}
+   if(bonus>0){let k=Math.min(LIVE[liveOp]?.cap??99,Math.floor(bonus+1e-9));while(k-->0&&pPay(1))send(1,'passive');} // v148.89 cap: Nitrate's release sends up to 4
   }
   // v148.77 a passive's boss damage outside a typed word (Kurone's parting post): sent, paid from your PP
   function passive(t,n){T=Math.max(T,t);if(finished)return;let k=Math.floor(Math.max(0,Number(n)||0)+1e-9);while(k-->0&&pPay(1))send(1,'passive');}
@@ -359,6 +368,8 @@
   function markHit(key){const m=marks.get(key);if(!m)return false;marks.delete(key);stats.marksHit++;if(!marks.size&&markActive>0)markActive=Math.min(markActive,0.05);m.ok?.();return true;}
   function outcome(t){return {win:false,how:'time',t,fill:Math.min(1,back/cap())};} // time up: the ghost survived
   /** Your field spawns at the ghost's own typing pace (so a duel is fair at every skill level). */
+  // v148.89 your words fall faster every levelSec (the engine multiplies its Ranked fall speed by this)
+  function fallMul(t){return 1+D.fallStep*Math.floor(Math.max(0,t)/D.levelSec);}
   function spawnMs(t){const share=(TU.spawnFrom??D.spawnFrom)+((TU.spawnTo??D.spawnTo)-(TU.spawnFrom??D.spawnFrom))*clamp(t/D.durSec,0,1);return Math.round(clamp(1000/(gRate*share*(tut?0.8:1)),D.minSpawnMs,D.maxSpawnMs));}
   function view(){
    const c=cap();
@@ -368,7 +379,7 @@
     gCount,gLastT,gLastOk,gNextT:ei<ev.length?ev[ei].t:synthT};
   }
   function recording(){return {ops:(cfg.myOps||[]).slice(0,2),w:rec.slice(0,D.maxEvents),swap:recSwap,dur:Math.round(T)};}
-  return {tick,word,miss,passive,swap,markHit,spawnMs,setLive:id=>{liveOp=id||liveOp;},view,outcome,recording,stats,ghost:g,get finished(){return finished;},get t(){return T;}};
+  return {tick,word,miss,passive,swap,markHit,spawnMs,fallMul,setLive:id=>{liveOp=id||liveOp;},view,outcome,recording,stats,ghost:g,get finished(){return finished;},get t(){return T;}};
  }
 
  // ---- in-battle ghost panel (replaces the Level panel during a duel) ---------------------------

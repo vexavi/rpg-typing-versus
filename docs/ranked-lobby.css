@@ -356,3 +356,10 @@
 .rk-play.is-closed{background:#4a3a46;color:#e9d9e2;cursor:pointer;box-shadow:none}
 .rk-closed-note{margin-top:6px;font:700 13px/1.35 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);color:#ffd6ea}
 @media (prefers-reduced-motion:reduce){.rk-season-end.is-soon{animation:none}}
+
+/* v148.89 upset banner (beat a ghost rated 40+ above you) */
+.rk-res-upset{margin:6px auto 2px;display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:6px 16px;border-radius:12px;
+ background:linear-gradient(90deg,#ffd21a,#ff8a3d);color:#2a1300;box-shadow:0 0 0 2px #fff,0 6px 18px rgba(255,138,61,.45);animation:rkUpset .6s cubic-bezier(.2,.9,.2,1) both}
+.rk-res-upset b{font-size:26px;letter-spacing:.08em}.rk-res-upset span{font-size:13px;font-weight:700}
+@keyframes rkUpset{0%{opacity:0;transform:scale(1.8) rotate(-6deg)}60%{opacity:1;transform:scale(.95) rotate(1deg)}100%{transform:scale(1) rotate(0)}}
+@media (prefers-reduced-motion:reduce){.rk-res-upset{animation:none}}

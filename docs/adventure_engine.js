@@ -4960,7 +4960,7 @@ async function debugJumpTo(mode, idx){
     }
   }
   function operatorPrepareLupaTargets(){
-    const chosen=landedWords().filter(w=>!w.vesperKind&&!w.vesperExecution&&!w.foxfireHidden&&!w.valcrestArmor&&!w.ex2Hacked&&!w.ex3ExpiredGhost&&!w.s5Permafrost&&!w.el?.classList?.contains('rift-repressed')&&w.y>=0).sort((a,b)=>b.y-a.y).slice(0,3);
+    const chosen=landedWords().filter(w=>!w.duelAttack&&!w.vesperKind&&!w.vesperExecution&&!w.foxfireHidden&&!w.valcrestArmor&&!w.ex2Hacked&&!w.ex3ExpiredGhost&&!w.s5Permafrost&&!w.el?.classList?.contains('rift-repressed')&&w.y>=0).sort((a,b)=>b.y-a.y).slice(0,3);
     // Reserve a free row and space for all already-falling words.
     const occupied=wordsOnField.reduce((n,w)=>n+(!w.foxfireHidden&&!w.ignoreCollision?wordRows(w):0),0);
     const need=Math.min(Math.max(0,3-chosen.length),Math.max(0,laneCapacity()-occupied-1));
@@ -6298,7 +6298,10 @@ if(state === "landed"){
     // Battle effects need the word's screen position before it leaves the field.
     const fxRect=__uiBox(best.el),fxClasses=best.el?.className||'';
     removeWord(best.id);
-    const passiveEffect=operatorOnCorrect(best);
+    // v148.89 a 👻 word (the ghost's attack) only protects you in a duel: it sends nothing AND your
+    // operator's passive ignores it (no charge, no viewers, no Hype used). Passives never mark 👻 words.
+    const ghostWord=currentMode==='shared'&&!!duelRt&&!!best.duelAttack;
+    const passiveEffect=ghostWord?null:operatorOnCorrect(best);
     let bonusDamage=0,clearDamage=0; // clearDamage: words a passive cleared for you (not sent to a ghost)
     // Show-Off and Adrenaline Rush can both bonus the same manually typed word.
     // Only manual onCorrect awards these, never automatic clears or spawns.
@@ -6315,7 +6318,7 @@ if(state === "landed"){
       bonusDamage+=passiveEffect.damage||0;
     }
     // Kurone's Hype: the operator after her deals +1 on each of the next few words.
-    if(kuroneHype>0&&!operatorStageWithoutBoss()){bonusDamage+=1;kuroneHype--;kuroneSave();}
+    if(kuroneHype>0&&!ghostWord&&!operatorStageWithoutBoss()){bonusDamage+=1;kuroneHype--;kuroneSave();}
     if(passiveEffect?.type==='cassian-decree'){
       bonusDamage+=passiveEffect.missingDamage;clearDamage+=passiveEffect.missingDamage;
       // Each word actually removed contributes one normal boss hit; missing
@@ -7582,6 +7585,19 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       if(w){w.duelMark=null;w.el.classList.remove('duel-mark');duelTag(w,w.duelAttack?'👻':'');}
     }
   }
+  // v148.89 the ramp steps up every 30 s: flash ⏩ FASTER! (at 0:30 / 1:00 / 1:30 / 2:00), then FINAL 30s at 2:30.
+  function duelCue(text,kind){
+    if(!wordLane)return;wordLane.querySelector('.duel-cue')?.remove();
+    const el=document.createElement('div');el.className=`duel-cue is-${kind}`;el.setAttribute('aria-hidden','true');el.textContent=text;
+    wordLane.appendChild(el);setTimeout(()=>el.remove(),1600);
+    if(kind==='final')window.RPG_SFX?.burst?.();
+  }
+  function duelRampCue(t){
+    if(rankedTutorialActive||!duelRt?.fallMul)return;
+    const D=window.RPG_DUEL?.D||{},L=D.levelSec||30,end=D.durSec||180,step=Math.floor(t/L);
+    if(t>=end-30){if(!duelFx.final30){duelFx.final30=true;duelFx.rampStep=step;duelCue('⏱ FINAL 30s','final');}return;}
+    if(step>0&&step!==duelFx.rampStep){duelFx.rampStep=step;duelCue('⏩ FASTER!','faster');}
+  }
   // Runs every playing frame in a duel. Returns true when the duel just ended.
   function duelStep(t){
     duelStart();if(!duelRt)return false;
@@ -7590,6 +7606,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     const v=duelFx.view=duelRt.view(); // one view per frame (the panel and the ghost lane reuse it)
     for(const a of acts){duelAction(a,t);if(gameState!=='playing')return true;}
     duelLane?.frame(t,v);duelHpBar(v);
+    duelRampCue(t);
     // v148.78 your active operator throws what you send (batched: at most one throw every 0.35 s)
     window.RPG_DUEL_FX?.frame?.();
     if((v.sent||0)>(duelFx.sentSeen||0)){duelFx.sendQ=(duelFx.sendQ||0)+(v.sent-(duelFx.sentSeen||0));duelFx.sentSeen=v.sent;}
@@ -8026,7 +8043,7 @@ if(gameState === "paused"){
       const h = frameLaneHeight;
       let fallSpeed = (stageIndex === 4)
         ? stage5CurrentFallSpeed(elapsed)
-        : (currentMode === 'shared' ? (window.RPG_ENDLESS?.fallSpeed(endlessLevelNow()) ?? stage.fallSpeedPxPerSec) : (window.RPG_BALANCE?.get('fallSpeedPxPerSec',stage.fallSpeedPxPerSec) ?? stage.fallSpeedPxPerSec));
+        : (currentMode === 'shared' ? (duelRt&&window.RPG_ENDLESS?.baseFall ? +(window.RPG_ENDLESS.baseFall*Math.min(window.RPG_ENDLESS.maxFallFactor||2.2,duelRt.fallMul?.(elapsed)||1)).toFixed(2) /* v148.89 duel ramp */ : (window.RPG_ENDLESS?.fallSpeed(endlessLevelNow()) ?? stage.fallSpeedPxPerSec)) : (window.RPG_BALANCE?.get('fallSpeedPxPerSec',stage.fallSpeedPxPerSec) ?? stage.fallSpeedPxPerSec));
 
       if(currentMode === "challenge"){
         fallSpeed *= challengeRampMultiplier(elapsed);

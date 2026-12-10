@@ -39,7 +39,7 @@
     lupa: Object.freeze({id:'lupa',name:'Lupa',rarity:6,title:'Moonlit Ambush',every:6,weakpointCount:3,weakpointSec:6,bonusDamage:2,fullClearBonus:3,selfDamage:2,
       description:'After 6 consecutive correct words without error, mark 3 stacked Weak Point words for 6 seconds. Each cleared Weak Point deals +2 boss damage; clearing all 3 in time deals +3 more. Any remaining Weak Point deals 2 damage to the player when time expires.'}),
     nitrate: Object.freeze({id:'nitrate',name:'Nitrate',rarity:6,title:'Wrath',minIntervalSec:4,maxIntervalSec:6,doubleMarkChance:0.25,maxShield:5,releaseDamage:7,
-      description:'Every 4–6 seconds, mark 1 word (75%) or 2 words (25%) as Wrath. Only manually typed Wrath words grant +1 Shield HP (maximum 5), which absorbs incoming damage. Clearing another Wrath word while already at 5 Shield HP consumes all 5 and deals +7 boss damage (in a Ranked duel: up to 7 words sent to the ghost). Empty-field marks wait for natural spawns; no forced spawns.'}),
+      description:'Every 4–6 seconds, mark 1 word (75%) or 2 words (25%) as Wrath. Only manually typed Wrath words grant +1 Shield HP (maximum 5), which absorbs incoming damage. Clearing another Wrath word while already at 5 Shield HP consumes all 5 and deals +7 boss damage (in a Ranked duel: up to 4 words sent to the ghost). Empty-field marks wait for natural spawns; no forced spawns.'}),
     hound: Object.freeze({id:'hound',name:'Hound',rarity:6,title:'Blood Hunt',every:4,preySec:6,chainSec:3,maxChain:3,bonusDamage:2,
       description:'After 4 consecutive correct words, type the marked Prey within 6 seconds to start Blood Hunt: complete up to 3 timed Prey (3 seconds each) for +2 boss damage apiece.'}),
     cassian: Object.freeze({id:'cassian',name:'Cassian',rarity:6,title:"Sovereign’s Decree",every:6,duelEvery:15,maxEliminations:3,invulnerableSec:5,rankedCooldownSec:6,
@@ -77,12 +77,13 @@
   const validTime=t=>Number.isFinite(t)&&t>=0?t:0;
   const fallingWord=w=>w&&w.state==='falling'&&!w.ex2Hacked&&!w.ex3ExpiredGhost&&!w.s5Permafrost&&Number.isFinite(w.y);
   const rewindableWord=w=>w&&!w.vesperExecution&&w.valcrestKind!=='duel'&&(w.state==='falling'||w.state==='landed')&&!w.ex3ExpiredGhost&&!w.s5Permafrost&&Number.isFinite(w.y);
-  const lowestWord=words=>(Array.isArray(words)?words:[]).filter(fallingWord).reduce((best,w)=>!best||w.y>best.y?w:best,null);
+  // v148.89 passives never mark or target a duel 👻 word (it sends nothing and doesn't charge them)
+  const lowestWord=words=>(Array.isArray(words)?words:[]).filter(w=>fallingWord(w)&&!w.duelAttack).reduce((best,w)=>!best||w.y>best.y?w:best,null);
 
   const readableWord=(w,height=Infinity)=>window.RPG_WORD_READABLE?window.RPG_WORD_READABLE(w,height):!!w&&w.y>=0&&w.y+30*(w.valcrestRows||1)<=height&&!w.foxfireHidden&&!w.el?.classList?.contains?.('rift-repressed');
   // v148.11: Rift Panic words explode at the floor within ~2 s, so a Prey / Phantom mark on one was
   // almost always wasted. Prefer a readable, non-Panic word; fall back to the old choice.
-  const houndTarget=(words,visibleOnly=false,height=Infinity)=>{const eligible=(Array.isArray(words)?words:[]).filter(w=>fallingWord(w)&&!w.foxfireHidden);const visible=eligible.filter(w=>readableWord(w,height));const calm=visible.filter(w=>!w.chapterPanic);return lowestWord(calm.length?calm:visible.length||visibleOnly?visible:eligible);};
+  const houndTarget=(words,visibleOnly=false,height=Infinity)=>{const eligible=(Array.isArray(words)?words:[]).filter(w=>fallingWord(w)&&!w.foxfireHidden&&!w.duelAttack);const visible=eligible.filter(w=>readableWord(w,height));const calm=visible.filter(w=>!w.chapterPanic);return lowestWord(calm.length?calm:visible.length||visibleOnly?visible:eligible);};
   const markTarget=words=>houndTarget(words)||lowestWord(words);
 
   function create(characterId,mode,random=Math.random,preciseHp=false){
@@ -107,7 +108,7 @@
     // Marks on words already stacked remain typeable; a freshly falling marked word
     // loses its mark when it reaches the bottom. The clock only advances during play.
     let wrathShield=0,wrathNextAt=0,wrathPending=0,wrathActivated=false,wrathMarked=new Map();
-    const wrathTypeable=w=>w&&(w.state==='falling'||w.state==='landed')
+    const wrathTypeable=w=>w&&!w.duelAttack&&(w.state==='falling'||w.state==='landed')
       &&!w.ex2Hacked&&!w.ex3ExpiredGhost&&!w.s5Permafrost&&!w.foxfireHidden
       &&w.el?.isConnected!==false&&Number.isFinite(w.y);
     function wrathRandom(){
@@ -172,7 +173,7 @@
 
     let crossbowCombo=0,crossbowTarget=null,adrenalineActive=false,adrenalineTriggered=false,adrenalineLastStandUntil=0;
     let adrenalineMomentumStreak=0,adrenalineMomentumUnlocked=false;
-    const crossbowTypeable=w=>w&&(w.state==='falling'||w.state==='landed')&&!w.ex2Hacked&&!w.ex3ExpiredGhost&&!w.s5Permafrost&&!w.foxfireHidden&&Number.isFinite(w.y);
+    const crossbowTypeable=w=>w&&!w.duelAttack&&(w.state==='falling'||w.state==='landed')&&!w.ex2Hacked&&!w.ex3ExpiredGhost&&!w.s5Permafrost&&!w.foxfireHidden&&Number.isFinite(w.y);
     function releaseCrossbowTarget(){
       crossbowTarget?.el?.classList?.remove('operator-crossbow-bullseye');crossbowTarget=null;
     }

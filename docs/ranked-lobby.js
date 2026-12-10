@@ -32,7 +32,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=14';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=15';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -410,6 +410,8 @@
    const kind=r.won?((r.opp||0)>(r.rp-r.delta)+40?'upset':'win'):o.reason==='duel-time'?'time':'loss';
    const pos=r.after?.position,was=r.before?.position;
    const moved=was&&pos&&pos!==was?(pos<was?`#${was} ➜ #${pos}`:`#${was} ➜ #${pos}`):pos?`#${pos} on the board`:'';
+   // v148.89 upset banner: you beat a classmate's ghost rated 40+ above you
+   if(kind==='upset'&&!r.bot){const gap=Math.round((r.opp||0)-(r.rp-r.delta));w.querySelector('.rk-res-verdict')?.insertAdjacentHTML('afterend',`<p class="rk-res-upset"><b>⚡ UPSET!</b><span>You beat a ghost rated ${fmt(gap)} above you</span></p>`);window.RPG_SFX?.burst?.();}
    box.innerHTML=`<p class="rk-res-rp is-${up?'up':'down'}">${sign}${Math.abs(r.delta)} <span>RATING ${fmt(r.rp)}</span></p>
     <p class="rk-res-change is-${r.change==='up'||r.change==='first'?'up':r.change==='down'?'down':'held'}">${esc(moved)}</p>
     <p class="rk-res-line rk-res-wl">${fmt(r.wins)}–${fmt(r.losses)} this season</p>
