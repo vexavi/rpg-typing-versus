@@ -184,6 +184,8 @@ async function openCard(b){
  if(prevId&&prevId!==c.publicId){try{const prev=await read('players',prevId);const list=Array.isArray(prev?.ownerUids)?prev.ownerUids:[];
   if(list.includes(uid()))await fsUpdateDoc(ref('players',prevId),{ownerUids:list.filter(x=>x!==uid())});}catch(_){}}
  await setDoc(ref('cardSessions',uid()),{code,publicId:c.publicId,linkedAt:serverTimestamp()});forgetIdentity();forgetPlayer();
+ // v148.88 we just read the card and wrote the session: remember them (saves 2 reads in the next check)
+ identity={uid:uid(),at:Date.now(),session:{code,publicId:c.publicId},card:c};try{sessionStorage.setItem(IDENTITY_KEY,JSON.stringify(identity));}catch(_){}
  const existing=await read('players',c.publicId);
  if(!existing){
   try{await setDoc(ref('players',c.publicId),defaultPlayer(c));forgetPlayer();}
@@ -200,10 +202,16 @@ async function openCard(b){
 // Ranked writes are still checked against the live revisions by the Firestore rules;
 // if a teacher edit lands inside the window, the write is refused and retried fresh.
 const META_MS=10*60000,metaCache=new Map(); // v148.36: 10 min (was 60 s); a teacher edit is still caught by the rules and retried fresh
+// v148.88 kept in sessionStorage too, so going Mode Select → Recruitment → back does not read them again.
+// Same 10-minute rule as inside one page; ranked runs still re-read them fresh (forgetMeta) before saving.
+const META_KEY=k=>'rpgSparkMeta:'+k;
 function sharedRead(c,id,fresh=false){const key=c+'/'+id,hit=metaCache.get(key);
  if(!fresh&&hit&&Date.now()-hit.at<META_MS)return hit.promise;
- const entry={at:Date.now(),promise:read(c,id)};metaCache.set(key,entry);entry.promise.catch(()=>{if(metaCache.get(key)===entry)metaCache.delete(key);});return entry.promise;}
-const forgetMeta=()=>metaCache.clear();
+ if(!fresh&&!hit){try{const v=JSON.parse(sessionStorage.getItem(META_KEY(key))||'null');if(v&&Date.now()-v.at>=0&&Date.now()-v.at<META_MS){const e={at:v.at,promise:Promise.resolve(v.data)};metaCache.set(key,e);return e.promise;}}catch(_){}}
+ const entry={at:Date.now(),promise:read(c,id)};metaCache.set(key,entry);entry.promise.catch(()=>{if(metaCache.get(key)===entry)metaCache.delete(key);});
+ entry.promise.then(data=>{if(data!=null)try{sessionStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(_){/* full: memory only */}}).catch(()=>{});
+ return entry.promise;}
+const forgetMeta=()=>{metaCache.clear();try{for(const k of Object.keys(sessionStorage))if(k.startsWith('rpgSparkMeta:'))sessionStorage.removeItem(k);}catch(_){}};
 async function currentConfig(mode,fresh=false){const data=await sharedRead('systemConfig','current',fresh);if(!data)err('Firebase setup incomplete. Teacher: open Firebase setup on the Teacher Dashboard.');return modeRevision(data,mode);}
 async function vocab(b,verifiedPlayer=null){const p=verifiedPlayer||await currentPlayer(b);const shared=b.mode==='shared';const g=shared?'all':p.player.grade;if(!g)err('Teacher must assign your class before playing.');
  const pool=shared?'all':poolOf(g),data=await sharedRead('vocabPools',pool);if(!data||!Array.isArray(data.words))err('Vocabulary pool not installed. Teacher: run Spark setup.');
@@ -491,13 +499,14 @@ const TR=()=>globalThis.RPG_TERRITORY_RAMP||err('Adventure rewards did not load.
 const validTerritory=id=>/^[1-9][0-9]{0,3}$/.test(String(id||''));
 async function territoryHard(b={}){
  const p=await currentPlayer(b),tid=String(b.territory||'');if(!validTerritory(tid))err('Invalid territory.');
- const fresh=await read('players',p.id).catch(()=>null),st=TR().state((fresh||p.player)?.adventure?.hard?.[tid]);
+ // v148.88 the player record we already have is current: this device writes Heat and then forgets it
+ const st=TR().state(p.player?.adventure?.hard?.[tid]);
  if(b.action==='fail'){
   const next=TR().afterFail(st);
   try{await fsUpdateDoc(p.playerRef,{[`adventure.hard.${tid}`]:next});}catch(e){console.warn('Heat not saved:',e);}
   forgetPlayer();return {ok:true,territory:tid,...next,scale:TR().scaleFor(next.level)};
  }
- let firstDone=false;try{firstDone=!!(await read('guildClaims',`${p.id}__territory-first-${tid}`));}catch(_){firstDone=false;}
+ let firstDone=st.clears>0;if(!firstDone)try{firstDone=!!(await read('guildClaims',`${p.id}__territory-first-${tid}`));}catch(_){firstDone=false;} // v148.88 cleared before = first reward taken
  return {ok:true,territory:tid,...st,firstDone,coins:TR().coinsFor(st,firstDone),paidToday:TR().paidToday(st),scale:TR().scaleFor(st.level)};
 }
 async function territoryClaim(p,b){
@@ -929,6 +938,7 @@ async function rankedSeasonInfo(fresh=false){
 }
 async function rankedSeason(fresh=false){
  if(!fresh&&rankedConfigCache&&Date.now()-rankedConfigCache.at<60000)return rankedConfigCache.season;
+ if(fresh&&rankedConfigCache&&Date.now()-rankedConfigCache.at<15000)return rankedConfigCache.season; // v148.88 read <15 s ago (e.g. FIND DUEL right after the season check)
  let c=null;try{c=await read('rankedConfig','current');}catch(_){c=null;}
  const season=Number.isInteger(c?.season)&&c.season>=1?c.season:(await passConfig()).season;
  rankedConfigCache={at:Date.now(),season,carry:c?.carry===true,resetAt:c?.resetAt||null,endsAt:seasonEnds(c),exists:!!c};return season;
@@ -981,13 +991,14 @@ async function rankedAdmin(body={}){
 }
 async function passConfig(fresh=false){
  if(!fresh&&passConfigCache&&Date.now()-passConfigCache.at<300000)return passConfigCache.data;
+ if(!fresh&&!passConfigCache){try{const v=JSON.parse(sessionStorage.getItem('rpgSparkPassCfg')||'null');if(v&&Date.now()-v.at>=0&&Date.now()-v.at<300000){passConfigCache=v;return v.data;}}catch(_){}} // v148.88
  let c=null;try{c=await read('passConfig','current');}catch(_){c=null;}
  // v148.19: Season 1's exclusive is Heart at pass level 15 until a teacher saves other settings.
  const data={season:Number.isInteger(c?.season)&&c.season>=1?c.season:1,limitedId:!c?PASS_DEFAULT_LIMITED:typeof c?.limitedId==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(c.limitedId)?c.limitedId:'',
   limitedTier:Number.isInteger(c?.limitedTier)&&c.limitedTier>=1?c.limitedTier:PASS.limitedTier,
   // v148.18: the season countdown on the pass is hidden unless a teacher turns it on.
   showTimeLeft:c?.showTimeLeft===true,endsAt:typeof c?.endsAt==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(c.endsAt)?c.endsAt:''};
- passConfigCache={at:Date.now(),data};return data;
+ passConfigCache={at:Date.now(),data};try{sessionStorage.setItem('rpgSparkPassCfg',JSON.stringify(passConfigCache));}catch(_){}return data;
 }
 async function passLimitedInfo(cfg){
  if(!cfg.limitedId)return null;
@@ -1156,7 +1167,8 @@ const RULES_MARK='v148-54';const rulesKnown={};
 // v148.71: one check per marker (v148-54 = Ranked grades, v148-71 = ghost duels).
 async function rulesStatus(mark=RULES_MARK){
  if(rulesKnown[mark])return rulesKnown[mark];
- try{await getDocFromServer(ref('rulesInfo',mark));rulesKnown[mark]='current';}
+ try{if(sessionStorage.getItem('rpgRulesOk:'+mark)==='1')return rulesKnown[mark]='current';}catch(_){} // v148.88 no re-check on every page
+ try{await getDocFromServer(ref('rulesInfo',mark));rulesKnown[mark]='current';try{sessionStorage.setItem('rpgRulesOk:'+mark,'1');}catch(_){}}
  catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))rulesKnown[mark]='old';else return 'unknown';}
  return rulesKnown[mark];
 }
