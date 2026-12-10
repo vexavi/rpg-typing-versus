@@ -21,3 +21,12 @@
 
 body.adventure-client #storyRoot .conquest-encounters h2,body.adventure-client #storyRoot .conquest-details h2{color:#222629;margin:0 0 12px}
 body.adventure-client #storyRoot .conquest-reward-stat,body.adventure-client #storyRoot .conquest-rarity{color:#d4dc00}
+
+/* v148.85 Heat on the territory's Stage Select */
+.ss-heat{display:grid;gap:3px;margin:8px 10px 0;padding:9px 12px;border-left:3px solid #8fa3b8;background:rgba(255,255,255,.05);font:700 13px/1.35 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);color:#e9e2ea}
+.ss-heat[hidden]{display:none}
+.ss-heat-lv{font:900 18px/1.1 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);letter-spacing:.08em}
+.ss-heat-lv.is-hot{color:#ffb070}
+.ss-heat:has(.is-hot){border-left-color:#ff8a3d}
+.ss-heat small{color:#c9bfcc;font-weight:600}
+.ss-heat-coins{color:#ffd84f;letter-spacing:.06em}

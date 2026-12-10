@@ -32,7 +32,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=13';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=14';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -44,6 +44,38 @@
   return `<li class="rk-row${mine?' is-me':''}"><span class="rk-pos">${e.position?`#${e.position}`:'—'}</span>
    <img class="rk-ava" src="${esc(iconSrc(mine&&opts.myIcon?opts.myIcon:e.icon_id))}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'">
    <span class="rk-who"><span class="rk-name" title="${esc(e.name||'Player')}">${esc(e.name||'Player')}</span><span class="rk-tags">${gradeChip(e.grade)}${tag}</span></span><span class="rk-rp">${fmt(e.rp)}</span></li>`; // v148.31 name on its own line
+ }
+ // ---- v148.84 season timer: "ENDS IN …" in the bar; at 0 the season is over and FIND DUEL is closed ----
+ let seasonTick=0;
+ const seasonEnd=()=>Number(lastData?.endsAt)>0?Number(lastData.endsAt):null;
+ const seasonClosed=()=>{const e=seasonEnd();return !!e&&Date.now()>=e;};
+ function leftText(ms){
+  const s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60,p=n=>String(n).padStart(2,'0');
+  return d?`${d}d ${p(h)}h ${p(m)}m`:`${p(h)}:${p(m)}:${p(x)}`;
+ }
+ function seasonBox(){
+  const e=seasonEnd();if(!e)return '';
+  return seasonClosed()?'<span class="rk-bar-box rk-season-end is-over">⏹ SEASON ENDED</span>'
+   :`<span class="rk-bar-box rk-season-end${e-Date.now()<86400000?' is-soon':''}" title="Ends ${esc(new Date(e).toLocaleString())}"><i aria-hidden="true">⏳</i>ENDS IN <b class="rk-season-left">${leftText(e-Date.now())}</b></span>`;
+ }
+ function seasonTimer(){
+  clearInterval(seasonTick);seasonTick=0;if(!seasonEnd()||seasonClosed())return;
+  seasonTick=setInterval(()=>{
+   if(!root){clearInterval(seasonTick);seasonTick=0;return;}
+   if(seasonClosed()){clearInterval(seasonTick);seasonTick=0;render(lastData);return;} // just ended: close FIND DUEL
+   const b=root.querySelector('.rk-season-left');if(b)b.textContent=leftText(seasonEnd()-Date.now());
+  },1000);
+ }
+ function seasonOverWindow(){
+  ensureCss();
+  const w=document.createElement('div');w.className='rk-result rk-vs rk-mm';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Season ended');
+  w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>SEASON_END.exe</span><i>— □ ×</i></div>
+   <div class="rk-res-in"><small>RANKED · SEASON ${esc(fmt(lastData?.season||1))}</small><b class="rk-mm-title">SEASON ${esc(fmt(lastData?.season||1))} HAS ENDED</b>
+    <p class="rk-pl-text">The final standings are locked. No more duels until your teacher starts the next season.</p>
+    <button type="button" class="rk-vs-back">OK</button></div></div>`;
+  const end=()=>{removeEventListener('keydown',key,true);w.remove();};
+  const key=ev=>{if(ev.key==='Escape'||ev.key==='Enter'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
+  w.querySelector('.rk-vs-back').addEventListener('click',end);addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-vs-back').focus();
  }
  function render(data,msg=''){
   if(!root)return;
@@ -59,26 +91,28 @@
    <span class="rk-rating"><small>DUEL RATING</small><b>${fmt(me.rp??1000)}</b></span>
    <span class="rk-sub-line">${me.games?`${wl(me)} · #${me.position||'—'} of ${placed}`:'No duels yet this season'}</span>
    ${needTutorial?'<button type="button" class="rk-play rk-tut-main">TUTORIAL <span aria-hidden="true">▶</span></button>'
+     :seasonClosed()?`<button type="button" class="rk-play rk-find is-closed">SEASON ENDED</button><span class="rk-closed-note">Season ${fmt(data.season)} is over. Wait for Season ${fmt((data.season||1)+1)}!</span><button type="button" class="rk-tut">TUTORIAL</button>`
      :'<button type="button" class="rk-play rk-find">FIND DUEL <span aria-hidden="true">▶</span></button><button type="button" class="rk-tut">TUTORIAL</button>'}`;
   card.querySelector('.rk-play').addEventListener('click',needTutorial?startTutorial:()=>void findDuel());
   card.querySelector('.rk-tut')?.addEventListener('click',startTutorial);
   card.querySelector('.rk-tut')?.addEventListener('pointerenter',()=>void preloadTutorial(),{once:true});
   if(needTutorial){firstVisitGuide();void preloadTutorial();}
   list.innerHTML=rows.length?rows.map(e=>rowHtml(e,data.me_id)).join(''):'<li class="rk-empty">No duels yet.</li>';
-  bar.innerHTML=`<span class="rk-bar-box">Season ${fmt(data.season)}</span>
+  bar.innerHTML=`<span class="rk-bar-box">Season ${fmt(data.season)}</span>${seasonBox()}
    <span class="rk-bar-box"><i aria-hidden="true">♥</i><b>${fmt(me.rp??1000)}</b> rating</span>
    <span class="rk-bar-box"><i aria-hidden="true">👤</i><b>${fmt(rows.length)}</b></span>
    <span class="rk-bar-box"><i aria-hidden="true">⚔</i><b>${fmt(me.games)}</b> duels</span>
    <span class="rk-bar-box"><i aria-hidden="true">★</i><b>${wl(me)}</b> W–L</span>`;
   root.querySelector('.rk-bar-pos').textContent=me.position?`#${me.position}`:'--';
   root.querySelector('.rk-list .is-me')?.scrollIntoView?.({block:'nearest'});
+  seasonTimer();
  }
  async function load(fresh=false){
   try{lastData=await call('/api/ranked/ladder',fresh?{fresh:true}:{});render(lastData);}
   catch(e){render(null,`Could not load the ladder: ${String(e?.message||e).slice(0,90)}`);}
  }
  // keepMusic: going on into a Ranked run, so the Ranked music carries on until the battle starts.
- function close(keepMusic=false){root?.remove();root=null;document.removeEventListener('keydown',onKey,true);if(keepMusic!==true)window.RPG_MENU_BGM?.('modeSelect');}
+ function close(keepMusic=false){clearInterval(seasonTick);seasonTick=0;root?.remove();root=null;document.removeEventListener('keydown',onKey,true);if(keepMusic!==true)window.RPG_MENU_BGM?.('modeSelect');}
  function onKey(e){if(e.key==='Escape'&&root){e.preventDefault();e.stopPropagation();close();}}
  // ---- v148.79 FIND DUEL = matchmaking: the classmate just above you first; if nobody above you fits,
  // a training ghost built from your own pattern (pace, accuracy, how close your last duels were).
@@ -121,6 +155,9 @@
  }
  async function findDuel(){
   if(finding||!opts.onPlay)return;finding=true;
+  try{const s=await call('/api/ranked/season',{});if(lastData&&s?.ok){const was=seasonClosed();lastData={...lastData,endsAt:s.endsAt??null,season:s.season??lastData.season};
+   if(s.closed){finding=false;render(lastData);seasonOverWindow();return;}
+   if(was)render(lastData);}}catch(_){/* offline check failed: the server's own check in duel/find still applies */}
   const mine=lastData?.me?.rp??1000,D=DUEL(),card=window.ADVENTURE_PLAYER?.card_code,pace=D?.myPace?.(card)||0;
   // v148.81 no typing speed yet → the speed check run first (Later = stay in the lobby)
   if(D?.mySpeed&&!D.mySpeed(card)&&opts.onCalibrate){let go=false;try{go=await calibIntro();}finally{finding=false;}
@@ -131,6 +168,7 @@
    let r=null;try{r=await call('/api/duel/find',{last:lastOpp(),pace});}catch(err){console.warn('Duel search:',err);}
    await wait(Math.max(0,900-(Date.now()-t0)));if(mm.cancelled)return;
    ghost=r?.ghost||null;why=r?.why||'';
+   if(r?.closed){mm.close();finding=false;if(lastData){lastData={...lastData,endsAt:r.endsAt??lastData.endsAt};render(lastData);}seasonOverWindow();return;}
    done(ghost?`${ghost.name} · ${fmt(ghost.rating)}`:'');
    if(!ghost){
     mm.step(why==='top'?'Nobody is above you on the ladder yet.':why==='pace'?'The ghosts above you are not a fair match for your speed yet.':why==='rules'?'Classmate ghosts are not switched on yet.':'Nobody above you has a ghost yet.')(false);

@@ -347,3 +347,12 @@
 .rk-pl-text{margin:2px 0;max-width:44ch;text-align:center;font:700 14px/1.45 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);color:#ffd6ea}
 .rk-pl-text kbd{padding:1px 6px;border-radius:4px;background:#2a1030;border:1px solid #ff5aa8;color:#fff;font:800 12px/1.3 ui-monospace,monospace}
 .rk-pl-btns[hidden],.rk-vs-back[hidden]{display:none}
+
+/* v148.84 season timer */
+.rk-season-end{border:1px solid #ff5aa8}
+.rk-season-end.is-soon{background:#3a0a22;animation:rkSoon 1.6s ease-in-out infinite}
+.rk-season-end.is-over{background:#3a0610;border-color:#ff4d6d;color:#ffd0d8;letter-spacing:.08em}
+@keyframes rkSoon{50%{box-shadow:0 0 0 2px #ff5aa866}}
+.rk-play.is-closed{background:#4a3a46;color:#e9d9e2;cursor:pointer;box-shadow:none}
+.rk-closed-note{margin-top:6px;font:700 13px/1.35 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);color:#ffd6ea}
+@media (prefers-reduced-motion:reduce){.rk-season-end.is-soon{animation:none}}

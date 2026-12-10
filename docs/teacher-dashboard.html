@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Teacher Dashboard | Typing Adventure</title>
 <link rel="stylesheet" href="teacher-nav.css?v=148.9"><script defer src="teacher-nav.js?v=149.0"></script>
-<link rel="stylesheet" href="teacher-dashboard.css?v=148.71">
+<link rel="stylesheet" href="teacher-dashboard.css?v=148.84">
 </head><body>
 <div id="v66Startup" class="td-startup"><div>Connecting to Firebase…<p>Checking your teacher sign-in.</p></div></div>
 <main class="td">
@@ -69,6 +69,17 @@
    <thead><tr><th>#</th><th>Student</th><th>Rating</th><th>W–L</th><th>Duels</th><th>Win %</th><th>Best</th><th>Last</th><th>Last played</th></tr></thead>
    <tbody id="rankedRows"><tr><td colspan="9" class="td-empty">Loading…</td></tr></tbody>
   </table></div>
+  <div class="td-season" id="seasonBox">
+   <div class="td-season-head"><strong>Season timer</strong> <span class="td-season-state" id="seasonState">Loading…</span></div>
+   <div class="td-inline td-season-controls">
+    <label class="td-season-label">Ends at <input type="datetime-local" id="seasonEndAt" step="60"></label>
+    <button class="td-btn primary" type="button" id="seasonEndSave">Set end time</button>
+    <span class="td-season-quick">Add: <button class="td-btn" type="button" data-season-add="1">+1 day</button><button class="td-btn" type="button" data-season-add="7">+1 week</button><button class="td-btn" type="button" data-season-add="30">+30 days</button></span>
+    <button class="td-btn danger" type="button" id="seasonEndNow">End now</button>
+    <button class="td-btn" type="button" id="seasonEndClear">Remove timer</button>
+   </div>
+   <p class="td-sub">Students see “ENDS IN …” in Ranked. When the time is up, Ranked closes (no new duels; a duel already running still counts) until you set a later time or press <b>Next Season</b>. You can change the time whenever you like, even after it ended.</p>
+  </div>
   <div class="td-card-foot td-inline">
    <button class="td-btn primary" type="button" id="rankedReset">Next Season</button>
    <button class="td-btn danger" type="button" id="rankedHard">Hard Reset (testing)</button>
@@ -115,6 +126,6 @@
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="cloud-qr.js"></script><script src="card-print.js?v=2"></script>
-<script type="module" src="teacher-dashboard.js?v=148.82"></script>
+<script type="module" src="teacher-dashboard.js?v=148.85"></script>
 <script type="module" src="playtest-export.js?v=148.62"></script>
 </body></html>

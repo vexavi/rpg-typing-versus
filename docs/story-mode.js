@@ -329,7 +329,7 @@ function openStageSelect(territoryId,opts={}){
    <button type="button" class="ss-close" id="ss-close" aria-label="${run?'Retreat from the operation':'Back to Hall of Banners'}">✕</button></header>
   <aside class="ss-left"><div class="ss-left-head"><span>STAGES</span><b id="ss-count">${shownDone} / ${battles.length}</b></div>
    <ol class="ss-list" id="ss-list">${battles.map(card).join('')}</ol>
-   <div class="ss-info">${run?`<b>SQUAD HP</b> ${esc(core.displayed(run.hp??0))} · <b>ENHANCEMENTS</b> ${run.rewards.length}`:'Clear every stage in one run. If your whole squad is knocked out, the run restarts from Stage 01.'}</div></aside>
+   ${run?'':'<div class="ss-heat" id="ss-heat" hidden></div>'}<div class="ss-info">${run?`<b>SQUAD HP</b> ${esc(core.displayed(run.hp??0))} · <b>ENHANCEMENTS</b> ${run.rewards.length}`:'Clear every stage in one run. If your whole squad is knocked out, the run restarts from Stage 01.'}</div></aside>
   <main class="ss-mid"><div class="ss-boss-wrap"><img class="ss-boss" id="ss-boss" alt="" decoding="async"></div>
    <div class="ss-boss-meta"><small id="ss-boss-stage">STAGE 01</small><h2 id="ss-boss-name">—</h2><span id="ss-boss-hp"></span></div>
    <button type="button" class="ss-go" id="ss-go"><span>GO TO BATTLE</span><i>››</i></button></main>
@@ -362,6 +362,7 @@ function openStageSelect(territoryId,opts={}){
   clearStageTimers();openConquestChapter(activeChapter,null,id,true);
  };
  paintMiddle();
+ if(!run)void paintHeat(id,box.querySelector('#ss-heat'));
  const setCard=(i,state)=>{const b=box.querySelector(`.ss-stage[data-i="${i}"]`);if(!b)return;b.classList.remove('is-cleared','is-current','is-locked');b.classList.add('is-'+state);
   b.querySelector('.ss-tag').innerHTML=state==='cleared'?'✓ CLEARED':state==='current'?'CURRENT GOAL':'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';};
  const banner=(text,kind)=>{const b=box.querySelector('#ss-banner');b.textContent=text;b.className='ss-banner is-'+kind;b.hidden=false;};
@@ -445,10 +446,22 @@ function conquestBannerResult(run,done,captured,animate){
  const atlas=window.RPG_CONQUEST_MAP;
  return `<div class="cq-result-banner">${atlas.banner(run.chapter,{total:run.encounters.length,cleared:done,segmented:true,captured,animate})}</div>`;
 }
+// v148.85 Heat + reward of this territory, shown before the run (cached 60 s for the run start)
+async function paintHeat(tid,el){
+ const R=window.RPG_TERRITORY_RAMP;if(!el||!R||!window.RPG_V66?.call||window.RPG_V66_DISCONNECTED||!navigator.onLine)return;
+ let h=null;try{h=await window.RPG_V66.call('/api/adventure/hard',{action:'get',territory:String(tid)});}catch(_){return;}
+ if(!h?.ok||!el.isConnected)return;
+ window.RPG_HEAT_CACHE={...(window.RPG_HEAT_CACHE||{}),[String(tid)]:{at:Date.now(),h}};
+ const eased=h.fails===1?'<small>Eased a little after the last try. You’ve got this!</small>':h.fails>=2?'<small>Back to the original difficulty.</small>':'';
+ const reward=!h.firstDone?`<b class="ss-heat-coins">FIRST CLEAR · ${R.RAMP.firstCoins} COINS</b>`
+  :`<b class="ss-heat-coins">${h.coins} COINS</b><small>${h.coins>=R.RAMP.repeatCoins?`Full reward ${Math.min(R.RAMP.paidPerDay,h.paidToday)}/${R.RAMP.paidPerDay} today`:'Full reward used up here today: try another territory!'}</small>`;
+ el.innerHTML=`<span class="ss-heat-lv${h.level?' is-hot':''}">${h.level?`🔥 HEAT ${h.level}`:'HEAT 0'}</span><span>${h.level?`Words +${Math.round((h.scale.fall-1)*100)}% faster · Boss +${Math.round((h.scale.hp-1)*100)}% HP`:'Original difficulty'}</span>${eased}${reward}`;
+ el.hidden=false;
+}
 function showConquestResult(run,result){
  return new Promise(resolve=>{
    const total=run.encounters.length;
-   const note=[result.saved?'TERRITORY CAPTURED':'UNRANKED · NOT SAVED',result.coins?`+${result.coins} GUILD COINS`:''].filter(Boolean).join(' · ');
+   const note=[result.saved?'TERRITORY CAPTURED':'UNRANKED · NOT SAVED',result.coins?`+${result.coins} GUILD COINS`:'',result.heatNote||''].filter(Boolean).join(' · ');
    const release=window.RPG_ACQUIRE?.hold?.()||(()=>{}); // v148.52 rewards wait for this screen
    const finish=()=>{if(conquestOverlayFinish!==finish)return;conquestOverlayFinish=null;hide();resolve();release();};conquestOverlayFinish=finish;
    void acquireClosed().then(()=>{

@@ -3,7 +3,7 @@
 (function(){
  'use strict';
  const allowed=['normal','story','practice','challenge'];
- const cache=new Map();let effective=null;let storyOverride=null;let active={mode:'normal',stage:'1',chapter:null};
+ const cache=new Map();let effective=null;let storyOverride=null;let storyScale=null;/* v148.85 Heat (territory ramp) */let active={mode:'normal',stage:'1',chapter:null};
  const STORAGE='rpgTeacherBalance_v869';
  const saved=(()=>{try{const x=JSON.parse(localStorage.getItem(STORAGE)||'null');return x?.v===1&&Number.isFinite(x.updatedAt)&&x.updatedAt<=Date.now()+60000&&Date.now()-x.updatedAt<30*86400000&&Array.isArray(x.items)?x.items:[]}catch{return []}})();
  // Firestore data is never restored as proof that a run can be ranked.
@@ -22,6 +22,7 @@
   if(scopeList(next).join('|')===scopeList(active).join('|'))return;
   active=next;effective=null;
   if(next.mode!=='story'||(storyOverride&&storyOverride.stage!==next.stage))storyOverride=null;
+  if(next.mode!=='story')storyScale=null;
   window.dispatchEvent(new CustomEvent('rpg-balance-scopes',{detail:scopeList(active)}));
   window.dispatchEvent(new Event('rpg-balance-update'));
  }
@@ -72,7 +73,16 @@
   storyOverride={stage:String(stage),...settings};effective=null;
   window.dispatchEvent(new Event('rpg-balance-update'));
  }
- const api={setActive,setStoryOverrides,apply,get:(key,fallback)=>merged().values[key]??fallback,
+ // v148.85 Heat: words fall faster and appear more often, the boss has more HP (Adventure only).
+ function setStoryScale(s){storyScale=s&&typeof s==='object'?{fall:Number(s.fall)||1,spawn:Number(s.spawn)||1,hp:Number(s.hp)||1}:null;effective=null;window.dispatchEvent(new Event('rpg-balance-update'));}
+ function scaled(key,v){
+  if(active.mode!=='story'||!storyScale||!Number.isFinite(Number(v)))return v;v=Number(v);
+  if(key==='fallSpeedPxPerSec')return Math.min(numeric[key][1],v*storyScale.fall);
+  if(key==='spawnEveryMs')return Math.max(numeric[key][0],Math.round(v/storyScale.spawn));
+  if(key==='bossMaxHp')return Math.min(numeric[key][1],Math.round(v*storyScale.hp));
+  return v;
+ }
+ const api={setActive,setStoryOverrides,setStoryScale,storyScale:()=>storyScale&&{...storyScale},apply,get:(key,fallback)=>scaled(key,merged().values[key]??fallback),
   mechanic:(id,key,fallback)=>merged().mechanics?.[id]?.[key]??fallback,
   configSnapshot:()=>JSON.parse(JSON.stringify(merged())),
   scopes:()=>scopeList(active),snapshot:()=>({...active}),clear:scope=>{cache.delete(scope);effective=null;persist();window.dispatchEvent(new Event('rpg-balance-update'))}};

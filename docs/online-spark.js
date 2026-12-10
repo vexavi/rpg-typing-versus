@@ -484,9 +484,55 @@ const GUILD_MAX_BALANCE=1000000000;
 const guildUUID=x=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(x||''));
 // v148.9: finishing an operator's "Who Am I?" lesson pays once per operator (5★/6★ only).
 const WHOAMI_COINS=100;
+// ---- v148.85 Adventure territory rewards + Heat (territory-ramp.js) ----
+// First full clear of a territory: 1000 coins. Repeats: 100 (5 a day per territory), then 50.
+// The Heat state lives on the player (adventure.hard.<territory>); only this player writes it.
+const TR=()=>globalThis.RPG_TERRITORY_RAMP||err('Adventure rewards did not load. Reload the page.');
+const validTerritory=id=>/^[1-9][0-9]{0,3}$/.test(String(id||''));
+async function territoryHard(b={}){
+ const p=await currentPlayer(b),tid=String(b.territory||'');if(!validTerritory(tid))err('Invalid territory.');
+ const fresh=await read('players',p.id).catch(()=>null),st=TR().state((fresh||p.player)?.adventure?.hard?.[tid]);
+ if(b.action==='fail'){
+  const next=TR().afterFail(st);
+  try{await fsUpdateDoc(p.playerRef,{[`adventure.hard.${tid}`]:next});}catch(e){console.warn('Heat not saved:',e);}
+  forgetPlayer();return {ok:true,territory:tid,...next,scale:TR().scaleFor(next.level)};
+ }
+ let firstDone=false;try{firstDone=!!(await read('guildClaims',`${p.id}__territory-first-${tid}`));}catch(_){firstDone=false;}
+ return {ok:true,territory:tid,...st,firstDone,coins:TR().coinsFor(st,firstDone),paidToday:TR().paidToday(st),scale:TR().scaleFor(st.level)};
+}
+async function territoryClaim(p,b){
+ const tid=String(b.stage_id||''),attemptId=String(b.attempt_id||'');
+ if(!validTerritory(tid)||!guildUUID(attemptId))err('Invalid territory or attempt.');
+ const correct=Math.max(1,Math.min(1000000,Math.trunc(Number(b.correct)||1))),incorrect=Math.max(0,Math.min(1000000,Math.trunc(Number(b.incorrect)||0)));
+ let nextHeat=null;
+ const result=await runTransaction(db,async tx=>{
+  const playerSnap=await tx.get(p.playerRef);
+  if(!playerSnap.exists()||playerSnap.data().disabled)err('Player no longer active.');
+  const d=playerSnap.data(),oldCoins=Number(d.recruitment?.coins);
+  if(!Number.isSafeInteger(oldCoins)||oldCoins<0)err('Guild Coin wallet is invalid.');
+  if(!(await tx.get(territoryRef(p.id,tid))).exists())err('Adventure clear not saved.');
+  const firstRef=ref('guildClaims',`${p.id}__territory-first-${tid}`),first=await tx.get(firstRef);
+  const st=TR().state(d.adventure?.hard?.[tid]);
+  let refKey,amount,firstClear;
+  if(!first.exists()){refKey=`territory-first-${tid}`;amount=TR().RAMP.firstCoins;firstClear=true;}
+  else if(first.data().attemptId===attemptId)return {ok:true,awarded:0,coins:oldCoins,duplicate:true,firstClear:true};
+  else{refKey=`territory-replay-${tid}-${attemptId}`;amount=TR().coinsFor(st,true);firstClear=false;}
+  const receiptRef=ref('guildClaims',`${p.id}__${refKey}`);
+  if((await tx.get(receiptRef)).exists())return {ok:true,awarded:0,coins:oldCoins,duplicate:true,firstClear};
+  if(oldCoins+amount>GUILD_MAX_BALANCE)err('Guild Coin storage limit reached.');
+  tx.set(receiptRef,{publicId:p.id,claimKey:refKey,mode:'territory',coins:amount,correct,incorrect,runToken:null,stageId:tid,attemptId,firstClear,createdAt:serverTimestamp()});
+  tx.update(p.playerRef,{'recruitment.coins':oldCoins+amount,'recruitment.lastClaimId':`${p.id}__${refKey}`});
+  nextHeat=TR().afterClear(st,!firstClear);
+  return {ok:true,awarded:amount,coins:oldCoins+amount,duplicate:false,firstClear};
+ });
+ // Heat goes up after the coins are safe (a separate write: the wallet rules allow only wallet fields there)
+ if(nextHeat){try{await fsUpdateDoc(p.playerRef,{[`adventure.hard.${tid}`]:nextHeat});}catch(e){console.warn('Heat not saved:',e);}forgetPlayer();}
+ return {...result,heat:nextHeat?nextHeat.level:null,paidToday:nextHeat?nextHeat.paid:null,provisional:true,spendingEnabled:false};
+}
 async function guildClaim(b){
  const p=await currentPlayer(b),mode=String(b.mode||'');
- if(!['normal','story'].includes(mode)&&mode!=='whoami')err('This mode does not earn Guild Coins.');
+ if(!['normal','story','territory'].includes(mode)&&mode!=='whoami')err('This mode does not earn Guild Coins.');
+ if(mode==='territory')return territoryClaim(p,b); // v148.85
  if(mode==='whoami'){
   const id=String(b.character_id||'');
   if(!auraId(id)||!p.player.recruitment?.owned?.[id])err('Recruit this operator first.');
@@ -797,7 +843,7 @@ async function rankedLadder(b={}){
  const carryRp=!me&&mine&&rankedConfigCache?.carry&&mine.season===season-1?softRP(mine.rp):null;
  if(me)entries.push(me);
  const list=rankedStandings(entries,season);
- const out={ok:true,season,me_id:p.id,me:list.find(e=>e.id===p.id)||{id:p.id,name:p.player.username,icon_id:mine?.icon_id||'mc',season,rp:carryRp??RANKED.startRP,games:0,avg:0},
+ const out={ok:true,season,endsAt:rankedConfigCache?.endsAt??null,me_id:p.id,me:list.find(e=>e.id===p.id)||{id:p.id,name:p.player.username,icon_id:mine?.icon_id||'mc',season,rp:carryRp??RANKED.startRP,games:0,avg:0},
   entries:list,builtAt:board.builtAt,rules:RANKED};
  keepLadder(out);return out;
 }
@@ -812,6 +858,7 @@ const ghostOut=(id,d)=>d?{id,name:d.name,grade:d.grade||'',season:d.season,ratin
 // your own pattern. At most 4 ghost documents are read.
 const duelPace=g=>{const w=Array.isArray(g?.w)?g.w:[],ok=w.filter(v=>v&1).length;return ok>=8?ok/Math.max(20,Number(g.dur)||0):0;};
 async function duelFind(b={}){
+ const info=await rankedSeasonInfo(true);if(info.closed)return {ok:true,ghost:null,closed:true,endsAt:info.endsAt,season:info.season,why:'closed'}; // v148.84
  const lad=await rankedLadder(b),me=lad.me||{id:lad.me_id,rp:RANKED.startRP},myRp=Number(me.rp)||RANKED.startRP;
  if((await rulesStatus(DUEL_MARK))!=='current')return {ok:true,ghost:null,me,rules:'old',why:'rules'};
  const last=String(b.last||''),pace=Number(b.pace)>0&&Number(b.pace)<5?Number(b.pace):0;
@@ -845,18 +892,25 @@ async function duelGhostSave(b={}){
 // without touching the Battle Pass. Before the first reset it follows the pass season, so
 // existing ladder entries stay valid.
 let rankedConfigCache=null;
+// v148.84 season timer: rankedConfig/current.endsAt (milliseconds, or null = no timer). At endsAt Ranked
+// closes (no new duels) until the teacher changes the timer or starts the next season.
+const seasonEnds=c=>Number.isFinite(Number(c?.endsAt))&&Number(c.endsAt)>0?Math.round(Number(c.endsAt)):null;
+async function rankedSeasonInfo(fresh=false){
+ const season=await rankedSeason(fresh),endsAt=rankedConfigCache?.endsAt??null;
+ return {ok:true,season,endsAt,closed:!!endsAt&&Date.now()>=endsAt,now:Date.now()};
+}
 async function rankedSeason(fresh=false){
  if(!fresh&&rankedConfigCache&&Date.now()-rankedConfigCache.at<60000)return rankedConfigCache.season;
  let c=null;try{c=await read('rankedConfig','current');}catch(_){c=null;}
  const season=Number.isInteger(c?.season)&&c.season>=1?c.season:(await passConfig()).season;
- rankedConfigCache={at:Date.now(),season,carry:c?.carry===true,resetAt:c?.resetAt||null};return season;
+ rankedConfigCache={at:Date.now(),season,carry:c?.carry===true,resetAt:c?.resetAt||null,endsAt:seasonEnds(c),exists:!!c};return season;
 }
 async function rankedAdmin(body={}){
  await teacher();
  if(body.action==='reset'){
   // Next Season (soft reset): RP moves halfway back to 1000 on each player's first run.
-  const cur=await rankedSeason(true),season=cur+1;
-  await setDoc(ref('rankedConfig','current'),{season,carry:true,resetAt:serverTimestamp()});
+  const cur=await rankedSeason(true),season=cur+1,endsAt=seasonEnds(body);
+  await setDoc(ref('rankedConfig','current'),{season,carry:true,resetAt:serverTimestamp(),...(endsAt?{endsAt}:{})}); // v148.84 optional new end date (no key without one: older rules still accept it)
   rankedConfigCache=null;try{sessionStorage.removeItem(LADDER_CACHE_KEY);}catch(_){}
   return {ok:true,season,previous:cur,kind:'soft'};
  }
@@ -867,9 +921,17 @@ async function rankedAdmin(body={}){
   for(let i=0;i<all.docs.length;i+=400){const wb=writeBatch(db);all.docs.slice(i,i+400).forEach(x=>wb.delete(x.ref));await wb.commit();}
   for(let s=1;s<=Math.max(cur,1);s++){try{await deleteDoc(ref('ladderSnapshots',`s${s}`));}catch(_){}}
   try{const gh=await getDocsFromServer(collection(db,'duelGhosts'));for(let i=0;i<gh.docs.length;i+=400){const wb=writeBatch(db);gh.docs.slice(i,i+400).forEach(x=>wb.delete(x.ref));await wb.commit();}}catch(_){/* v148.71 ghosts (rules not published yet) */}
-  await setDoc(ref('rankedConfig','current'),{season:1,carry:false,resetAt:serverTimestamp()});
+  await setDoc(ref('rankedConfig','current'),{season:1,carry:false,resetAt:serverTimestamp()}); // v148.84 a full set: the timer goes too
   rankedConfigCache=null;try{sessionStorage.removeItem(LADDER_CACHE_KEY);}catch(_){}
   return {ok:true,season:1,previous:cur,kind:'hard',deleted:all.docs.length};
+ }
+ if(body.action==='timer'){
+  // v148.84 set, move or remove the season's end at any time (also after it ended: a later time reopens Ranked)
+  const cur=await rankedSeason(true),endsAt=seasonEnds(body);
+  if(rankedConfigCache?.exists)await fsUpdateDoc(ref('rankedConfig','current'),{endsAt});
+  else await setDoc(ref('rankedConfig','current'),{season:cur,carry:false,resetAt:serverTimestamp(),...(endsAt?{endsAt}:{})});
+  rankedConfigCache=null;try{sessionStorage.removeItem(LADDER_CACHE_KEY);}catch(_){}
+  return {...await rankedSeasonInfo(true)};
  }
  // Results for the teacher: every player on this season's ladder, ranked, with games and scores.
  const season=await rankedSeason(true);
@@ -887,7 +949,7 @@ async function rankedAdmin(body={}){
  const raw=d.docs.map(x=>({...ladderEntry(x.id,x.data()),grade:gradeOf(x),lastScore:x.data().lastScore||0,updatedAt:x.data().updatedAt?.toMillis?.()||0}));
  const extra=new Map(raw.map(e=>[e.id,e]));
  const list=rankedStandings(raw,season).map(e=>({...e,lastScore:extra.get(e.id)?.lastScore||0,updatedAt:extra.get(e.id)?.updatedAt||0}));
- return {ok:true,season,resetAt:rankedConfigCache?.resetAt?.toMillis?.()||null,entries:list};
+ return {ok:true,season,resetAt:rankedConfigCache?.resetAt?.toMillis?.()||null,endsAt:rankedConfigCache?.endsAt??null,entries:list};
 }
 async function passConfig(fresh=false){
  if(!fresh&&passConfigCache&&Date.now()-passConfigCache.at<300000)return passConfigCache.data;
@@ -1058,7 +1120,7 @@ async function storyProgress(b){
   delete out._stages;return out;
  },e=>{try{localStorage.removeItem(TERRITORY_KEY);}catch(_){}throw e;});
 }
-const READ_ONLY_PATHS=new Set(['ping','/api/rules/status','/api/ranked/ladder','/api/duel/find','/api/pass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
+const READ_ONLY_PATHS=new Set(['ping','/api/rules/status','/api/ranked/ladder','/api/ranked/season','/api/duel/find','/api/pass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
 const readOnly=(path,body)=>READ_ONLY_PATHS.has(path)||(path==='/api/rankings/icon'&&body?.action!=='set')||(path==='/api/adventure/progress'&&body?.action==='load');
 // v148.49 Which Firebase rules are published? rulesInfo/<version> may only be read under the
 // newest rules (the document itself never exists). 'current' | 'old' | 'unknown'.
@@ -1096,6 +1158,7 @@ async function route(path,body={}){
  if(path==='/api/profile/customize')return profileCustom(body);
  if(path==='/api/story/progress')return storyProgress(body);
  if(path==='/api/guild/claim')return guildClaim(body);
+ if(path==='/api/adventure/hard')return territoryHard(body); // v148.85 Heat
  if(path==='/api/pass/state')return passState(body);
  if(path==='/api/pass/claim')return passClaim(body);
  if(path==='/api/pass/limited')return passLimited(body);
@@ -1113,6 +1176,7 @@ async function route(path,body={}){
  if(path==='/api/rankings')return ranking(body);
  if(path==='/api/ranked/ladder')return rankedLadder(body);
  if(path==='/api/ranked/admin')return rankedAdmin(body);
+ if(path==='/api/ranked/season')return rankedSeasonInfo(true); // v148.84 fresh season / timer check
  if(path==='/api/duel/find')return duelFind(body);
  if(path==='/api/duel/ghost/save')return duelGhostSave(body);
  if(path==='/api/rankings/rebuild')return rebuildRankings(body);

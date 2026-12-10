@@ -3023,10 +3023,12 @@ async function launchStoryStage(stage){
     if(!chosen){showModeSelectScreen();window.RPG_STORY.openStageSelect(String(stage.id));return;}
     const operation=window.RPG_CONQUEST.begin(stage,chosen);
     storySquad.ids=chosen;
+    await heatPrepare(operation); // v148.85 this territory's Heat (difficulty) and reward
     return launchStoryStage(operation.encounters[0]);
   }
   storySelectedStage = stage;
   try{window.RPG_BALANCE?.setActive('story',String(stage.id),String(stage.id).split('-')[0]);}catch(_){}
+  try{const hr=window.RPG_CONQUEST?.run;window.RPG_BALANCE?.setStoryScale?.(hr?.hard?.scale?.level?hr.hard.scale:null);}catch(_){} // v148.85 Heat for every stage of the run
   const wantsBattle = stage.type !== "story-only";
   if(wantsBattle){
     const templateId=Math.max(0,Math.min(STAGES_NORMAL.length-1,Math.floor(Number(stage.battle?.template||1))-1));
@@ -3085,25 +3087,41 @@ async function completeConquestEncounter(){
     if(choice==='retreat'){core.abort();resetGame(false);window.RPG_STORY.openMap(launchStoryStage);return;}
     return launchStoryStage(step.next);
   }
-  let saved=false,coins=0;
+  let saved=false,coins=0,heatNote='';
   if(!run.unranked){
     try{
       const result=await window.RPG_STORY.markConquestCompleted(run);
       saved=!!result?.ok;
       if(saved&&!DEV_CHEATS_ENABLED&&!window.RPG_V66_DISCONNECTED){
+        // v148.85 one reward for the whole territory: 1000 the first time, then 100 (5 a day) / 50
+        const tid=String(run.chapter.id),sum=k=>run.records.reduce((a,r)=>a+(Number(r[k])||0),0);
+        try{const reward=await window.RPG_GUILD.claim({mode:'territory',stageId:tid,attemptId:run.heatAttempt||crypto.randomUUID(),firstClear:!run.hard?.firstDone,correct:Math.max(1,sum('correct')),incorrect:sum('incorrect')});
+          coins+=Number(reward.awarded)||0;
+          if(reward.heat!=null)heatNote=`NEXT: HEAT ${reward.heat}${reward.firstClear?'':` · FULL REWARD ${Math.min(5,reward.paidToday||0)}/5 TODAY`}`;}
+        catch(e){console.warn('Territory Guild Coins:',e);}
         for(const rec of run.records){
           if(core.run!==run)return;
-          try{const reward=await window.RPG_GUILD.claim({mode:'story',stageId:rec.stageId,attemptId:rec.attemptId,firstClear:result.firstClears.includes(rec.stageId),correct:rec.correct,incorrect:rec.incorrect});coins+=Number(reward.awarded)||0;}catch(e){console.warn('Conquest Guild Coins:',e);}
-          try{await window.RPG_PASS?.afterRun?.({mode:'story',stageId:rec.stageId,attemptId:rec.attemptId,correct:rec.correct,incorrect:rec.incorrect,quiet:true});}catch(e){console.warn('Conquest Guild Coins:',e);}
+          try{await window.RPG_PASS?.afterRun?.({mode:'story',stageId:rec.stageId,attemptId:rec.attemptId,correct:rec.correct,incorrect:rec.incorrect,quiet:true});}catch(e){console.warn('Conquest pass points:',e);}
         }
       }
     }catch(e){console.warn('Conquest progress:',e);}
   }
   if(core.run!==run)return;
-  await window.RPG_STORY.showConquestResult(run,{saved,coins});
+  window.RPG_BALANCE?.setStoryScale?.(null);
+  await window.RPG_STORY.showConquestResult(run,{saved,coins,heatNote});
   if(core.run!==run)return;
   // v148.9: back to the territory's Stage Select with an "all stages cleared" animation.
   resetGame(false);window.RPG_STORY.openStageSelect(String(run.chapter.id),{anim:'complete'});
+}
+// ---- v148.85 Heat: the territory's difficulty ramp (territory-ramp.js) ----
+async function heatPrepare(run){
+  run.heatAttempt=crypto.randomUUID();run.hard=null;
+  if(runLocalOnly||window.RPG_V66_DISCONNECTED||!navigator.onLine||window.RPG_SIM_MODE)return;
+  try{
+    const c=window.RPG_HEAT_CACHE?.[String(run.chapter.id)];
+    const h=c&&Date.now()-c.at<60000?c.h:await Promise.race([window.RPG_V66.call('/api/adventure/hard',{action:'get',territory:String(run.chapter.id)}),new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),4000))]);
+    if(h?.ok)run.hard={level:h.level,fails:h.fails,firstDone:!!h.firstDone,coins:h.coins,paidToday:h.paidToday,scale:h.scale};
+  }catch(e){console.warn('Heat unavailable (original difficulty):',e);}
 }
 async function completeStoryStage(stage,damage=null){
   if(!stage)return;
@@ -6707,6 +6725,9 @@ function storyIncomingDamage(key,fallback){
     // v148.9: a knocked-out Adventure squad returns to that territory's Stage Select,
     // where the cleared stages grey out again (the run restarts from Stage 01).
     const failedRun=currentMode==='story'?window.RPG_CONQUEST?.run:null;
+    window.RPG_BALANCE?.setStoryScale?.(null);
+    // v148.85 a failed territory run eases its Heat (2nd failure in a row: back to the original difficulty)
+    if(failedRun&&failedRun.hard&&!runLocalOnly&&!window.RPG_V66_DISCONNECTED&&!DEV_CHEATS_ENABLED)void window.RPG_V66?.call?.('/api/adventure/hard',{action:'fail',territory:String(failedRun.chapter.id)}).catch(e=>console.warn('Heat:',e));
     if(failedRun&&window.RPG_STORY?.openStageSelect){
       const id=String(failedRun.chapter.id),cleared=failedRun.records.length;
       stopDefeatUI();resetGame(false);
@@ -6921,6 +6942,7 @@ function storyIncomingDamage(key,fallback){
       const ok=await window.RPG_ADVENTURE_FX.countdown({level:conquestRun.position+1,seconds:5,
         territory:window.RPG_CONQUEST_MAP?.name?.(id)||'',
         emblem:{'1':'assets/emblems/rift.webp','2':'assets/emblems/valcrest.webp','3':'assets/emblems/vesper.webp'}[id]||'',
+        note:conquestRun.hard?.level?`🔥 ${window.RPG_TERRITORY_RAMP?.describe?.(conquestRun.hard.level)||''}`:'', // v148.85 Heat on every stage start
         alive:()=>isUiFlow(token)&&gameState==='countdown'});
       return ok&&isUiFlow(token)&&gameState==='countdown';
     }

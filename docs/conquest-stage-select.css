@@ -202,3 +202,7 @@ html body.adventure-client #storyRoot button.ae-ok svg{width:22px;height:22px;fi
 html body.adventure-client #storyRoot button.ae-ok span{flex:1;text-align:center}
 html body.adventure-client #storyRoot button.ae-ok:hover,html body.adventure-client #storyRoot button.ae-ok:focus-visible{background:#79dde2;color:#0f2326;outline:0}
 @media (prefers-reduced-motion:reduce){html body.adventure-client #storyRoot .ae-end *{animation:none!important;transition:none!important}}
+
+/* v148.85 Heat line under "Battle Commencing" */
+.afx-heat{position:absolute;left:0;right:0;top:calc(50% + min(calc(16 * var(--vh, 1vh)),120px) + 30px);text-align:center;margin:0;font:800 clamp(13px,calc(1.15 * var(--vw, 1vw)),17px)/1.2 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);letter-spacing:.08em;color:#ffb070;opacity:0;transition:opacity .4s .2s}
+.afx-cd.is-run .afx-heat{opacity:1}

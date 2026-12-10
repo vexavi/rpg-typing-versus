@@ -133,3 +133,14 @@ button.tool{font:inherit;text-align:left;cursor:pointer;width:100%}button.tool:d
 .td-check{display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer}
 .td-check input{width:18px;height:18px;accent-color:var(--blue)}
 .td-tag-bypass{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--blue-2);color:var(--blue);font-size:10px;font-weight:800;letter-spacing:.06em;vertical-align:middle}
+
+/* v148.84 season timer */
+.td-season{margin:10px 0 0;padding:10px 12px;border:1px solid var(--td-line,#d9dce1);border-radius:8px;background:var(--td-soft,#f7f8fa)}
+.td-season-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;margin-bottom:8px}
+.td-season-state{font-weight:700}
+.td-season-state[data-state="running"]{color:#11703f}
+.td-season-state[data-state="over"]{color:#b3261e}
+.td-season-controls{flex-wrap:wrap;gap:6px 8px;align-items:center}
+.td-season-label{display:inline-flex;gap:6px;align-items:center;font-weight:600}
+.td-season-quick{display:inline-flex;gap:4px;align-items:center}
+.td-season p{margin:8px 0 0}

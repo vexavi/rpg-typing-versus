@@ -9,7 +9,7 @@
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  // Six slanted blades around the centre (an aperture), drawn once.
  const blades=Array.from({length:6},(_,i)=>`<path transform="rotate(${i*60})" d="M14 -70 L70 -70 L36 -10 L-6 -34 Z"/>`).join('');
- function countdown({level=1,territory='',emblem='',seconds=5,alive=()=>true}={}){
+ function countdown({level=1,territory='',emblem='',seconds=5,alive=()=>true,note=''}={}){
   return new Promise(resolve=>{
    const root=document.createElement('div');root.className='afx-cd';root.setAttribute('role','status');
    root.setAttribute('aria-label',`Level ${level}. Battle starts in ${seconds}`);
@@ -19,7 +19,7 @@
      <b class="afx-bar afx-bar-l"></b><b class="afx-bar afx-bar-r"></b>
      <span class="afx-num afx-num-l">${seconds}</span><span class="afx-num afx-num-r">${seconds}</span></div>
     <div class="afx-center">${emblem?`<img class="afx-emblem" src="${esc(emblem)}" alt="">`:''}<h2>Level ${esc(level)}</h2><div class="afx-dots"></div></div>
-    <p class="afx-sub">${esc(territory?territory+' · ':'')}Battle Commencing</p>`;
+    <p class="afx-sub">${esc(territory?territory+' · ':'')}Battle Commencing</p>${note?`<p class="afx-heat">${esc(note)}</p>`:''}`; // v148.85 Heat
    document.body.append(root);
    const nums=root.querySelectorAll('.afx-num');
    let left=seconds,done=false;

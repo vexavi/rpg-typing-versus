@@ -148,8 +148,8 @@ async function health(){
  $('metaWords').textContent=missing.length?'Some lists missing':`${words[0]} · ${words[1]} · ${words[2]} · B ${words[3]} · All ${words[4]} active words`;
  // v148.49: are the newest Firestore rules published? (rulesInfo/<mark> is readable only under them)
  let rules='unknown';
- try{await getDocFromServer(doc(db,'rulesInfo','v148-71'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
- items.unshift(rules==='current'?{text:'Firebase rules up to date (v148.71)'}:rules==='old'?{bad:true,text:'Firebase rules are OUT OF DATE: ghost duels can only use training ghosts, and pulls, rename and Ranked can fail. Publish FIRESTORE_RULES_V148_35_COMPLETE.txt from the newest zip (Firebase console → Firestore → Rules → paste → Publish)'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
+ try{await getDocFromServer(doc(db,'rulesInfo','v148-85'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
+ items.unshift(rules==='current'?{text:'Firebase rules up to date (v148.85)'}:rules==='old'?{bad:true,text:'Firebase rules are OUT OF DATE: the Ranked season timer cannot be saved, ghost duels may only use training ghosts, and pulls, rename and Ranked can fail. Publish FIRESTORE_RULES_V148_35_COMPLETE.txt from the newest zip (Firebase console → Firestore → Rules → paste → Publish)'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
  const config=await read('systemConfig','current');
  items.push(config?{text:'Game settings ready'}:{bad:true,text:'Game settings not set up',href:'setup-spark.html',link:'Run Firebase setup'});
  const story=await read('storyContent','published');
@@ -277,7 +277,7 @@ async function rankedLoad(){
  try{
   // v148.54: send each student's grade so older ladder entries get their grade for the board
   const grades=students.length?Object.fromEntries(students.filter(x=>x.registered).map(x=>[x.id,x.grade||null])):undefined;
-  rankedData=await window.RPG_V66.call('/api/ranked/admin',{action:'list',grades});
+  rankedData=await window.RPG_V66.call('/api/ranked/admin',{action:'list',grades});seasonSet(rankedData.endsAt??null);
   const list=rankedData.entries||[],duels=list.reduce((a,e)=>a+(e.games||0),0);
   info.textContent=`Season ${rankedData.season} · ${list.length} player${list.length===1?'':'s'} · ${fmt(duels)} duel${duels===1?'':'s'}`+(rankedData.resetAt?` · reset ${whenText(rankedData.resetAt)}`:'');
   rows.innerHTML=list.length?list.map(e=>{const r=wlOf(e);return `<tr><td>${e.position??'—'}</td><td><strong>${esc(e.name||'Player')}</strong><br><small class="td-sub">${esc(e.id)}</small></td>
@@ -287,6 +287,49 @@ async function rankedLoad(){
  }catch(e){info.textContent=errorMessage(e);rows.innerHTML=`<tr><td colspan="9" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
 }
 $('rankedRefresh').addEventListener('click',()=>void rankedLoad());
+// ---------- v148.84 season timer ----------
+let seasonEndsAt=null,seasonClock=0;
+const pad2=n=>String(n).padStart(2,'0');
+const localInput=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;};
+const longWhen=ms=>new Date(ms).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+function leftText(ms){const s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`${d}d ${h}h ${m}m`:h?`${h}h ${m}m`:`${m}m ${s%60}s`;}
+function seasonShow(){
+ const el=$('seasonState'),season=rankedData?.season||1;
+ if(!seasonEndsAt){el.textContent=`No timer: Season ${season} runs until you press Next Season.`;el.dataset.state='none';}
+ else if(Date.now()>=seasonEndsAt){el.textContent=`Season ${season} ENDED ${longWhen(seasonEndsAt)}. Ranked is closed: set a later time to reopen it, or press Next Season.`;el.dataset.state='over';}
+ else{el.textContent=`Season ${season} ends ${longWhen(seasonEndsAt)} · ${leftText(seasonEndsAt-Date.now())} left.`;el.dataset.state='running';}
+ $('seasonEndNow').disabled=!!seasonEndsAt&&Date.now()>=seasonEndsAt;$('seasonEndClear').disabled=!seasonEndsAt;
+}
+function seasonSet(ms){
+ seasonEndsAt=ms||null;if(seasonEndsAt)$('seasonEndAt').value=localInput(seasonEndsAt);
+ seasonShow();clearInterval(seasonClock);seasonClock=setInterval(seasonShow,1000);
+}
+async function seasonSave(ms,what){
+ const st=$('rankedStatus');st.textContent='Saving the season timer…';
+ document.querySelectorAll('#seasonBox button').forEach(b=>b.disabled=true);
+ try{const r=await window.RPG_V66.call('/api/ranked/admin',{action:'timer',endsAt:ms});seasonSet(r.endsAt??null);
+  st.textContent=what+' Students see it within about 3 minutes (FIND DUEL checks right away).';}
+ catch(e){st.textContent=/permission|insufficient|rules/i.test(String(e?.message||e))?'Could not save: publish the newest Firestore rules first (see the checklist at the top).':errorMessage(e);}
+ finally{document.querySelectorAll('#seasonBox button').forEach(b=>b.disabled=false);seasonShow();}
+}
+$('seasonEndSave').addEventListener('click',()=>{
+ const v=$('seasonEndAt').value,ms=v?new Date(v).getTime():NaN;
+ if(!Number.isFinite(ms)){$('rankedStatus').textContent='Pick a date and time first.';$('seasonEndAt').focus();return;}
+ if(ms<=Date.now()&&!confirm(`That time has already passed, so Season ${rankedData?.season||1} will end right away and Ranked will close. Continue?`))return;
+ void seasonSave(ms,`Season ${rankedData?.season||1} now ends ${longWhen(ms)}.`);
+});
+document.querySelectorAll('[data-season-add]').forEach(b=>b.addEventListener('click',()=>{
+ const days=Number(b.dataset.seasonAdd),from=seasonEndsAt&&seasonEndsAt>Date.now()?seasonEndsAt:Date.now(),ms=from+days*86400000;
+ void seasonSave(ms,`Season ${rankedData?.season||1} now ends ${longWhen(ms)}${seasonEndsAt&&seasonEndsAt<=Date.now()?' (Ranked is open again)':''}.`);
+}));
+$('seasonEndNow').addEventListener('click',()=>{
+ if(!confirm(`End Season ${rankedData?.season||1} now?\n\nRanked closes right away: no new duels until you set a later time or press Next Season.`))return;
+ void seasonSave(Date.now(),`Season ${rankedData?.season||1} has ended. Ranked is closed.`);
+});
+$('seasonEndClear').addEventListener('click',()=>{
+ if(!confirm('Remove the season timer?\n\nThe season will run until you press Next Season (if it had ended, Ranked opens again).'))return;
+ void seasonSave(null,'Timer removed: the season runs until you press Next Season.');
+});
 $('rankedCsv').addEventListener('click',()=>{
  const list=rankedData?.entries||[];if(!list.length)return;
  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
@@ -300,7 +343,7 @@ $('rankedReset').addEventListener('click',async()=>{
  const next=(rankedData?.season||1)+1;
  if(!confirm(`Start Season ${next}?\n\nSoft reset: each player's duel rating moves halfway back to 1000 (e.g. 1200 → 1100, 900 → 950) on their first duel of the new season, and wins–losses start again.\nSeason ${next-1}'s results stay in the CSV you can download now.\n\nBattle Pass, operators and coins are not affected.`))return;
  btn.disabled=true;st.textContent='Starting the next season…';
- try{const r=await window.RPG_V66.call('/api/ranked/admin',{action:'reset'});st.textContent=`Season ${r.season} has started (soft reset). Students see it within a minute.`;await rankedLoad();}
+ try{const r=await window.RPG_V66.call('/api/ranked/admin',{action:'reset'});st.textContent=`Season ${r.season} has started (soft reset), with no timer yet: set one under Season timer. Students see it within a minute.`;await rankedLoad();}
  catch(e){st.textContent=errorMessage(e);}finally{btn.disabled=false;}
 });
 // Hard reset: for testing. Deletes every ranked result and goes back to Season 1.
