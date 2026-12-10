@@ -1,4 +1,4 @@
-import {currentTeacher,googleTeacher,teacherSignOut,errorMessage} from './cloud-api.js';
+import {currentTeacher,googleTeacher,teacherSignOut,errorMessage} from './cloud-api.js?v=148.82';
 import {getFirestore,doc,getDocFromServer,serverTimestamp,runTransaction} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {nextModeConfig} from './dashboard-revisions.mjs?v=147.0';

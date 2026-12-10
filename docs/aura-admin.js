@@ -1,5 +1,5 @@
 /* Teacher-only staging helper. For now, only the teacher can create shards. */
-import {googleTeacher,currentTeacher,errorMessage} from './cloud-api.js';
+import {googleTeacher,currentTeacher,errorMessage} from './cloud-api.js?v=148.82';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 const $=id=>document.getElementById(id),db=getFirestore(getApp());

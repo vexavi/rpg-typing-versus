@@ -265,7 +265,7 @@ async function beginSwitchPlayer(){
  forgetRememberedCard();
  view('checking','SWITCH PLAYER','Clearing this browser’s previous sign-in…');
  try{
-  const cloud=await import('./cloud-api.js?v=86.30');
+  const cloud=await import('./cloud-api.js?v=148.82');
   await cloud.forgetStudentSignIn();
   // A one-time URL flag must not linger after a successful sign-out.
   const next=new URL(location.href);next.searchParams.delete('switch');
@@ -274,9 +274,22 @@ async function beginSwitchPlayer(){
   view('manual','SCAN YOUR CARD','Enter the Adventure Card code for the player using this computer.');
  }catch(e){view('error','COULD NOT SWITCH',String(e?.message||e).slice(0,150));}
 }
+// v148.82 a wrong / replaced / turned-off card goes back to the code box with a clear message
+// (it used to say CONNECTION ERROR, and Retry sent the same wrong code again).
+function cardProblem(e){
+ const m=String(e?.message||e||'');
+ if(/not registered or disabled|valid Adventure Card code/i.test(m))return 'That code didn’t work. Check it against your card (codes never use O, 0, I or 1). If your card was replaced, use the new one, or ask your teacher.';
+ if(/valid player ID|Invalid grade on Adventure Card/i.test(m))return 'This card needs your teacher to fix it. Show them this message.';
+ return '';
+}
+function showCode(c){const box=$('ag-code');if(box)box.value=fmtCode(c);}
+const fmtCode=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16).replace(/(.{4})(?=.)/g,'$1-');
 async function resolveCard(){
  if(busy)return;
- if(!cardPattern.test(code)){view('manual','ENTER CARD CODE','Scan your Adventure Card QR code or enter the code printed on it.');return;}
+ if(!cardPattern.test(code)){
+  const typed=String($('ag-code')?.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  view('manual','ENTER CARD CODE',!typed?'Scan your Adventure Card QR code or enter the code printed on it.':/[O01I]/.test(typed)?'Codes never use O, 0, I or 1. Check those letters on your card.':`That code has ${typed.length} of 16 letters and numbers.`);
+  return;}
  busy=true;view('checking','CONNECTING','Checking your Adventure Card…');
  try{
    await onlineReady();
@@ -299,6 +312,8 @@ async function resolveCard(){
    if(isTransportFailure(e)){
      try{if(await offlineResume(e))return;}catch(error){console.warn('Local practice not available:',error);}
    }
+   const problem=cardProblem(e);
+   if(problem){showCode(code);code='';view('manual','CHECK YOUR CARD',problem);return;}
    view('error','COULD NOT CONNECT',e?.message||'Card verification failed.');
  }
  finally{busy=false;}
@@ -321,6 +336,8 @@ async function registerCard(e){
 }
 $('ag-register').addEventListener('submit',registerCard);
 $('ag-manual').addEventListener('submit',e=>{e.preventDefault();if(busy)return;code=clean($('ag-code').value);void resolveCard();});
+// v148.82 the code box writes itself as XXXX-XXXX-XXXX-XXXX (capitals, dashes) while you type
+$('ag-code').addEventListener('input',e=>{const box=e.target,atEnd=box.selectionStart===box.value.length,v=fmtCode(box.value);if(v!==box.value){box.value=v;if(atEnd)box.setSelectionRange(v.length,v.length);}});
 $('ag-retry').addEventListener('click',()=>{if(scriptsStarted||(window.RPG_V68_CONNECTION?.blocked&&!window.RPG_OFFLINE_SESSION)){location.reload();return;}readyPromise=null;if(switchPlayer)void beginSwitchPlayer();else if(code)void resolveCard();else void resumeRememberedCard();});
 // Switch Player is available on the already-logged-in start screen.
 document.getElementById('introSwitchPlayer')?.addEventListener('click',()=>{

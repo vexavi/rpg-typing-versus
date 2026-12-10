@@ -180,7 +180,7 @@
       c.nickname=response.cosmetics.nickname;c.motto=response.cosmetics.motto;c.theme=response.cosmetics.theme;c.showcase=response.cosmetics.showcase;c.featured=response.selected_character;
       status='PROFILE UPDATED · FIREBASE';
     }else if(mode==='cloud'){
-      const cloud=await import('./cloud-api.js');await cloud.writeProfileCosmetics(code,c);status='PROFILE UPDATED · FIREBASE';
+      const cloud=await import('./cloud-api.js?v=148.82');await cloud.writeProfileCosmetics(code,c);status='PROFILE UPDATED · FIREBASE';
     }else{status='PROFILE SAVED · THIS DEVICE'}
   }catch(e){
     if(mode==='cloud'&&String(e?.code||'').includes('permission-denied')){status='SAVED ON THIS DEVICE · PUBLISH UPDATED FIRESTORE RULES FOR CLOUD SYNC'}

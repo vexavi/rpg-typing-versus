@@ -2,7 +2,7 @@
  * Illustrations are existing static files under docs/story/images; no Cloud Storage.
  * No listener/polling: one read per opening, making Spark quota predictable.
  */
-import './cloud-api.js';
+import './cloud-api.js?v=148.82';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,getDocFromServer} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 export const STORY_COLLECTION='storyContent';

@@ -2,7 +2,7 @@
  * No Functions, Cloud Run, or offline queue.
  * Scores/XP are client-reported (not secure against a modified browser).
  * Never trust this bridge for paid or scarce rewards. */
-import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=86.30';
+import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=148.82';
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';

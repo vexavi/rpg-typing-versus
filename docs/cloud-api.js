@@ -128,14 +128,17 @@ export async function renameCard(code,newName){
 }
 export async function revokeCard(code){await clearCardDevices(code);return updateDoc(doc(db,'cloudCards',normalizeCode(code)),{username:null,registeredAt:null,disabled:true,deleted:true})}
 export async function rotateCard(code){
- const old=normalizeCode(code),fresh=secretCode();
+ const old=normalizeCode(code),fresh=secretCode();let publicId='';
  await runTransaction(db,async tx=>{
   const source=doc(db,'cloudCards',old),dest=doc(db,'cloudCards',fresh);
   const oldsnap=await tx.get(source),destSnap=await tx.get(dest);
   if(!oldsnap.exists()||oldsnap.data().deleted)throw Error('Card not found.');
   if(destSnap.exists())throw Error('Code collision, retry.');
+  publicId=oldsnap.data().publicId;
   tx.set(dest,{...oldsnap.data(),rotatedAt:serverTimestamp()});tx.delete(source);
  });
+ // v148.82 a lost card: Chromebooks still signed in with it are signed out too (like Disable)
+ if(publicId){try{await updateDoc(doc(db,'players',publicId),{ownerUids:[]});}catch(_){/* no player yet */}}
  return fresh;
 }
 export function errorMessage(e){

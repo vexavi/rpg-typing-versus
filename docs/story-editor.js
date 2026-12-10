@@ -37,7 +37,7 @@ async function connectFirebase(){
  if(cloud)return cloud;
  if(!cloudTask)cloudTask=(async()=>{
   const [api,firestore,story,app]=await Promise.all([
-   import('./cloud-api.js'),
+   import('./cloud-api.js?v=148.82'),
    import('https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js'),
    import('./story-content-cloud.js'),
    import('https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js')

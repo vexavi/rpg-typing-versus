@@ -1,4 +1,4 @@
-import {googleTeacher,currentTeacher,teacherSignOut,errorMessage,listCards} from './cloud-api.js';
+import {googleTeacher,currentTeacher,teacherSignOut,errorMessage,listCards} from './cloud-api.js?v=148.82';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 import {combineProgress} from './conquest-progress.mjs?v=132.0';

@@ -67,6 +67,8 @@
   const base=o.base||qrBase();
   try{const u=new URL(base);if(u.protocol!=='https:'&&!['localhost','127.0.0.1','game.test'].includes(u.hostname))throw 0;}
   catch(_){throw Error('Set the QR link (game address) on the Player cards page before printing.');}
+  // v148.82 a localhost / test address only works on this computer: students' scans would fail
+  {const host=new URL(base).hostname;if(['localhost','127.0.0.1','game.test'].includes(host)&&!o.allowLocal&&!window.confirm(`These QR codes open ${host}, which only works on this computer. Students' scans will fail.\n\nPrint anyway?`))return false;}
   await render(cards,{...o,base});
   document.documentElement.classList.add('ac-printing');
   const done=()=>{document.documentElement.classList.remove('ac-printing');removeEventListener('afterprint',done);};

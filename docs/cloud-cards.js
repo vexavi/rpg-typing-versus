@@ -1,5 +1,5 @@
 await import('./online-spark.js?v=148.50');
-import {googleTeacher,currentTeacher,teacherSignOut,listCards,createCards,importCards,disableCard,enableCard,clearCard,revokeCard,rotateCard,normalizeCode,formatCode,errorMessage} from './cloud-api.js';
+import {googleTeacher,currentTeacher,teacherSignOut,listCards,createCards,importCards,disableCard,enableCard,clearCard,revokeCard,rotateCard,normalizeCode,formatCode,errorMessage} from './cloud-api.js?v=148.82';
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1';
 const $=s=>document.getElementById(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let teacher=null,records=[],busy=false;
@@ -73,7 +73,10 @@ $('print').addEventListener('click',async()=>{
 });
 $('list').addEventListener('click',e=>{const btn=e.target.closest('[data-act]');if(!btn||!teacher)return;const code=btn.dataset.code,action=btn.dataset.act,card=records.find(x=>x.code===code);if(!card)return;
  void run(async()=>{
-  if(action==='rotate'){if(!confirm('Replace the QR code for '+card.publicId+'? The previous code will stop working.'))return;const newCode=await rotateCard(code);message('New secret: '+formatCode(newCode)+' · Reprint this card.');}
+  if(action==='rotate'){if(!confirm('Replace the QR code for '+card.publicId+'? The previous code will stop working.'))return;const newCode=await rotateCard(code);await reload();
+   // v148.82 the new card is ticked, ready for Print selected
+   document.querySelectorAll('.chosen').forEach(x=>{x.checked=x.value===newCode;});updatePrintLabel();
+   message('New card for '+card.publicId+' is ticked: press “Print selected”. The old card no longer works.');return;}
   if(action==='reset'){if(!confirm('Clear the username for '+card.publicId+'?'))return;await clearCard(code)}
   if(action==='disable')await disableCard(code);
   if(action==='enable')await enableCard(code);
