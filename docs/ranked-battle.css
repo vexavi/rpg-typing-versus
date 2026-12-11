@@ -240,3 +240,13 @@ body.duel-split .duelHpRow .meter .duelHpFill{position:absolute;left:0;top:0;bot
    left ~26 % empty above most operators; Anodyne 34 %). The sides crop a little; the figure stays centred. */
 body.duel-split.story-squad-layout .storySquadHero img{object-fit:cover;object-position:center bottom}
 body.duel-split.story-squad-layout .storySquadHero img.storySquadArtWide{object-fit:cover;object-position:center center}
+/* v148.94 the ghost's lane and typing box sit behind a chain-link metal fence: you can watch, but it isn't yours.
+   Static wire on its own layer (will-change) so the ghost's moving words never repaint it. */
+.ghost-lane::after,.ghost-input::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;will-change:transform;
+ background:
+  linear-gradient(115deg,rgba(255,255,255,.10),transparent 35%,transparent 65%,rgba(255,255,255,.06)),
+  repeating-linear-gradient(45deg,transparent 0 18px,rgba(0,0,0,.4) 18px 19px,rgba(205,212,224,.55) 19px 20.5px,rgba(120,128,142,.45) 20.5px 21.5px,transparent 21.5px 23px),
+  repeating-linear-gradient(-45deg,transparent 0 18px,rgba(0,0,0,.4) 18px 19px,rgba(205,212,224,.55) 19px 20.5px,rgba(120,128,142,.45) 20.5px 21.5px,transparent 21.5px 23px);
+ box-shadow:inset 0 0 0 1px rgba(0,0,0,.7),inset 0 0 0 4px #8a919e,inset 0 0 0 5px #d9dee7,inset 0 0 0 6px rgba(0,0,0,.55)}
+.ghost-lane::after{box-shadow:inset 0 0 0 1px rgba(0,0,0,.7),inset 0 0 0 4px #8a919e,inset 0 0 0 5px #d9dee7,inset 0 0 0 6px rgba(0,0,0,.55),inset 0 10px 0 -4px #6f7683}
+.gl-ko{z-index:5}

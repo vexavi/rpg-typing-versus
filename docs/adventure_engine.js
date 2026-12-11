@@ -4132,6 +4132,9 @@ async function debugJumpTo(mode, idx){
           card.append(pic,details,status);
           // v148.10: Kurone must lead the squad (slot 1), so her Shoutout always has teammates.
           const kuroneBlocked=!single&&op.id==='kurone'&&lockedCount!==0&&pos<0;
+          // v148.94 operators already locked into an earlier slot are greyed out and can't be picked again.
+          const taken=pos>=0&&pos<lockedCount;
+          if(taken){card.classList.add('is-taken');card.disabled=true;card.setAttribute('aria-disabled','true');card.title=`${op.name} is already in your squad.`;}
           if(kuroneBlocked){card.classList.add('kurone-blocked');status.textContent='1ST ONLY';card.title='Kurone can only be the 1st operator.';}
           card.addEventListener('click',()=>{
             if(lockedCount>SLOTS-1)return;
