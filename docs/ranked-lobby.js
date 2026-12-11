@@ -32,7 +32,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=16';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=17';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -222,18 +222,19 @@
  const tutorialDone=()=>!!opts.tutorialDone||(lastData?.me?.games||0)>0;
  function startTutorial(){
   if(!opts.onTutorial)return;window.RPG_TUTORIAL_GUIDE?.clear?.();
-  const go=opts.onTutorial,grade=opts.myGrade;close(true);
-  void gradesIntro({grade}).then(()=>go());
+  const go=opts.onTutorial,grade=opts.myGrade,name=opts.myName;close(true);
+  void gradesIntro({grade,name}).then(()=>go());
  }
  // ---- v148.44 tutorial visual: 1年生 / 2年生 / 3年生 → same words → one fight → the ranks
  const CHIBI=()=>media('assets/ranked/tutorial-chibi.webp');
- const TUT_ART=['assets/ranked/grade-1.webp','assets/ranked/grade-2.webp','assets/ranked/grade-3.webp','assets/ranked/grades-fight.webp','assets/ranked/tutorial-chibi.webp'];
+ const TUT_ART=['assets/ranked/grade-1.webp','assets/ranked/grade-2.webp','assets/ranked/grade-3.webp','assets/ranked/grades-fight.webp','assets/ranked/tutorial-chibi.webp',
+  'assets/ranked/duel-player.webp','assets/ranked/duel-ghost.webp','assets/ranked/duel-fight.webp'];
  let tutArtP=null;
  const preloadTutorial=()=>tutArtP||(tutArtP=Promise.all(TUT_ART.map(p=>new Promise(res=>{const i=new Image();i.decoding='async';i.onload=i.onerror=()=>res();i.src=media(p);}))));
- // v148.71 how a duel works, in 6 pictures
- const DUEL_STEPS=[['👻','A ghost','A classmate’s recorded duel'],['⌨','Type','Streaks and long words send words'],['📊','Its screen','Fill it with your words to KO it'],
-  ['⚔','It fights back','Its 2 operators’ passives'],['🎯','Marks','Type them before the ring ends'],['⏱','3:00','KO it in time to win']];
- async function gradesIntro({grade}={}){
+ // v148.93 how a duel works, almost no words: you (your name) VS a ghost (1年生 / 2年生 / 3年生 / TRAINING),
+ // then the two of them typing at each other, then the demo duel.
+ const GHOST_ROLL=['1年生','2年生','3年生','TRAINING'];
+ async function gradesIntro({grade,name}={}){
   ensureCss();
   await Promise.race([preloadTutorial(),new Promise(r=>setTimeout(r,3000))]);
   const S=window.RPG_SFX,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,T=reduce?0:1;
@@ -249,8 +250,15 @@
     </section>
     <section class="rk-gi-p2" hidden>
      <p class="rk-gi-head"><b>GHOST DUELS</b><span>ゴーストバトル</span></p>
-     <ol class="rk-gi-ranks rk-gi-duel">${DUEL_STEPS.map(([icon,title,text])=>`<li><i aria-hidden="true">${icon}</i><b>${esc(title)}</b><small>${esc(text)}</small></li>`).join('')}</ol>
-     <p class="rk-gi-note">Win: your <b>rating</b> goes up. Lose: it goes down. Beat higher-rated ghosts for more!</p>
+     <div class="rk-gd" aria-hidden="true">
+      <div class="rk-gd-match">
+       <figure class="rk-gd-side rk-gd-you"><img src="${esc(media('assets/ranked/duel-player.webp'))}" alt="" decoding="async" draggable="false"><figcaption><b>${esc(String(name||'').trim()||'You')}</b></figcaption></figure>
+       <b class="rk-gd-vs">VS</b>
+       <figure class="rk-gd-side rk-gd-ghost"><img src="${esc(media('assets/ranked/duel-ghost.webp'))}" alt="" decoding="async" draggable="false"><figcaption><i>👻</i><b class="rk-gd-roll">${GHOST_ROLL[0]}</b></figcaption></figure>
+      </div>
+      <figure class="rk-gd-fight"><img src="${esc(media('assets/ranked/duel-fight.webp'))}" alt="" decoding="async" draggable="false"></figure>
+     </div>
+     <p class="rk-gi-sr">You duel a ghost: a recorded run from a 1st, 2nd or 3rd year, or a training ghost.</p>
     </section>
    </div>
    <button type="button" class="rk-play rk-gi-next" hidden>NEXT <span aria-hidden="true">▶</span></button></div>
@@ -285,9 +293,17 @@
    if(phase===2){finish();return;}
    phase=2;next.hidden=true;S?.slideOut?.();
    el.querySelector('.rk-gi-p1').hidden=true;el.querySelector('.rk-gi-p2').hidden=false;el.classList.add('is-p2');
-   el.querySelectorAll('.rk-gi-ranks li').forEach((li,i)=>later(250+i*300,()=>{li.classList.add('is-in');S?.star?.(i,6,i===5);}));
-   later(2250,()=>{el.querySelector('.rk-gi-note').classList.add('is-in');});
-   later(2600,()=>showNext('START'));
+   // You slide in, the ghost floats in, VS slams; the ghost's label rolls 1年生 → 2年生 → 3年生 → TRAINING
+   // (it can be any of them), then both fade into the typing fight and START opens the demo duel.
+   later(200,()=>{el.classList.add('gd-you');S?.slideIn?.();});
+   later(650,()=>{el.classList.add('gd-ghost');S?.whoosh?.();});
+   later(1100,()=>{el.classList.add('gd-vs');S?.burst?.();});
+   const roll=el.querySelector('.rk-gd-roll');
+   for(let k=1;k<=GHOST_ROLL.length*2-1;k++)later(1100+k*560,()=>{
+    roll.textContent=GHOST_ROLL[k%GHOST_ROLL.length];roll.classList.remove('is-flip');void roll.offsetWidth;roll.classList.add('is-flip');S?.item?.();});
+   const fightAt=1100+GHOST_ROLL.length*2*560+250;
+   later(fightAt,()=>{el.classList.add('gd-fight');S?.whoosh?.();});
+   later(fightAt+900,()=>showNext('START'));
   });
   el.querySelector('.rk-gi-skip').addEventListener('click',()=>{S?.back?.();finish();});
   if(reduce)requestAnimationFrame(drawArrows);
