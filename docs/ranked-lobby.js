@@ -82,6 +82,17 @@
   const key=ev=>{if(ev.key==='Escape'||ev.key==='Enter'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
   w.querySelector('.rk-vs-back').addEventListener('click',end);addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-vs-back').focus();
  }
+ // v148.95 open the leaderboard at your own row (centred), even in a class of 60+. When the data arrives the
+ // list can still be hidden or unstyled (ranked-lobby.css still loading), so wait until it really scrolls.
+ let meObs=null;
+ function scrollToMe(list){
+  meObs?.disconnect();meObs=null;
+  const go=()=>{const m=list.querySelector('.is-me');if(!m)return true;if(!list.clientHeight||list.scrollHeight<=list.clientHeight+1)return false; // hidden, or its styles not loaded yet
+   const lr=list.getBoundingClientRect(),mr=m.getBoundingClientRect();
+   list.scrollTop=Math.max(0,list.scrollTop+(mr.top-lr.top)-(list.clientHeight-mr.height)/2);return true;};
+  if(go()||typeof ResizeObserver!=='function')return;
+  meObs=new ResizeObserver(()=>{if(go()){meObs?.disconnect();meObs=null;}});meObs.observe(list);
+ }
  function render(data,msg=''){
   if(!root)return;
   const card=root.querySelector('.rk-card'),list=root.querySelector('.rk-list'),bar=root.querySelector('.rk-bar-stats');
@@ -111,7 +122,7 @@
    <span class="rk-bar-box"><i aria-hidden="true">⚔</i><b>${fmt(me.games)}</b> duels</span>
    <span class="rk-bar-box"><i aria-hidden="true">★</i><b>${wl(me)}</b> W–L</span>`;
   root.querySelector('.rk-bar-pos').textContent=me.position?`#${me.position}`:'--';
-  root.querySelector('.rk-list .is-me')?.scrollIntoView?.({block:'nearest'});
+  scrollToMe(list);
   seasonTimer();
  }
  async function load(fresh=false){
