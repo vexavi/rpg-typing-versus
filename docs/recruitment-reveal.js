@@ -79,8 +79,7 @@
   const loads=urls.map(u=>new Promise(res=>{const i=new Image();i.onload=i.onerror=()=>res();i.src=u;if(i.decode)i.decode().then(res,res);}));
   return Promise.race([Promise.all(loads),new Promise(res=>setTimeout(res,2500))]);
  }
- const SC={lock:.5,open:.94,step:.08};
- const SC_TIER={4:{react:'angry'},5:{react:'shocked'},6:{react:'panic'}};
+ const SC={lock:.5,open:.94,step:.08,hold:4500};
  // v148.92c the Super Chat amount is random every time and says nothing about the rarity. Half the time a
  // funny one (Japanese number puns: 3939 thank-you, 4649 yoroshiku, 8888 applause…), else any amount.
  const SC_FUNNY=[1,3,39,42,100,123,404,777,1000,1234,2525,3939,4649,5963,8888,9999,11111,12345,39393,99999];
@@ -104,6 +103,7 @@
   view().innerHTML=`
    <section class="rv-sc is-scanning" style="--p:0;--rev:0;--beat:.95s">
     <i class="rv-sc-rays" aria-hidden="true"></i><i class="rv-sc-flash" aria-hidden="true"></i>
+    <div class="rv-sc-hud" aria-hidden="true"><span class="rv-sc-live">LIVE</span><img src="assets/profile-icons/kurone.webp" alt=""><b>kurone_ch</b><em><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="rv-sc-viewers">0</span></em></div>
     <aside class="rv-sc-chat" aria-hidden="true"><b>LIVE CHAT</b><ol></ol></aside>
     <div class="rv-sc-stage">
      <div class="rv-sc-card">
@@ -124,10 +124,11 @@
      </div>
      <p class="rv-sc-msg" aria-hidden="true"><b>mystery_fan</b> <em></em><span></span></p>
     </div>
-    <img class="rv-sc-react" src="assets/stickers/kurone-${SC_TIER[best].react}.webp" alt="" draggable="false">
+    <img class="rv-sc-react" src="assets/stickers/kurone-reveal-${best}.webp?v=2" alt="" draggable="false">
+    <i class="rv-sc-boot" aria-hidden="true"></i>
    </section>`;
   live(`A sealed Super Chat with ${n} operator${n===1?'':'s'}. Drag the tape, or hold the right arrow, to peel it.`);
-  wipe('dark','RECRUITMENT','KURONE IS LIVE');
+  // v148.92e no title wipe: black screen → stream goes live → the Super Chat pops in (CSS timeline)
   session.ready=preload();
   const tape=view().querySelector('.rv-sc-tape');
   const at=e=>{const r=tape.getBoundingClientRect();return (e.clientX-r.left-30)/Math.max(1,r.width-80);};
@@ -135,7 +136,9 @@
   tape.addEventListener('pointermove',e=>{if(session?.peel?.drag)peelTo(at(e));});
   const letGo=()=>{const pe=session?.peel;if(!pe||pe.opened||!pe.drag)return;pe.drag=false;peelTo(0,true);};
   tape.addEventListener('pointerup',letGo);tape.addEventListener('pointercancel',letGo);
-  const tick=()=>{const pe=session?.peel;if(!pe||pe.opened||session.stage!=='intro')return;if(!pe.locked&&pe.p>.03){pe.tick++;const a=view()?.querySelector('.rv-sc-amt');if(a)a.textContent=scramble(pe.tick);}later(tick,90);};
+  let viewers=0;
+  const tick=()=>{const pe=session?.peel;if(!pe||session.stage!=='intro')return;if(!pe.opened&&!pe.locked&&pe.p>.03){pe.tick++;const a=view()?.querySelector('.rv-sc-amt');if(a)a.textContent=scramble(pe.tick);}
+   viewers+=Math.floor(Math.random()*(viewers<200?18:6));const v=view()?.querySelector('.rv-sc-viewers');if(v)v.textContent=viewers.toLocaleString('en-US');later(tick,90);};
   later(tick,90);
   peelPaint();
   view().querySelector('.rv-sc-peel')?.focus({preventScroll:true});
@@ -160,7 +163,7 @@
  }
  function peelOpen(){
   const pe=session.peel,t=tiers[pe.best],el=view()?.querySelector('.rv-sc');
-  if(pe.opened)return;pe.opened=true;pe.p=1;pe.drag=false;
+  if(pe.opened)return;pe.opened=true;pe.openedAt=Date.now();pe.p=1;pe.drag=false;
   if(!pe.locked)peelLock();
   if(el){
    el.classList.add('is-open');el.classList.remove('is-snapping');
@@ -174,7 +177,7 @@
   live(`Opened: ${t.signal.toLowerCase()}.`);
   const ready=session.ready||Promise.resolve();let waited=false,loaded=false;
   const go=()=>{if(waited&&loaded&&session?.stage==='intro')showOperator(0);};
-  later(()=>{waited=true;go();},1300);ready.then(()=>{loaded=true;go();});
+  later(()=>{waited=true;go();},SC.hold);ready.then(()=>{loaded=true;go();});
  }
  function peelPaint(){
   const pe=session?.peel,el=view()?.querySelector('.rv-sc');if(!pe||!el)return;
@@ -259,7 +262,7 @@
  }
  function advance(){
   if(!session)return;
-  if(session.stage==='intro'){if(session.peel?.opened)showOperator(0);return;}
+  if(session.stage==='intro'){const pe=session.peel;if(pe?.opened&&Date.now()-pe.openedAt>1500)showOperator(0);return;} // not the release / held key that opened it
   if(session.stage!=='reveal'&&session.stage!=='replay')return;
   const el=view()?.querySelector('.rk-op');
   if(!session.stepDone){session.stepDone=true;el?.classList.add('is-instant','is-done');return;}
@@ -314,6 +317,7 @@
    if(document.activeElement?.closest?.('.rv-top'))return;
    e.preventDefault();peelTo(session.peel.p+(e.key==='ArrowLeft'?-SC.step:SC.step));return;
   }
+  if(session.stage==='intro'&&e.repeat)return;
   if((e.key==='Enter'||e.key===' '||e.key==='ArrowRight')&&['intro','reveal','replay'].includes(session.stage)){
    if(document.activeElement?.closest?.('.rv-top'))return; // let the focused header button act
    e.preventDefault();advance();return;
@@ -327,7 +331,7 @@
     if(a==='skip')lineup();else if(a==='close')close();
     else if(a==='view')showOperator(Number(el.dataset.index)||0,{replay:true});
     return;}
-   if(e.target.closest('.rv-intro,.rk-op'))advance();
+   if(e.target.closest('.rv-intro,.rk-op,.rv-sc.is-open'))advance();
   });
   document.addEventListener('keydown',keyboard);
  }
