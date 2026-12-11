@@ -6,11 +6,11 @@ import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=148.8
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
-import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome} from './ranked-core.mjs?v=7';
+import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount} from './ranked-core.mjs?v=8';
 import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS,DAILY,WEEKLY} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
-import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,onSnapshot,setDoc,updateDoc as fsUpdateDoc,serverTimestamp as fsServerTimestamp,runTransaction as fsRunTransaction,deleteDoc,writeBatch} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,onSnapshot,setDoc,updateDoc as fsUpdateDoc,serverTimestamp as fsServerTimestamp,runTransaction as fsRunTransaction,deleteDoc,writeBatch,Timestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 const db=getFirestore(getApp()),auth=getAuth(getApp());
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1'; // Change together with firestore.rules if necessary.
 const $=id=>document.getElementById(id),ref=(c,id)=>doc(db,c,id),uid=()=>auth.currentUser?.uid;
@@ -27,6 +27,10 @@ const codeInfo=async(code)=>{code=cleanCode(code);if(!cardPattern.test(code))err
 // (or depends on a just-written value) clears it first and afterwards, so writes and
 // transactions always verify against fresh server data.
 const PLAYER_SNAPSHOT_MS=20000;
+// v148.91 Firebase saver: Ranked start / result / ghost / pass claim and the Ranked lobby only need who you are
+// (id, name, grade, icon), so they reuse a player copy up to 10 minutes old. Every save is still checked by its own
+// transaction and by the rules; Adventure, coins and recruitment keep the 20-second copy.
+const RANKED_COPY={maxAge:10*60*1000};
 // v148.9 quota saver: "which card is this browser signed in as" (cardSessions + cloudCards)
 // rarely changes, so it is verified once per 5 minutes per tab (kept across page changes
 // in sessionStorage). The player document is still re-read after every write.
@@ -127,10 +131,10 @@ async function verifyPlayer(){
  if(!known){identity={uid:owner,at:Date.now(),session:{code:s.code,publicId:s.publicId},card:c};try{sessionStorage.setItem(IDENTITY_KEY,JSON.stringify(identity));}catch(_){}}
  return {session:s,card:c,player:p,id:s.publicId,playerRef:ref('players',s.publicId)};
 }
-async function currentPlayer(body={}){
+async function currentPlayer(body={},o={}){
  if(!uid())err('Firebase sign-in required.');
  const owner=uid();
- if(!playerSnapshot||playerSnapshot.uid!==owner||Date.now()-playerSnapshot.at>PLAYER_SNAPSHOT_MS){
+ if(!playerSnapshot||playerSnapshot.uid!==owner||Date.now()-playerSnapshot.at>(o.maxAge||PLAYER_SNAPSHOT_MS)){
   const entry={uid:owner,at:Date.now(),promise:verifyPlayer()};playerSnapshot=entry;
   entry.promise.catch(()=>{if(playerSnapshot===entry)playerSnapshot=null;});
  }
@@ -334,7 +338,7 @@ async function rankIcon(b){const p=await currentPlayer(b);if(b.action==='set'){c
  return {ok:true,icon_id:icon,updated_at:Date.now()};}
  return {ok:true,icon_id:p.player.rankIconId||'icon01',updated_at:p.player.rankIconUpdatedAt||0};}
 let currentRun=null;
-async function rankStart(b){const p=await currentPlayer(b),mode=b.mode;if(!['normal','shared'].includes(mode))err(mode==='challenge'?'Challenge Mode has been retired.':'Invalid ranking mode.');
+async function rankStart(b){const p=await currentPlayer(b,RANKED_COPY),mode=b.mode;if(!['normal','shared'].includes(mode))err(mode==='challenge'?'Challenge Mode has been retired.':'Invalid ranking mode.');
  const grade=mode==='shared'?'all':p.player.grade;if(!grade)err('Assign class before playing.');
  const pool=mode==='shared'?'all':poolOf(grade);
  let record=null;
@@ -431,9 +435,10 @@ function rankedLeadIcon(p,b,ladSnap){
  const prev=ladSnap&&ladSnap.exists&&ladSnap.exists()?ladSnap.data()?.icon_id:'';
  return typeof prev==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(prev)&&prev!=='icon01'?prev:'mc';
 }
-async function rankSubmit(b){const p=await currentPlayer(b);
+async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
  // v148.54: the grade goes on the Ranked board only once the rules that allow it are published.
- const ladderGrade=b.mode==='shared'&&(await rulesStatus())==='current';if(!b.completed||!Number.isInteger(b.score)||b.score<=0||b.score>2000000)err('Invalid score.');
+ const ladderGrade=b.mode==='shared'&&(await rulesStatus())==='current';
+ const ladderDay=b.mode==='shared'&&(await rulesStatus(DAY_MARK))==='current'; // v148.91 daily duel count (needs the v148-91 rules)if(!b.completed||!Number.isInteger(b.score)||b.score<=0||b.score>2000000)err('Invalid score.');
  // v148.9: the run record is read once, inside the transaction. Unchanged words and
  // difficulty are enforced by the Firestore rules (vocabRevision/configRevision), so the
  // two extra pre-checks are only made if the save is refused, to explain why.
@@ -462,8 +467,8 @@ async function rankSubmit(b){const p=await currentPlayer(b);
   if(run.mode==='shared'&&ladderPrep){
    const prev=ladSnap?.exists?.()?ladSnap.data():null;
    const next=applyDuel(prev,b.score,ladderPrep.season,duel,{carry:!!rankedConfigCache?.carry}); // v148.35 Next Season carry-over
-   ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap)}),delta:next.delta,won:next.won,capped:next.capped,bot:next.bot};
-   tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,...(ladderGrade?{grade:p.player.grade||null}:{}),icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,updatedAt:serverTimestamp()});
+   ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap),...(ladderDay?{day:getJstDate(),dayGames:dayCount(prev,getJstDate())}:{})}),delta:next.delta,won:next.won,capped:next.capped,bot:next.bot};
+   tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,...(ladderGrade?{grade:p.player.grade||null}:{}),icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,...(ladderDay?{day:getJstDate(),dayGames:dayCount(prev,getJstDate())}:{}),updatedAt:serverTimestamp()});
   }
   if(run.mode!=='shared'&&(!old||old.vocabRevision!==fields.vocabRevision||old.configRevision!==fields.configRevision||old.grade!==fields.grade||b.score>old.score))tx.set(scoreRef,fields); // v148.36: Ranked keeps its best on the ladder
  });}catch(e){
@@ -478,7 +483,7 @@ async function rankSubmit(b){const p=await currentPlayer(b);
  if(ladderResult&&ladderPrep){
   const others=ladderPrep.entries.filter(e=>e.id!==p.id);
   const o=rankedOutcome(others,ladderPrep.season,ladderResult.prev,ladderResult.next);
-  ranked={season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,capped:!!ladderResult.capped,bot:!!ladderResult.bot,botCap:RANKED.botCap,opp:duel.opp,before:o.before,after:o.after,change:o.change};
+  ranked={season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,capped:!!ladderResult.capped,bot:!!ladderResult.bot,botCap:RANKED.botCap,opp:duel.opp,today:ladderResult.next.dayGames??null,dailyDuels:RANKED.dailyDuels,before:o.before,after:o.after,change:o.change};
   // Show this result straight away on the Ranked screen (others refresh every 10 minutes).
   const list=rankedStandings([...others,ladderResult.next],ladderPrep.season);
   keepLadder({ok:true,season:ladderPrep.season,me_id:p.id,me:list.find(e=>e.id===p.id),entries:list,builtAt:Date.now(),rules:RANKED});
@@ -828,13 +833,42 @@ const PASS_DEFAULT_LIMITED='heart';
 // ladderSnapshots/s{season}: every player of the season in one document, rebuilt by the first
 // viewer after 10 minutes, so opening the Ranked screen normally costs 2 reads.
 const LADDER_CACHE_KEY='rpgSparkLadder';
-const ladderEntry=(id,d)=>d?{id,name:d.name,grade:d.grade||'',icon_id:d.icon_id,season:d.season,rp:d.rp,games:d.games,avg:d.avg,best:d.best||0}:null;
+const ladderEntry=(id,d)=>d?{id,name:d.name,grade:d.grade||'',icon_id:d.icon_id,season:d.season,rp:d.rp,games:d.games,avg:d.avg,best:d.best||0,...(d.day?{day:d.day,dayGames:d.dayGames|0}:{})}:null;
 function ladderCache(){try{return JSON.parse(sessionStorage.getItem(LADDER_CACHE_KEY)||'null');}catch(_){return null;}}
 function keepLadder(v){try{sessionStorage.setItem(LADDER_CACHE_KEY,JSON.stringify({...v,at:Date.now()}));}catch(_){}}
+// v148.90 one rebuilder at a time: a rebuild reads every ladder entry of the season, so when the board
+// expires while a whole class opens Ranked, only the student who claims the 60 s lease rebuilds it; everyone
+// else keeps the previous board (at most a few minutes older). Old rules (no lease fields) → rebuild as before.
+const LEASE_MS=60000;
+const leaseActive=s=>!!(s?.leaseUntil?.toMillis&&s.leaseUntil.toMillis()>Date.now());
+const DAY_MARK='v148-91';
+async function claimBoardLease(season){
+ const r=ref('ladderSnapshots',`s${season}`);
+ try{
+  return await runTransaction(db,async tx=>{
+   const cur=await tx.get(r),d=cur.exists()?cur.data():null;
+   if(!d||!Array.isArray(d.entries))return 'mine'; // no board yet: build it
+   if(d.builtAt?.toMillis&&Date.now()-d.builtAt.toMillis()<RANKED.snapshotMs)return {fresh:d}; // someone just rebuilt it
+   if(leaseActive(d))return 'busy';
+   tx.update(r,{leaseUntil:Timestamp.fromMillis(Date.now()+LEASE_MS),leaseBy:uid()});
+   return 'mine';
+  });
+ }catch(e){
+  if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))return 'mine'; // rules not published yet
+  return 'busy'; // contention: another student got the lease first
+ }
+}
 async function ladderBoard(season,force=false){
  let snap=null;try{snap=await read('ladderSnapshots',`s${season}`);}catch(_){snap=null;}
  const fresh=snap&&Array.isArray(snap.entries)&&snap.builtAt?.toMillis&&Date.now()-snap.builtAt.toMillis()<RANKED.snapshotMs;
  if(fresh&&!force)return {entries:snap.entries,builtAt:snap.builtAt.toMillis()};
+ const stale=snap&&Array.isArray(snap.entries)&&snap.builtAt?.toMillis?{entries:snap.entries,builtAt:snap.builtAt.toMillis()}:null;
+ if(stale&&!force){
+  if(leaseActive(snap))return stale;
+  const c=await claimBoardLease(season);
+  if(c?.fresh)return {entries:c.fresh.entries,builtAt:c.fresh.builtAt.toMillis()};
+  if(c!=='mine')return stale;
+ }
  // Rebuild: every ladder entry of this season (single-field query, no index needed).
  const d=await getDocsFromServer(query(collection(db,'rankLadder'),where('season','==',season)));
  const entries=d.docs.map(x=>ladderEntry(x.id,x.data())).sort((a,b)=>b.rp-a.rp).slice(0,RANKED.maxEntries);
@@ -842,7 +876,7 @@ async function ladderBoard(season,force=false){
  return {entries,builtAt:Date.now()};
 }
 async function rankedLadder(b={}){
- const p=await currentPlayer(b),season=await rankedSeason(!!b.fresh);
+ const p=await currentPlayer(b,RANKED_COPY),season=await rankedSeason(!!b.fresh);
  const cached=ladderCache();
  if(!b.fresh&&cached&&cached.season===season&&cached.me_id===p.id&&Date.now()-cached.at<180000)return cached; // v148.36: 3 min (own results update it right away)
  const [board,mine]=await Promise.all([ladderBoard(season,!!b.rebuild),read('rankLadder',p.id).catch(()=>null)]);
@@ -870,6 +904,8 @@ let ghostSearch=null; // v148.87 last ghost search (2 minutes)
 async function duelFind(b={}){
  const info=await rankedSeasonInfo(true);if(info.closed)return {ok:true,ghost:null,closed:true,endsAt:info.endsAt,season:info.season,why:'closed'}; // v148.84
  const lad=await rankedLadder(b),me=lad.me||{id:lad.me_id,rp:RANKED.startRP},myRp=Number(me.rp)||RANKED.startRP;
+ // v148.91 daily limit: after RANKED.dailyDuels rated duels today (Japan date), Ranked rests until midnight.
+ {const today=getJstDate(),n=me.day===today?Number(me.dayGames)||0:0;if(n>=RANKED.dailyDuels)return {ok:true,ghost:null,me,rest:true,why:'rest',today:n,cap:RANKED.dailyDuels};}
  if((await rulesStatus(DUEL_MARK))!=='current')return {ok:true,ghost:null,me,rules:'old',why:'rules'};
  const last=String(b.last||''),pace=Number(b.pace)>0&&Number(b.pace)<5?Number(b.pace):0;
  // v148.87 ask the ghosts directly (their rating is saved with every duel), nearest above you first.
@@ -915,7 +951,7 @@ async function duelFind(b={}){
 }
 async function duelGhostSave(b={}){
  if((await rulesStatus(DUEL_MARK))!=='current')return {ok:false,skipped:'rules'};
- const p=await currentPlayer(b),season=await rankedSeason();
+ const p=await currentPlayer(b,RANKED_COPY),season=await rankedSeason();
  const ops=(Array.isArray(b.ops)?b.ops:[]).map(String).filter(x=>/^[a-z][a-z0-9_]{0,39}$/.test(x)).slice(0,2);
  const w=(Array.isArray(b.w)?b.w:[]).filter(v=>Number.isInteger(v)&&v>=0&&v<=24004).slice(0,1000);
  if(ops.length!==2||w.length<20)return {ok:false,skipped:'short'};
@@ -1013,7 +1049,7 @@ async function passState(b={}){
   coins:Math.max(0,Math.trunc(Number(p.player.recruitment?.coins)||0))};
 }
 async function passClaim(b={}){
- const p=await currentPlayer(b),mode=String(b.mode||'');
+ const p=await currentPlayer(b,RANKED_COPY),mode=String(b.mode||''); // the claim re-reads the player inside its transaction
  if(!['normal','shared','story'].includes(mode))err('This mode does not earn Battle Pass points.');
  const correct=Math.trunc(Number(b.correct)),incorrect=Math.trunc(Number(b.incorrect));
  if(!Number.isSafeInteger(correct)||!Number.isSafeInteger(incorrect)||correct<0||incorrect<0||correct>5000||incorrect>5000)err('Invalid run answer counts.');
@@ -1172,12 +1208,27 @@ async function rulesStatus(mark=RULES_MARK){
  catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))rulesKnown[mark]='old';else return 'unknown';}
  return rulesKnown[mark];
 }
+// v148.90 one clear message whenever the class Firebase hits its free daily limit (any page, any save).
+// Free quota resets at midnight Pacific time = 5 pm Japan time in winter, 4 pm in summer.
+const QUOTA_RE=/resource-exhausted|quota/i;
+const isQuota=e=>QUOTA_RE.test(String(e?.code||'')+' '+String(e?.message||e||''));
+function quotaMessage(path=''){
+ const what=path==='boot'?'The game can\u2019t load right now.'
+  :/rankings|duel/.test(path)?'This ranked result can\u2019t be saved, so it won\u2019t count.'
+  :/recruit/.test(path)?'No coins were spent.'
+  :'This can\u2019t be saved right now.';
+ return `Today\u2019s free Firebase limit for the class is used up. ${what} ${path==='boot'?'It works again':'Saving starts again'} at about 4\u20135 pm Japan time. Please tell your teacher.`;
+}
+async function quotaSafe(path,fn){
+ try{return await fn();}
+ catch(e){if(isQuota(e)&&!/free Firebase limit/.test(String(e?.message||''))){const q=Error(quotaMessage(path));q.code='resource-exhausted';q.quota=true;throw q;}throw e;}
+}
 async function call(path,body={}){
- if(readOnly(path,body))return route(path,body);
+ if(readOnly(path,body))return quotaSafe(path,()=>route(path,body));
  // v148.9: saves reuse the ≤20 s player copy (every transaction re-reads the player
  // itself, and the Firestore rules check each save), and keep it up to date afterwards.
  // A failed save drops the copy so the next request sees the real state.
- try{return await route(path,body);}catch(e){forgetPlayer();throw e;}
+ return quotaSafe(path,async()=>{try{return await route(path,body);}catch(e){forgetPlayer();throw e;}});
 }
 async function route(path,body={}){
  if(!navigator.onLine || blocked)err('Online Firestore session required. Reconnect and reload.');
@@ -1234,7 +1285,7 @@ function message(s,teacherRequired=false){
  gate.innerHTML='<section style="max-width:500px;text-align:center;background:#25233c;padding:26px;border:3px solid #ddc07a"><h1>CONNECTION REQUIRED</h1><p id="v67status"></p><button id="v67retry" style="padding:12px">RELOAD</button> <button id="v67google" style="padding:12px">TEACHER SIGN IN</button></section>';document.body.append(gate);
  $('v67retry').addEventListener('click',()=>location.reload());$('v67google').addEventListener('click',async()=>{try{await googleTeacher();location.reload();}catch(e){message(String(e.message||e),true)}});}
  $('v67status').textContent=s;$('v67google').style.display=teacherRequired?'inline-block':'none';
- const h=gate.querySelector('h1');if(h)h.textContent=teacherRequired?'Teacher sign-in':'CONNECTION REQUIRED';
+ const h=gate.querySelector('h1');if(h)h.textContent=teacherRequired?'Teacher sign-in':/free Firebase limit/.test(s)?'DAILY LIMIT REACHED':'CONNECTION REQUIRED';
  if(teacherRequired){ // Teacher tools: a plain light card with one obvious button.
   Object.assign(gate.style,{background:'#eef1f6',color:'#1a2738'});
   const box=gate.querySelector('section');if(box)Object.assign(box.style,{background:'#fff',border:'1px solid #d6dde7',borderRadius:'14px',boxShadow:'0 12px 30px #18263822',padding:'30px 34px'});
@@ -1274,6 +1325,7 @@ async function check(){
   if(document.documentElement.dataset.v66Teacher==='required'&&/teacher Google sign-in required|Teacher UID does not match/i.test(text)){
    blocked=true;message(/UID/.test(text)?'This Google account is not the teacher account for this game. Sign in with the teacher account.':'Sign in with your teacher Google account to use this page.',true);return false;
   }
+  if(isQuota(e)){lost(quotaMessage('boot'));return false;} // v148.90
   lost('Firestore initialization failed: '+text.slice(0,230));return false;
  }
 }
@@ -1285,7 +1337,7 @@ window.fetch=async(input,init)=>{
  try{if(blocked)err('Connection interrupted. Reload after reconnecting.');let b={};try{b=init?.body?JSON.parse(init.body):{};}catch{err('Invalid JSON');}
  const response=await call(url.pathname,b);return new Response(JSON.stringify(response),{status:200,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
  }catch(e){if(!navigator.onLine||/unavailable|offline|network|deadline/i.test(String(e.code||e.message||'')))lost('Connection lost. This ranked run will not count.');
- return new Response(JSON.stringify({ok:false,error:String(e.message||e)}),{status:400,headers:{'Content-Type':'application/json'}});}
+ return new Response(JSON.stringify({ok:false,error:String(e.message||e),...(isQuota(e)?{quota:true}:{})}),{status:400,headers:{'Content-Type':'application/json'}});}
 };
 window.addEventListener('offline',()=>lost('Internet connection lost.'));
 // Realtime Database listener resumes transport; an interrupted run requires manual reload.

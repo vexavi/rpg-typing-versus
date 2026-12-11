@@ -32,7 +32,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=15';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=16';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -49,6 +49,11 @@
  let seasonTick=0;
  const seasonEnd=()=>Number(lastData?.endsAt)>0?Number(lastData.endsAt):null;
  const seasonClosed=()=>{const e=seasonEnd();return !!e&&Date.now()>=e;};
+ // v148.91 daily limit: rated duels today (Japan date) from your ladder entry; at the cap Ranked rests until midnight
+ const jstToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('/','-');
+ const dayCap=()=>Number(lastData?.rules?.dailyDuels)||20;
+ const duelsToday=me=>me&&me.day===jstToday()?Number(me.dayGames)||0:0;
+ const resting=me=>duelsToday(me)>=dayCap();
  function leftText(ms){
   const s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60,p=n=>String(n).padStart(2,'0');
   return d?`${d}d ${p(h)}h ${p(m)}m`:`${p(h)}:${p(m)}:${p(x)}`;
@@ -90,10 +95,12 @@
   card.innerHTML=`<span class="rk-me-name">${esc(opts.myName||me.name||'Player')}</span>
    <span class="rk-rating"><small>DUEL RATING</small><b>${fmt(me.rp??1000)}</b></span>
    <span class="rk-sub-line">${me.games?`${wl(me)} · #${me.position||'—'} of ${placed}`:'No duels yet this season'}</span>
+   ${duelsToday(me)?`<span class="rk-day-line${resting(me)?' is-full':''}">Ranked duels today: <b>${fmt(Math.min(duelsToday(me),dayCap()))} / ${fmt(dayCap())}</b></span>`:''}
    ${needTutorial?'<button type="button" class="rk-play rk-tut-main">TUTORIAL <span aria-hidden="true">▶</span></button>'
      :seasonClosed()?`<button type="button" class="rk-play rk-find is-closed">SEASON ENDED</button><span class="rk-closed-note">Season ${fmt(data.season)} is over. Wait for Season ${fmt((data.season||1)+1)}!</span><button type="button" class="rk-tut">TUTORIAL</button>`
+     :resting(me)?`<button type="button" class="rk-play rk-find is-closed is-rest">BACK TOMORROW</button><span class="rk-closed-note">You played ${fmt(dayCap())} ranked duels today. Ranked opens again at midnight. Adventure is still open!</span><button type="button" class="rk-tut">TUTORIAL</button>`
      :'<button type="button" class="rk-play rk-find">FIND DUEL <span aria-hidden="true">▶</span></button><button type="button" class="rk-tut">TUTORIAL</button>'}`;
-  card.querySelector('.rk-play').addEventListener('click',needTutorial?startTutorial:()=>void findDuel());
+  card.querySelector('.rk-play').addEventListener('click',needTutorial?startTutorial:resting(me)?()=>{}:()=>void findDuel());
   card.querySelector('.rk-tut')?.addEventListener('click',startTutorial);
   card.querySelector('.rk-tut')?.addEventListener('pointerenter',()=>void preloadTutorial(),{once:true});
   if(needTutorial){firstVisitGuide();void preloadTutorial();}
@@ -169,6 +176,7 @@
    await wait(Math.max(0,900-(Date.now()-t0)));if(mm.cancelled)return;
    ghost=r?.ghost||null;why=r?.why||'';
    if(r?.closed){mm.close();finding=false;if(lastData){lastData={...lastData,endsAt:r.endsAt??lastData.endsAt};render(lastData);}seasonOverWindow();return;}
+   if(r?.rest){mm.close();finding=false;if(lastData){lastData={...lastData,me:{...(lastData.me||{}),day:jstToday(),dayGames:r.today}};render(lastData);}return;} // v148.91 daily limit
    done(ghost?`${ghost.name} · ${fmt(ghost.rating)}`:'');
    if(!ghost){
     mm.step(why==='top'?'Nobody is above you on the ladder yet.':why==='pace'?'The ghosts above you are not a fair match for your speed yet.':why==='rules'?'Classmate ghosts are not switched on yet.':'Nobody above you has a ghost yet.')(false);
@@ -405,7 +413,8 @@
   btn.addEventListener('click',done);
   Promise.resolve(promise).then(r=>{
    if(o.tutorial){box.innerHTML=tutorialResult(won);return;}
-   if(!r){box.innerHTML='<p class="rk-res-change is-held">RATING NOT SAVED</p><p class="rk-res-line">The duel was not ranked (offline or the save failed).</p>';return;}
+   if(r&&r.quota){box.innerHTML=`<p class="rk-res-change is-held">RATING NOT SAVED</p><p class="rk-res-line">${esc(r.error)}</p>`;return;} // v148.90 class Firebase daily limit
+   if(!r||r.ok===false){box.innerHTML='<p class="rk-res-change is-held">RATING NOT SAVED</p><p class="rk-res-line">The duel was not ranked (offline or the save failed).</p>';return;}
    const up=r.delta>=0,sign=r.delta>0?'+':r.delta<0?'−':'±';
    const kind=r.won?((r.opp||0)>(r.rp-r.delta)+40?'upset':'win'):o.reason==='duel-time'?'time':'loss';
    const pos=r.after?.position,was=r.before?.position;
@@ -416,6 +425,7 @@
     <p class="rk-res-change is-${r.change==='up'||r.change==='first'?'up':r.change==='down'?'down':'held'}">${esc(moved)}</p>
     <p class="rk-res-line rk-res-wl">${fmt(r.wins)}–${fmt(r.losses)} this season</p>
     ${r.capped?`<p class="rk-res-line rk-res-note">Training ghosts can't take you above ${fmt(r.botCap||1150)}. Beat a classmate's ghost to climb higher!</p>`:r.bot?'<p class="rk-res-line rk-res-note">Training ghost: rating counted half.</p>':''}
+    ${r.today?`<p class="rk-res-line rk-res-day">${r.today>=(r.dailyDuels||20)?`That was ranked duel ${fmt(r.dailyDuels||20)} of ${fmt(r.dailyDuels||20)} today. Ranked rests until midnight. Adventure is still open!`:`Ranked duels today: ${fmt(r.today)} / ${fmt(r.dailyDuels||20)}`}</p>`:''}
     <p class="rk-res-line"><img class="rk-res-kurone" src="${esc(media(STICKERS[RESULT_MOOD[kind]].file))}" alt="" aria-hidden="true"><span><b>Kurone:</b> ${esc(pick(KURONE[kind]))}</span></p>`;
   }).catch(()=>{box.innerHTML='<p class="rk-res-change is-held">RATING NOT SAVED</p>';}).finally(()=>{btn.disabled=false;btn.focus();});
  }

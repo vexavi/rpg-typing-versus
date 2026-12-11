@@ -1360,12 +1360,13 @@ const achOverlay = document.getElementById("achOverlay");
     }
   }
   let soloSyncTimer = null;
+  const XP_SAVE_GAP_MS=5*60*1000;
   function queueAdventureSync(){
     if(runLocalOnly||window.RPG_V66_DISCONNECTED||!navigator.onLine)return;
     const card = ADVENTURE_CONTEXT.card_code;
     if(!card || !ADVENTURE_CONTEXT.online) return;
     clearTimeout(soloSyncTimer);
-    soloSyncTimer = setTimeout(async()=>{
+    soloSyncTimer = setTimeout(async function sync(){
       if(!profile||unverifiedRun())return;
       const payload = {
         card_code:card,action:"save",xp:Math.max(0,Math.floor(Number(profile.xp)||0)),
@@ -1374,10 +1375,15 @@ const achOverlay = document.getElementById("achOverlay");
         normal_clear:loadNormalCleared()
       };
       // v148.36: nothing changed since the last confirmed save → no Firebase write.
-      const sig=JSON.stringify(payload),sigKey='rpgProgressSaved:'+card;
+      const sig=JSON.stringify(payload),sigKey='rpgProgressSaved:'+card,atKey='rpgProgressSavedAt:'+card;
       try{if(localStorage.getItem(sigKey)===sig)return;}catch(_){}
+      // v148.91 Firebase saver: when only XP changed, save at most every 5 minutes (a clear, a new best or an
+      // achievement still saves straight away). The newest XP is saved by the next save on this Chromebook.
+      try{const prev=JSON.parse(localStorage.getItem(sigKey)||'null'),at=Number(localStorage.getItem(atKey))||0,wait=XP_SAVE_GAP_MS-(Date.now()-at);
+        if(prev&&wait>0&&prev.best_normal===payload.best_normal&&prev.normal_clear===payload.normal_clear&&JSON.stringify(prev.achievements)===JSON.stringify(payload.achievements)){clearTimeout(soloSyncTimer);soloSyncTimer=setTimeout(sync,wait+500);return;}
+      }catch(_){}
       try{const res=await fetch("/api/adventure/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:sig});
-        if(res.ok&&!unverifiedRun()){const confirmed=await res.json();if(confirmed?.ok){try{localStorage.setItem(sigKey,sig);}catch(_){}void window.RPG_LOCAL_PRACTICE?.confirmedProgress?.(confirmed);}}
+        if(res.ok&&!unverifiedRun()){const confirmed=await res.json();if(confirmed?.ok){try{localStorage.setItem(sigKey,sig);localStorage.setItem(atKey,String(Date.now()));}catch(_){}void window.RPG_LOCAL_PRACTICE?.confirmedProgress?.(confirmed);}}
       }catch(_){}
     },12000);
   }
@@ -1732,11 +1738,15 @@ const achOverlay = document.getElementById("achOverlay");
     const won=!!duelResult?.won,g=duelInfo.ghost;
     return {won,opp:Math.trunc(Number(g?.rating)||1000),bot:!!g?.bot,ghost:g?.bot?undefined:String(g?.id||'').slice(0,40)};
   }
+  const GHOST_SAVE_GAP_MS=10*60*1000;
   function duelSaveGhost(rating){
     try{
       const r=duelRt?.recording?.()||duelInfo?.recording;if(!r||!window.RPG_V66?.call||!ADVENTURE_CONTEXT.card_code)return;
       if(!(duelResult?.won||r.dur>=60)||r.w.length<20)return; // short, lost duels are not kept as ghosts
-      void window.RPG_V66.call('/api/duel/ghost/save',{card_code:ADVENTURE_CONTEXT.card_code,...r,rating}).catch(e=>console.warn('Ghost not saved:',e));
+      // v148.91 Firebase saver: a win always updates your ghost; a loss only if your ghost is 10+ minutes old
+      const key='rpgGhostSavedAt:'+ADVENTURE_CONTEXT.card_code;let last=0;try{last=Number(localStorage.getItem(key))||0;}catch(_){}
+      if(!duelResult?.won&&Date.now()-last<GHOST_SAVE_GAP_MS)return;
+      void window.RPG_V66.call('/api/duel/ghost/save',{card_code:ADVENTURE_CONTEXT.card_code,...r,rating}).then(x=>{if(x?.ok!==false){try{localStorage.setItem(key,String(Date.now()));}catch(_){}}}).catch(e=>console.warn('Ghost not saved:',e));
     }catch(_){}
   }
   async function submitRankedCompletion(){
@@ -1760,7 +1770,10 @@ const achOverlay = document.getElementById("achOverlay");
       if(gameState==='victory')pushMsg('RANK SAVED');
       if(duel&&data.ranked)duelSaveGhost(data.ranked.rp); // v148.71 your duel becomes your ghost
       return {ok:true,token:run.run_token,mode:run.mode,ranked:data.ranked||null};
-    }catch(e){if(gameState==='victory')pushMsg('RANK NOT SAVED — '+String(e.message||'').slice(0,70),true);}
+    }catch(e){
+      // v148.90 the class Firebase hit its free daily limit: say so on the result screen
+      if(/free Firebase limit/.test(String(e.message||'')))return {ok:false,quota:true,error:String(e.message)};
+      if(gameState==='victory')pushMsg('RANK NOT SAVED — '+String(e.message||'').slice(0,70),true);}
   }
 
   // ---- Grade-specific and shared challenge rankings ----
@@ -7715,7 +7728,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   const guildMode=currentMode,guildCorrect=guildCorrectThisRun,guildMisses=mistakes;
   const guildSync=guildEligible ? (async()=>{
     const ranked=await submitRankedCompletion();
-    if(!ranked?.ok || window.RPG_V66_DISCONNECTED)return {awarded:0,error:'RANK NOT VERIFIED'};
+    if(!ranked?.ok || window.RPG_V66_DISCONNECTED)return {awarded:0,error:ranked?.quota?'NOT SAVED · CLASS DAILY LIMIT REACHED':'RANK NOT VERIFIED'};
     try{return await window.RPG_GUILD.claim({mode:guildMode,runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses});}
     catch(e){console.warn('Guild Coin claim:',e);return {awarded:0,error:'COINS NOT SAVED'};}
     finally{void window.RPG_PASS?.afterRun?.({mode:guildMode,runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses});} // v148.16 Battle Pass
@@ -7776,7 +7789,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       markRankedTutorialDone();
       window.RPG_RANKED.result(Promise.resolve(null),{tutorial:true,score:getActiveScore(),level:endlessLevelReached,time:endlessClock(endlessEndAt),reason:endlessEndReason,duel:duelView(),
         onDone:()=>{rankedTutorialActive=false;if(gameState==='victory')resetGame(false);}});
-    }else window.RPG_RANKED.result(Promise.resolve(guildSync).then(r=>r?.ranked||null),{score:getActiveScore(),level:endlessLevelReached,time:endlessClock(endlessEndAt),reason:endlessEndReason,duel:duelView(),onDone:()=>{if(gameState==='victory')resetGame(false);}});
+    }else window.RPG_RANKED.result(Promise.resolve(guildSync).then(r=>r?.quota?r:(r?.ranked||null)),{score:getActiveScore(),level:endlessLevelReached,time:endlessClock(endlessEndAt),reason:endlessEndReason,duel:duelView(),onDone:()=>{if(gameState==='victory')resetGame(false);}});
   }
 }
 

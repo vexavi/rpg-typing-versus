@@ -12,8 +12,11 @@
 export const RANKED=Object.freeze({
  startRP:1000,minDelta:-25,maxDelta:35,eloK:32,placementGames:0,
  botScale:0.5,botCap:1150, // v148.77 training ghosts: rating changes count half, and they can't take you above 1150
- snapshotMs:20*60*1000,maxEntries:500 // v148.36: shared board rebuilt at most every 20 min (own results update locally)
+ snapshotMs:20*60*1000,maxEntries:500, // v148.36: shared board rebuilt at most every 20 min (own results update locally)
+ dailyDuels:20 // v148.91 rated duels per student per Japan day (keeps a busy after-school day inside the free Firebase limits)
 });
+// v148.91 duels played today (Japan date). Returns the count after this duel.
+export function dayCount(prev,today){return prev&&prev.day===today?Math.max(0,int(prev.dayGames))+1:1;}
 const int=v=>Math.trunc(Number(v)||0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 

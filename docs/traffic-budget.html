@@ -20,30 +20,47 @@ details{color:#52637c;font-size:13px}details summary{cursor:pointer;font-weight:
 <h1>Traffic estimator</h1>
 <p class="lead">Check that a normal school day fits inside Firebase’s free daily limits. These are estimates; the Firebase Console’s <b>Usage</b> tab shows real numbers.</p>
 <section class="card"><h2>A typical day</h2><div class="inputs">
-<label>Students playing <input id="students" type="number" min="1" max="500" value="65"></label>
-<label>Battles per student <input id="runs" type="number" min="0" max="30" value="5"></label>
-<label>Leaderboard visits per student <input id="boards" type="number" min="0" max="30" value="2"></label>
+<label>Students playing <input id="students" type="number" min="1" max="500" value="70"></label>
+<label>Sign-ins per student <input id="signins" type="number" min="0" max="10" step="0.5" value="1"></label>
+<label>Ranked duels per student (max 20 a day) <input id="duels" type="number" min="0" max="20" value="5"></label>
+<label>Ranked lobby visits per student <input id="lobby" type="number" min="0" max="30" value="2"></label>
+<label>Class periods that play Ranked <input id="periods" type="number" min="0" max="8" value="3"></label>
+<label>Adventure stages finished per student <input id="stages" type="number" min="0" max="40" value="3"></label>
 <label>Adventure map visits per student <input id="conquest" type="number" min="0" max="30" value="2"></label>
 <label>Territories each student has started <input id="territories" type="number" min="0" max="100" value="3"></label>
-<label>Adventure runs finished per student <input id="captures" type="number" min="0" max="30" value="1"></label>
 <label>Recruitment pulls per student <input id="draws" type="number" min="0" max="30" value="1"></label>
+<label>New students doing the tutorial today <input id="fresh" type="number" min="0" max="500" value="0"></label>
 </div></section>
 <section class="card"><h2>Estimated use per day</h2><div class="results">
 <div class="meter"><small>Firestore reads</small><strong id="reads">—</strong><small id="readpct">of 50,000 free</small><div class="bar"><span id="readbar"></span></div></div>
 <div class="meter"><small>Firestore writes</small><strong id="writes">—</strong><small id="writepct">of 20,000 free</small><div class="bar"><span id="writebar"></span></div></div>
-</div><p id="note" role="status" aria-live="polite"></p></section>
-<section class="card"><details><summary>How this is estimated</summary><p>Measured in v148.9, including the extra reads Firestore’s security rules make: about 14 reads and 6 writes per ranked battle (score, coins, progress); about 22 reads per leaderboard visit (the top 20 rows; re-opening within a minute is free); about 3 reads plus one per started territory for each Adventure map visit; about 12 reads / 5 writes per finished operation; about 6 reads / 3 writes per recruitment pull; plus around 24 reads and 3 writes for signing in and moving between screens. Teacher pages, reconnects and busy leaderboards add a little more. The free quota is shared by everyone using your Firebase project and resets each day at midnight Pacific time (5 pm in Japan, or 4 pm during US daylight saving time).</p></details></section>
+</div><p id="note" role="status" aria-live="polite"></p><p id="split" style="margin:10px 0 0;color:#52637c;font-size:13px"></p></section>
+<section class="card"><details><summary>How this is estimated</summary><p>Measured in v148.91 with the offline Firestore log, plus an estimate for the reads Firestore&rsquo;s security rules make (about one per save that checks which card you are). Per student: signing in and reaching Mode Select about 10 reads / 2 writes; a ranked duel about 16 reads / 5–6 writes (finding the opponent, start, result, rating, your ghost after a win, battle-pass points; XP is saved at most every 5 minutes), and Ranked rests after 20 rated duels per student per day; opening the Ranked lobby about 4 reads; an Adventure stage about 9 reads / 4 writes (coins, progress, Heat); an Adventure map visit about 3 reads plus one per started territory; a recruitment pull about 6 reads / 3 writes; the first-day tutorial about 35 reads / 11 writes. The shared Ranked board is rebuilt at most every 20 minutes by one student (one read per student on the ladder), so it costs about three rebuilds per class period that plays Ranked. Teacher pages and reconnects add a little more. The free quota is shared by everyone using your Firebase project and resets each day at midnight Pacific time (5 pm in Japan, or 4 pm during US daylight saving time). If it runs out, the game says so: &ldquo;Today&rsquo;s free Firebase limit for the class is used up.&rdquo;</p></details></section>
 </main><script>
 const $=id=>document.getElementById(id),n=id=>Math.max(0,Number($(id).value)||0);
+// v148.90 per-action costs (reads, writes); see "How this is estimated"
+const C={signin:[10,2],duel:[16,5.5],lobby:[4,0],stage:[9,4],draw:[6,3],tutorial:[35,11]};
+const DAILY_DUELS=20; // v148.91 Ranked rests after 20 rated duels per student per day
 function paint(bar,pct){const el=$(bar);el.style.width=Math.min(100,pct)+'%';el.className=pct>=100?'bad':pct>=80?'warn':'';}
-function render(){const students=n('students'),runs=n('runs'),boards=n('boards');
- const reads=Math.ceil(students*(14*runs+22*boards+24+n('conquest')*(3+Math.max(1,n('territories')))+n('captures')*12+n('draws')*6)),writes=Math.ceil(students*(6*runs+3+n('captures')*5+n('draws')*3));
+function render(){const S=n('students'),rebuilds=n('periods')*3;
+ const per=k=>k==='duel'?Math.min(DAILY_DUELS,n('duels')):n(k==='signin'?'signins':k==='stage'?'stages':k==='draw'?'draws':k);
+ const map=n('conquest')*(3+Math.max(1,n('territories')));
+ const parts={
+  'Sign-in':[S*per('signin')*C.signin[0],S*per('signin')*C.signin[1]],
+  'Ranked duels':[S*per('duel')*C.duel[0],S*per('duel')*C.duel[1]],
+  'Ranked lobby + board':[S*n('lobby')*C.lobby[0]+rebuilds*(S+1),rebuilds*2],
+  'Adventure':[S*(per('stage')*C.stage[0]+map),S*per('stage')*C.stage[1]],
+  'Recruitment':[S*per('draw')*C.draw[0],S*per('draw')*C.draw[1]],
+  'Tutorial':[n('fresh')*C.tutorial[0],n('fresh')*C.tutorial[1]]};
+ let reads=0,writes=0;for(const [r,w] of Object.values(parts)){reads+=r;writes+=w;}
+ reads=Math.ceil(reads);writes=Math.ceil(writes);
  const rp=reads/500,wp=writes/200;
  $('reads').textContent=reads.toLocaleString();$('writes').textContent=writes.toLocaleString();
  $('readpct').textContent=`${Math.round(rp)}% of 50,000 free`;$('writepct').textContent=`${Math.round(wp)}% of 20,000 free`;
  paint('readbar',rp);paint('writebar',wp);
+ $('split').textContent='Biggest share: '+Object.entries(parts).filter(([,v])=>v[0]+v[1]>0).sort((a,b)=>(b[1][0]/500+b[1][1]/200)-(a[1][0]/500+a[1][1]/200)).slice(0,3).map(([k,v])=>`${k} ${Math.round(v[0]).toLocaleString()} reads / ${Math.round(v[1]).toLocaleString()} writes`).join(' · ');
  const worst=Math.max(rp,wp),note=$('note');
  note.className=worst>=100?'bad':worst>=80?'warn':'ok';
- note.textContent=worst>=100?'Over the free limit: once it is reached, saving and loading stop until the daily reset. Reduce battles or leaderboard visits, or spread classes across days.':worst>=80?'Close to the free limit. It should work, but leave room for busy days.':'Comfortably inside the free daily limits.';
+ note.textContent=worst>=100?'Over the free limit: once it is reached, saving and loading stop until the daily reset (about 4–5 pm Japan time). Reduce ranked duels, or spread classes across days.':worst>=80?'Close to the free limit. It should work, but leave room for busy days.':'Comfortably inside the free daily limits.';
 }document.querySelectorAll('input').forEach(x=>x.addEventListener('input',render));render();
 </script></body></html>
