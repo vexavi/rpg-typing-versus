@@ -167,7 +167,7 @@
  }
  // v148.38: the exclusive operator gets the same single-pull reveal as Recruitment (it is not
  // a pull: no coins, no pity). The reveal files are loaded only when needed.
- const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2'],js:'recruitment-reveal.js?v=156'};
+ const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2','recruitment-reveal-sc.css?v=4'],js:'recruitment-reveal.js?v=161'};
  let revealLoad=null;
  function loadReveal(){
   if(window.RPG_RECRUITMENT_REVEAL)return Promise.resolve(true);

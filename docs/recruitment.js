@@ -193,12 +193,13 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  function guideResults(){
   const g=G();if(!g)return;g.clear();
   // Let the reveal play freely; once the result lineup appears, point at the way back.
-  const started=Date.now();
+  const started=Date.now();let peelArrow=null;
   const timer=setInterval(()=>{
+   // (v148.92b the Super Chat shows its own arrow at PEEL, for everyone)
    const back=document.querySelector('#revealRoot[data-stage="lineup"] .rv-lu-foot [data-reveal="close"]');
    if(back){clearInterval(timer);g.show({target:()=>document.querySelector('#revealRoot .rv-lu-foot [data-reveal="close"]'),kicker:KICK,title:'Your new characters!',dim:false,
     text:'They are yours! Tap here.'});}
-   else if(!document.getElementById('revealRoot')||Date.now()-started>600000)clearInterval(timer);
+   else if(!document.getElementById('revealRoot')||Date.now()-started>600000){clearInterval(timer);peelArrow?.remove();}
   },250);
  }
  function guideExit(){

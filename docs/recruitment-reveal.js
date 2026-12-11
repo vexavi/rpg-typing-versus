@@ -1,5 +1,6 @@
 /* v149 — Recruitment reveal.
- * 1) Shutter wipe in, 2) signal pre-roll tinted by the best rarity in the pull,
+ * 1) Shutter wipe in, 2) v148.92 Kurone's sealed Super Chat: peel the tape; the color is scrambled until
+ *    halfway, then locks to the best rarity in the pull (the old signal pre-roll is gone),
  * 3) Arknights-style one-by-one operator reveals (tap / Enter / Space to continue),
  * 4) light Endfield-style lineup of slanted cards (tap a card to replay its reveal).
  * Public API is unchanged: open, openResults, close, configure, setFeatured.
@@ -68,27 +69,127 @@
   void w.offsetWidth;w.classList.add('is-on');
  }
 
- // ---- 1+2: wipe in, then signal pre-roll -------------------------------------
+ // ---- 1+2: wipe in, then Kurone's sealed Super Chat (v148.92) --------------------------
+ // Peel the tape (drag, or hold → / Space / Enter). Until halfway the card only scans: static, a glow
+ // that flickers through every rarity color and scrambled digits, with a heartbeat that speeds up.
+ // At halfway it locks to the best rarity in the pull; the rest of the peel opens it. Letting go
+ // snaps the tape back (once locked, the color stays). The operators preload underneath.
  function preload(){
   const urls=[...new Set([...session.operators.map(o=>o.art).filter(safeArt),...session.operators.map(o=>deployArt(o.id)).filter(Boolean)])];
   const loads=urls.map(u=>new Promise(res=>{const i=new Image();i.onload=i.onerror=()=>res();i.src=u;if(i.decode)i.decode().then(res,res);}));
   return Promise.race([Promise.all(loads),new Promise(res=>setTimeout(res,2500))]);
  }
+ const SC={lock:.5,open:.94,step:.08};
+ const SC_TIER={4:{react:'angry'},5:{react:'shocked'},6:{react:'panic'}};
+ // v148.92c the Super Chat amount is random every time and says nothing about the rarity. Half the time a
+ // funny one (Japanese number puns: 3939 thank-you, 4649 yoroshiku, 8888 applause…), else any amount.
+ const SC_FUNNY=[1,3,39,42,100,123,404,777,1000,1234,2525,3939,4649,5963,8888,9999,11111,12345,39393,99999];
+ function scAmount(){const n=Math.random()<.5?SC_FUNNY[Math.floor(Math.random()*SC_FUNNY.length)]:1+Math.floor(Math.random()*Math.pow(10,1+Math.floor(Math.random()*5)));return '¥'+n.toLocaleString('en-US');}
+ // v148.92d live chat: each line picks English or Japanese at random for every pull (kept friendly for school).
+ // [name, color, options, shows from peel p]; locked lines come from SC_LOCKED by rarity.
+ const SC_CHAT=[['nyaa_404','#7fd1ff',['kurone pulling today?','わこつ〜','待機してた！'],0],['hex_main','#b6f09c',['someone sent a super chat','スパチャきた！','誰からだろ'],0],['pinkhaze','#ff8cc6',['PEEL IT','はよ剥がして','剥がせ剥がせ'],0],
+  ['tofu.exe','#ffd27a',['what color is that','何色！？','光ってる…'],.15],['ghostrun','#c7a6ff',['it keeps changing??','まだ分からん','色が変わりまくってる'],.3],['bunbun','#ff9e7a',['chat hold your breath','ドキドキ','心臓に悪い'],.42]];
+ const SC_LOCKED={4:[['IT STOPPED','止まった'],['purple. gg go next','紫か〜','次いこ次！']],5:[['IT STOPPED','止まった！'],['GOLD?? GOLD!!','金きた！！','おお〜！']],6:[['IT STOPPED','止まった！！'],['ORANGE. 6★. I CAN’T','オレンジ！？','神引き！！','くろね落ち着いて']]};
+ // The Super Chat's own message: random, funny, nothing to do with the rarity.
+ const SC_MSG=['今日のおやつ代です','宿題終わったので投げます','うちの猫からです','給食のプリン代','くろねちゃん、深呼吸して','テスト勉強の息抜きです',
+  'ガチャ運おすそわけ','ちゃんと親に許可もらいました','さっきの叫び声で目が覚めました','配信おつかれさまです！','ナイス叫び','次の配信も絶対見ます',
+  'これはスパチャではなく、気持ちです','部活帰りに見てます','この金額に深い意味はありません','ピンクのテープ、もったいない','おばあちゃんも見てます',
+  'この配信で英語の点数上がりました','剥がすの上手ですね','くろね、手が震えてるよ'];
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
  function intro(){
   clearTimers();setStage('intro');
-  const best=Math.max(...session.operators.map(o=>o.rarity));
+  const best=Math.max(...session.operators.map(o=>o.rarity)),n=session.count;
+  session.peel={p:0,best,locked:false,opened:false,drag:false,tick:0,amount:scAmount(),msg:pick(SC_MSG),
+   chat:SC_CHAT.map(([w,c,o,at])=>[w,c,pick(o),at]),after:SC_LOCKED[best].map((o,i)=>[i?'ghostrun':'tofu.exe',i?'#c7a6ff':'#ffd27a',pick(o)])};
   view().innerHTML=`
-   <section class="rv-intro r${best}" style="${vars(best)}">
-    <div class="rv-intro-grid"></div>
-    <div class="rv-beacon"><i></i><i></i><i></i><span></span></div>
-    <div class="rv-intro-copy"><small>RECRUITMENT SIGNAL</small><strong>RECEIVING ${session.count} OPERATOR${session.count===1?'':'S'}</strong><em>TAP TO BEGIN</em></div>
+   <section class="rv-sc is-scanning" style="--p:0;--rev:0;--beat:.95s">
+    <i class="rv-sc-rays" aria-hidden="true"></i><i class="rv-sc-flash" aria-hidden="true"></i>
+    <aside class="rv-sc-chat" aria-hidden="true"><b>LIVE CHAT</b><ol></ol></aside>
+    <div class="rv-sc-stage">
+     <div class="rv-sc-card">
+      <i class="rv-sc-scan" aria-hidden="true"></i>
+      <div class="rv-sc-face">
+       <header class="rv-sc-head"><img src="assets/profile-icons/kurone.webp" alt=""><span><strong>mystery_fan</strong><em class="rv-sc-amt">¥ ?????</em></span><small class="rv-sc-tag">SUPER CHAT</small></header>
+       <div class="rv-sc-body">
+        <i class="rv-sc-noise" aria-hidden="true"></i>
+        <strong class="rv-sc-title">SEALED</strong>
+        <span class="rv-sc-sub">${n} operator${n===1?'':'s'} inside</span>
+        <div class="rv-sc-tape">
+         <i class="rv-sc-strip" aria-hidden="true"></i><i class="rv-sc-mid" aria-hidden="true"></i>
+         <button type="button" class="rv-sc-peel" aria-label="Peel the tape: drag right, or hold the right arrow">PEEL <span aria-hidden="true">→</span></button>
+         <i class="rv-sc-arrow" aria-hidden="true"><svg viewBox="0 0 96 48"><path d="M6 24h66M54 8l20 16-20 16"/></svg></i>
+        </div>
+       </div>
+      </div>
+     </div>
+     <p class="rv-sc-msg" aria-hidden="true"><b>mystery_fan</b> <em></em><span></span></p>
+    </div>
+    <img class="rv-sc-react" src="assets/stickers/kurone-${SC_TIER[best].react}.webp" alt="" draggable="false">
    </section>`;
-  live(`Receiving ${session.count} operator${session.count===1?'':'s'}.`);
-  wipe('dark','RECRUITMENT','SIGNAL LINK ESTABLISHED');
-  const ready=preload();let minDone=false,loaded=false;
-  const go=()=>{if(minDone&&loaded&&session?.stage==='intro')showOperator(0);};
-  later(()=>{minDone=true;go();},1500);
-  ready.then(()=>{loaded=true;go();});
+  live(`A sealed Super Chat with ${n} operator${n===1?'':'s'}. Drag the tape, or hold the right arrow, to peel it.`);
+  wipe('dark','RECRUITMENT','KURONE IS LIVE');
+  session.ready=preload();
+  const tape=view().querySelector('.rv-sc-tape');
+  const at=e=>{const r=tape.getBoundingClientRect();return (e.clientX-r.left-30)/Math.max(1,r.width-80);};
+  tape.addEventListener('pointerdown',e=>{if(!session?.peel||session.peel.opened)return;e.preventDefault();tape.setPointerCapture?.(e.pointerId);session.peel.drag=true;peelTo(at(e));});
+  tape.addEventListener('pointermove',e=>{if(session?.peel?.drag)peelTo(at(e));});
+  const letGo=()=>{const pe=session?.peel;if(!pe||pe.opened||!pe.drag)return;pe.drag=false;peelTo(0,true);};
+  tape.addEventListener('pointerup',letGo);tape.addEventListener('pointercancel',letGo);
+  const tick=()=>{const pe=session?.peel;if(!pe||pe.opened||session.stage!=='intro')return;if(!pe.locked&&pe.p>.03){pe.tick++;const a=view()?.querySelector('.rv-sc-amt');if(a)a.textContent=scramble(pe.tick);}later(tick,90);};
+  later(tick,90);
+  peelPaint();
+  view().querySelector('.rv-sc-peel')?.focus({preventScroll:true});
+ }
+ function scramble(k){let d='';const len=3+((k*7)%3);for(let i=0;i<len;i++)d+=((k*(i+3)*13+i*7)%10);return '¥'+Number(d).toLocaleString('en-US');}
+ function peelTo(p,snap=false){
+  const pe=session?.peel;if(!pe||pe.opened)return;
+  pe.p=Math.max(0,Math.min(1,Number(p)||0));
+  if(!pe.locked&&pe.p>=SC.lock)peelLock();
+  if(pe.p>=SC.open){peelOpen();return;}
+  view()?.querySelector('.rv-sc')?.classList.toggle('is-snapping',!!snap);
+  peelPaint();
+ }
+ function peelLock(){
+  const pe=session.peel,t=tiers[pe.best],el=view()?.querySelector('.rv-sc');pe.locked=true;
+  if(!el)return;
+  el.classList.remove('is-scanning');el.classList.add('is-locked',`r${pe.best}`);el.setAttribute('style',el.getAttribute('style')+';'+vars(pe.best));
+  el.querySelector('.rv-sc-amt').textContent='¥ ?,???';el.querySelector('.rv-sc-tag').textContent='SIGNAL LOCKED';
+  el.querySelector('.rv-sc-title').textContent='…!!';el.querySelector('.rv-sc-sub').textContent='';
+  const f=el.querySelector('.rv-sc-flash');f.classList.remove('is-on');void f.offsetWidth;f.classList.add('is-on');
+  live(`Signal locked: ${t.signal.toLowerCase()}. Keep peeling to open it.`);
+ }
+ function peelOpen(){
+  const pe=session.peel,t=tiers[pe.best],el=view()?.querySelector('.rv-sc');
+  if(pe.opened)return;pe.opened=true;pe.p=1;pe.drag=false;
+  if(!pe.locked)peelLock();
+  if(el){
+   el.classList.add('is-open');el.classList.remove('is-snapping');
+   el.querySelector('.rv-sc-amt').textContent=pe.amount;el.querySelector('.rv-sc-tag').textContent='SUPER CHAT';
+   el.querySelector('.rv-sc-msg em').textContent=pe.amount;el.querySelector('.rv-sc-msg span').textContent=pe.msg;
+   // v148.92b the open card is just light in the rarity color: no words inside
+   el.querySelector('.rv-sc-title').textContent='';el.querySelector('.rv-sc-sub').textContent='';
+   const f=el.querySelector('.rv-sc-flash');f.classList.remove('is-on');void f.offsetWidth;f.classList.add('is-on');
+  }
+  peelPaint();
+  live(`Opened: ${t.signal.toLowerCase()}.`);
+  const ready=session.ready||Promise.resolve();let waited=false,loaded=false;
+  const go=()=>{if(waited&&loaded&&session?.stage==='intro')showOperator(0);};
+  later(()=>{waited=true;go();},1300);ready.then(()=>{loaded=true;go();});
+ }
+ function peelPaint(){
+  const pe=session?.peel,el=view()?.querySelector('.rv-sc');if(!pe||!el)return;
+  const rev=pe.locked?Math.max(0,(pe.p-SC.lock)/(1-SC.lock)):0;
+  el.style.setProperty('--p',pe.p.toFixed(3));el.style.setProperty('--rev',rev.toFixed(3));
+  el.style.setProperty('--beat',Math.max(.32,.95-pe.p*1.3).toFixed(2)+'s');
+  el.classList.toggle('is-beating',!pe.locked&&pe.p>.02);
+  el.classList.toggle('is-dragging',!!pe.drag);
+  if(!pe.locked&&pe.p<=.03)el.querySelector('.rv-sc-amt').textContent='¥ ?????';
+  const lines=pe.chat.filter(l=>pe.locked?!l[3]:pe.p>=l[3]).map(l=>[l[0],l[1],l[2]]);
+  if(pe.locked)lines.push(...pe.after);
+  const ol=el.querySelector('.rv-sc-chat ol');
+  let html=lines.slice(pe.opened?-4:-6).map(([w,c,txt])=>`<li><b style="color:${c}">${esc(w)}</b> ${esc(txt)}</li>`).join('');
+  if(pe.opened)html+=`<li class="is-sc"><b>mystery_fan</b> <em>${esc(pe.amount)}</em><span>${esc(pe.msg)}</span></li>`;
+  if(ol&&ol.dataset.html!==html){ol.innerHTML=html;ol.dataset.html=html;}
  }
 
  // ---- 3: one-by-one reveal (v153: dark stage → stars → white flash → operator card) ----------
@@ -158,7 +259,7 @@
  }
  function advance(){
   if(!session)return;
-  if(session.stage==='intro'){showOperator(0);return;}
+  if(session.stage==='intro'){if(session.peel?.opened)showOperator(0);return;}
   if(session.stage!=='reveal'&&session.stage!=='replay')return;
   const el=view()?.querySelector('.rk-op');
   if(!session.stepDone){session.stepDone=true;el?.classList.add('is-instant','is-done');return;}
@@ -209,6 +310,10 @@
  function keyboard(e){
   if(!root||!session)return;
   if(e.key==='Escape'){e.preventDefault();if(session.stage==='lineup')close();else if(session.stage==='replay')lineup({fromReplay:true});else lineup();return;}
+  if(session.stage==='intro'&&session.peel&&!session.peel.opened&&['Enter',' ','ArrowRight','ArrowLeft'].includes(e.key)){
+   if(document.activeElement?.closest?.('.rv-top'))return;
+   e.preventDefault();peelTo(session.peel.p+(e.key==='ArrowLeft'?-SC.step:SC.step));return;
+  }
   if((e.key==='Enter'||e.key===' '||e.key==='ArrowRight')&&['intro','reveal','replay'].includes(session.stage)){
    if(document.activeElement?.closest?.('.rv-top'))return; // let the focused header button act
    e.preventDefault();advance();return;

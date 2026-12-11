@@ -1,0 +1,85 @@
+/* v148.92 Kurone's sealed Super Chat — the recruitment pre-roll (recruitment-reveal.js, intro stage).
+   Until the tape is peeled halfway the card only scans (static, a glow cycling through every rarity color,
+   scrambled digits, a heartbeat); at halfway it locks to the best rarity (--rc from tiers), then opens.
+   --p = peel 0..1, --rev = 0..1 over the second half, --beat = heartbeat length. */
+.rv .rv-sc{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(70% 70% at 50% 45%,#241830 0%,#0e0a13 70%);color:#f4eef6}
+.rv .rv-sc-stage{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:18px;margin-top:calc(2 * var(--vh, 1vh))}
+.rv .rv-sc-card{position:relative;width:min(460px,88vw)}
+.rv .rv-sc.is-beating .rv-sc-card{animation:rvScBeat var(--beat) ease-in-out infinite}
+.rv .rv-sc-scan{position:absolute;inset:6px;border-radius:16px;opacity:clamp(0,calc(.12 + var(--p) * 1.4),1);animation:rvScScan .45s steps(1,end) infinite}
+.rv .rv-sc:not(.is-scanning) .rv-sc-scan{display:none}
+.rv .rv-sc-face{position:relative;border-radius:16px;overflow:hidden;background:#1d1524;box-shadow:0 0 0 1px #3a2a46,0 18px 40px #0009;transition:box-shadow .2s}
+.rv .rv-sc.is-locked .rv-sc-face{box-shadow:0 0 0 3px var(--rc),0 0 calc(30px + var(--rev) * 50px) calc(6px + var(--rev) * 10px) color-mix(in srgb,var(--rc) calc(60% + var(--rev) * 40%),transparent)}
+.rv .rv-sc-head{display:flex;align-items:center;gap:12px;padding:14px 18px;background:#3a3044;color:#fff}
+.rv .rv-sc.is-locked .rv-sc-head{background:linear-gradient(90deg,#4a3d55,color-mix(in srgb,var(--rc) calc(45% + var(--rev) * 50%),transparent))}
+.rv .rv-sc.is-open .rv-sc-head{background:var(--rc);color:var(--rd)}
+.rv .rv-sc-head img{width:44px;height:44px;border-radius:50%;border:2px solid #ffffffb3;flex:none}
+.rv .rv-sc-head span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rv .rv-sc-head strong{font:800 15px/1.1 var(--disp)}
+.rv .rv-sc-amt{font:900 23px/1 var(--disp);font-style:normal;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.rv .rv-sc-tag{margin-left:auto;font:800 13px/1 var(--disp);letter-spacing:.18em;white-space:nowrap}
+.rv .rv-sc-body{position:relative;height:180px;padding:14px 0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;background:#1d1524}
+.rv .rv-sc.is-locked .rv-sc-body{background:linear-gradient(90deg,#1d1524 calc(60% - var(--rev) * 60%),color-mix(in srgb,var(--rc) calc(40% + var(--rev) * 50%),transparent) 100%)}
+.rv .rv-sc.is-open .rv-sc-body{background:radial-gradient(70% 90% at 50% 50%,#fff 0%,color-mix(in srgb,var(--rc) 55%,#fff) 22%,var(--rc) 52%,color-mix(in srgb,var(--rc) 55%,#1d1524) 100%);animation:rvScGlow 1.2s ease-in-out infinite alternate}
+@keyframes rvScGlow{from{filter:brightness(1)}to{filter:brightness(1.18) saturate(1.15)}}
+.rv .rv-sc-noise{position:absolute;inset:0;opacity:clamp(0,calc(.35 + var(--p)),1);background:repeating-linear-gradient(0deg,#ffffff29 0 2px,transparent 2px 5px,#00000059 5px 8px);background-size:100% 16px;animation:rvScNoise .3s steps(4) infinite}
+.rv .rv-sc:not(.is-scanning) .rv-sc-noise{display:none}
+.rv .rv-sc-title{position:relative;font:900 42px/1 var(--disp);letter-spacing:.06em}
+.rv .rv-sc-sub{position:relative;font-size:14px;opacity:.85}
+.rv .rv-sc-tape{position:absolute;left:0;right:0;top:60px;height:58px;touch-action:none;cursor:grab}
+.rv .rv-sc.is-dragging .rv-sc-tape{cursor:grabbing}
+.rv .rv-sc-strip{position:absolute;top:0;bottom:0;right:0;width:calc((1 - var(--p)) * 100%);background:repeating-linear-gradient(-45deg,#ff2e8a 0 18px,#14080f 18px 36px);box-shadow:-6px 0 10px #00000080}
+.rv .rv-sc-mid{position:absolute;left:50%;top:-8px;bottom:-8px;width:2px;background:#ffffff59}
+.rv .rv-sc.is-locked .rv-sc-mid{display:none}
+.rv .rv-sc-peel{position:absolute;top:7px;left:calc(var(--p) * 74% + 12px);height:44px;padding:0 14px;border:0;border-radius:10px;background:#fff;color:#14080f;font:900 16px/1 var(--disp);letter-spacing:.14em;box-shadow:0 4px 14px #00000073;cursor:grab}
+.rv .rv-sc-peel:focus-visible{outline:3px solid #ff8cc6;outline-offset:3px}
+.rv .rv-sc.is-snapping .rv-sc-strip,.rv .rv-sc.is-snapping .rv-sc-peel{transition:all .35s cubic-bezier(.2,.9,.2,1)}
+.rv .rv-sc.is-open .rv-sc-tape{display:none}
+/* v148.92b a big arrow sweeps right from PEEL until you grab it (back after a snap-back) */
+.rv .rv-sc-arrow{position:absolute;top:50%;left:calc(var(--p) * 74% + 118px);width:96px;height:48px;margin-top:-24px;pointer-events:none;
+  filter:drop-shadow(0 0 6px #ff2e8a) drop-shadow(0 2px 4px #000c);animation:rvScArrow 1.1s ease-in-out infinite}
+.rv .rv-sc-arrow svg{width:100%;height:100%;fill:none;stroke:#fff;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.rv .rv-sc.is-dragging .rv-sc-arrow,.rv .rv-sc.is-open .rv-sc-arrow{display:none}
+@keyframes rvScArrow{0%{transform:translateX(-10px);opacity:0}25%{opacity:1}70%{opacity:1}100%{transform:translateX(70px);opacity:0}}
+.rv .rv-sc-chat{position:absolute;z-index:1;left:clamp(14px,3vw,40px);bottom:clamp(60px,10vh,110px);width:240px;padding:10px 14px;border-radius:14px;background:#130e18d9;border:1px solid #2a1f33}
+.rv .rv-sc-chat>b{display:block;margin-bottom:8px;font:800 13px/1 var(--disp);letter-spacing:.12em;color:#d9c8de}
+.rv .rv-sc-chat ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:13px;line-height:1.35}
+.rv .rv-sc-chat li{animation:rvScRise .25s ease-out both}
+@media (max-width:899px),(max-height:520px){.rv .rv-sc-chat{display:none}}
+.rv .rv-sc-flash{position:absolute;inset:0;z-index:3;background:var(--rc,#fff);opacity:0;pointer-events:none}
+.rv .rv-sc-flash.is-on{animation:rvScFlash .6s ease-out both}
+.rv .rv-sc.is-locked:not(.is-open) .rv-sc-flash.is-on{animation-name:rvScFlashSoft}
+.rv .rv-sc-rays{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;border-radius:50%;opacity:0;pointer-events:none;
+  background:repeating-conic-gradient(color-mix(in srgb,var(--rc,#fff) 34%,transparent) 0 8deg,transparent 8deg 20deg)}
+.rv .rv-sc.is-open .rv-sc-rays{opacity:.55;animation:rvScRays 9s linear infinite}
+.rv .rv-sc.is-open .rv-sc-card{animation:rvScPop .45s ease-out both}
+.rv .rv-sc-react{position:absolute;z-index:4;right:clamp(14px,5vw,80px);bottom:clamp(40px,9vh,100px);width:min(200px,24vw);opacity:0;transform:scale(.5) rotate(10deg);pointer-events:none}
+.rv .rv-sc.is-open .rv-sc-react{animation:rvScSticker .5s .15s cubic-bezier(.2,.9,.2,1.3) both}
+@keyframes rvScBeat{0%,100%{transform:scale(1)}12%{transform:scale(1.035)}24%{transform:scale(1)}36%{transform:scale(1.02)}}
+@keyframes rvScScan{0%,100%{background-color:#a57bff;box-shadow:0 0 60px 16px #a57bff}33%{background-color:#ffc21a;box-shadow:0 0 60px 16px #ffc21a}66%{background-color:#ff6a2a;box-shadow:0 0 60px 16px #ff6a2a}}
+@keyframes rvScNoise{to{background-position:0 64px}}
+@keyframes rvScRise{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+@keyframes rvScFlash{0%{opacity:.95}100%{opacity:0}}
+@keyframes rvScFlashSoft{0%{opacity:.55}100%{opacity:0}}
+@keyframes rvScRays{to{transform:rotate(360deg)}}
+@keyframes rvScPop{0%{transform:scale(.9)}45%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes rvScSticker{to{opacity:1;transform:scale(1) rotate(6deg)}}
+@media (prefers-reduced-motion:reduce){
+  .rv .rv-sc.is-beating .rv-sc-card,.rv .rv-sc-scan,.rv .rv-sc-noise,.rv .rv-sc-chat li,.rv .rv-sc.is-open .rv-sc-rays,.rv .rv-sc.is-open .rv-sc-card,.rv .rv-sc.is-open .rv-sc-body,.rv .rv-sc-arrow{animation:none}
+  .rv .rv-sc-scan{background:#6f5f78}
+  .rv .rv-sc-flash.is-on{animation:none}
+  .rv .rv-sc.is-open .rv-sc-react{animation:none;opacity:1;transform:rotate(6deg)}
+}
+.rv .rv-sc.r4.is-open .rv-sc-rays{opacity:.3}
+/* v148.92d the Super Chat's message: under the card and highlighted in chat, once it opens (pink, never the rarity color) */
+.rv .rv-sc-msg{margin:0;min-height:44px;max-width:min(460px,88vw);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:10px 16px;border-radius:12px;
+  background:#ff2e8a;color:#fff;font-size:16px;line-height:1.4;box-shadow:0 8px 24px #0008;visibility:hidden;opacity:0;transform:translateY(-8px)}
+.rv .rv-sc-msg b{font:800 14px/1.2 var(--disp)}.rv .rv-sc-msg em{font:900 16px/1.2 var(--disp);font-style:normal}
+.rv .rv-sc-msg span{flex-basis:100%;font-weight:700}
+.rv .rv-sc.is-open .rv-sc-msg{visibility:visible;animation:rvScMsg .35s .25s ease-out both}
+@keyframes rvScMsg{to{opacity:1;transform:none}}
+.rv .rv-sc-chat li.is-sc{padding:7px 9px;border-radius:8px;background:#ff2e8a;color:#fff}
+.rv .rv-sc-chat li.is-sc b{color:#fff}.rv .rv-sc-chat li.is-sc em{font-style:normal;font-weight:900}
+.rv .rv-sc-chat li.is-sc span{display:block;font-weight:700}
+@media (prefers-reduced-motion:reduce){.rv .rv-sc.is-open .rv-sc-msg{animation:none;opacity:1;transform:none}}
