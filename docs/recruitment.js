@@ -81,8 +81,8 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   $('dialogClose').focus();
  }
  function dismiss(){$('modalRoot').innerHTML='';}
- function showDetails(){const b=banners[0],featured=catalog.find(x=>x.id===b.featured_character_id&&x.rarity===6);modal({eyebrow:'RECRUITMENT DETAILS',title:b.title,body:`<p>${esc(b.description)}</p><p><strong>Featured 6★:</strong> ${esc(featured?.name||'Not selected')}</p><p><strong>Operators in current roster:</strong> ${catalog.length}</p><div class="dialog-notice">Recruitment results are saved to the player's collection.</div>`});}
- function showRates(){modal({eyebrow:'PROBABILITY INFORMATION',title:'RECRUITMENT RATES',body:`<p>4★ <strong>91.2%</strong> · 5★ <strong>8%</strong> · 6★ <strong>0.8%</strong> before pity.</p><p>Guaranteed 5★ or higher every 10 pulls. 6★ probability starts increasing on pull 66 (+5 percentage points each pull), with a guaranteed 6★ by pull 80.</p><p>When a 6★ appears: featured 6★ 50% / other 6★ 50%. Losing that 50/50 guarantees featured on the next 6★. Single and ten-pulls share all counters.</p><p>Each duplicate gives 1 shard of its own rarity (4★, 5★ or 6★). Shards only unlock Auras for operators of the same rarity; rarer auras cost fewer shards.</p><div class="dialog-notice">Classroom-grade implementation: outcomes are generated in the browser and are not cheat-proof.</div>`});}
+ // v148.92f short and plain: the three rates and the pity, nothing else
+ function showRates(){modal({eyebrow:'PROBABILITY INFORMATION',title:'RECRUITMENT RATES',body:`<p class="rates-list">4★ <strong>91.2%</strong><br>5★ <strong>8%</strong><br>6★ <strong>0.8%</strong></p><p class="rates-pity">Pity = <strong>80 pulls</strong></p>`});}
  // v148.57: beginner free 10-pulls are RECRUITMENT PERMITS. The wallet counts them and the
  // ×10 button shows the icon of the currency it will actually spend (permits before coins).
  const ICON={permit:'assets/acquire/permit.webp',coins:'assets/pass/coins.webp'};
@@ -339,7 +339,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  }
  function markReady(){if(window.RPG_RECRUITMENT_IS_READY)return;window.RPG_RECRUITMENT_IS_READY=true;window.dispatchEvent(new Event('rpg-recruitment-ready'));}
  document.getElementById('recruitmentApp').addEventListener('click',e=>{
-  const dlg=e.target.closest('[data-dialog]');if(dlg){if(dlg.dataset.dialog==='rates')showRates();else showDetails();return;}
+  const dlg=e.target.closest('[data-dialog]');if(dlg){if(dlg.dataset.dialog==='rates')showRates();return;} // v148.92f SCOUT DETAILS removed
   const pull=e.target.closest('[data-pull]');if(pull)showPull(Number(pull.dataset.pull));
  });
  document.getElementById('modalRoot').addEventListener('click',e=>{if(e.target.id==='dialogBack'||e.target.id==='dialogClose'||e.target.id==='dialogX')dismiss();});

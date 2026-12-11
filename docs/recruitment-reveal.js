@@ -30,7 +30,8 @@
  function vars(r){const t=tiers[r]||tiers[4];return `--rc:${t.color};--rd:${t.deep};--rs:${t.soft}`;}
  function reducedMotion(){return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;}
  function clearTimers(){timers.forEach(window.clearTimeout);timers=[];generation++;}
- function later(fn,ms){const gen=generation;const id=window.setTimeout(()=>{if(session&&root&&generation===gen)fn();},reducedMotion()?0:ms);timers.push(id);return id;}
+ function later(fn,ms,{always=false}={}){const gen=generation;const id=window.setTimeout(()=>{if(session&&root&&generation===gen)fn();},reducedMotion()&&!always?0:ms);timers.push(id);return id;}
+ // v148.92f clocks that are not animation (the Super Chat ticker, the look after opening) keep their time with reduced motion
  function img(op,cls){return op&&safeArt(op.art)?`<img class="${cls}" src="${esc(op.art)}" alt="" decoding="async" draggable="false">`:`<span class="${cls} rv-noart" aria-hidden="true">◇</span>`;}
  // Full-body art positioned around the face; falls back to the banner art if missing.
  function lineupArt(op){
@@ -85,21 +86,49 @@
  const SC_FUNNY=[1,3,39,42,100,123,404,777,1000,1234,2525,3939,4649,5963,8888,9999,11111,12345,39393,99999];
  function scAmount(){const n=Math.random()<.5?SC_FUNNY[Math.floor(Math.random()*SC_FUNNY.length)]:1+Math.floor(Math.random()*Math.pow(10,1+Math.floor(Math.random()*5)));return '¥'+n.toLocaleString('en-US');}
  // v148.92d live chat: each line picks English or Japanese at random for every pull (kept friendly for school).
- // [name, color, options, shows from peel p]; locked lines come from SC_LOCKED by rarity.
- const SC_CHAT=[['nyaa_404','#7fd1ff',['kurone pulling today?','わこつ〜','待機してた！'],0],['hex_main','#b6f09c',['someone sent a super chat','スパチャきた！','誰からだろ'],0],['pinkhaze','#ff8cc6',['PEEL IT','はよ剥がして','剥がせ剥がせ'],0],
-  ['tofu.exe','#ffd27a',['what color is that','何色！？','光ってる…'],.15],['ghostrun','#c7a6ff',['it keeps changing??','まだ分からん','色が変わりまくってる'],.3],['bunbun','#ff9e7a',['chat hold your breath','ドキドキ','心臓に悪い'],.42]];
- const SC_LOCKED={4:[['IT STOPPED','止まった'],['purple. gg go next','紫か〜','次いこ次！']],5:[['IT STOPPED','止まった！'],['GOLD?? GOLD!!','金きた！！','おお〜！']],6:[['IT STOPPED','止まった！！'],['ORANGE. 6★. I CAN’T','オレンジ！？','神引き！！','くろね落ち着いて']]};
+ // v148.92f much more variety: random usernames every pull, lots more lines per moment, and chat reacts to the Super Chat.
+ // [options, shows from peel p]; nothing before the lock ever hints at the rarity. Locked lines come from SC_LOCKED by rarity.
+ const SC_NAMES=['nyaa_404','hex_main','pinkhaze','tofu.exe','ghostrun','bunbun','onigiri_mk2','keyboard_neko','mochi.dev','typo_king','shift_key','enter_enjoyer','panda_ping','natto_lover','ramune.zip','capslock_kun','spacebar_san','umeboshi99','kotatsu_mode','purin_cup','homerow_hero','backspace_bob','melonpan.jpg','f_and_j','qwerty_queen','sushi_404','udon_dash','yuzu.lemon'];
+ const SC_COLORS=['#7fd1ff','#b6f09c','#ff8cc6','#ffd27a','#c7a6ff','#ff9e7a','#8ef0e0','#f6f28a','#a8c8ff','#ffb3b3'];
+ const SC_CHAT=[
+  [['kurone pulling today?','わこつ〜','待機してた！','first','1コメ','I brought snacks','宿題終わらせて来た','who else is here before dinner','今北','I was told there would be gacha','my cat walked on my keyboard sorry','おなかすいた','音量ちょうどいい','mic check: VERY loud'],0],
+  [['someone sent a super chat','スパチャきた！','誰からだろ','mystery_fan again??','また謎のファンだ','who IS mystery_fan','謎のファン、何者','that tape looks strong','テープ強そう','the box is sealed lol','封印されてる','it’s wrapped like a birthday present'],0],
+  [['PEEL IT','はよ剥がして','剥がせ剥がせ','slowly… slowly…','ゆっくりね','rip it off like a bandaid','一気にいけ','my grandma peels faster','テープに負けるな','peel peel peel','I can hear the tape','爪でいけ','use your nails kurone'],0],
+  [['what color is that','何色！？','光ってる…','is it glowing or is that my screen','画面拭いた','zooming in with my eyes','目を細めてる','can’t tell yet','まだ分からん…','my brightness is at 100%','明るさ最大にした'],.15],
+  [['it keeps changing??','色が変わりまくってる','rainbow mode activated','ゲーミングスパチャ','it’s doing the disco thing','チカチカしてる','buffering… my heart','心臓がロード中','the suspense is too much','引っ張りすぎ','this tape has a plot twist'],.3],
+  [['chat hold your breath','ドキドキ','心臓に悪い','I forgot to blink','まばたき忘れた','my snack is frozen halfway to my mouth','お菓子持ったまま固まってる','*dramatic music*','ここで広告入ったら泣く','HALFWAY HALFWAY','半分きた！','I’m standing up now'],.42]];
+ const SC_LOCKED={4:[['IT STOPPED','止まった','and it stops…','決まった'],['purple. gg go next','紫か〜','次いこ次！','purple is a vibe','紫も好きだよ','4★ squad assemble','next pull is the one','まだ慌てる時間じゃない']],
+  5:[['IT STOPPED','止まった！','WAIT','ちょっと待って'],['GOLD?? GOLD!!','金きた！！','おお〜！','shiny!!','ピカピカ','gold gold gold','金色まぶしい','putting my sunglasses on']],
+  6:[['IT STOPPED','止まった！！','WAIT WAIT WAIT','え、え、え'],['ORANGE. 6★. I CAN’T','オレンジ！？','神引き！！','くろね落ち着いて','SCREAMING','叫んでいい？','clip it clip it','切り抜き班たのむ','my mom asked why I yelled']]};
+ // After the Super Chat opens, chat reacts to it (about the Super Chat, never the rarity).
+ const SC_REACT=['ナイスパ！','mystery_fan W','謎のファンありがとう','that amount lol','その金額は何','草','lol','read it out loud kurone','読み上げて〜','the message 😂','メッセージ草','mystery_fan never misses','謎のファン、毎回いる','respect','who sends that','手紙みたいで好き','framing this super chat','スクショした','I’m telling my friends about this','明日学校で話す'];
  // The Super Chat's own message: random, funny, nothing to do with the rarity.
  const SC_MSG=['今日のおやつ代です','宿題終わったので投げます','うちの猫からです','給食のプリン代','くろねちゃん、深呼吸して','テスト勉強の息抜きです',
   'ガチャ運おすそわけ','ちゃんと親に許可もらいました','さっきの叫び声で目が覚めました','配信おつかれさまです！','ナイス叫び','次の配信も絶対見ます',
   'これはスパチャではなく、気持ちです','部活帰りに見てます','この金額に深い意味はありません','ピンクのテープ、もったいない','おばあちゃんも見てます',
-  'この配信で英語の点数上がりました','剥がすの上手ですね','くろね、手が震えてるよ'];
+  'この配信で英語の点数上がりました','剥がすの上手ですね','くろね、手が震えてるよ',
+  'お年玉の前借りです','自販機のおつりです','妹が勝手に押しました','弟には内緒で投げます','これで消しゴム買ってください','給食の牛乳一本分です',
+  'からあげ一個分の気持ち','晩ごはんがカレーだったので投げます','明日の時間割そろえてから来ました','部活の先輩には内緒です','運動会の練習より緊張してます',
+  'お風呂に呼ばれてます。急いで剥がして','隣の部屋の弟が起きました','目覚まし時計より効く叫び','このスパチャは燃えるゴミの日に出してください',
+  '宿題は…明日やります','先生には内緒でお願いします','犬がしっぽ振ってます','ハムスターも応援してます','メダカが三回まわりました',
+  'ガチャの神様へのお賽銭','剥がす音だけでごはん三杯いける','テープ職人の朝は早い','今の手つき、プロのそれ','指、つってない？',
+  '心拍数がスパチャしました','テープの気持ちになって考えてください','くろねの叫び、着信音にしたい','ドキドキしすぎてお茶こぼしました',
+  '計算ドリルをやるふりして見てます','雨の日の放課後に最高の配信','今日、体育で転んだけど元気です','未来の自分から送ってます',
+  'タイピング練習の成果をここに','1分間に120文字打てるようになりました','ホームポジション守ってます','FとJのポッチに感謝',
+  'ブラインドタッチで打ってます（見てない）','くろね、Enterキー強く押しすぎ','誤字ってもスパチャは誤字らない','おにぎりの具を決めかねてます',
+  '冷蔵庫のプリン、名前書いておきました','このあと歯みがきします','早寝早起きの練習中です（失敗）','ゆっくり剥がす派です','一気に剥がす派です',
+  '家族全員でテレビの前に集合しました','おじいちゃんが「いい剥がしっぷり」と言ってます','このスパチャは手作りです','お釣りはいりません'];
  const pick=a=>a[Math.floor(Math.random()*a.length)];
+ const shuffled=a=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;};
  function intro(){
   clearTimers();setStage('intro');
   const best=Math.max(...session.operators.map(o=>o.rarity)),n=session.count;
   session.peel={p:0,best,locked:false,opened:false,drag:false,tick:0,amount:scAmount(),msg:pick(SC_MSG),
-   chat:SC_CHAT.map(([w,c,o,at])=>[w,c,pick(o),at]),after:SC_LOCKED[best].map((o,i)=>[i?'ghostrun':'tofu.exe',i?'#c7a6ff':'#ffd27a',pick(o)])};
+   names:shuffled(SC_NAMES),colors:shuffled(SC_COLORS),react:shuffled(SC_REACT).slice(0,3)};
+  {const pe=session.peel,who=k=>[pe.names[k],pe.colors[k%pe.colors.length]];
+   pe.chat=SC_CHAT.map(([o,at],k)=>[...who(k),pick(o),at]);
+   pe.after=SC_LOCKED[best].map((o,k)=>[...who(6+k),pick(o)]);
+   pe.react=pe.react.map((t,k)=>[...who(8+k),t]);}
   view().innerHTML=`
    <section class="rv-sc is-scanning" style="--p:0;--rev:0;--beat:.95s">
     <i class="rv-sc-rays" aria-hidden="true"></i><i class="rv-sc-flash" aria-hidden="true"></i>
@@ -138,8 +167,9 @@
   tape.addEventListener('pointerup',letGo);tape.addEventListener('pointercancel',letGo);
   let viewers=0;
   const tick=()=>{const pe=session?.peel;if(!pe||session.stage!=='intro')return;if(!pe.opened&&!pe.locked&&pe.p>.03){pe.tick++;const a=view()?.querySelector('.rv-sc-amt');if(a)a.textContent=scramble(pe.tick);}
-   viewers+=Math.floor(Math.random()*(viewers<200?18:6));const v=view()?.querySelector('.rv-sc-viewers');if(v)v.textContent=viewers.toLocaleString('en-US');later(tick,90);};
-  later(tick,90);
+   if(pe.opened)peelPaint(); // the chat reacts to the Super Chat while it is held open
+   viewers+=Math.floor(Math.random()*(viewers<200?18:6));const v=view()?.querySelector('.rv-sc-viewers');if(v)v.textContent=viewers.toLocaleString('en-US');later(tick,90,{always:true});};
+  later(tick,90,{always:true});
   peelPaint();
   view().querySelector('.rv-sc-peel')?.focus({preventScroll:true});
  }
@@ -177,7 +207,7 @@
   live(`Opened: ${t.signal.toLowerCase()}.`);
   const ready=session.ready||Promise.resolve();let waited=false,loaded=false;
   const go=()=>{if(waited&&loaded&&session?.stage==='intro')showOperator(0);};
-  later(()=>{waited=true;go();},SC.hold);ready.then(()=>{loaded=true;go();});
+  later(()=>{waited=true;go();},SC.hold,{always:true});ready.then(()=>{loaded=true;go();});
  }
  function peelPaint(){
   const pe=session?.peel,el=view()?.querySelector('.rv-sc');if(!pe||!el)return;
@@ -190,8 +220,12 @@
   const lines=pe.chat.filter(l=>pe.locked?!l[3]:pe.p>=l[3]).map(l=>[l[0],l[1],l[2]]);
   if(pe.locked)lines.push(...pe.after);
   const ol=el.querySelector('.rv-sc-chat ol');
-  let html=lines.slice(pe.opened?-4:-6).map(([w,c,txt])=>`<li><b style="color:${c}">${esc(w)}</b> ${esc(txt)}</li>`).join('');
+  // v148.92f once the Super Chat opens, chat reacts to it one line at a time during the look.
+  const nr=pe.opened&&pe.openedAt?Math.max(0,Math.min(pe.react.length,Math.floor((Date.now()-pe.openedAt-700)/1100)+1)):0;
+  const row=([w,c,txt])=>`<li><b style="color:${c}">${esc(w)}</b> ${esc(txt)}</li>`;
+  let html=lines.slice(pe.opened?-(4-Math.min(nr,2)):-6).map(row).join('');
   if(pe.opened)html+=`<li class="is-sc"><b>mystery_fan</b> <em>${esc(pe.amount)}</em><span>${esc(pe.msg)}</span></li>`;
+  if(nr>0)html+=pe.react.slice(0,nr).map(row).join('');
   if(ol&&ol.dataset.html!==html){ol.innerHTML=html;ol.dataset.html=html;}
  }
 
