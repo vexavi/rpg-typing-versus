@@ -1124,34 +1124,24 @@ function opPassEntry(player,id){
  const e=player?.opPass?.[id];
  return {days:Number.isInteger(e?.days)?Math.max(0,Math.min(3,e.days)):0,last:typeof e?.last==='string'?e.last:''};
 }
-let opPassLadderNo=null; // {id,date,at}: "no Ranked duel today" is re-checked at most every 3 minutes
-async function opPassPlayed(p,player,date,fresh=false){
- const pass=player?.pass;
- if(pass?.day===date&&Number(pass.dayRuns)>0)return true;
- const n=opPassLadderNo;if(!fresh&&n&&n.id===p.id&&n.date===date&&Date.now()-n.at<180000)return false;
- try{const l=await read('rankLadder',p.id),ok=!!(l&&l.day===date&&Number(l.dayGames)>0);opPassLadderNo=ok?null:{id:p.id,date,at:Date.now()};return ok;}catch(_){return false;}
-}
 async function opPassState(b={}){
  const p=await currentPlayer(b,b.fresh?{maxAge:1}:{}),id=await opPassFeatured(),date=getJstDate();
  if(!id)return {ok:true,operator:null};
  const e=opPassEntry(p.player,id),rules=await rulesStatus(OPPASS_MARK);
- const played=e.days<3&&e.last!==date?await opPassPlayed(p,p.player,date,!!b.fresh):false;
- return {ok:true,operator:id,days:e.days,last:e.last,today:date,played,rewards:OPPASS_REWARDS,rules,
-  canClaim:rules!=='old'&&e.days<3&&e.last!==date&&played,coins:Math.max(0,Math.trunc(Number(p.player.recruitment?.coins)||0))};
+ // v148.102 a log-in reward: no battle needed, one day per JST day
+ return {ok:true,operator:id,days:e.days,last:e.last,today:date,rewards:OPPASS_REWARDS,rules,
+  canClaim:rules!=='old'&&e.days<3&&e.last!==date,coins:Math.max(0,Math.trunc(Number(p.player.recruitment?.coins)||0))};
 }
 async function opPassClaim(b={}){
  const p=await currentPlayer(b),id=await opPassFeatured(),date=getJstDate();
  if(!id||String(b.operator||'')!==id)err('This operator pass has ended.');
  if((await rulesStatus(OPPASS_MARK))==='old')err('Ask your teacher to publish the new Firebase rules (v148.100) to claim pass rewards.');
- const ladder=await read('rankLadder',p.id).catch(()=>null);
  return runTransaction(db,async tx=>{
   const snap=await tx.get(p.playerRef);if(!snap.exists()||snap.data().disabled)err('Player no longer active.');
   const d=snap.data(),e=opPassEntry(d,id),oldCoins=Number(d.recruitment?.coins);
   if(!Number.isSafeInteger(oldCoins)||oldCoins<0)err('Guild Coin wallet is invalid.');
   if(e.days>=3)return {ok:true,already:true,operator:id,days:e.days,last:e.last,coins:oldCoins,gained:0};
   if(e.last===date)return {ok:true,already:true,operator:id,days:e.days,last:e.last,coins:oldCoins,gained:0};
-  const played=(d.pass?.day===date&&Number(d.pass.dayRuns)>0)||(ladder?.day===date&&Number(ladder.dayGames)>0);
-  if(!played)err('Finish a battle today to claim this day.');
   const days=e.days+1,gained=OPPASS_REWARDS[days-1];
   tx.update(p.playerRef,{[`opPass.${id}`]:{days,last:date},'recruitment.coins':oldCoins+gained,'recruitment.lastOpPass':`${id}:${days}:${date}`});
   return {ok:true,already:false,operator:id,days,last:date,coins:oldCoins+gained,gained};

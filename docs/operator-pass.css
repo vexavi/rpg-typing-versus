@@ -1,36 +1,38 @@
-/* v148.100 Operator pass: Mode Select button + one 1280x720 stage per operator (scaled to fit).
+/* v148.100 Operator pass: one 1280x720 stage per operator (scaled to fit).
    v148.101 richer scenes, entrance, ready shimmer, claim effects (ring + sparkles + shake), confetti finale. */
-.ak-home-hud .ak-hud-oppass{position:relative;display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border:1px solid #ffca79;
- background:linear-gradient(90deg,rgba(255,202,121,.18),rgba(255,202,121,.03));color:#fff;cursor:pointer;font-family:var(--ak-display,inherit);text-align:left}
-.ak-home-hud .ak-hud-oppass[hidden]{display:none}
-.ak-home-hud .ak-hud-oppass:hover,.ak-home-hud .ak-hud-oppass:focus-visible{background:rgba(255,202,121,.28);outline:none}
-.ak-home-hud .ak-hud-oppass img{width:34px;height:34px;object-fit:cover;background:#111}
-.ak-home-hud .ak-hud-oppass span{display:flex;flex-direction:column;gap:4px}
-.ak-home-hud .ak-hud-oppass small{font:800 9.5px/1 var(--ak-display,inherit);letter-spacing:.22em;color:#ffca79;white-space:nowrap}
-.ak-home-hud .ak-hud-oppass b{font:900 15px/1 var(--ak-display,inherit);font-stretch:80%;letter-spacing:.08em;white-space:nowrap}
-.ak-home-hud .ak-hud-oppass .opp-dot{position:absolute;top:-5px;right:-5px;width:12px;height:12px;border-radius:50%;background:#ff3d5a;box-shadow:0 0 0 2px #111}
-.ak-home-hud .ak-hud-oppass .opp-dot[hidden]{display:none}
-.ak-home-hud .ak-hud-oppass.is-ready{animation:opp-chip 1.8s ease-in-out infinite}
-@keyframes opp-chip{0%,100%{box-shadow:0 0 0 0 rgba(255,202,121,.55)}50%{box-shadow:0 0 0 8px rgba(255,202,121,0)}}
-.ak-home-hud .ak-hud-clock small{white-space:nowrap}
-@media (max-width:1180px){.ak-home-hud .ak-hud-oppass small{display:none}.ak-home-hud .ak-hud-oppass img{width:30px;height:30px}}
-
 /* ---- overlay + stage */
 .opp-overlay{position:fixed;inset:0;z-index:9500;background:rgba(5,6,10,.84);animation:opp-fade .25s ease both}
 @keyframes opp-fade{from{opacity:0}}
-.opp-stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;overflow:hidden;transform:translate(-50%,-50%) scale(var(--s,1));
+.opp-stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;overflow:hidden;border-radius:30px;transform:translate(-50%,-50%) scale(var(--s,1));
  font-family:Inter,system-ui,sans-serif;color:#f3eee0;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06)}
 .opp-stage *{box-sizing:border-box}
 .opp-bg{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+/* v148.102 physical pass: a thick metal-and-enamel frame, inner bevel, lanyard slot and a slow foil glint */
+.opp-frame{position:absolute;inset:0;z-index:6;pointer-events:none;border-radius:30px;padding:16px;
+ background:linear-gradient(135deg,var(--fr1,#f4d58a) 0%,var(--fr2,#9c6d1c) 22%,var(--fr1,#f4d58a) 45%,var(--fr2,#9c6d1c) 70%,var(--fr1,#f4d58a) 100%);
+ -webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+ -webkit-mask-composite:xor;mask-composite:exclude}
+.opp-frame::before{content:"";position:absolute;inset:0;border-radius:30px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.45),inset 0 0 0 16px rgba(0,0,0,0),inset 0 -3px 0 16px rgba(0,0,0,.18)}
+.opp-frame::after{content:"";position:absolute;top:0;bottom:0;left:-30%;width:22%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);animation:opp-foil 6s ease-in-out infinite}
+@keyframes opp-foil{0%,70%{left:-30%}100%{left:120%}}
+.opp-stage::after{content:"";position:absolute;inset:16px;z-index:6;border-radius:16px;pointer-events:none;box-shadow:inset 0 0 0 2px rgba(0,0,0,.55),inset 0 0 0 4px rgba(255,255,255,.12),inset 0 6px 18px rgba(0,0,0,.45)}
+.opp-stage::before{content:"";position:absolute;left:50%;top:30px;z-index:7;width:132px;height:20px;margin-left:-66px;border-radius:10px;background:#07080c;
+ box-shadow:inset 0 3px 5px rgba(0,0,0,.9),0 0 0 3px var(--fr2,#9c6d1c),0 0 0 5px var(--fr1,#f4d58a)}
+.opp-hound{--fr1:#e2b866;--fr2:#6b4320}
+.opp-lupa{--fr1:#f7dca4;--fr2:#a8682e}
+.opp-nitrate{--fr1:#c9ced6;--fr2:#4a4f58}
+.opp-tavi{--fr1:#ffe6a3;--fr2:#8a6c2a}
+.opp-cassian{--fr1:#f6dc8c;--fr2:#8e6a1c}
 .opp-vignette{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%)}
-.opp-head{position:absolute;left:56px;top:40px;z-index:5;display:flex;flex-direction:column;gap:10px}
+.opp-head{position:absolute;left:64px;top:50px;z-index:5;display:flex;flex-direction:column;gap:10px}
 .opp-badge{align-self:flex-start;font:800 13px/1 var(--ak-display,sans-serif);letter-spacing:.28em;color:#111;background:var(--acc,#ffca79);padding:7px 12px;
  clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);padding-right:20px}
 .opp-head h2{margin:0;font:900 78px/.92 var(--ak-display,sans-serif);letter-spacing:.01em;color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 30px var(--glow,rgba(255,202,121,.3))}
-.opp-close{position:absolute;right:22px;top:22px;z-index:7;width:48px;height:48px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.5);color:#fff;
- font:900 20px/1 system-ui,sans-serif;cursor:pointer;transition:background .15s}
-.opp-close:hover,.opp-close:focus-visible{background:rgba(255,255,255,.18);outline:2px solid var(--acc,#ffca79)}
-.opp-progress{position:absolute;right:90px;top:34px;z-index:5;display:flex;align-items:center;gap:6px}
+.opp-close{position:absolute;right:38px;top:38px;border-radius:14px;z-index:7;width:88px;height:88px;display:flex;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,.55);
+ background:rgba(0,0,0,.62);color:#fff;font:900 46px/1 system-ui,sans-serif;cursor:pointer;transition:background .15s,transform .1s;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.opp-close:hover,.opp-close:focus-visible{background:rgba(255,255,255,.2);outline:3px solid var(--acc,#ffca79);outline-offset:2px}
+.opp-close:active{transform:scale(.94)}
+.opp-progress{position:absolute;right:146px;top:68px;z-index:5;display:flex;align-items:center;gap:6px}
 .opp-progress i{display:block;width:46px;height:10px;background:rgba(255,255,255,.16);transform:skewX(-20deg)}
 .opp-progress i.is-on{background:var(--acc,#ffca79);box-shadow:0 0 12px var(--glow,rgba(255,202,121,.5))}
 .opp-progress b{margin-left:10px;font:900 24px/1 var(--ak-display,sans-serif);color:#fff}
@@ -209,7 +211,7 @@
 /* ---- Tavi: The Glow Jar */
 .opp-tavi{--acc:#ffd66e;--acc2:#8ad6ff;--glow:rgba(255,214,110,.4);background:linear-gradient(180deg,#0b1222 0%,#14203a 55%,#1c2a24 100%);color:#fff3d6;transition:background 1.2s}
 .opp-tavi.is-lit,.opp-tavi.is-complete{background:linear-gradient(180deg,#2a2440 0%,#5a4630 55%,#6b5228 100%)}
-.opp-moon{position:absolute;right:170px;top:70px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fffbe8,#f2e2b0);box-shadow:0 0 60px 20px rgba(255,240,190,.25)}
+.opp-moon{position:absolute;right:330px;top:96px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fffbe8,#f2e2b0);box-shadow:0 0 60px 20px rgba(255,240,190,.25)}
 .opp-star{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;animation:opp-twinkle 3.5s ease-in-out infinite}
 .opp-firefly{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff3a8;box-shadow:0 0 10px 3px rgba(255,230,120,.7);animation:opp-ffly 6s ease-in-out infinite}
 @keyframes opp-ffly{0%,100%{transform:translate(0,0);opacity:.2}50%{transform:translate(30px,-40px);opacity:1}}
@@ -275,7 +277,8 @@
 .opp-sticker.is-cassian{right:-20px;top:150px;width:440px;height:440px}
 
 @media (prefers-reduced-motion:reduce){
- .opp-overlay,.opp-day.is-ready,.ak-home-hud .ak-hud-oppass.is-ready,.opp-needle.is-shake,.opp-fly.is-wild,.opp-fly.is-in,.opp-cassian .is-ready .opp-seal,.opp-lupa .opp-day.is-ready .opp-stampspot,
+ .opp-frame::after{animation:none!important;display:none}
+ .opp-overlay,.opp-day.is-ready,.opp-needle.is-shake,.opp-fly.is-wild,.opp-fly.is-in,.opp-cassian .is-ready .opp-seal,.opp-lupa .opp-day.is-ready .opp-stampspot,
  .opp-sticker,.opp-claim::after,.opp-dust,.opp-fog,.opp-bokeh,.opp-star,.opp-firefly,.opp-candle::before,.opp-lamp.is-on,.opp-day.is-ready .opp-print,.opp-complete,
  .opp-stage.is-enter *{animation:none!important}
 }

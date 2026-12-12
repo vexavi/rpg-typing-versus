@@ -26,39 +26,24 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  };
  let state=null,stateAt=0,loading=null,root=null,busy=false,lastFocus=null;
 
- function ensureCss(){if(document.getElementById('opp-css'))return;const l=document.createElement('link');l.id='opp-css';l.rel='stylesheet';l.href='operator-pass.css?v=4';document.head.appendChild(l);}
+ function ensureCss(){if(document.getElementById('opp-css'))return;const l=document.createElement('link');l.id='opp-css';l.rel='stylesheet';l.href='operator-pass.css?v=6';document.head.appendChild(l);}
  async function load(force=false){
   if(!online())return state;
   if(!force&&state&&Date.now()-stateAt<60000)return state;
   if(loading)return loading;
-  loading=call('/api/oppass/state',force?{fresh:true}:{}).then(s=>{state=s?.ok?s:state;stateAt=Date.now();renderChip();if(root)render();return state;})
+  loading=call('/api/oppass/state',force?{fresh:true}:{}).then(s=>{state=s?.ok?s:state;stateAt=Date.now();if(root)render();return state;})
    .catch(e=>{console.info('Operator pass:',e?.message||e);return state;}).finally(()=>{loading=null;});
   return loading;
  }
  const theme=()=>THEMES[state?.operator]||null;
 
- // ---- Mode Select button (before the Battle Pass button)
- function renderChip(){
-  const hud=document.querySelector('#overlay.mode-select-active .ak-home-hud');if(!hud)return;
-  let chip=hud.querySelector('.ak-hud-oppass');
-  if(!chip){
-   ensureCss();
-   chip=document.createElement('button');chip.type='button';chip.className='ak-hud-oppass';
-   chip.innerHTML='<img alt="" decoding="async"><span><small>OPERATOR PASS</small><b></b></span><i class="opp-dot" hidden></i>';
-   chip.addEventListener('click',()=>open());
-   hud.insertBefore(chip,hud.querySelector('.ak-hud-pass')||hud.querySelector('.ak-hud-link'));
-  }
-  const t=theme();
-  chip.hidden=!online()||!t;
-  if(!t)return;
-  chip.querySelector('img').src=media(`assets/profile-icons/${state.operator}.webp`);
-  chip.querySelector('b').textContent=state.days>=3?`${t.name} · COMPLETE`:`${t.name} · ${state.days} / 3`;
-  chip.querySelector('.opp-dot').hidden=!state.canClaim;
-  chip.classList.toggle('is-ready',!!state.canClaim);
-  chip.setAttribute('aria-label',`${t.title}: ${state.days} of 3 days claimed${state.canClaim?'. A reward is ready.':''}`);
- }
- // v148.101 the reward plays by itself: when a day is ready (after the day's first battle) and Mode Select is quiet,
- // the pass opens, the day's moment plays, ITEMS ACQUIRED shows the coins, then the pass stays open.
+ // v148.102 a log-in reward with no button: when the game is opened on a new day (or the day turns while it is open),
+ // the pass opens on Mode Select as soon as nothing else is on screen, plays the day's moment, shows ITEMS ACQUIRED,
+ // then stays open. If the game was closed before the player saw it, it replays (display only) the next time.
+ const SEEN='rpgOpPassSeen';
+ const seenKey=()=>state?.operator&&state.days>0&&state.last===state.today?`${state.operator}:${state.days}:${state.today}`:'';
+ function seen(){try{return localStorage.getItem(SEEN)||'';}catch(_){return '';}}
+ function markSeen(k){try{if(k)localStorage.setItem(SEEN,k);}catch(_){}}
  let onMode=false,autoKey='',failKey='';
  const needsCheck=()=>!state||(state.operator&&state.days<3&&state.last!==state.today);
  function quiet(){
@@ -72,27 +57,27 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const hud=document.querySelector('#overlay.mode-select-active .ak-home-hud');
   const was=onMode;onMode=!!hud;
   if(!hud)return;
-  if(!hud.querySelector('.ak-hud-oppass'))renderChip();
   if(online()&&(!state||Date.now()-stateAt>60000||(!was&&needsCheck())))void load(!was&&!!state);
   const key=state?.canClaim?`${state.operator}:${state.today}:${state.days}`:'';
-  if(key&&key!==autoKey&&key!==failKey&&quiet()){autoKey=key;void open({auto:true});}
+  if(key&&key!==autoKey&&key!==failKey&&quiet()){autoKey=key;void open({auto:true});return;}
+  const sk=state&&!state.canClaim?seenKey():'';
+  if(sk&&sk!==seen()&&sk!==autoKey&&quiet()){autoKey=sk;void open({replay:true});}
  },1000);
 
- // ---- Day states: done | ready | play (finish a battle first) | tomorrow | rules | locked
+ // ---- Day states: done | ready | tomorrow | rules | locked
  function dayState(i){
   const s=state;
   if(i<s.days)return 'done';
   if(i>s.days)return 'locked';
   if(s.last===s.today)return 'tomorrow';
   if(s.rules==='old')return 'rules';
-  return s.played?'ready':'play';
+  return 'ready';
  }
  const amount=i=>fmt(state.rewards?.[i]??[1000,1000,2000][i]);
  function note(i){
   const st=dayState(i),t=theme();
   if(st==='done')return `<span class="opp-note is-done">${esc(t.done)}</span>`;
   if(st==='ready')return '<span class="opp-note is-today">TODAY</span>'; // v148.101 no button: the pass claims by itself
-  if(st==='play')return '<span class="opp-note">FINISH A BATTLE TODAY</span>';
   if(st==='tomorrow')return '<span class="opp-note">TOMORROW</span>';
   if(st==='rules')return '<span class="opp-note">NOT AVAILABLE YET</span>';
   return '';
@@ -180,11 +165,10 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    <div class="opp-head"><span class="opp-badge">OPERATOR PASS · ${esc(t.name)}</span><h2 id="opp-title">${esc(t.title)}</h2></div>
    <div class="opp-progress" aria-label="${Math.min(3,state.days)} of 3 days claimed">${[0,1,2].map(i=>`<i class="${i<state.days?'is-on':''}"></i>`).join('')}<b>${Math.min(3,state.days)} / 3</b></div>
    ${done?'<div class="opp-complete"><span>COMPLETE</span></div>':''}
-   <i class="opp-vignette" aria-hidden="true"></i>
+   <i class="opp-vignette" aria-hidden="true"></i><i class="opp-frame" aria-hidden="true"></i>
    <button type="button" class="opp-close" aria-label="Close the operator pass">✕</button>`;
   stage.querySelector('.opp-close').addEventListener('click',close);
   if(enter)setTimeout(()=>stage.classList.remove('is-enter'),1600);
-  renderChip();
  }
  function fit(){
   if(!root)return;
@@ -202,6 +186,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   if(state)render();
   await load(true);
   if(!root)return;
+  if(o.replay&&!state?.canClaim&&seenKey()&&seenKey()!==seen()){void replay();return;}
   render();root.querySelector('.opp-close')?.focus({preventScroll:true});
   if(state?.canClaim)void claim(state.days,{delay:1300});
  }
@@ -282,7 +267,21 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   busy=false;if(root){render();root.querySelector('.opp-close')?.focus({preventScroll:true});}
   // v148.101 the coins arrive the same way as every other reward: the ITEMS ACQUIRED screen
   if(r&&!r.already&&r.gained>0)window.RPG_ACQUIRE?.add([{kind:'coins',amount:r.gained}],{now:true});
+  if(r)markSeen(`${op}:${r.days}:${r.last}`);
   try{window.dispatchEvent(new CustomEvent('rpg:coins',{detail:{coins:r.coins}}));}catch(_){}
+ }
+ // Replay of today's claim (already saved) for a player who closed the game before seeing it: display only.
+ async function replay(){
+  if(busy||!root||!state)return;
+  busy=true;const real=state,k=seenKey(),i=real.days-1,gained=Number(real.rewards?.[i]??[1000,1000,2000][i]);
+  state={...real,days:i,last:'',canClaim:true};render();root.querySelector('.opp-close')?.focus({preventScroll:true});
+  await wait(1300);
+  if(!root){state=real;busy=false;return;}
+  const stage=root.querySelector('.opp-stage');stage.classList.remove('is-enter');
+  await moment(stage,i);await wait(1100);
+  state=real;busy=false;if(root){render();root.querySelector('.opp-close')?.focus({preventScroll:true});}
+  if(gained>0)window.RPG_ACQUIRE?.add([{kind:'coins',amount:gained}],{now:true});
+  markSeen(k);
  }
  window.RPG_OPPASS=Object.freeze({open,close,load,state:()=>state});
 })();
