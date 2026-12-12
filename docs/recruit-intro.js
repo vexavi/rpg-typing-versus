@@ -8,9 +8,10 @@
  * Teachers pick the colors in the Recruitment banner editor (banner field `intro_theme`,
  * "#main,#light,#dark"). Reduced-motion users skip it.
  *
- * Skipping (click / any key) is only allowed once the player has watched this featured run to
- * the end on this Chromebook. A run is operator + featured_since (the banner revision when
- * that operator went up), so a re-run (Kurone → Tavi → Kurone) must be watched again. */
+ * v148.99 it plays ONCE per featured run: after a player has watched a run to the end on this
+ * Chromebook, Recruitment opens straight away. A run is operator + featured_since (the banner
+ * revision when that operator went up), so a new banner, and a re-run (Kurone → Tavi → Kurone),
+ * play it once more. The first viewing can't be skipped (leaving mid-way doesn't count as watched). */
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (function(){
  'use strict';
@@ -187,16 +188,18 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   window.RPG_MENU_BGM_STOP?.(); // v148.20: the menu music hands over to Recruitment's own
   try{
    active=true;
-   const lookup=featured();
+   const lookup=featured(),player=playerKey();
    // Usually answered from the shared banner cache within a few ms; otherwise start the cover
    // with the last known colours and recolour it when the answer arrives.
-   const [early]=await Promise.all([within(lookup,260,null),ensureCss()]);
+   const early=await within(lookup,260,null);
+   if(early&&hasSeen(player,early.run)){active=null;location.assign(url);return;} // v148.99 already watched this banner: straight in
+   await ensureCss();
    let guess=early?.theme||'';
    if(!early){try{guess=JSON.parse(localStorage.getItem(BANNER_CACHE)||'null')?.data?.banners?.find?.(x=>x?.id==='featured')?.intro_theme||'';}catch(_){}}
    const el=build({id:'',name:'',rarity:6,art:'',title:'',theme:guess},{arrive:false});
    active=el;document.body.appendChild(el);
    const data=early||await within(lookup,1400,null);
-   if(data){
+   if(data&&!hasSeen(player,data.run)){
     const t=parseTheme(data.theme);el.style.setProperty('--ri-a',t.a);el.style.setProperty('--ri-d',t.d);
     try{sessionStorage.setItem(STASH,JSON.stringify({at:Date.now(),player:playerKey(),...data}));}catch(_){}
     await within(loadArt(data.art),900);
@@ -213,11 +216,12 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  function arrive(){
   let data=null;try{data=JSON.parse(sessionStorage.getItem(STASH)||'null');sessionStorage.removeItem(STASH);}catch(_){}
   if(!data||!(Date.now()-data.at<20000)||!data.art||reduce())return;
+  const player=String(data.player||playerKey()),runId=String(data.run||'');
+  if(hasSeen(player,runId))return; // v148.99 only once per featured run
   const el=build(data,{arrive:true});active=el;
   (document.body||document.documentElement).appendChild(el);
-  const player=String(data.player||playerKey()),runId=String(data.run||'');
   window.RPG_RECRUIT_BGM?.play?.(data.id); // featured theme starts with the intro
-  within(loadArt(data.art),1500,null).then(img=>run(el,img,data,{skippable:hasSeen(player,runId),onWatched:()=>markSeen(player,runId)}));
+  within(loadArt(data.art),1500,null).then(img=>run(el,img,data,{skippable:false,onWatched:()=>markSeen(player,runId)}));
  }
  if(/recruitment\.html$/.test(location.pathname)&&!document.documentElement.dataset.v66Teacher)arrive();
 

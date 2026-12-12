@@ -1,0 +1,285 @@
+/* v148.100 Operator pass: Mode Select button + one 1280x720 stage per operator (scaled to fit).
+   v148.101 richer scenes, entrance, ready shimmer, claim effects (ring + sparkles + shake), confetti finale. */
+.ak-home-hud .ak-hud-oppass{position:relative;display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border:1px solid #ffca79;
+ background:linear-gradient(90deg,rgba(255,202,121,.18),rgba(255,202,121,.03));color:#fff;cursor:pointer;font-family:var(--ak-display,inherit);text-align:left}
+.ak-home-hud .ak-hud-oppass[hidden]{display:none}
+.ak-home-hud .ak-hud-oppass:hover,.ak-home-hud .ak-hud-oppass:focus-visible{background:rgba(255,202,121,.28);outline:none}
+.ak-home-hud .ak-hud-oppass img{width:34px;height:34px;object-fit:cover;background:#111}
+.ak-home-hud .ak-hud-oppass span{display:flex;flex-direction:column;gap:4px}
+.ak-home-hud .ak-hud-oppass small{font:800 9.5px/1 var(--ak-display,inherit);letter-spacing:.22em;color:#ffca79;white-space:nowrap}
+.ak-home-hud .ak-hud-oppass b{font:900 15px/1 var(--ak-display,inherit);font-stretch:80%;letter-spacing:.08em;white-space:nowrap}
+.ak-home-hud .ak-hud-oppass .opp-dot{position:absolute;top:-5px;right:-5px;width:12px;height:12px;border-radius:50%;background:#ff3d5a;box-shadow:0 0 0 2px #111}
+.ak-home-hud .ak-hud-oppass .opp-dot[hidden]{display:none}
+.ak-home-hud .ak-hud-oppass.is-ready{animation:opp-chip 1.8s ease-in-out infinite}
+@keyframes opp-chip{0%,100%{box-shadow:0 0 0 0 rgba(255,202,121,.55)}50%{box-shadow:0 0 0 8px rgba(255,202,121,0)}}
+.ak-home-hud .ak-hud-clock small{white-space:nowrap}
+@media (max-width:1180px){.ak-home-hud .ak-hud-oppass small{display:none}.ak-home-hud .ak-hud-oppass img{width:30px;height:30px}}
+
+/* ---- overlay + stage */
+.opp-overlay{position:fixed;inset:0;z-index:9500;background:rgba(5,6,10,.84);animation:opp-fade .25s ease both}
+@keyframes opp-fade{from{opacity:0}}
+.opp-stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;overflow:hidden;transform:translate(-50%,-50%) scale(var(--s,1));
+ font-family:Inter,system-ui,sans-serif;color:#f3eee0;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06)}
+.opp-stage *{box-sizing:border-box}
+.opp-bg{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.opp-vignette{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%)}
+.opp-head{position:absolute;left:56px;top:40px;z-index:5;display:flex;flex-direction:column;gap:10px}
+.opp-badge{align-self:flex-start;font:800 13px/1 var(--ak-display,sans-serif);letter-spacing:.28em;color:#111;background:var(--acc,#ffca79);padding:7px 12px;
+ clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);padding-right:20px}
+.opp-head h2{margin:0;font:900 78px/.92 var(--ak-display,sans-serif);letter-spacing:.01em;color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 30px var(--glow,rgba(255,202,121,.3))}
+.opp-close{position:absolute;right:22px;top:22px;z-index:7;width:48px;height:48px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.5);color:#fff;
+ font:900 20px/1 system-ui,sans-serif;cursor:pointer;transition:background .15s}
+.opp-close:hover,.opp-close:focus-visible{background:rgba(255,255,255,.18);outline:2px solid var(--acc,#ffca79)}
+.opp-progress{position:absolute;right:90px;top:34px;z-index:5;display:flex;align-items:center;gap:6px}
+.opp-progress i{display:block;width:46px;height:10px;background:rgba(255,255,255,.16);transform:skewX(-20deg)}
+.opp-progress i.is-on{background:var(--acc,#ffca79);box-shadow:0 0 12px var(--glow,rgba(255,202,121,.5))}
+.opp-progress b{margin-left:10px;font:900 24px/1 var(--ak-display,sans-serif);color:#fff}
+.opp-day{z-index:3}
+.opp-dlabel{font:800 13px/1 var(--ak-display,sans-serif);letter-spacing:.22em}
+.opp-day strong{font:900 30px/1 var(--ak-display,sans-serif)}
+.opp-day.is-big strong{font-size:40px}
+.opp-coin{width:64px;height:61px;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))}
+.opp-day.is-done .opp-coin,.opp-day.is-locked .opp-coin{opacity:.5;filter:grayscale(.4)}
+.opp-note{font:800 13px/1.2 var(--ak-display,sans-serif);letter-spacing:.16em;opacity:.85;text-align:center}
+.opp-claim{position:relative;overflow:hidden;min-width:150px;height:46px;padding:0 18px;border:0;background:var(--acc,#ffca79);color:#111;
+ font:900 17px/1 var(--ak-display,sans-serif);letter-spacing:.18em;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.35);transition:transform .1s,box-shadow .1s}
+.opp-claim::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);animation:opp-sheen 2.4s ease-in-out infinite}
+@keyframes opp-sheen{0%,55%{left:-60%}100%{left:130%}}
+.opp-claim:hover{filter:brightness(1.08)}
+.opp-claim:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.opp-claim:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.opp-claim:disabled{cursor:default}
+.opp-claim.is-wait{color:transparent}
+.opp-claim.is-wait::before{content:"";position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px;border-radius:50%;border:3px solid rgba(0,0,0,.25);border-top-color:#111;animation:opp-spin .7s linear infinite}
+@keyframes opp-spin{to{transform:rotate(360deg)}}
+.opp-day.is-ready{animation:opp-glow 1.8s ease-in-out infinite}
+@keyframes opp-glow{0%,100%{box-shadow:0 0 0 0 var(--glow,rgba(255,202,121,.55))}50%{box-shadow:0 0 0 14px rgba(0,0,0,0)}}
+.opp-sticker{position:absolute;z-index:2;object-fit:contain;pointer-events:none;filter:drop-shadow(0 14px 20px rgba(0,0,0,.45));animation:opp-idle 3.6s ease-in-out infinite}
+@keyframes opp-idle{0%,100%{translate:0 0}50%{translate:0 -8px}}
+.opp-sticker.is-react{animation:opp-react .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes opp-react{0%{translate:0 0;scale:1}35%{translate:0 -26px;scale:1.04}100%{translate:0 0;scale:1}}
+
+/* entrance: background first, then title, days one by one, then the operator */
+.opp-stage.is-enter .opp-head{animation:opp-in-l .55s cubic-bezier(.2,.9,.3,1) both}
+.opp-stage.is-enter .opp-day,.opp-stage.is-enter .opp-lupa-card,.opp-stage.is-enter .opp-scroll,.opp-stage.is-enter .opp-gauge,.opp-stage.is-enter .opp-jar{animation:opp-in-u .55s cubic-bezier(.2,.9,.3,1) both;animation-delay:calc(.18s + var(--i,0) * .1s)}
+.opp-stage.is-enter .opp-sticker{animation:opp-in-s .7s cubic-bezier(.2,1.3,.4,1) .35s both}
+.opp-stage.is-enter .opp-progress{animation:opp-fade .5s .5s both}
+@keyframes opp-in-l{from{opacity:0;transform:translateX(-40px)}}
+@keyframes opp-in-u{from{opacity:0;transform:translateY(30px)}}
+@keyframes opp-in-s{from{opacity:0;transform:translateX(80px) scale(.92)}}
+.opp-stage.is-enter .opp-sticker.is-tavi{animation-name:opp-in-sl}
+@keyframes opp-in-sl{from{opacity:0;transform:translateX(-80px) scale(.92)}}
+
+/* claim effects */
+.opp-stage.is-shake{animation:opp-shake-s .32s ease-out}
+@keyframes opp-shake-s{0%,100%{transform:translate(-50%,-50%) scale(var(--s,1))}25%{transform:translate(calc(-50% - 6px),calc(-50% + 3px)) scale(var(--s,1))}50%{transform:translate(calc(-50% + 5px),calc(-50% - 3px)) scale(var(--s,1))}75%{transform:translate(calc(-50% - 2px),-50%) scale(var(--s,1))}}
+.opp-fx{position:absolute;z-index:8;width:0;height:0;pointer-events:none}
+.opp-ring{position:absolute;left:-70px;top:-70px;width:140px;height:140px;border-radius:50%;border:4px solid var(--acc,#ffca79);box-shadow:0 0 24px var(--acc,#ffca79);animation:opp-ring .7s ease-out both}
+.opp-ring.r2{animation-delay:.12s;border-width:2px}
+@keyframes opp-ring{from{transform:scale(.2);opacity:1}to{transform:scale(1.9);opacity:0}}
+.opp-spark{position:absolute;left:-6px;top:-6px;width:12px;height:12px;background:#fff;box-shadow:0 0 10px var(--acc,#ffca79);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+ animation:opp-spark .8s cubic-bezier(.2,.8,.3,1) both}
+@keyframes opp-spark{from{transform:translate(0,0) scale(.4);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(1.1) rotate(90deg);opacity:0}}
+.opp-confetti{position:absolute;inset:0;z-index:9;pointer-events:none;overflow:hidden}
+.opp-confetti i{position:absolute;top:-24px;width:10px;height:16px;background:var(--acc,#ffca79);animation:opp-fall var(--d,2s) cubic-bezier(.3,.4,.6,1) both}
+.opp-confetti i:nth-child(3n){background:#fff}.opp-confetti i:nth-child(3n+1){background:var(--acc2,#ff6b8a)}
+@keyframes opp-fall{to{transform:translateY(780px) rotate(var(--r,360deg));opacity:.85}}
+.opp-complete{position:absolute;left:-40px;right:-40px;top:300px;z-index:6;height:96px;display:flex;align-items:center;justify-content:center;rotate:-6deg;
+ background:linear-gradient(90deg,transparent,var(--acc,#ffca79) 12%,var(--acc,#ffca79) 88%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.45);pointer-events:none;
+ animation:opp-ribbon .6s cubic-bezier(.2,1.2,.4,1) both}
+.opp-complete span{font:900 64px/1 var(--ak-display,sans-serif);letter-spacing:.3em;color:#111;padding-left:.3em}
+@keyframes opp-ribbon{from{transform:scaleX(0)}}
+.opp-error{position:absolute;left:50%;bottom:30px;z-index:9;translate:-50% 0;margin:0;max-width:760px;padding:12px 18px;background:#3a0f14;border:1px solid #ff6b7a;color:#fff;
+ font:600 16px/1.4 Inter,system-ui,sans-serif;text-align:center}
+.opp-tool{position:absolute;z-index:8;width:120px;margin-left:-60px;pointer-events:none;filter:drop-shadow(0 18px 14px rgba(0,0,0,.45))}
+.opp-tool svg{display:block;width:100%;height:auto}
+.opp-tool.is-rubber{height:150px;margin-top:-150px;animation:opp-press-down .42s cubic-bezier(.5,0,.75,0) both}
+.opp-tool.is-seal{height:160px;margin-top:-162px;animation:opp-press-down .42s cubic-bezier(.5,0,.75,0) both}
+@keyframes opp-press-down{from{transform:translateY(-260px) rotate(-8deg);opacity:0}70%{opacity:1}to{transform:translateY(0) scaleY(.94)}}
+.opp-tool.is-up{animation:opp-lift .45s ease-in both}
+@keyframes opp-lift{from{transform:translateY(0)}to{transform:translateY(-300px) rotate(6deg);opacity:0}}
+
+/* ---- Hound: Hound's Trail */
+.opp-hound{--acc:#f0b43c;--acc2:#c0392b;--glow:rgba(240,180,60,.45);background:radial-gradient(80% 70% at 35% 85%,#3a2819 0%,#1a120d 55%,#0d0907 100%);color:#efe4cf}
+.opp-leaves{position:absolute;inset:0;width:1280px;height:720px}.opp-leaves path{fill:#0a0705;opacity:.85}
+.opp-fog{position:absolute;left:-10%;right:-10%;bottom:-40px;height:280px;background:radial-gradient(60% 60% at 30% 70%,rgba(200,170,130,.12),transparent 70%),radial-gradient(50% 50% at 75% 80%,rgba(200,170,130,.1),transparent 70%);animation:opp-drift 14s ease-in-out infinite alternate}
+@keyframes opp-drift{to{transform:translateX(60px)}}
+.opp-dust{position:absolute;width:4px;height:4px;border-radius:50%;background:#f0d49a;opacity:0;animation:opp-dust 6s ease-in-out infinite}
+@keyframes opp-dust{0%,100%{opacity:0;transform:translateY(0)}40%{opacity:.55}100%{transform:translateY(-60px)}}
+.opp-trail{position:absolute;inset:0;width:1280px;height:720px}
+.opp-trail .t1{fill:none;stroke:#3d2c1f;stroke-width:40;stroke-linecap:round}
+.opp-trail .t2{fill:none;stroke:#5b4535;stroke-width:3;stroke-dasharray:2 16;stroke-linecap:round}
+.opp-hound .opp-day{position:absolute;width:200px;padding:16px 14px 14px;background:linear-gradient(180deg,#2a1f18,#1e1611);border:1px solid #5b4535;
+ display:flex;flex-direction:column;align-items:center;gap:7px;box-shadow:0 14px 24px rgba(0,0,0,.45)}
+.opp-hound .opp-day::before,.opp-hound .opp-day::after{content:"";position:absolute;width:16px;height:16px;border:3px solid #c99a3a;opacity:.7}
+.opp-hound .opp-day::before{left:-3px;top:-3px;border-right:0;border-bottom:0}.opp-hound .opp-day::after{right:-3px;bottom:-3px;border-left:0;border-top:0}
+.opp-hound .opp-day.is-big{width:232px}
+.opp-hound .opp-day.is-ready{background:linear-gradient(180deg,#3a2a1c,#2a1e15);border:2px solid #f0b43c}
+.opp-hound .opp-day.is-locked{border-style:dashed}
+.opp-hound .opp-dlabel{color:#c9b79c}.opp-hound .is-ready .opp-dlabel{color:#f0b43c}
+.opp-hound .opp-note.is-done,.opp-stamp{rotate:-12deg;border:3px solid #c0392b;color:#e0574a;padding:5px 10px;font-size:18px;letter-spacing:.14em;opacity:1}
+.opp-stamp{position:absolute;left:50%;top:40px;translate:-50% 0;z-index:4;background:rgba(21,16,13,.75);font:900 26px/1 var(--ak-display,sans-serif);animation:opp-slam .38s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes opp-slam{from{transform:scale(2.6);opacity:0}to{transform:scale(1);opacity:1}}
+.opp-print{position:absolute;left:50%;bottom:-90px;width:44px;height:70px;translate:-50% 0}
+.opp-print svg{width:100%;height:100%;fill:#4a3829;transition:fill .3s}
+.opp-day.is-done .opp-print svg{fill:#8a6a40}
+.opp-day.is-ready .opp-print svg,.opp-print.is-lit svg{fill:#f0b43c;filter:drop-shadow(0 0 12px rgba(240,180,60,.9))}
+.opp-day.is-ready .opp-print{animation:opp-bob 1.4s ease-in-out infinite}
+@keyframes opp-bob{0%,100%{translate:-50% 0}50%{translate:-50% -6px}}
+.opp-lens{position:absolute;z-index:8;width:130px;height:130px;margin:-52px 0 0 -52px;left:1090px;top:540px;pointer-events:none;filter:drop-shadow(0 12px 16px rgba(0,0,0,.5));
+ animation:opp-lens-x .85s cubic-bezier(.4,0,.2,1) forwards,opp-lens-y .85s cubic-bezier(.2,-.6,.6,1) forwards}
+.opp-lens svg{width:100%;height:100%}
+@keyframes opp-lens-x{to{left:var(--x)}}
+@keyframes opp-lens-y{to{top:var(--y)}}
+.opp-lens.is-out{transition:opacity .35s,transform .35s;opacity:0;transform:scale(1.3)}
+.opp-sticker.is-hound{right:-40px;bottom:-50px;width:420px;height:420px}
+
+/* ---- Lupa: Lupa's Bakery stamp card */
+.opp-lupa{--acc:#f2b84b;--acc2:#e2445f;--glow:rgba(242,184,75,.35);background:radial-gradient(70% 70% at 40% 30%,#4a2a1c 0%,#2b1a14 60%,#1d110d 100%)}
+.opp-shelf{position:absolute;left:0;right:0;height:22px;background:linear-gradient(#8a5a36,#5e3a22);box-shadow:0 10px 18px rgba(0,0,0,.4)}
+.opp-shelf.s1{top:180px}.opp-shelf.s2{top:430px}
+.opp-shelf::before{content:"";position:absolute;left:0;right:0;bottom:22px;height:110px;background:repeating-linear-gradient(90deg,transparent 0 40px,rgba(217,154,72,.22) 40px 120px,transparent 120px 170px,rgba(240,200,140,.16) 170px 230px,transparent 230px 300px);border-radius:60px 60px 0 0}
+.opp-lupa .opp-bg::after{content:"";position:absolute;left:0;right:0;bottom:0;height:200px;background:linear-gradient(#5a3a24,#3d2716)}
+.opp-bokeh{position:absolute;width:70px;height:70px;border-radius:50%;background:radial-gradient(circle,rgba(255,210,140,.35),transparent 70%);animation:opp-twinkle 5s ease-in-out infinite}
+@keyframes opp-twinkle{0%,100%{opacity:.3}50%{opacity:1}}
+.opp-lupa-card{position:absolute;left:80px;top:196px;z-index:3;width:760px;height:400px;padding:62px 36px 36px;background:#fff4e0;border-radius:18px;rotate:-2deg;
+ box-shadow:0 26px 50px rgba(0,0,0,.5),inset 0 0 0 10px #fff4e0,inset 0 0 0 12px #e8cfa6;display:flex;justify-content:space-between;align-items:flex-start;
+ -webkit-mask:radial-gradient(circle 14px at 0 50%,transparent 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 14px at 100% 50%,transparent 98%,#000) right/51% 100% no-repeat;
+ mask:radial-gradient(circle 14px at 0 50%,transparent 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 14px at 100% 50%,transparent 98%,#000) right/51% 100% no-repeat}
+.opp-card-head{position:absolute;left:0;right:0;top:20px;text-align:center;font:900 16px/1 var(--ak-display,sans-serif);letter-spacing:.5em;color:#a3253a}
+.opp-lupa .opp-day{width:200px;display:flex;flex-direction:column;align-items:center;gap:10px;color:#3a1d16}
+.opp-lupa .opp-dlabel{color:#8e1f2b}
+.opp-lupa .opp-note{color:#6b4a3a}.opp-lupa .opp-note.is-done{color:#a3253a;font-size:16px}
+.opp-lupa .opp-claim{background:#8e1f2b;color:#fff4e0;border-radius:23px}
+.opp-stampspot{position:relative;width:150px;height:150px;border-radius:50%;border:3px solid #c9a888;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,#fffaf0,#f7e7cc)}
+.opp-lupa .is-big .opp-stampspot{width:170px;height:170px;border:4px double #d9a441;background:radial-gradient(circle,#fffdf4,#f5e2b8)}
+.opp-stampspot em{font:900 22px/1.05 var(--ak-display,sans-serif);font-style:normal;color:#b07a1a;text-align:center}
+.opp-stampspot svg{width:96px;height:96px;fill:#a3253a;rotate:-14deg;opacity:.9}
+.opp-lupa .opp-day.is-ready{animation:none}
+.opp-lupa .opp-day.is-ready .opp-stampspot{border:3px dashed #8e1f2b;background:#fdebd0;animation:opp-glow 1.8s ease-in-out infinite}
+.opp-pawdrop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#fdebd0;border-radius:50%;animation:opp-pawdrop .3s cubic-bezier(.3,1.5,.5,1) both}
+.opp-ink{position:absolute;inset:-18px;background:radial-gradient(circle 6px at 18% 30%,#a3253a 98%,transparent),radial-gradient(circle 4px at 82% 22%,#a3253a 98%,transparent),radial-gradient(circle 5px at 88% 74%,#a3253a 98%,transparent),radial-gradient(circle 3px at 12% 80%,#a3253a 98%,transparent),radial-gradient(circle 4px at 50% 4%,#a3253a 98%,transparent);opacity:.8;animation:opp-fade .25s both}
+@keyframes opp-pawdrop{from{transform:scale(1.25);opacity:0}to{transform:scale(1);opacity:1}}
+.opp-sticker.is-lupa{right:20px;top:200px;width:420px;height:420px}
+
+/* ---- Nitrate: Pressure Rising */
+.opp-nitrate{--acc:#f5b800;--acc2:#e0302a;--glow:rgba(245,184,0,.4);background:linear-gradient(180deg,#1d1f24,#141519);color:#e8eaee}
+.opp-nitrate .opp-bg{background:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 2px,transparent 2px 120px),repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 2px,transparent 2px 120px)}
+.opp-nitrate .opp-bg::before,.opp-nitrate .opp-bg::after{content:"";position:absolute;left:0;right:0;height:18px;background:repeating-linear-gradient(-45deg,#f5b800 0 22px,#1b1c20 22px 44px)}
+.opp-nitrate .opp-bg::before{top:0}.opp-nitrate .opp-bg::after{bottom:0}
+.opp-pipe{position:absolute;height:26px;background:linear-gradient(#6a6f78,#3d4148 50%,#2a2c32);border-radius:13px;box-shadow:0 6px 10px rgba(0,0,0,.4)}
+.opp-pipe.p1{left:-20px;top:640px;width:520px}.opp-pipe.p2{left:860px;top:110px;width:120px;rotate:90deg;transform-origin:0 0}
+.opp-pipe.is-vent::after{content:"";position:absolute;right:-30px;top:-40px;width:100px;height:100px;border-radius:50%;background:rgba(235,238,245,.85);filter:blur(8px);animation:opp-steam .9s ease-out both}
+.opp-rivet{position:absolute;width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#9aa0aa,#3a3d44)}
+.opp-gauge{position:absolute;left:470px;top:236px;z-index:3;width:380px;height:380px;border-radius:50%;
+ background:radial-gradient(circle,#2a2c32 0 58%,#c8ccd2 58% 61%,#3a3d44 61% 66%,#8b9098 66% 70%,#2a2c32 70%);box-shadow:0 24px 40px rgba(0,0,0,.6),inset 0 0 0 6px #4a4e56}
+.opp-gauge svg{position:absolute;inset:0;width:380px;height:380px}
+.opp-gauge path{fill:none;stroke-width:22}.opp-gauge .z1{stroke:#5a5f68}.opp-gauge .z2{stroke:#f5b800}.opp-gauge .z3{stroke:#e0302a}
+.opp-gauge .tk path{stroke:#c8ccd2;stroke-width:3}
+.opp-needle{position:absolute;left:184px;top:70px;width:12px;height:120px;background:linear-gradient(#ff4a3a,#8a1a14);clip-path:polygon(50% 0,100% 100%,0 100%);
+ transform-origin:50% 100%;rotate:var(--a);transition:rotate .7s cubic-bezier(.3,1.7,.5,1);filter:drop-shadow(0 0 6px rgba(255,74,58,.6))}
+.opp-needle.is-shake{animation:opp-shake .45s ease-in-out infinite}
+@keyframes opp-shake{0%,100%{rotate:calc(var(--a) - 3deg)}50%{rotate:calc(var(--a) + 3deg)}}
+.opp-hub{position:absolute;left:166px;top:172px;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#eef0f3,#8b9098);box-shadow:inset 0 0 0 8px #5a5f68}
+.opp-glassfx{position:absolute;inset:26px;border-radius:50%;background:linear-gradient(140deg,rgba(255,255,255,.18) 0 22%,transparent 40%);pointer-events:none}
+.opp-gauge-n{position:absolute;left:0;right:0;top:250px;text-align:center;font:900 38px/1 var(--ak-display,sans-serif);color:#fff}
+.opp-crack{position:absolute;left:60px;top:60px;width:260px;height:260px;opacity:.85;animation:opp-fade .2s both}
+.opp-gauge.is-vent::before,.opp-gauge.is-vent::after{content:"";position:absolute;top:-24px;width:96px;height:96px;border-radius:50%;background:rgba(240,240,245,.88);filter:blur(7px);animation:opp-steam .95s ease-out both}
+.opp-gauge.is-vent::before{left:30px}.opp-gauge.is-vent::after{right:30px;animation-delay:.12s}
+@keyframes opp-steam{from{transform:translateY(20px) scale(.4);opacity:0}40%{opacity:.95}to{transform:translateY(-90px) scale(1.4);opacity:0}}
+.opp-gauge.is-pop{animation:opp-pop .45s ease-out}
+@keyframes opp-pop{0%{transform:scale(1)}40%{transform:scale(1.08);box-shadow:0 0 0 34px rgba(245,184,0,.35)}100%{transform:scale(1)}}
+.opp-lamp{position:absolute;left:640px;top:180px;z-index:3;width:40px;height:40px;border-radius:50%;background:#5a1712;box-shadow:inset 0 0 0 4px #2a2c32}
+.opp-lamp.is-on{background:#ff3b2b;box-shadow:inset 0 0 0 4px #2a2c32,0 0 24px 6px rgba(255,59,43,.6);animation:opp-blink 1s steps(2) infinite}
+@keyframes opp-blink{50%{background:#7a1a14;box-shadow:inset 0 0 0 4px #2a2c32}}
+.opp-rows{position:absolute;z-index:3;display:flex;flex-direction:column;gap:14px;width:390px}
+.opp-nitrate .opp-rows{left:56px;top:240px}
+.opp-row{display:flex;align-items:center;gap:14px;padding:12px 14px;background:#202227;border:1px solid #33363d;box-shadow:0 10px 18px rgba(0,0,0,.35)}
+.opp-row .opp-coin{width:46px;height:44px}
+.opp-rtext{display:flex;flex-direction:column;gap:5px;flex:1}
+.opp-row strong{font-size:26px}
+.opp-row .opp-claim{min-width:0;height:44px;font-size:15px}
+.opp-row .opp-note{max-width:120px}
+.opp-nitrate .opp-dlabel{color:#a9adb6}.opp-nitrate .is-ready .opp-dlabel{color:#f5b800}
+.opp-nitrate .opp-row.is-ready{background:linear-gradient(90deg,#3a3218,#2a2617);border:2px solid #f5b800}
+.opp-nitrate .opp-row.is-done strong{color:#8b9098}
+.opp-nitrate .opp-note.is-done{background:#8b9098;color:#17181c;padding:6px 8px;opacity:1}
+.opp-sticker.is-nitrate{right:-10px;top:150px;width:430px;height:430px}
+
+/* ---- Tavi: The Glow Jar */
+.opp-tavi{--acc:#ffd66e;--acc2:#8ad6ff;--glow:rgba(255,214,110,.4);background:linear-gradient(180deg,#0b1222 0%,#14203a 55%,#1c2a24 100%);color:#fff3d6;transition:background 1.2s}
+.opp-tavi.is-lit,.opp-tavi.is-complete{background:linear-gradient(180deg,#2a2440 0%,#5a4630 55%,#6b5228 100%)}
+.opp-moon{position:absolute;right:170px;top:70px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fffbe8,#f2e2b0);box-shadow:0 0 60px 20px rgba(255,240,190,.25)}
+.opp-star{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;animation:opp-twinkle 3.5s ease-in-out infinite}
+.opp-firefly{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff3a8;box-shadow:0 0 10px 3px rgba(255,230,120,.7);animation:opp-ffly 6s ease-in-out infinite}
+@keyframes opp-ffly{0%,100%{transform:translate(0,0);opacity:.2}50%{transform:translate(30px,-40px);opacity:1}}
+.opp-grass{position:absolute;left:0;bottom:0;width:1280px;height:120px}.opp-grass path{fill:#0e1a12}
+.opp-jar{position:absolute;left:470px;top:220px;z-index:3;width:250px;height:380px}
+.opp-lid{position:absolute;left:55px;top:0;width:140px;height:34px;background:linear-gradient(#e0bd5e,#8a6a26);border-radius:6px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2)}
+.opp-lid.is-twist{animation:opp-twist .5s ease-in-out}
+@keyframes opp-twist{0%,100%{rotate:0deg}30%{rotate:-8deg}65%{rotate:6deg}}
+.opp-twine{position:absolute;left:62px;top:36px;width:126px;height:12px;border-radius:6px;background:repeating-linear-gradient(90deg,#c8a46a 0 6px,#8a6a3a 6px 9px)}
+.opp-glass{position:absolute;left:0;top:44px;width:250px;height:312px;border-radius:40px 40px 50px 50px;overflow:hidden;
+ background:linear-gradient(90deg,rgba(220,235,255,.22),rgba(220,235,255,.06) 40%,rgba(220,235,255,.16));border:3px solid rgba(220,235,255,.55);box-shadow:0 20px 40px rgba(0,0,0,.4)}
+.opp-shine{position:absolute;left:24px;top:30px;width:22px;height:230px;border-radius:12px;background:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,0))}
+.opp-glow{position:absolute;left:0;right:0;bottom:0;height:calc(var(--g,0) * 33.4%);background:radial-gradient(ellipse at 50% 100%,rgba(255,214,110,.78),rgba(255,214,110,.08) 75%);transition:height .9s ease}
+.opp-fly{position:absolute;width:64px;height:50px}
+.opp-fly svg{width:100%;height:100%;fill:none;stroke:#ffe7a0;stroke-width:2;stroke-dasharray:3 3;opacity:.4}
+.opp-fly.is-in svg{fill:#ffe7a0;stroke:none;opacity:1;filter:drop-shadow(0 0 10px #ffd66e)}
+.opp-fly.is-in{animation:opp-flutter-in 2.4s ease-in-out infinite}
+@keyframes opp-flutter-in{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.opp-fly.is-wild{left:770px;top:200px;z-index:6;width:72px;height:58px;animation:opp-flut 1.5s ease-in-out infinite;transition:transform .9s cubic-bezier(.45,-.4,.4,1.2)}
+.opp-fly.is-wild svg{fill:#ffe7a0;stroke:none;opacity:1;filter:drop-shadow(0 0 14px #ffd66e)}
+.opp-fly.is-catch{animation:none;transform:translate(var(--tx),var(--ty)) scale(.9) rotate(-20deg)}
+@keyframes opp-flut{0%,100%{transform:translate(0,0) rotate(-8deg)}50%{transform:translate(-8px,-12px) rotate(8deg)}}
+.opp-tavi .opp-rows{left:860px;top:240px;width:380px}
+.opp-tavi .opp-row{background:rgba(13,20,36,.85);border:1px solid #2c3a58}
+.opp-tavi .opp-row.is-ready{background:linear-gradient(90deg,rgba(70,58,24,.95),rgba(40,36,20,.92));border:2px solid #ffd66e}
+.opp-tavi .opp-dlabel{color:#b7c0d6}.opp-tavi .is-ready .opp-dlabel{color:#ffd66e}
+.opp-tavi .opp-note.is-done{color:#ffd66e}
+.opp-sticker.is-tavi{left:-30px;bottom:-40px;width:400px;height:400px}
+
+/* ---- Cassian: By Royal Decree */
+.opp-cassian{--acc:#e8c165;--acc2:#c23a48;--glow:rgba(232,193,101,.35);background:radial-gradient(70% 70% at 50% 30%,#232b5c 0%,#151a3a 60%,#0d1028 100%)}
+.opp-cassian .opp-bg{background:radial-gradient(circle 3px at 20px 20px,rgba(232,193,101,.12) 98%,transparent) 0 0/40px 40px}
+.opp-cassian .opp-bg::after{content:"";position:absolute;left:0;right:0;bottom:0;height:130px;background:linear-gradient(#4e321e,#2e1d10);box-shadow:inset 0 8px 0 #6a4628}
+.opp-banner{position:absolute;top:0;width:110px;height:330px;background:linear-gradient(90deg,#6a1520,#9a2232 50%,#6a1520);clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);box-shadow:0 10px 20px rgba(0,0,0,.4)}
+.opp-banner::after{content:"";position:absolute;left:35px;top:120px;width:40px;height:40px;background:#e8c165;clip-path:polygon(10% 80%,15% 25%,35% 50%,50% 15%,65% 50%,85% 25%,90% 80%)}
+.opp-banner.b1{left:880px}.opp-banner.b2{left:1060px}
+.opp-candle{position:absolute;bottom:130px;width:14px;height:70px;background:linear-gradient(#f5ecd6,#cfc2a0);border-radius:3px}
+.opp-candle::before{content:"";position:absolute;left:-1px;top:-24px;width:16px;height:24px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#fff3b0,#ffb43a 60%,transparent 70%);animation:opp-flame 1.2s ease-in-out infinite;transform-origin:50% 100%}
+.opp-candle::after{content:"";position:absolute;left:-60px;top:-90px;width:134px;height:134px;border-radius:50%;background:radial-gradient(circle,rgba(255,190,90,.25),transparent 70%)}
+.opp-candle.c1{left:40px}.opp-candle.c2{left:832px}
+@keyframes opp-flame{0%,100%{transform:scale(1) rotate(-3deg)}50%{transform:scale(1.08,1.15) rotate(3deg)}}
+.opp-scroll{position:absolute;left:80px;top:196px;z-index:3;width:720px;height:430px;padding:62px 40px;background:radial-gradient(120% 100% at 50% 50%,#f6ecd2,#e6d4ab);box-shadow:0 24px 50px rgba(0,0,0,.5)}
+.opp-scroll::before,.opp-scroll::after{content:"";position:absolute;left:-16px;right:-16px;height:30px;border-radius:15px;background:linear-gradient(#e0cfa4,#a8905c);box-shadow:0 4px 8px rgba(0,0,0,.3)}
+.opp-scroll::before{top:-15px}.opp-scroll::after{bottom:-15px}
+.opp-ribbon{position:absolute;left:50%;top:10px;width:200px;height:28px;margin-left:-100px;background:#8e1f2b;clip-path:polygon(0 0,100% 0,92% 50%,100% 100%,0 100%,8% 50%)}
+.opp-seals{display:flex;justify-content:space-between;align-items:flex-start}
+.opp-cassian .opp-day{width:190px;display:flex;flex-direction:column;align-items:center;gap:10px;color:#2a1d12}
+.opp-cassian .opp-day.is-ready{animation:none}
+.opp-cassian .opp-dlabel{color:#6b5a3a}.opp-cassian .is-ready .opp-dlabel{color:#8e1f2b}
+.opp-cassian .opp-note{color:#6b5a3a}.opp-cassian .opp-note.is-done{color:#8e1f2b}
+.opp-cassian .opp-claim{background:#8e1f2b;color:#f2e6c9}
+.opp-seal{width:116px;height:116px;border-radius:50%;border:3px solid #c9b48a;display:flex;align-items:center;justify-content:center}
+.opp-seal svg{width:56px;height:42px;fill:none;stroke:#c9b48a;stroke-width:3}
+.opp-cassian .is-big .opp-seal{width:132px;height:132px;border:4px double #b8902e}
+.opp-cassian .is-ready .opp-seal{border:3px dashed #8e1f2b;background:rgba(142,31,43,.06);animation:opp-glow 1.7s ease-in-out infinite}
+.opp-seal.is-on{border:0;background:radial-gradient(circle at 40% 35%,#d24656,#8e1f2b 70%);box-shadow:0 0 0 6px rgba(142,31,43,.3),0 6px 10px rgba(0,0,0,.3);animation:none;
+ clip-path:polygon(50% 0,61% 4%,72% 2%,80% 10%,91% 13%,94% 25%,100% 35%,97% 47%,100% 58%,94% 70%,92% 82%,81% 87%,73% 97%,61% 95%,50% 100%,39% 95%,27% 97%,19% 87%,8% 82%,6% 70%,0 58%,3% 47%,0 35%,6% 25%,9% 13%,20% 10%,28% 2%,39% 4%)}
+.opp-seal.is-on svg{fill:#f2c9cf;stroke:none}
+.opp-cassian .is-big .opp-seal.is-on{background:radial-gradient(circle at 40% 35%,#fff0b8,#d9a441 60%,#9c6d1c)}
+.opp-cassian .is-big .opp-seal.is-on svg{fill:#fff4d0}
+.opp-seal.is-press{animation:opp-press .4s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes opp-press{from{transform:scale(1.4);opacity:.3}to{transform:scale(1);opacity:1}}
+.opp-sticker.is-cassian{right:-20px;top:150px;width:440px;height:440px}
+
+@media (prefers-reduced-motion:reduce){
+ .opp-overlay,.opp-day.is-ready,.ak-home-hud .ak-hud-oppass.is-ready,.opp-needle.is-shake,.opp-fly.is-wild,.opp-fly.is-in,.opp-cassian .is-ready .opp-seal,.opp-lupa .opp-day.is-ready .opp-stampspot,
+ .opp-sticker,.opp-claim::after,.opp-dust,.opp-fog,.opp-bokeh,.opp-star,.opp-firefly,.opp-candle::before,.opp-lamp.is-on,.opp-day.is-ready .opp-print,.opp-complete,
+ .opp-stage.is-enter *{animation:none!important}
+}
+/* v148.101 the ready day: no button, a glowing TODAY tag; it claims by itself */
+.opp-note.is-today{opacity:1;color:#111;background:var(--acc,#ffca79);padding:7px 14px;font-size:15px;letter-spacing:.24em;box-shadow:0 0 16px var(--glow,rgba(255,202,121,.5))}
+.opp-day.is-claiming{z-index:6}
+.opp-day.is-claiming .opp-note.is-today{animation:opp-fade .3s reverse both}

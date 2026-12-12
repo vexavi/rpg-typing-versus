@@ -1108,6 +1108,55 @@ async function passConfigAdmin(body={}){
  await setDoc(ref('passConfig','current'),{season,limitedId,limitedTier,showTimeLeft,endsAt,updatedAt:serverTimestamp()});
  passConfigCache=null;return {ok:true,config:await passConfig(true)};
 }
+// v148.100 Operator pass: while an operator is featured, 3 daily claims (1,000 / 1,000 / 2,000 Guild Coins).
+// A day can be claimed once the student has finished a battle that JST day (a Battle Pass run or a Ranked
+// duel). Progress is kept per operator (players/{id}.opPass.<operator> = {days,last}), so an unfinished pass
+// carries on when the operator is featured again, and a finished pass never repeats.
+// Needs the v148-100 rules (validOpPassUpdate).
+const OPPASS_MARK='v148-100',OPPASS_REWARDS=[1000,1000,2000];
+const OPPASS_OPERATORS=new Set(['hound','lupa','nitrate','tavi','cassian']); // Kurone: no pass yet
+async function opPassFeatured(){
+ const b=(await recruitmentBanners()).banners?.[0];
+ const id=String(b?.featured_character_id||'');
+ return OPPASS_OPERATORS.has(id)?id:'';
+}
+function opPassEntry(player,id){
+ const e=player?.opPass?.[id];
+ return {days:Number.isInteger(e?.days)?Math.max(0,Math.min(3,e.days)):0,last:typeof e?.last==='string'?e.last:''};
+}
+let opPassLadderNo=null; // {id,date,at}: "no Ranked duel today" is re-checked at most every 3 minutes
+async function opPassPlayed(p,player,date,fresh=false){
+ const pass=player?.pass;
+ if(pass?.day===date&&Number(pass.dayRuns)>0)return true;
+ const n=opPassLadderNo;if(!fresh&&n&&n.id===p.id&&n.date===date&&Date.now()-n.at<180000)return false;
+ try{const l=await read('rankLadder',p.id),ok=!!(l&&l.day===date&&Number(l.dayGames)>0);opPassLadderNo=ok?null:{id:p.id,date,at:Date.now()};return ok;}catch(_){return false;}
+}
+async function opPassState(b={}){
+ const p=await currentPlayer(b,b.fresh?{maxAge:1}:{}),id=await opPassFeatured(),date=getJstDate();
+ if(!id)return {ok:true,operator:null};
+ const e=opPassEntry(p.player,id),rules=await rulesStatus(OPPASS_MARK);
+ const played=e.days<3&&e.last!==date?await opPassPlayed(p,p.player,date,!!b.fresh):false;
+ return {ok:true,operator:id,days:e.days,last:e.last,today:date,played,rewards:OPPASS_REWARDS,rules,
+  canClaim:rules!=='old'&&e.days<3&&e.last!==date&&played,coins:Math.max(0,Math.trunc(Number(p.player.recruitment?.coins)||0))};
+}
+async function opPassClaim(b={}){
+ const p=await currentPlayer(b),id=await opPassFeatured(),date=getJstDate();
+ if(!id||String(b.operator||'')!==id)err('This operator pass has ended.');
+ if((await rulesStatus(OPPASS_MARK))==='old')err('Ask your teacher to publish the new Firebase rules (v148.100) to claim pass rewards.');
+ const ladder=await read('rankLadder',p.id).catch(()=>null);
+ return runTransaction(db,async tx=>{
+  const snap=await tx.get(p.playerRef);if(!snap.exists()||snap.data().disabled)err('Player no longer active.');
+  const d=snap.data(),e=opPassEntry(d,id),oldCoins=Number(d.recruitment?.coins);
+  if(!Number.isSafeInteger(oldCoins)||oldCoins<0)err('Guild Coin wallet is invalid.');
+  if(e.days>=3)return {ok:true,already:true,operator:id,days:e.days,last:e.last,coins:oldCoins,gained:0};
+  if(e.last===date)return {ok:true,already:true,operator:id,days:e.days,last:e.last,coins:oldCoins,gained:0};
+  const played=(d.pass?.day===date&&Number(d.pass.dayRuns)>0)||(ladder?.day===date&&Number(ladder.dayGames)>0);
+  if(!played)err('Finish a battle today to claim this day.');
+  const days=e.days+1,gained=OPPASS_REWARDS[days-1];
+  tx.update(p.playerRef,{[`opPass.${id}`]:{days,last:date},'recruitment.coins':oldCoins+gained,'recruitment.lastOpPass':`${id}:${days}:${date}`});
+  return {ok:true,already:false,operator:id,days,last:date,coins:oldCoins+gained,gained};
+ }).then(r=>{if(!r.already&&playerSnapshot)playerSnapshot=null;return r;});
+}
 // v148.18 The pass's opening animation plays once per season per player (saved in Firestore,
 // so it does not replay on Chromebooks that clear browsing data at sign-out).
 async function passIntro(b={}){
@@ -1195,7 +1244,7 @@ async function storyProgress(b){
   delete out._stages;return out;
  },e=>{try{localStorage.removeItem(TERRITORY_KEY);}catch(_){}throw e;});
 }
-const READ_ONLY_PATHS=new Set(['ping','/api/rules/status','/api/ranked/ladder','/api/ranked/season','/api/duel/find','/api/pass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
+const READ_ONLY_PATHS=new Set(['ping','/api/rules/status','/api/ranked/ladder','/api/ranked/season','/api/duel/find','/api/pass/state','/api/oppass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
 const readOnly=(path,body)=>READ_ONLY_PATHS.has(path)||(path==='/api/rankings/icon'&&body?.action!=='set')||(path==='/api/adventure/progress'&&body?.action==='load');
 // v148.49 Which Firebase rules are published? rulesInfo/<version> may only be read under the
 // newest rules (the document itself never exists). 'current' | 'old' | 'unknown'.
@@ -1255,6 +1304,8 @@ async function route(path,body={}){
  if(path==='/api/pass/limited')return passLimited(body);
  if(path==='/api/pass/admin')return passConfigAdmin(body);
  if(path==='/api/pass/intro')return passIntro(body);
+ if(path==='/api/oppass/state')return opPassState(body); // v148.100
+ if(path==='/api/oppass/claim')return opPassClaim(body);
  if(path==='/api/aura/change')return auraChange(body);
  if(path==='/api/vocab/load')return vocab(body);
  if(path==='/api/vocab/admin')return vocabAdmin(body);
