@@ -1,10 +1,11 @@
-/* v148.100 Operator pass (student side). v148.101: richer scenes and claim moments; coins arrive on ITEMS ACQUIRED.
- * While an operator is featured on the recruitment banner, students get a 3-day pass themed for that
- * operator: 1,000 / 1,000 / 2,000 Guild Coins, one claim per day after finishing a battle that day.
- * Progress belongs to the operator (no repeat after it is finished; an unfinished pass carries on the
- * next time that operator is featured). Kurone has no pass yet.
- * - A button in the Mode Select top bar (next to the Battle Pass) opens the pass; a dot shows a claim is ready.
- * - Saves through online-spark.js (/api/oppass/state, /api/oppass/claim) — needs the v148-100 rules.
+/* Operator pass (student side), v148.100 to v148.106.
+ * While an operator is featured on the recruitment banner, students get a 3-day pass themed for that operator:
+ * 1,000 / 1,000 / 2,000 Guild Coins, one day per JST day. Progress belongs to the operator (no repeat after it is
+ * finished; an unfinished pass carries on the next time that operator is featured).
+ * - A log-in reward: unlocked once Normal Mode Stage 1 is cleared. It opens by itself on Mode Select (after GAME START,
+ *   when nothing else is on screen), plays the operator's moment, then ITEMS ACQUIRED shows the coins. No button.
+ * - Saves through online-spark.js (/api/oppass/state, /api/oppass/claim) - needs the v148-100 rules.
+ * - RPG_OPPASS.preview(id, day) plays a pass on operator-pass-animations.html: display only, nothing is saved.
  */
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (function(){
@@ -226,6 +227,7 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
   document.body.appendChild(root);fit();addEventListener('resize',fit);addEventListener('keydown',keys,true);
   sfx('panelOpen');
   if(state)render();
+  if(o.preview){render();root.querySelector('.opp-close')?.focus({preventScroll:true});void previewPlay();return;}
   await load(true);
   if(!root)return;
   if(o.replay&&!state?.canClaim&&seenKey()&&seenKey()!==seen()){void replay();return;}
@@ -343,5 +345,26 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
   if(gained>0)window.RPG_ACQUIRE?.add([{kind:'coins',amount:gained}],{now:true});
   markSeen(k);
  }
- window.RPG_OPPASS=Object.freeze({open,close,load,state:()=>state});
+ // v148.106 Preview (operator-pass-animations.html): plays a day's moment and ITEMS ACQUIRED with a made-up state.
+ // Display only: no server call, nothing saved, no seen marker.
+ async function previewPlay(){
+  if(busy||!root||!state?.preview)return;
+  busy=true;const i=state.days;
+  await wait(1300);
+  if(!root){busy=false;return;}
+  const stage=root.querySelector('.opp-stage');stage.classList.remove('is-enter');
+  await moment(stage,i);await wait(1100);
+  if(!root||!state?.preview){busy=false;return;}
+  state={...state,days:i+1,last:state.today,canClaim:false};busy=false;render();root.querySelector('.opp-close')?.focus({preventScroll:true});
+  window.RPG_ACQUIRE?.add([{kind:'coins',amount:[1000,1000,2000][i]}],{now:true});
+ }
+ function preview(op,day=0){
+  if(!THEMES[op])return false;
+  if(root)close();
+  const i=Math.max(0,Math.min(2,Math.trunc(Number(day)||0)));
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo'}).format(new Date());
+  state={ok:true,preview:true,operator:op,days:i,last:'',today,rewards:[1000,1000,2000],rules:'ok',locked:false,canClaim:true};stateAt=Date.now();
+  void open({preview:true});return true;
+ }
+ window.RPG_OPPASS=Object.freeze({open,close,load,preview,themes:()=>Object.keys(THEMES),state:()=>state});
 })();
