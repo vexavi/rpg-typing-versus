@@ -170,6 +170,7 @@ async function load(identity,progress,{offline=false}={}){
  localStorage.setItem(playerKey,JSON.stringify(profile));
  for(const [k,val] of [['bossTyping_hiScore_normal_v1',progress?.best_normal]])localStorage.setItem(key(k),String(Number(val)||0));
  for(const [k,val] of [['bossTyping_normalCleared_v1',progress?.normal_clear]])localStorage.setItem(key(k),val?'1':'0');
+ if(progress?.normal_stage1)localStorage.setItem(key('bossTyping_normalStage1_v1'),'1'); // v148.103 never cleared here: a pending local clear may not be saved yet
  window.RPG_PERF?.begin('Game scripts');
  if(scriptsStarted)throw Error('Game startup interrupted. Reload to retry.');scriptsStarted=true;
  // Preload all required files together, then execute in dependency order. Preloads

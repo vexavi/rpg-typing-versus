@@ -26,7 +26,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  };
  let state=null,stateAt=0,loading=null,root=null,busy=false,lastFocus=null;
 
- function ensureCss(){if(document.getElementById('opp-css'))return;const l=document.createElement('link');l.id='opp-css';l.rel='stylesheet';l.href='operator-pass.css?v=6';document.head.appendChild(l);}
+ function ensureCss(){if(document.getElementById('opp-css'))return;const l=document.createElement('link');l.id='opp-css';l.rel='stylesheet';l.href='operator-pass.css?v=7';document.head.appendChild(l);}
  async function load(force=false){
   if(!online())return state;
   if(!force&&state&&Date.now()-stateAt<60000)return state;
@@ -46,6 +46,8 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  function markSeen(k){try{if(k)localStorage.setItem(SEEN,k);}catch(_){}}
  let onMode=false,autoKey='',failKey='';
  const needsCheck=()=>!state||(state.operator&&state.days<3&&state.last!==state.today);
+ // v148.103 locked until Normal Mode Stage 1 is cleared once: nothing shows. The moment the clear is saved, check again.
+ addEventListener('rpg:progress',e=>{if(state?.locked&&(e.detail?.normal_stage1||e.detail?.normal_clear))void load(true);});
  function quiet(){
   if(document.visibilityState==='hidden'||root||busy)return false;
   if(window.RPG_TUTORIAL_GUIDE?.active?.()||document.querySelector('.rpg-guide-coach'))return false;
@@ -60,7 +62,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   if(online()&&(!state||Date.now()-stateAt>60000||(!was&&needsCheck())))void load(!was&&!!state);
   const key=state?.canClaim?`${state.operator}:${state.today}:${state.days}`:'';
   if(key&&key!==autoKey&&key!==failKey&&quiet()){autoKey=key;void open({auto:true});return;}
-  const sk=state&&!state.canClaim?seenKey():'';
+  const sk=state&&!state.canClaim&&!state.locked?seenKey():'';
   if(sk&&sk!==seen()&&sk!==autoKey&&quiet()){autoKey=sk;void open({replay:true});}
  },1000);
 
@@ -86,7 +88,17 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  const sticker=(cls='')=>`<img class="opp-sticker ${cls}" src="${esc(media(`assets/oppass/${state.operator}.webp`))}" alt="" decoding="async">`;
  const cardCls=i=>`opp-day is-${dayState(i)}`;
  const boot='<svg viewBox="0 0 40 64" aria-hidden="true"><path d="M20 2c9 0 15 7 15 17 0 9-4 15-6 21H11C9 34 5 28 5 19 5 9 11 2 20 2z"/><path d="M12 45h16c0 10-3 17-8 17s-8-7-8-17z"/></svg>';
- const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" rx="14" ry="12"/><ellipse cx="16" cy="26" rx="6" ry="8"/><ellipse cx="27" cy="16" rx="6" ry="8"/><ellipse cx="39" cy="16" rx="6" ry="8"/><ellipse cx="49" cy="26" rx="6" ry="8"/></svg>';
+ // Hound's trail sections (cubic curves, stage pixels): start -> Day 1, Day 1 -> Day 2, Day 2 -> Day 3
+const HOUND_TRAIL=[['70 700','120 640','190 600','236 518'],['300 506','350 610','450 620','540 540'],['684 448','770 470','830 390','858 318']];
+function trailPoints([a,b,c,e]){
+ const P=[a,b,c,e].map(t=>t.split(' ').map(Number)),bz=(t,i)=>(1-t)**3*P[0][i]+3*(1-t)**2*t*P[1][i]+3*(1-t)*t*t*P[2][i]+t**3*P[3][i];
+ let len=0,prev=[bz(0,0),bz(0,1)];for(let t=.02;t<=1.0001;t+=.02){const q=[bz(t,0),bz(t,1)];len+=Math.hypot(q[0]-prev[0],q[1]-prev[1]);prev=q;}
+ const n=Math.max(3,Math.round(len/40)),out=[];
+ for(let k=0;k<=n;k++){const t=k/n,x=bz(t,0),y=bz(t,1),dx=bz(Math.min(1,t+.01),0)-bz(Math.max(0,t-.01),0),dy=bz(Math.min(1,t+.01),1)-bz(Math.max(0,t-.01),1),
+  ang=Math.atan2(dy,dx),side=k%2?1:-1;out.push([x+Math.cos(ang+Math.PI/2)*9*side,y+Math.sin(ang+Math.PI/2)*9*side,ang*180/Math.PI+90]);}
+ return out;
+}
+const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" rx="14" ry="12"/><ellipse cx="16" cy="26" rx="6" ry="8"/><ellipse cx="27" cy="16" rx="6" ry="8"/><ellipse cx="39" cy="16" rx="6" ry="8"/><ellipse cx="49" cy="26" rx="6" ry="8"/></svg>';
  const crown='<svg viewBox="0 0 54 40" aria-hidden="true"><path d="M4 34 L 8 8 L 18 20 L 27 4 L 36 20 L 46 8 L 50 34Z"/></svg>';
  const fly='<svg viewBox="0 0 40 32" aria-hidden="true"><path d="M20 16 C 10 0, 0 6, 8 16 C 0 24, 10 30, 20 18 C 30 30, 40 24, 32 16 C 40 6, 30 0, 20 16Z"/></svg>';
 
@@ -105,11 +117,17 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  const LAYOUT={
   hound(){
    const pos=[[150,300],[470,330],[750,96]];
+   // v148.103 a trail of boot prints: start -> Day 1 -> Day 2 -> Day 3. A section turns gold once its day is claimed;
+   // the last print of each section is that day's mark (the magnifier and FOUND land there).
+   const prints=HOUND_TRAIL.map((seg,d)=>{const pts=trailPoints(seg),st=dayState(d);
+    return pts.map(([x,y,a],k)=>{const last=k===pts.length-1;
+     return `<span class="opp-step${d<state.days?' is-walked':''}${st==='ready'?' is-next':''}${last?' opp-mark opp-print':''}" ${last?`data-mark="${d}" `:''}data-seg="${d}" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--r:${a.toFixed(0)}deg;--k:${k}">${boot}</span>`;}).join('');}).join('');
+   const ground=HOUND_TRAIL.map(([a,b,c,e])=>`M${a} C${b} ${c} ${e}`).join(' ');
    return `<div class="opp-bg" aria-hidden="true">${leaves}<i class="opp-fog"></i>${dots(14,'opp-dust')}</div>
-    <svg class="opp-trail" viewBox="0 0 1280 720" aria-hidden="true"><path class="t1" d="M40 640 C 220 560, 260 470, 420 470 S 640 560, 700 430 S 790 300, 865 330"/><path class="t2" d="M40 640 C 220 560, 260 470, 420 470 S 640 560, 700 430 S 790 300, 865 330"/></svg>
+    <svg class="opp-trail" viewBox="0 0 1280 720" aria-hidden="true"><path class="t1" d="${ground}"/></svg>
+    <div class="opp-steps" aria-hidden="true">${prints}</div>
     ${pos.map(([x,y],i)=>`<div class="${cardCls(i)}${i===2?' is-big':''}" style="left:${x}px;top:${y}px;--i:${i}" data-day="${i}">
-     <span class="opp-dlabel">DAY ${i+1}</span>${coinImg()}<strong>${amount(i)}</strong>${note(i)}
-     <span class="opp-mark opp-print" data-mark="${i}">${boot}</span></div>`).join('')}
+     <span class="opp-dlabel">DAY ${i+1}</span>${coinImg()}<strong>${amount(i)}</strong>${note(i)}</div>`).join('')}
     ${sticker('is-hound')}`;
   },
   lupa(){
@@ -221,6 +239,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   stage.querySelector('.opp-sticker')?.classList.add('is-react');
   const op=state.operator;
   if(op==='hound'){
+   const steps=[...stage.querySelectorAll(`.opp-step[data-seg="${i}"]`)];
+   for(const s of steps){s.classList.add('is-walk');sfx('tick');await wait(110);}
+   await wait(150);
    const {x,y}=local(stage,mark),lens=document.createElement('span');lens.className='opp-lens';lens.innerHTML=magnifier;
    lens.style.setProperty('--x',`${x}px`);lens.style.setProperty('--y',`${y}px`);stage.appendChild(lens);
    sfx('whoosh');await wait(850);mark?.classList.add('is-lit');flash(stage,mark);

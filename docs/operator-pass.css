@@ -109,8 +109,7 @@
 .opp-dust{position:absolute;width:4px;height:4px;border-radius:50%;background:#f0d49a;opacity:0;animation:opp-dust 6s ease-in-out infinite}
 @keyframes opp-dust{0%,100%{opacity:0;transform:translateY(0)}40%{opacity:.55}100%{transform:translateY(-60px)}}
 .opp-trail{position:absolute;inset:0;width:1280px;height:720px}
-.opp-trail .t1{fill:none;stroke:#3d2c1f;stroke-width:40;stroke-linecap:round}
-.opp-trail .t2{fill:none;stroke:#5b4535;stroke-width:3;stroke-dasharray:2 16;stroke-linecap:round}
+.opp-trail .t1{fill:none;stroke:#33251a;stroke-width:46;stroke-linecap:round;opacity:.75}
 .opp-hound .opp-day{position:absolute;width:200px;padding:16px 14px 14px;background:linear-gradient(180deg,#2a1f18,#1e1611);border:1px solid #5b4535;
  display:flex;flex-direction:column;align-items:center;gap:7px;box-shadow:0 14px 24px rgba(0,0,0,.45)}
 .opp-hound .opp-day::before,.opp-hound .opp-day::after{content:"";position:absolute;width:16px;height:16px;border:3px solid #c99a3a;opacity:.7}
@@ -122,11 +121,18 @@
 .opp-hound .opp-note.is-done,.opp-stamp{rotate:-12deg;border:3px solid #c0392b;color:#e0574a;padding:5px 10px;font-size:18px;letter-spacing:.14em;opacity:1}
 .opp-stamp{position:absolute;left:50%;top:40px;translate:-50% 0;z-index:4;background:rgba(21,16,13,.75);font:900 26px/1 var(--ak-display,sans-serif);animation:opp-slam .38s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes opp-slam{from{transform:scale(2.6);opacity:0}to{transform:scale(1);opacity:1}}
-.opp-print{position:absolute;left:50%;bottom:-90px;width:44px;height:70px;translate:-50% 0}
-.opp-print svg{width:100%;height:100%;fill:#4a3829;transition:fill .3s}
-.opp-day.is-done .opp-print svg{fill:#8a6a40}
-.opp-day.is-ready .opp-print svg,.opp-print.is-lit svg{fill:#f0b43c;filter:drop-shadow(0 0 12px rgba(240,180,60,.9))}
-.opp-day.is-ready .opp-print{animation:opp-bob 1.4s ease-in-out infinite}
+/* v148.103 the trail of boot prints: start -> Day 1 -> Day 2 -> Day 3 */
+.opp-steps{position:absolute;inset:0;z-index:1;pointer-events:none}
+.opp-step{position:absolute;width:24px;height:38px;margin:-19px 0 0 -12px;rotate:var(--r,0deg)}
+.opp-step svg{display:block;width:100%;height:100%;fill:#56412f;transition:fill .3s}
+.opp-step.opp-print{width:30px;height:48px;margin:-24px 0 0 -15px}
+.opp-step.is-walked svg{fill:#b8893c}
+.opp-step.is-walked.opp-print svg{fill:#d9a441}
+.opp-step.is-next svg{animation:opp-stepglow 2.6s ease-in-out infinite;animation-delay:calc(var(--k,0) * .14s)}
+@keyframes opp-stepglow{0%,100%{fill:#56412f}25%{fill:#f0b43c}}
+.opp-step.is-walk svg{animation:opp-stepin .32s ease-out both;fill:#f0b43c;filter:drop-shadow(0 0 8px rgba(240,180,60,.9))}
+@keyframes opp-stepin{from{transform:scale(1.7);opacity:0}}
+.opp-print.is-lit svg{fill:#f0b43c;filter:drop-shadow(0 0 12px rgba(240,180,60,.9))}
 @keyframes opp-bob{0%,100%{translate:-50% 0}50%{translate:-50% -6px}}
 .opp-lens{position:absolute;z-index:8;width:130px;height:130px;margin:-52px 0 0 -52px;left:1090px;top:540px;pointer-events:none;filter:drop-shadow(0 12px 16px rgba(0,0,0,.5));
  animation:opp-lens-x .85s cubic-bezier(.4,0,.2,1) forwards,opp-lens-y .85s cubic-bezier(.2,-.6,.6,1) forwards}
@@ -279,7 +285,7 @@
 @media (prefers-reduced-motion:reduce){
  .opp-frame::after{animation:none!important;display:none}
  .opp-overlay,.opp-day.is-ready,.opp-needle.is-shake,.opp-fly.is-wild,.opp-fly.is-in,.opp-cassian .is-ready .opp-seal,.opp-lupa .opp-day.is-ready .opp-stampspot,
- .opp-sticker,.opp-claim::after,.opp-dust,.opp-fog,.opp-bokeh,.opp-star,.opp-firefly,.opp-candle::before,.opp-lamp.is-on,.opp-day.is-ready .opp-print,.opp-complete,
+ .opp-sticker,.opp-claim::after,.opp-dust,.opp-fog,.opp-bokeh,.opp-star,.opp-firefly,.opp-candle::before,.opp-lamp.is-on,.opp-step.is-next svg,.opp-step.is-walk svg,.opp-complete,
  .opp-stage.is-enter *{animation:none!important}
 }
 /* v148.101 the ready day: no button, a glowing TODAY tag; it claims by itself */

@@ -1124,13 +1124,15 @@ function opPassEntry(player,id){
  const e=player?.opPass?.[id];
  return {days:Number.isInteger(e?.days)?Math.max(0,Math.min(3,e.days)):0,last:typeof e?.last==='string'?e.last:''};
 }
+const opPassUnlocked=player=>!!(player?.adventure?.normal_stage1||player?.adventure?.normal_clear);
 async function opPassState(b={}){
  const p=await currentPlayer(b,b.fresh?{maxAge:1}:{}),id=await opPassFeatured(),date=getJstDate();
  if(!id)return {ok:true,operator:null};
  const e=opPassEntry(p.player,id),rules=await rulesStatus(OPPASS_MARK);
- // v148.102 a log-in reward: no battle needed, one day per JST day
- return {ok:true,operator:id,days:e.days,last:e.last,today:date,rewards:OPPASS_REWARDS,rules,
-  canClaim:rules!=='old'&&e.days<3&&e.last!==date,coins:Math.max(0,Math.trunc(Number(p.player.recruitment?.coins)||0))};
+ // v148.102 a log-in reward: no battle needed, one day per JST day. v148.103 only after Normal Mode Stage 1 is cleared once.
+ const locked=!opPassUnlocked(p.player);
+ return {ok:true,operator:id,days:e.days,last:e.last,today:date,rewards:OPPASS_REWARDS,rules,locked,
+  canClaim:!locked&&rules!=='old'&&e.days<3&&e.last!==date,coins:Math.max(0,Math.trunc(Number(p.player.recruitment?.coins)||0))};
 }
 async function opPassClaim(b={}){
  const p=await currentPlayer(b),id=await opPassFeatured(),date=getJstDate();
@@ -1140,6 +1142,7 @@ async function opPassClaim(b={}){
   const snap=await tx.get(p.playerRef);if(!snap.exists()||snap.data().disabled)err('Player no longer active.');
   const d=snap.data(),e=opPassEntry(d,id),oldCoins=Number(d.recruitment?.coins);
   if(!Number.isSafeInteger(oldCoins)||oldCoins<0)err('Guild Coin wallet is invalid.');
+  if(!opPassUnlocked(d))err('Clear Normal Mode Stage 1 to unlock the operator pass.');
   if(e.days>=3)return {ok:true,already:true,operator:id,days:e.days,last:e.last,coins:oldCoins,gained:0};
   if(e.last===date)return {ok:true,already:true,operator:id,days:e.days,last:e.last,coins:oldCoins,gained:0};
   const days=e.days+1,gained=OPPASS_REWARDS[days-1];
@@ -1193,6 +1196,7 @@ async function adventureProgress(b){const p=await currentPlayer(b);if(b.action==
  const snapshot=await tx.get(p.playerRef);if(!snapshot.exists()||snapshot.data().disabled)err('Player no longer active.');
  const a=snapshot.data().adventure||{};
  const up={xp:Math.max(a.xp||0,Number(b.xp)||0),best_normal:Math.max(a.best_normal||0,Number(b.best_normal)||0),normal_clear:!!(a.normal_clear||b.normal_clear),achievements:[...new Set([...(a.achievements||[]),...(Array.isArray(b.achievements)?b.achievements:[])])].filter(x=>!['extra_clear','master_clear'].includes(x)).slice(0,200)};
+ if(a.normal_stage1||b.normal_stage1)up.normal_stage1=true; // v148.103 Normal Stage 1 cleared once (a Normal Mode clear already counts, so it is not written for those players)
  if(up.xp>100000000||up.best_normal>2000000)err('Progress out of range.');
  if(Object.keys(a).length!==Object.keys(up).length||Object.keys(up).some(k=>JSON.stringify(up[k])!==JSON.stringify(a[k])))tx.update(p.playerRef,{adventure:up});
  return {ok:true,...up};});}

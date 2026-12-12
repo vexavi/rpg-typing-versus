@@ -634,6 +634,15 @@ const LS_KEY_NORMAL_CLEARED = adventureKey("bossTyping_normalCleared_v1");
 function loadNormalCleared(){
   try{ return localStorage.getItem(LS_KEY_NORMAL_CLEARED) === "1"; }catch(_){ return false; }
 }
+// v148.103 Normal Mode Stage 1 cleared at least once (unlocks the operator pass log-in reward).
+const LS_KEY_NORMAL_STAGE1 = adventureKey("bossTyping_normalStage1_v1");
+function loadNormalStage1(){
+  try{ return localStorage.getItem(LS_KEY_NORMAL_STAGE1) === "1" || loadNormalCleared(); }catch(_){ return false; }
+}
+function saveNormalStage1(){
+  if(unverifiedRun()||loadNormalStage1())return;
+  try{ localStorage.setItem(LS_KEY_NORMAL_STAGE1, "1"); queueAdventureSync(); }catch(_){}
+}
 function saveNormalCleared(){
   if(unverifiedRun())return;
   try{ localStorage.setItem(LS_KEY_NORMAL_CLEARED, "1"); queueAdventureSync(); }catch(_){}
@@ -1372,7 +1381,8 @@ const achOverlay = document.getElementById("achOverlay");
         card_code:card,action:"save",xp:Math.max(0,Math.floor(Number(profile.xp)||0)),
         achievements:profile.achievements||[],
         best_normal:loadHighScore("normal"),
-        normal_clear:loadNormalCleared()
+        normal_clear:loadNormalCleared(),
+        normal_stage1:(()=>{try{return localStorage.getItem(LS_KEY_NORMAL_STAGE1)==="1";}catch(_){return false;}})()
       };
       // v148.36: nothing changed since the last confirmed save → no Firebase write.
       const sig=JSON.stringify(payload),sigKey='rpgProgressSaved:'+card,atKey='rpgProgressSavedAt:'+card;
@@ -1380,10 +1390,10 @@ const achOverlay = document.getElementById("achOverlay");
       // v148.91 Firebase saver: when only XP changed, save at most every 5 minutes (a clear, a new best or an
       // achievement still saves straight away). The newest XP is saved by the next save on this Chromebook.
       try{const prev=JSON.parse(localStorage.getItem(sigKey)||'null'),at=Number(localStorage.getItem(atKey))||0,wait=XP_SAVE_GAP_MS-(Date.now()-at);
-        if(prev&&wait>0&&prev.best_normal===payload.best_normal&&prev.normal_clear===payload.normal_clear&&JSON.stringify(prev.achievements)===JSON.stringify(payload.achievements)){clearTimeout(soloSyncTimer);soloSyncTimer=setTimeout(sync,wait+500);return;}
+        if(prev&&wait>0&&prev.best_normal===payload.best_normal&&prev.normal_clear===payload.normal_clear&&prev.normal_stage1===payload.normal_stage1&&JSON.stringify(prev.achievements)===JSON.stringify(payload.achievements)){clearTimeout(soloSyncTimer);soloSyncTimer=setTimeout(sync,wait+500);return;}
       }catch(_){}
       try{const res=await fetch("/api/adventure/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:sig});
-        if(res.ok&&!unverifiedRun()){const confirmed=await res.json();if(confirmed?.ok){try{localStorage.setItem(sigKey,sig);localStorage.setItem(atKey,String(Date.now()));}catch(_){}void window.RPG_LOCAL_PRACTICE?.confirmedProgress?.(confirmed);}}
+        if(res.ok&&!unverifiedRun()){const confirmed=await res.json();if(confirmed?.ok){try{localStorage.setItem(sigKey,sig);localStorage.setItem(atKey,String(Date.now()));}catch(_){}void window.RPG_LOCAL_PRACTICE?.confirmedProgress?.(confirmed);try{window.dispatchEvent(new CustomEvent('rpg:progress',{detail:confirmed}));}catch(_){}}}
       }catch(_){}
     },12000);
   }
@@ -7501,6 +7511,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
         return;
       }
       try{ window.RPG_REWARDS?.stageClear(); }catch(_){}
+      if(currentMode === "normal" && stageIndex === 0 && !runLocalOnly) saveNormalStage1(); // v148.103 operator pass unlock
 
       if(!await showStageClearScreen(clearedStage)) return;
       try{ requestCloudCheckpointSave("stage-clear"); }catch(_){/* ignore */}
