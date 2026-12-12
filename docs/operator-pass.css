@@ -66,6 +66,7 @@
 .opp-stage.is-enter .opp-day,.opp-stage.is-enter .opp-lupa-card,.opp-stage.is-enter .opp-scroll,.opp-stage.is-enter .opp-gauge,.opp-stage.is-enter .opp-jar{animation:opp-in-u .55s cubic-bezier(.2,.9,.3,1) both;animation-delay:calc(.18s + var(--i,0) * .1s)}
 .opp-stage.is-enter .opp-sticker{animation:opp-in-s .7s cubic-bezier(.2,1.3,.4,1) .35s both}
 .opp-stage.is-enter .opp-progress{animation:opp-fade .5s .5s both}
+.opp-stage.is-enter .opp-phone{animation:opp-in-u .6s cubic-bezier(.2,.9,.3,1) .12s both}
 @keyframes opp-in-l{from{opacity:0;transform:translateX(-40px)}}
 @keyframes opp-in-u{from{opacity:0;transform:translateY(30px)}}
 @keyframes opp-in-s{from{opacity:0;transform:translateX(80px) scale(.92)}}
@@ -282,10 +283,67 @@
 @keyframes opp-press{from{transform:scale(1.4);opacity:.3}to{transform:scale(1);opacity:1}}
 .opp-sticker.is-cassian{right:-20px;top:150px;width:440px;height:440px}
 
+/* ---- Kurone: Buzz Buzz (v148.104) - her phone's lock screen; today's notification drops in */
+.opp-kurone{--acc:#ff4f9a;--acc2:#ffd34d;--glow:rgba(255,79,154,.45);--fr1:#ffa8d2;--fr2:#7a1d4f;background:radial-gradient(80% 90% at 50% 45%,#3a1442 0%,#1c0b22 55%,#0d0611 100%);color:#fbeaf4}
+.opp-kurone .opp-bg{background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 2px,transparent 2px 5px)}
+.opp-kglow{position:absolute;left:432px;top:80px;width:500px;height:560px;border-radius:50%;background:radial-gradient(circle,rgba(255,79,154,.28),transparent 68%);filter:blur(6px)}
+.opp-kspark{position:absolute;width:10px;height:10px;background:#ffd34d;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);opacity:.0;animation:opp-twinkle 4.2s ease-in-out infinite}
+.opp-kspark:nth-child(3n){background:#ff7ab8;width:8px;height:8px}
+.opp-kurone .opp-rows{left:56px;top:236px;width:370px}
+.opp-kurone .opp-row{background:rgba(20,9,26,.88);border:1px solid #3e2448}
+.opp-kurone .opp-row.is-ready{background:linear-gradient(90deg,rgba(255,79,154,.3),rgba(40,14,48,.92));border:2px solid #ff4f9a}
+.opp-kurone .opp-dlabel{color:#c9b2d4}.opp-kurone .is-ready .opp-dlabel{color:#ff9ccc}
+.opp-kurone .opp-note.is-done{color:#ff7ab8}
+.opp-phone{position:absolute;left:506px;top:52px;z-index:3;width:352px;height:636px;border-radius:52px;padding:13px;
+ background:linear-gradient(145deg,#2c1f33,#120b16);box-shadow:0 30px 60px rgba(0,0,0,.6),inset 0 0 0 3px #4a3554,inset 0 0 0 6px #120b16}
+.opp-phone::before,.opp-phone::after{content:"";position:absolute;width:5px;border-radius:3px;background:#3a2a44}
+.opp-phone::before{right:-4px;top:170px;height:80px}.opp-phone::after{left:-4px;top:140px;height:54px}
+.opp-screen{position:relative;height:100%;border-radius:40px;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:16px 13px;
+ background:linear-gradient(165deg,#ff6fb0 0%,#a1336f 38%,#2a0f33 80%);transition:filter .5s}
+.opp-island{flex:none;width:104px;height:30px;border-radius:15px;background:#0b070d}
+.opp-pdate{margin-top:16px;font:600 15px/1 Inter,system-ui,sans-serif;color:#ffe3f0}
+.opp-ptime{font:800 80px/1.05 Inter,system-ui,sans-serif;letter-spacing:-.02em;color:#fff;text-shadow:0 4px 18px rgba(80,0,40,.35)}
+.opp-notifs{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.opp-notif{position:relative;display:flex;align-items:center;gap:10px;min-height:66px;padding:10px 12px;border-radius:18px;background:rgba(22,8,28,.62);box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.opp-app{flex:none;width:38px;height:38px;border-radius:11px;background:#ff4f9a;display:flex;align-items:center;justify-content:center}
+.opp-app svg{width:24px;height:24px;fill:#140a18}
+.opp-ntext{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.opp-nhead{display:flex;justify-content:space-between;gap:6px}
+.opp-nhead b{font:800 12px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;color:#fff}
+.opp-nhead em{font:600 11px/1 Inter,system-ui,sans-serif;font-style:normal;color:#f2d9ea}
+.opp-nmsg{font:600 13.5px/1.3 Inter,system-ui,sans-serif;color:#fff}
+.opp-ncoin{flex:none;display:flex;align-items:center;gap:4px}
+.opp-ncoin .opp-coin{width:28px;height:27px}
+.opp-ncoin strong{font:900 19px/1 var(--ak-display,sans-serif);color:#fff}
+.opp-sleep{position:absolute;inset:0;background:#040205;opacity:0;pointer-events:none;transition:opacity .45s ease}
+.opp-phone.is-asleep .opp-sleep{opacity:.94}
+.opp-phone.is-asleep .opp-screen{filter:saturate(.6)}
+.opp-buzz{position:absolute;top:250px;width:38px;height:110px;opacity:0;pointer-events:none;border:4px solid transparent;border-radius:50%}
+.opp-buzz.l{left:-46px;border-left-color:#ff7ab8}.opp-buzz.r{right:-46px;border-right-color:#ff7ab8}
+.opp-phone.is-buzz{animation:opp-pbuzz .34s linear 2}
+@keyframes opp-pbuzz{0%,100%{transform:translate(0,0) rotate(0)}20%{transform:translate(-4px,1px) rotate(-1.4deg)}40%{transform:translate(4px,-1px) rotate(1.4deg)}60%{transform:translate(-3px,0) rotate(-1deg)}80%{transform:translate(3px,1px) rotate(1deg)}}
+.opp-phone.is-buzz .opp-buzz{animation:opp-arc .34s ease-out 2}
+@keyframes opp-arc{from{opacity:.95;transform:scale(.7)}to{opacity:0;transform:scale(1.35)}}
+.opp-phone.is-wake .opp-ptime,.opp-phone.is-wake .opp-pdate{animation:opp-wake .5s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes opp-wake{from{opacity:0;transform:scale(.9)}}
+.opp-notif.is-drop{animation:opp-ndrop .8s cubic-bezier(.2,1.25,.35,1) both}
+@keyframes opp-ndrop{from{margin-bottom:-76px;transform:translateY(-120px) scale(.9);opacity:0}45%{opacity:1}to{margin-bottom:0;transform:none;opacity:1}}
+.opp-notif.is-hot{box-shadow:0 0 0 2px #fff,0 0 26px rgba(255,122,184,.85);background:rgba(60,14,52,.8);transition:box-shadow .25s,background .25s}
+.opp-pour img{position:absolute;left:-17px;top:-16px;width:34px;height:32px;animation:opp-pour 1.1s cubic-bezier(.2,.8,.3,1) both}
+@keyframes opp-pour{from{transform:translate(0,0) scale(.5);opacity:0}25%{opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(1) rotate(25deg);opacity:0}}
+.opp-trend{margin-top:10px;padding:7px 14px;border-radius:14px;background:#ffd34d;color:#2a0f33;font:900 16px/1 var(--ak-display,sans-serif);letter-spacing:.18em;box-shadow:0 0 22px rgba(255,211,77,.7)}
+.opp-trend.is-pop{animation:opp-slam .45s cubic-bezier(.3,1.6,.5,1) both}
+.opp-phone.is-trend .opp-screen{background:linear-gradient(165deg,#ffd34d 0%,#ff4f9a 34%,#7a1d6a 70%,#2a0f33 100%)}
+.opp-sticker.is-kurone{right:-30px;bottom:-40px;width:410px;height:410px}
+.opp-pbtn{position:absolute;bottom:40px;width:50px;height:50px;border-radius:50%;background:rgba(20,8,26,.45);display:flex;align-items:center;justify-content:center}
+.opp-pbtn.l{left:30px}.opp-pbtn.r{right:30px}
+.opp-pbtn svg{width:24px;height:24px;fill:#fff}
+.opp-homebar{position:absolute;left:50%;bottom:12px;width:120px;height:5px;margin-left:-60px;border-radius:3px;background:rgba(255,255,255,.85)}
+
 @media (prefers-reduced-motion:reduce){
  .opp-frame::after{animation:none!important;display:none}
  .opp-overlay,.opp-day.is-ready,.opp-needle.is-shake,.opp-fly.is-wild,.opp-fly.is-in,.opp-cassian .is-ready .opp-seal,.opp-lupa .opp-day.is-ready .opp-stampspot,
- .opp-sticker,.opp-claim::after,.opp-dust,.opp-fog,.opp-bokeh,.opp-star,.opp-firefly,.opp-candle::before,.opp-lamp.is-on,.opp-step.is-next svg,.opp-step.is-walk svg,.opp-complete,
+ .opp-sticker,.opp-claim::after,.opp-dust,.opp-fog,.opp-bokeh,.opp-star,.opp-firefly,.opp-candle::before,.opp-lamp.is-on,.opp-step.is-next svg,.opp-step.is-walk svg,.opp-kspark,.opp-phone.is-buzz,.opp-phone.is-buzz .opp-buzz,.opp-notif.is-drop,.opp-trend.is-pop,.opp-complete,
  .opp-stage.is-enter *{animation:none!important}
 }
 /* v148.101 the ready day: no button, a glowing TODAY tag; it claims by itself */

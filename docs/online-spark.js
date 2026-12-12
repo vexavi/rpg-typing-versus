@@ -1114,7 +1114,7 @@ async function passConfigAdmin(body={}){
 // carries on when the operator is featured again, and a finished pass never repeats.
 // Needs the v148-100 rules (validOpPassUpdate).
 const OPPASS_MARK='v148-100',OPPASS_REWARDS=[1000,1000,2000];
-const OPPASS_OPERATORS=new Set(['hound','lupa','nitrate','tavi','cassian']); // Kurone: no pass yet
+const OPPASS_OPERATORS=new Set(['hound','lupa','nitrate','tavi','cassian','kurone']); // v148.104 Kurone: BUZZ BUZZ
 async function opPassFeatured(){
  const b=(await recruitmentBanners()).banners?.[0];
  const id=String(b?.featured_character_id||'');

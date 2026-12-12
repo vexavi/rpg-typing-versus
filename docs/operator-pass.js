@@ -22,11 +22,12 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   lupa:{name:'LUPA',title:"LUPA'S BAKERY",done:'STAMPED'},
   nitrate:{name:'NITRATE',title:'PRESSURE RISING',done:'VENTED'},
   tavi:{name:'TAVI',title:'THE GLOW JAR',done:'CAUGHT'},
-  cassian:{name:'CASSIAN',title:'BY ROYAL DECREE',done:'SEALED'}
+  cassian:{name:'CASSIAN',title:'BY ROYAL DECREE',done:'SEALED'},
+  kurone:{name:'KURONE',title:'BUZZ BUZZ',done:'OPENED'}
  };
  let state=null,stateAt=0,loading=null,root=null,busy=false,lastFocus=null;
 
- function ensureCss(){if(document.getElementById('opp-css'))return;const l=document.createElement('link');l.id='opp-css';l.rel='stylesheet';l.href='operator-pass.css?v=7';document.head.appendChild(l);}
+ function ensureCss(){if(document.getElementById('opp-css'))return;const l=document.createElement('link');l.id='opp-css';l.rel='stylesheet';l.href='operator-pass.css?v=8';document.head.appendChild(l);}
  async function load(force=false){
   if(!online())return state;
   if(!force&&state&&Date.now()-stateAt<60000)return state;
@@ -50,6 +51,8 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  addEventListener('rpg:progress',e=>{if(state?.locked&&(e.detail?.normal_stage1||e.detail?.normal_clear))void load(true);});
  function quiet(){
   if(document.visibilityState==='hidden'||root||busy)return false;
+  // v148.105 never before the player has pressed GAME START: the title screen (and the loading screen) come first
+  if(document.querySelector('#introOverlay.show,.rl'))return false;
   if(window.RPG_TUTORIAL_GUIDE?.active?.()||document.querySelector('.rpg-guide-coach'))return false;
   if(window.RPG_ACQUIRE?.isOpen?.())return false;
   // Mode Select is itself an aria-modal box; any other visible dialog (battle pass, ranked, squad screens...) means wait
@@ -107,6 +110,14 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
  const dots=(n,cls,box=[0,0,1280,720])=>{const r=R(n*3+7);return Array.from({length:n},(_,k)=>`<i class="${cls}" style="left:${(box[0]+r[k*3]*box[2]).toFixed(0)}px;top:${(box[1]+r[k*3+1]*box[3]).toFixed(0)}px;animation-delay:${(-r[k*3+2]*6).toFixed(2)}s"></i>`).join('');};
  const magnifier='<svg viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="oppGlass" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#cfe7ff" stop-opacity=".18"/><stop offset="1" stop-color="#9fc7ff" stop-opacity=".08"/></radialGradient></defs><path d="M76 78 L108 110" stroke="#4a2e1c" stroke-width="14" stroke-linecap="round"/><path d="M76 78 L108 110" stroke="#7a4c2c" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="50" r="38" fill="url(#oppGlass)" stroke="#c99a3a" stroke-width="9"/><circle cx="50" cy="50" r="38" fill="none" stroke="#f5d48a" stroke-width="2"/><path d="M30 36 Q 38 24 52 22" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".8"/></svg>';
  const rubber='<svg viewBox="0 0 120 150" aria-hidden="true"><rect x="44" y="0" width="32" height="64" rx="14" fill="#7a3b23"/><rect x="48" y="6" width="10" height="52" rx="5" fill="#a65a36" opacity=".6"/><rect x="22" y="60" width="76" height="26" rx="6" fill="#5a2a1a"/><rect x="16" y="84" width="88" height="30" rx="4" fill="#8e1f2b"/></svg>';
+ // v148.104 Kurone: her phone's lock screen. Each claimed day is a Kuro Ch. notification.
+ const bunny='<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="8.3" cy="6.2" rx="2.3" ry="5.2"/><ellipse cx="15.7" cy="6.2" rx="2.3" ry="5.2"/><circle cx="12" cy="15.2" r="7.2"/><circle cx="9.4" cy="14.6" r="1.1" fill="#ff4f9a"/><circle cx="14.6" cy="14.6" r="1.1" fill="#ff4f9a"/></svg>';
+ const KURONE_MSG=['you hit 10 viewers!','20 viewers?! chat is going crazy','30 viewers. you are TRENDING'];
+ function phoneDate(ymd){try{const [y,m,d]=String(ymd).split('-').map(Number);return new Date(Date.UTC(y,m-1,d)).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});}catch(_){return '';}}
+ function phoneTime(){try{return new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Tokyo'}).format(new Date());}catch(_){return '';}}
+ const notif=(i,fresh=false)=>`<div class="opp-notif${fresh?' is-drop':''}" data-mark="${i}"><span class="opp-app">${bunny}</span>
+   <span class="opp-ntext"><span class="opp-nhead"><b>KURO CH.</b><em>${fresh?'now':`DAY ${i+1}`}</em></span><span class="opp-nmsg">${esc(KURONE_MSG[i])}</span></span>
+   <span class="opp-ncoin">${coinImg()}<strong>${amount(i)}</strong></span></div>`;
  const sealTool='<svg viewBox="0 0 120 160" aria-hidden="true"><ellipse cx="60" cy="22" rx="22" ry="20" fill="#d9b24a"/><rect x="50" y="34" width="20" height="72" rx="8" fill="#8a6a26"/><rect x="53" y="38" width="6" height="64" rx="3" fill="#e8c165" opacity=".6"/><rect x="28" y="104" width="64" height="28" rx="8" fill="#b8902e"/><rect x="24" y="128" width="72" height="12" rx="4" fill="#6b4f16"/></svg>';
  const crack='<svg class="opp-crack" viewBox="0 0 260 260" aria-hidden="true"><path d="M130 130 L60 70 M130 130 L200 52 M130 130 L222 168 M130 130 L84 214 M130 130 L30 150 M95 100 L70 120 M170 92 L190 112 M180 150 L190 190" stroke="#e8f2ff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
  const ticks=()=>Array.from({length:21},(_,k)=>{const a=-90+k*9,r1=k%5?150:142;return `<path d="M${(190+r1*Math.sin(a*Math.PI/180)).toFixed(1)} ${(190-r1*Math.cos(a*Math.PI/180)).toFixed(1)} L${(190+158*Math.sin(a*Math.PI/180)).toFixed(1)} ${(190-158*Math.cos(a*Math.PI/180)).toFixed(1)}"/>`;}).join('');
@@ -162,6 +173,19 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
     <div class="opp-rows">${[0,1,2].map(i=>`<div class="${cardCls(i)} opp-row" style="--i:${i}" data-day="${i}">
      ${coinImg()}<span class="opp-rtext"><span class="opp-dlabel">DAY ${i+1}</span><strong>${amount(i)}</strong></span>${note(i)}</div>`).join('')}</div>
     ${sticker('is-tavi')}`;
+  },
+  kurone(){
+   const n=Math.min(3,state.days),asleep=n<3&&dayState(n)==='ready';
+   const stack=[0,1,2].filter(i=>i<state.days).reverse().map(i=>notif(i)).join('');
+   return `<div class="opp-bg" aria-hidden="true"><i class="opp-kglow"></i>${dots(16,'opp-kspark',[40,120,1200,560])}</div>
+    <div class="opp-rows">${[0,1,2].map(i=>`<div class="${cardCls(i)} opp-row" style="--i:${i}" data-day="${i}">
+     ${coinImg()}<span class="opp-rtext"><span class="opp-dlabel">DAY ${i+1}</span><strong>${amount(i)}</strong></span>${note(i)}</div>`).join('')}</div>
+    <div class="opp-phone${asleep?' is-asleep':''}${n>=3?' is-trend':''}" aria-hidden="true"><i class="opp-buzz l"></i><i class="opp-buzz r"></i>
+     <div class="opp-screen"><i class="opp-island"></i><span class="opp-pdate">${esc(phoneDate(state.today))}</span><span class="opp-ptime">${esc(phoneTime())}</span>
+      ${n>=3?'<span class="opp-trend">TRENDING #1</span>':''}<div class="opp-notifs">${stack}</div>
+      <span class="opp-pbtn l"><svg viewBox="0 0 24 24"><path d="M9 2h6v5l-1.5 3v11a1.5 1.5 0 0 1-3 0V10L9 7z"/></svg></span><span class="opp-pbtn r"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4" fill="#2a0f33"/></svg></span><i class="opp-homebar"></i>
+      <i class="opp-sleep"></i></div></div>
+    ${sticker('is-kurone')}`;
   },
   cassian(){
    return `<div class="opp-bg" aria-hidden="true"><i class="opp-banner b1"></i><i class="opp-banner b2"></i><i class="opp-candle c1"></i><i class="opp-candle c2"></i></div>
@@ -230,11 +254,17 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
   const r=R(150);box.innerHTML=Array.from({length:48},(_,k)=>`<i style="left:${(r[k*3]*100).toFixed(1)}%;--d:${(1.6+r[k*3+1]*1.4).toFixed(2)}s;animation-delay:${(r[k*3+2]*.6).toFixed(2)}s;--r:${(r[k]*720-360).toFixed(0)}deg"></i>`).join('');
   stage.appendChild(box);setTimeout(()=>box.remove(),3400);
  }
+ function coinPour(stage,at){
+  if(reduced()||!at)return;
+  const {x,y}=local(stage,at),box=document.createElement('div');box.className='opp-fx opp-pour';box.style.cssText=`left:${x+100}px;top:${y}px`;
+  const r=R(40);box.innerHTML=Array.from({length:9},(_,k)=>`<img src="${esc(media(COIN))}" alt="" style="--dx:${(r[k]*260-130).toFixed(0)}px;--dy:${(-120-r[k+9]*150).toFixed(0)}px;animation-delay:${k*45}ms">`).join('');
+  stage.appendChild(box);setTimeout(()=>box.remove(),1400);
+ }
  function toolAt(stage,el,html,cls){
   const {x,y}=local(stage,el),t=document.createElement('span');t.className='opp-tool '+cls;t.innerHTML=html;t.style.cssText=`left:${x}px;top:${y}px`;stage.appendChild(t);return t;
  }
  async function moment(stage,i){
-  const mark=stage.querySelector(`[data-mark="${i}"]`),card=stage.querySelector(`.opp-day[data-day="${i}"]`);
+  let mark=stage.querySelector(`[data-mark="${i}"]`);const card=stage.querySelector(`.opp-day[data-day="${i}"]`);
   stage.classList.add('is-claiming');card?.classList.add('is-claiming');
   stage.querySelector('.opp-sticker')?.classList.add('is-react');
   const op=state.operator;
@@ -265,6 +295,15 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
    stage.querySelector('.opp-lid')?.classList.add('is-twist');
    const g=stage.querySelector('.opp-glow');g?.style.setProperty('--g',String(i+1));flash(stage,mark);
    if(i===2)stage.classList.add('is-lit');sfx('star');await wait(520);
+  }else if(op==='kurone'){
+   // the phone buzzes, the screen wakes, today's notification drops in, glows, and coins burst out of it
+   const phone=stage.querySelector('.opp-phone'),list=stage.querySelector('.opp-notifs');
+   phone?.classList.add('is-buzz');sfx('tick');await wait(260);sfx('tick');await wait(420);
+   phone?.classList.remove('is-buzz','is-asleep');phone?.classList.add('is-wake');sfx('crtOn');await wait(480);
+   if(list){list.insertAdjacentHTML('afterbegin',notif(i,true));mark=list.firstElementChild;}
+   sfx('item');await wait(820);
+   mark?.classList.add('is-hot');flash(stage,mark);coinPour(stage,mark);sfx('burst');await wait(700);
+   if(i===2&&phone){phone.classList.add('is-trend');list?.insertAdjacentHTML('beforebegin','<span class="opp-trend is-pop">TRENDING #1</span>');sfx('star');await wait(450);}
   }else if(op==='cassian'){
    const tool=toolAt(stage,mark,sealTool,'is-seal');sfx('whoosh');await wait(420);
    mark?.classList.add('is-press','is-on');flash(stage,mark);sfx('burst');await wait(380);tool.classList.add('is-up');setTimeout(()=>tool.remove(),500);await wait(200);
