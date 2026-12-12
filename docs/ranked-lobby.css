@@ -401,3 +401,10 @@
 @media (prefers-reduced-motion:reduce){.rk-gd-side,.rk-gd-match,.rk-gd-fight,.rk-gd-vs{transition:none!important}.rk-gd-ghost img,.rk-gd-roll.is-flip{animation:none!important}}
 .rk-gd-roll{white-space:nowrap;flex:0 0 auto}
 @media (max-width:600px){.rk-gi.is-p2 .rk-gi-chibi{display:none}.rk-gd-match{padding:0}.rk-gd-side figcaption{min-width:0;padding:5px 10px;font-size:15px}.rk-gd-vs{font-size:38px}}
+/* v148.96 board update countdown, flush under the leaderboard */
+.rk-lb-foot{display:flex;align-items:center;justify-content:center;gap:12px;padding:7px 0 3px;color:#fff;font:900 14px/1 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);letter-spacing:.16em}
+.rk-lb-foot[hidden]{display:none}
+.rk-lb-foot span{display:flex;align-items:center;gap:7px}
+.rk-lb-foot i{font-style:normal;font-size:17px}
+.rk-lb-left{min-width:3.6em;padding:4px 10px;border-radius:7px;background:#120615;color:#fff;text-align:center;font:900 19px/1 ui-monospace,"Roboto Mono",monospace;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.rk-lb-foot.is-now .rk-lb-left{color:#ffd23f}

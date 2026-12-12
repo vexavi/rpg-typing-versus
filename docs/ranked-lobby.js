@@ -32,7 +32,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=17';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=18';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -85,6 +85,30 @@
  // v148.95 open the leaderboard at your own row (centred), even in a class of 60+. When the data arrives the
  // list can still be hidden or unstyled (ranked-lobby.css still loading), so wait until it really scrolls.
  let meObs=null;
+ // v148.96 the class board is shared and rebuilt at most every 20 min: count down to the next update, then
+ // fetch it (after a few random seconds, so a whole class doesn't ask at the same moment; only one rebuilds).
+ let lbTick=0,lbRetry=0,lbTries=0,lbFor=0;
+ function boardTimer(){
+  clearInterval(lbTick);lbTick=0;
+  const foot=root?.querySelector('.rk-lb-foot'),left=foot?.querySelector('.rk-lb-left');
+  const built=Number(lastData?.builtAt)||0,every=Number(lastData?.rules?.snapshotMs)||20*60*1000;
+  if(!foot||!built||seasonClosed()){if(foot)foot.hidden=true;return;}
+  if(built!==lbFor){lbFor=built;lbTries=0;} // a newer board arrived
+  foot.hidden=false;
+  const paint=()=>{
+   if(!root){clearInterval(lbTick);lbTick=0;return;}
+   const ms=built+every-Date.now();
+   if(ms>0){const s=Math.ceil(ms/1000);left.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;foot.classList.remove('is-now');return;}
+   left.textContent=lbTries>3?'SOON':'NOW…';foot.classList.add('is-now');
+   if(!lbRetry&&lbTries<=3)lbRetry=setTimeout(refreshBoard,lbTries?45000:3000+Math.random()*12000);
+  };
+  paint();lbTick=setInterval(paint,1000);
+ }
+ async function refreshBoard(){
+  lbRetry=0;if(!root)return;
+  if(finding||!introDone){lbRetry=setTimeout(refreshBoard,10000);return;} // never in the middle of finding a duel or the intro
+  lbTries++;await load(true);
+ }
  function scrollToMe(list){
   meObs?.disconnect();meObs=null;
   const go=()=>{const m=list.querySelector('.is-me');if(!m)return true;if(!list.clientHeight||list.scrollHeight<=list.clientHeight+1)return false; // hidden, or its styles not loaded yet
@@ -123,6 +147,7 @@
    <span class="rk-bar-box"><i aria-hidden="true">★</i><b>${wl(me)}</b> W–L</span>`;
   root.querySelector('.rk-bar-pos').textContent=me.position?`#${me.position}`:'--';
   scrollToMe(list);
+  boardTimer();
   seasonTimer();
  }
  async function load(fresh=false){
@@ -130,7 +155,7 @@
   catch(e){render(null,`Could not load the ladder: ${String(e?.message||e).slice(0,90)}`);}
  }
  // keepMusic: going on into a Ranked run, so the Ranked music carries on until the battle starts.
- function close(keepMusic=false){clearInterval(seasonTick);seasonTick=0;root?.remove();root=null;document.removeEventListener('keydown',onKey,true);if(keepMusic!==true)window.RPG_MENU_BGM?.('modeSelect');}
+ function close(keepMusic=false){clearInterval(seasonTick);seasonTick=0;clearInterval(lbTick);lbTick=0;clearTimeout(lbRetry);lbRetry=0;root?.remove();root=null;document.removeEventListener('keydown',onKey,true);if(keepMusic!==true)window.RPG_MENU_BGM?.('modeSelect');}
  function onKey(e){if(e.key==='Escape'&&root){e.preventDefault();e.stopPropagation();close();}}
  // ---- v148.79 FIND DUEL = matchmaking: the classmate just above you first; if nobody above you fits,
  // a training ghost built from your own pattern (pace, accuracy, how close your last duels were).
@@ -351,7 +376,7 @@
      <p class="rk-say"><b>Kurone</b><span>${esc(justTrained?'Tutorial done. Now it counts!':pick(st.lines))}</span></p>
      <div class="rk-card"></div>
     </div></section>
-    <section class="rk-comments" aria-label="Leaderboard"><header><i aria-hidden="true">💬</i>LEADERBOARD · DUEL RATING</header><ol class="rk-list"></ol></section>
+    <section class="rk-comments" aria-label="Leaderboard"><header><i aria-hidden="true">💬</i>LEADERBOARD · DUEL RATING</header><ol class="rk-list"></ol><footer class="rk-lb-foot" hidden><span><i aria-hidden="true">⟳</i>UPDATES IN</span><b class="rk-lb-left" aria-live="off">--:--</b></footer></section>
    </div>
    <footer class="rk-bar"><span class="rk-bar-tag">RANKED</span><span class="rk-bar-stats"></span><span class="rk-bar-pos"></span></footer>`;
   document.body.appendChild(root);
