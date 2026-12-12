@@ -3202,9 +3202,15 @@ async function startNormalWithOperatorSelect(){
   let picked=null;
   try{
     picked=await chooseStorySquad(undefined,{slots:1,preselect:guided?null:getSelectedOperator(),
-      onOpen:({roster})=>{
+      // v148.98 tap the box -> the list pops out -> tap a character -> READY
+      onOpen:({slot})=>{
         if(!guided)return;
-        g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,kicker:K,title:'Operator Select',
+        g.show({target:()=>slot(),park:true,kicker:K,title:'Operator Select',text:'Tap the box!'});
+      },
+      onCollapse:(n,{slot})=>{if(guided)g.show({target:()=>slot(),park:true,kicker:K,title:'Operator Select',text:'Tap the box!'});},
+      onExpand:(n,{roster})=>{
+        if(!guided)return;
+        g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard:not([disabled]):not(.kurone-blocked)')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,kicker:K,title:'Operator Select',
           text:'Tap a character!'});
       },
       onPick:(id,ready)=>{
@@ -3267,12 +3273,15 @@ async function startRankedWithSquad(opts={}){
   const g=window.RPG_TUTORIAL_GUIDE,K='RANKED TUTORIAL';
   let picked=null;
   try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':`GHOST DUEL · VS ${String(ghost?.name||'GHOST').toUpperCase()}`,title:'SELECT 2 OPERATORS',
-    onOpen:tutorial&&g?({roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick 2 operators',
-      text:'Pick 2 operators. Tap one!'}):undefined,
+    // v148.98 tap box 01 -> the list pops out -> tap an operator -> READY -> tap box 02 -> ...
+    onOpen:tutorial&&g?({slot})=>g.show({target:()=>slot(),park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick 2 operators',text:'Pick 2 operators. Tap box 01!'}):undefined,
+    onExpand:tutorial&&g?(n,{roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard:not([disabled]):not(.kurone-blocked)')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:n?'Pick your 2nd operator':'Pick 2 operators',
+      text:n?'Pick your 2nd!':'Tap one!'}):undefined,
+    onCollapse:tutorial&&g?(n,{slot})=>g.show({target:()=>slot(),park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick 2 operators',text:`Tap box 0${n+1}!`}):undefined,
     onPick:tutorial&&g?(id,ready)=>g.show({target:()=>ready,chibi:RANKED_CHIBI(),kicker:K,title:'Ready',text:'Tap READY',clearOnTarget:true}):undefined,
     // v148.54: keep guiding until both are locked in (BACK / RESET / search stay blocked).
-    onLocked:tutorial&&g?(n,{roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick your 2nd operator',
-      text:'Pick your 2nd, then READY.'}):undefined});}
+    onLocked:tutorial&&g?(n,{slot})=>g.show({target:()=>slot(),park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick your 2nd operator',
+      text:'Now tap box 02!'}):undefined});}
   finally{rankedSelectOpen=false;if(tutorial)g?.clear?.();}
   if(!picked||picked.length!==2){document.body.classList.remove('ranked-run');openRankedLobby(false);return;} // BACK: return to the Ranked screen
   window.RPG_RANKED?.markReturn?.();
@@ -4076,7 +4085,9 @@ async function debugJumpTo(mode, idx){
         const state=make('span','storySquadSlotState',single?'OPERATOR':i===0?'FIRST':'RESERVE');
         label.append(stars,name,state);
         card.append(number,image,label);
-        card.addEventListener('click',()=>{if(i!==lockedCount)return;activeSlot=i;message.textContent='';render();});
+        // v148.98 tap the current box to open the operator list (it expands out of the box)
+        const plus=make('span','storySquadSlotPlus','+');plus.setAttribute('aria-hidden','true');card.appendChild(plus);
+        card.addEventListener('click',()=>{if(i!==lockedCount)return;activeSlot=i;message.textContent='';openPop();});
         const slotAction=make('div','storySquadSlotAction');
         holder.append(card,slotAction);
         lineup.appendChild(holder);
@@ -4085,10 +4096,13 @@ async function debugJumpTo(mode, idx){
       const ready=make('button','storySquadAction primary storySquadReadyBtn','READY');ready.type='button';
       stage.append(heading,lineup);
 
-      const side=make('aside','storySquadPickerRoster');
+      // v148.98 the operator list is no longer a column on the right: it pops out of the box being filled.
+      const side=make('aside','storySquadPickerRoster storySquadPop');side.hidden=true;
+      side.setAttribute('role','dialog');side.setAttribute('aria-label','Choose an operator');
       const sideHeading=make('div','storySquadRosterHeading');
       const sideTitle=make('strong','','OPERATORS');
-      sideHeading.append(sideTitle);
+      const popClose=make('button','storySquadPopClose','✕');popClose.type='button';popClose.setAttribute('aria-label','Close the operator list');
+      sideHeading.append(sideTitle,popClose);
       const searchBox=make('input','storySquadSearch');
       searchBox.type='search';searchBox.placeholder='Search operators';searchBox.setAttribute('aria-label','Search available operators');
       searchBox.autocomplete='off';searchBox.spellcheck=false;
@@ -4107,8 +4121,34 @@ async function debugJumpTo(mode, idx){
       const cancel=make('button','storySquadAction secondary','BACK');cancel.type='button';
       const reset=make('button','storySquadAction secondary','RESET');reset.type='button';
       footer.append(message,reset,cancel);
+      wrap.classList.add('is-popout');
       wrap.append(stage,side,footer);selectMount.appendChild(wrap);
-      const guide=single||SLOTS!==3?null:window.RPG_SQUAD_TUTORIAL?.createPicker({screen:selectScreen,mount:selectMount,roster:side,ready,footer});
+      const slotNow=()=>cards[Math.min(lockedCount,SLOTS-1)]?.card;
+      const guide=single||SLOTS!==3?null:window.RPG_SQUAD_TUTORIAL?.createPicker({screen:selectScreen,mount:selectMount,roster:side,ready,footer,slot:slotNow});
+      // v148.98 open / close the pop-out list. It grows out of the box and shrinks back into it.
+      let popOpen=false,popAnim=null;
+      const popFrom=()=>{const n=slotNow(),c=n?__uiBox(n):null,sb=__uiBox(side);if(!c||!sb.width)return 'inset(0 round 8px)';
+        return `inset(${Math.max(0,c.top-sb.top)}px ${Math.max(0,sb.right-c.right)}px ${Math.max(0,sb.bottom-c.bottom)}px ${Math.max(0,c.left-sb.left)}px round 6px)`;};
+      const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      function openPop(){
+        if(done||lockedCount>=SLOTS||popOpen)return;
+        popOpen=true;popAnim?.cancel();
+        sideTitle.textContent=single?'CHOOSE YOUR OPERATOR':`CHOOSE OPERATOR ${String(lockedCount+1).padStart(2,'0')}`;
+        popAnim?.cancel();side.hidden=false;wrap.classList.add('pop-open');renderRoster();rosterList.scrollTop=0;
+        globalThis.RPG_SFX?.slideIn?.();
+        if(!reduced()&&side.animate)popAnim=side.animate([{clipPath:popFrom(),opacity:.6},{clipPath:'inset(0 round 8px)',opacity:1}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
+        (rosterList.querySelector('.storySquadRosterCard:not([disabled])')||popClose).focus({preventScroll:true});
+        guide?.update(lockedCount,false,true);
+        opts.onExpand?.(lockedCount,{roster:rosterList,ready,slot:slotNow});
+      }
+      function closePop(picked){
+        if(!popOpen)return;popOpen=false;popAnim?.cancel();
+        const end=()=>{if(popOpen)return;side.hidden=true;wrap.classList.remove('pop-open');};
+        if(!reduced()&&side.animate&&!done){popAnim=side.animate([{clipPath:'inset(0 round 8px)',opacity:1},{clipPath:popFrom(),opacity:.4}],{duration:200,easing:'cubic-bezier(.4,0,.8,.4)',fill:'forwards'});popAnim.onfinish=end;setTimeout(end,260);}else end(); // timer: closes even if the animation is interrupted
+        if(!picked){globalThis.RPG_SFX?.slideOut?.();guide?.update(lockedCount,!!selected[lockedCount],false);opts.onCollapse?.(lockedCount,{roster:rosterList,ready,slot:slotNow});}
+        slotNow()?.focus({preventScroll:true});
+      }
+      popClose.addEventListener('click',()=>closePop(false));
 
       function renderRoster(){
         filterButtons.forEach(({btn,value})=>{btn.classList.toggle('active',value===rarityFilter);btn.setAttribute('aria-pressed',String(value===rarityFilter));});
@@ -4147,7 +4187,7 @@ async function debugJumpTo(mode, idx){
             // READY is the explicit lock-in; the next slot stays empty until then.
             selected[lockedCount]=op.id;
             activeSlot=lockedCount;
-            message.textContent='';render();
+            message.textContent='';closePop(true);render();
             opts.onPick?.(op.id,ready);
           });
           rosterList.appendChild(card);
@@ -4178,7 +4218,7 @@ async function debugJumpTo(mode, idx){
           }
           name.textContent=op?.name||(locked?'LOCKED':single?'SELECT OPERATOR':`SELECT ${['FIRST','SECOND','THIRD'][i]}`);
           stars.textContent=op?'★'.repeat(op.rarity):'';
-          state.textContent=confirmed?'LOCKED IN':op?(op.trial?'TRIAL':'SELECTED'):(locked?'':'PICK AN OPERATOR');
+          state.textContent=confirmed?'LOCKED IN':op?(op.trial?'TRIAL · TAP TO CHANGE':'TAP TO CHANGE'):(locked?'':'TAP TO CHOOSE');
           // There is only one READY button. It physically moves under the current slot.
           slotAction.replaceChildren();
           if(i===lockedCount)slotAction.appendChild(ready);
@@ -4186,7 +4226,7 @@ async function debugJumpTo(mode, idx){
         countText.textContent=`${lockedCount} / ${SLOTS} LOCKED IN`;
         ready.disabled=!selected[lockedCount];
         renderRoster();
-        guide?.update(lockedCount,!!selected[lockedCount]);
+        if(!popOpen)guide?.update(lockedCount,!!selected[lockedCount],false);
       }
       searchBox.addEventListener('input',()=>{search=searchBox.value;renderRoster();});
       const finish=result=>{
@@ -4203,11 +4243,11 @@ async function debugJumpTo(mode, idx){
         if(single||opts.title){if(eyebrowEl)eyebrowEl.textContent=oldHead[0];if(titleEl)titleEl.textContent=oldHead[1];}
         resolve(result);
       };
-      const keys=e=>{if(e.key==='Escape'){e.preventDefault();globalThis.RPG_SFX?.slideOut?.();finish(null);}};
+      const keys=e=>{if(e.key==='Escape'){e.preventDefault();if(popOpen){closePop(false);return;}globalThis.RPG_SFX?.slideOut?.();finish(null);}};
       window.addEventListener('keydown',keys);
       cancel.addEventListener('click',()=>{globalThis.RPG_SFX?.slideOut?.();finish(null);}); // v148.43
       reset.addEventListener('click',()=>{
-        selected=[];lockedCount=0;activeSlot=0;message.textContent='';render();
+        closePop(false);selected=[];lockedCount=0;activeSlot=0;message.textContent='';render();
         cards[0].card.focus();
       });
       ready.addEventListener('click',()=>{
@@ -4225,10 +4265,10 @@ async function debugJumpTo(mode, idx){
         activeSlot=lockedCount;
         message.textContent='';render();
         cards[lockedCount].card.focus();
-        opts.onLocked?.(lockedCount,{roster:rosterList,ready}); // v148.54 guides can follow each slot
+        opts.onLocked?.(lockedCount,{roster:rosterList,ready,slot:slotNow}); // v148.54 guides can follow each slot
       });
       render();cards[0].card.focus();
-      opts.onOpen?.({roster:rosterList,ready});
+      opts.onOpen?.({roster:rosterList,ready,slot:slotNow});
     });
   }
   function swapToNextStoryOperator(){

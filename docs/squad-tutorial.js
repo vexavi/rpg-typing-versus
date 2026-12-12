@@ -32,11 +32,13 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   function schedule(){if(!closed&&!frame)frame=requestAnimationFrame(paint);}
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;
   window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);
-  return {show(items){targets=items;observer?.disconnect();for(const [node] of items)if(node?.isConnected)observer?.observe(node);schedule();},close(){closed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);canvas.remove();}};
+  // v148.98 boxes slide in and the operator list pops out: repaint the cutout when those animations end.
+  document.addEventListener('animationend',schedule,true);document.addEventListener('transitionend',schedule,true);
+  return {show(items){targets=items;observer?.disconnect();for(const [node] of items)if(node?.isConnected)observer?.observe(node);schedule();setTimeout(schedule,320);setTimeout(schedule,700);},close(){closed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);document.removeEventListener('animationend',schedule,true);document.removeEventListener('transitionend',schedule,true);canvas.remove();}};
  }
  const labels=['first','second','final'];
  const chooseText=['Tap your 1st operator','Tap your 2nd operator','Tap your 3rd operator']; // v148.86 short + an arrow
- function createPicker({screen,mount,roster,ready,footer}){
+ function createPicker({screen,mount,roster,ready,footer,slot}){
   if(completed('squadAssembly')){sync('squadAssembly');return null;}
   const coach=el('div','squadGuideCoach');coach.setAttribute('role','status');
   const copy=el('div','squadGuideCopy'),step=el('span','squadGuideStep'),line=el('strong','squadGuideText');copy.append(step,line);
@@ -47,11 +49,13 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const point=t=>{arrow?.remove();arrow=window.RPG_TUTORIAL_GUIDE?.pointer?.(t)||null;};
   function close(){if(closed)return;closed=true;arrow?.remove();arrow=null;veil.close();coach.remove();}
   skip.addEventListener('click',()=>{mark('squadAssembly');close();});
-  return {update(index,hasChoice){if(closed||index>2)return;step.textContent=`${index*2+(hasChoice?2:1)} / 6`;
-    line.textContent=hasChoice?'Tap READY':chooseText[index];
+  // v148.98 three beats per slot: tap the box -> the list pops out -> tap an operator -> READY.
+  return {update(index,hasChoice,expanded=false){if(closed||index>2)return;step.textContent=`${index*2+(hasChoice?2:1)} / 6`;
+    const box=slot?.()||roster;
+    line.textContent=hasChoice?'Tap READY':expanded?chooseText[index]:`Tap box 0${index+1}`;
     // Keep reset/back available. The spotlight changes only when an actual choice or lock-in occurs.
-    veil.show([[hasChoice?ready:roster,true],[coach,false],[footer,false]]);
-    point(hasChoice?ready:()=>roster.querySelector('.storySquadRosterCard:not(.is-disabled):not([disabled])')||roster.querySelector('.storySquadRosterCard'));
+    veil.show([[hasChoice?ready:expanded?roster:box,true],[coach,false],[footer,false]]);
+    point(hasChoice?ready:expanded?()=>roster.querySelector('.storySquadRosterCard:not(.is-disabled):not([disabled])')||roster.querySelector('.storySquadRosterCard'):box);
    },finish(){if(!closed)mark('squadAssembly');close();},close};
  }
  let knockout=null;
