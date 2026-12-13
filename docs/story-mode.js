@@ -85,6 +85,7 @@ function isUnlocked(id){
 function show(html){box.hidden=false;view='active';box.innerHTML=`<div class="story-screen">${html}</div>`;}
 function hide(){clearTimeout(autoTimer);autoTimer=0;box.hidden=true;box.innerHTML='';view='closed'}
 function leaveStoryToModes(){
+ window.RPG_MOTION?.back();
  mapOpenRequest++;hide();
  // A map can be opened after the underlying game overlay was hidden by
  // Squad Assembly or a previous story battle. Restore navigation explicitly.
@@ -296,6 +297,7 @@ let stageSelectTimers=[];
 function clearStageTimers(){stageSelectTimers.forEach(clearTimeout);stageSelectTimers=[];}
 function later(fn,ms){stageSelectTimers.push(setTimeout(fn,ms));}
 function openStageSelect(territoryId,opts={}){
+ if(opts.anim==='open')window.RPG_MOTION?.wipe('enter');
  globalThis.RPG_MENU_BGM?.('adventure'); // v148.20 Adventure menu music (bgm-slots.js)
  clearStageTimers();
  const atlas=window.RPG_CONQUEST_MAP,core=window.RPG_CONQUEST;

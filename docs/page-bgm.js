@@ -19,6 +19,7 @@
  window.RPG_PAGE_BGM=a;
  // v148.23: leaving the page fades the music out first.
  function leave(url,ms=450){
+  window.RPG_MOTION?.leave(url);
   if(a.paused){location.assign(url);return;}
   const from=a.volume,t0=performance.now();
   const iv=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/ms);a.volume=Math.max(0,from*(1-k));if(k>=1){clearInterval(iv);a.pause();location.assign(url);}},30);

@@ -93,13 +93,13 @@
  function throwWord(o={}){
   const from=o.from==='ghost'?'ghost':'player';
   // each side has its own cap (2 in flight) so your sends never hide what is coming at you
-  if(reduce||document.hidden||inFlight[from]>=2)return;
+  if(reduce||window.RPG_MOTION?.quality()==='reduced'||document.hidden||inFlight[from]>=2)return;
   if(!ensure())return;const g=geometry();if(!g)return;
   const src=from==='ghost'?g.foe:g.me,dst=from==='ghost'?g.lane:g.glane;
   if(!src||!dst)return;
   const sx=src.x+src.w/2,sy=src.y+src.h*0.42;
   const tx=dst.x+dst.w/2+(Math.random()*0.3-0.15)*dst.w,ty=from==='ghost'?dst.y+Math.min(60,dst.h*0.15):dst.y+Math.max(30,dst.h*(1-(o.fill??0)))-24;
-  const id=String(o.op||'mc'),st=STYLE[id],tier=lite||!st?4:tierOf(id),n=Math.max(1,o.n|0);
+  const id=String(o.op||'mc'),st=STYLE[id],tier=lite||window.RPG_MOTION?.quality()==='lite'||!st?4:tierOf(id),n=Math.max(1,o.n|0);
   const ms=tier===6?720:tier===5?600:480;
   inFlight[from]++;setTimeout(()=>{inFlight[from]=Math.max(0,inFlight[from]-1);},ms+80);
   const badge=n>1?`<em>×${n}</em>`:'';

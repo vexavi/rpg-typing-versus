@@ -1,0 +1,103 @@
+/* Typing Adventure 149 | student screen choreography. No game-state ownership. */
+(()=>{
+ 'use strict';
+ const html=document.documentElement,media=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+ const modes=['auto','full','lite','reduced'], key='typingAdventure.motion.v149';
+ let choice='auto',slow=false,curtain=null,watch=null,returning=false;
+ try{choice=localStorage.getItem(key)||'auto';}catch{}
+ if(!modes.includes(choice))choice='auto';
+ const deviceLite=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
+ const quality=()=>media?.matches?'reduced':choice==='auto'?(slow||deviceLite?'lite':'full'):choice;
+ function apply(){
+  html.dataset.motion=quality();
+  document.querySelectorAll('[data-motion-choice]').forEach(b=>{
+   const forced=!!media?.matches;
+   b.textContent='FX · '+(forced?'REDUCED':choice.toUpperCase());
+   b.title=forced?'Reduced motion from device settings':'Effects quality · '+quality()+' · click to change';
+   b.setAttribute('aria-label',b.title);b.disabled=forced;
+  });
+  if(quality()==='reduced')dismiss();
+  window.dispatchEvent(new Event('ta-motion-change'));
+ }
+ function option(parent){
+  if(!parent||parent.querySelector('[data-motion-choice]'))return;
+  const b=document.createElement('button');b.type='button';b.dataset.motionChoice='';
+  b.addEventListener('click',e=>{
+   e.stopPropagation();choice=modes[(modes.indexOf(choice)+1)%modes.length];
+   try{localStorage.setItem(key,choice);}catch{} apply();
+  });
+  b.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key))e.stopPropagation()});
+  parent.appendChild(b);apply();
+ }
+ function monitor(){
+  if(choice!=='auto'||quality()!=='full'||watch!==null)return;
+  let last=0,total=0,frames=0;
+  function step(now){
+   if(document.hidden||choice!=='auto'||quality()!=='full'){watch=null;return}
+   const dt=now-last;last=now;
+   if(dt>0&&dt<150){total+=dt;frames++}
+   if(total>=2600){watch=null;if(frames&&total/frames>26){slow=true;apply()}return}
+   watch=requestAnimationFrame(step);
+  }
+  watch=requestAnimationFrame(step);
+ }
+ function dismiss(){
+  if(!curtain)return;
+  clearTimeout(curtain._expire);curtain.remove();curtain=null;
+ }
+ // One pair of shutters, mirrored for Back. Never intercept pointer or keyboard input.
+ function wipe(kind='enter',title='',tag=''){
+  dismiss();if(quality()==='reduced'||document.hidden||!document.body)return;
+  const el=document.createElement('div');curtain=el;
+  el.className='ta-wipe ta-'+kind;el.setAttribute('aria-hidden','true');
+  el.innerHTML='<i></i><i></i><div><small></small><strong></strong></div>';
+  el.querySelector('strong').textContent=title;
+  el.querySelector('small').textContent=tag;
+  document.body.appendChild(el);
+  el._expire=setTimeout(()=>{el.remove();if(curtain===el)curtain=null},kind==='deploy'?975:kind==='leave'?950:510);
+ }
+ function back(){returning=true;wipe('back')}
+ function menu(el){
+  if(!el)return;
+  const reverse=returning;returning=false;
+  el.querySelectorAll('.student-mode-card').forEach((e,i)=>{
+   e.style.setProperty('--ta-i',String(i));e.style.setProperty('--ta-x',reverse?'-28px':'28px');
+  });
+ }
+ function leave(url){
+  try{sessionStorage.setItem('ta149-page',JSON.stringify([new URL(url,location.href).pathname,Date.now()]))}catch{}
+  wipe('leave');
+ }
+ function stage(label,boss){
+  const bf=document.getElementById('battlefield');
+  if(!bf)return;
+  if(curtain?.classList.contains('ta-deploy')){
+   curtain.querySelector('small').textContent=label||'DEPLOY';
+   curtain.querySelector('strong').textContent=boss||'READY';
+  }else wipe('enter');
+  stagger([bf.querySelector('.bossWrap'),...document.querySelectorAll('.uiRow > .panel')],22,45);
+ }
+ function stagger(nodes,distance=16,delay=32){
+  if(quality()==='reduced')return;
+  Array.from(nodes).slice(0,12).forEach((e,i)=>{
+   if(!e?.animate)return;
+   e.animate([{opacity:0,translate:distance+'px 0'},{opacity:1,translate:'0 0'}],
+    {duration:285,easing:'cubic-bezier(.18,.8,.22,1)',delay:i*delay,fill:'backwards'});
+  });
+ }
+ function init(){
+  const intro=document.getElementById('introOverlay');if(intro)option(intro);
+  try{const [page,t]=JSON.parse(sessionStorage.getItem('ta149-page')||'[]');
+   sessionStorage.removeItem('ta149-page');
+   if(page===location.pathname&&Date.now()-t<15000)wipe('enter');
+  }catch{}
+  // Preserve the featured operator's existing recruitment intro.
+  if(!intro&&document.querySelector('.cl-grid,.aw-main,.tutorial-battle'))wipe('enter');
+ }
+ media?.addEventListener?.('change',apply);
+ window.addEventListener('pagehide',dismiss);
+ window.addEventListener('pageshow',e=>{if(e.persisted){dismiss();back()}});
+ window.RPG_MOTION=Object.freeze({quality,option,monitor,menu,wipe,leave,back,dismiss,stage,stagger});
+ apply();
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();

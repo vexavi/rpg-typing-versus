@@ -1,4 +1,4 @@
-/* Typing Adventure — battle effects (v148.5).
+/* Typing Adventure — battle effects (v149).
  * Presentation only. The engine calls RPG_FX at a few points (correct word,
  * player damage, operator passives, special impacts); nothing here changes
  * scoring, damage, timers or which words exist. Every effect is a short-lived
@@ -8,7 +8,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
 (()=>{
   'use strict';
   const $=id=>document.getElementById(id);
-  const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const quality=()=>window.RPG_MOTION?.quality?.()||'full';
+  const lite=()=>quality()==='lite';
+  const reduced=()=>quality()==='reduced'||!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const RULES=()=>window.RPG_OPERATOR_PASSIVES?.RULES||{};
   // Face points (percent of deployment art) used to frame 6★ cut-ins.
   const FACE={heart:[51.0,35.0],alden:[45.2,10.7],anodyne:[46.7,9.0],aveline:[59.8,10.2],cassian:[59.4,19.9],crossbow:[51.2,10.7],elise:[48.5,12.2],hexaxe:[51.7,10.0],hound:[65.2,33.7],isolde:[50.6,14.3],kade:[49.4,10.0],livia:[44.2,14.7],lupa:[79.2,20.0],mira:[51.7,10.2],nitrate:[40.8,19.7],nora:[48.1,12.4],seraphine:[57.3,9.9],shield:[38.5,12.2],tavi:[52.5,21.3],vern:[39.8,15.9],vex:[56.2,9.7],kurone:[55.0,22.8]};
@@ -72,13 +74,14 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     parent.appendChild(e);return e;
   }
   function life(e,ms){setTimeout(()=>e.remove(),ms);return e;}
-  function busy(){return !layer||layer.childElementCount>MAX_NODES;}
+  function busy(){return !layer||layer.childElementCount>(lite()?32:MAX_NODES);}
   function colors(th){return {c1:th.c1,c2:th.c2,c3:th.c3,bg:th.bg||'#06202c',band:th.band||th.bg||'#06202c'};}
   // v148.34: restart a CSS animation without forcing a layout (remove now, re-add next frame).
   function restart(e,cls){if(!e)return;if(!e.classList.contains(cls)){e.classList.add(cls);return;}e.classList.remove(cls);cancelAnimationFrame(e._fxRaf);e._fxRaf=requestAnimationFrame(()=>e.classList.add(cls));}
 
   // v148.34: the boss doesn't move, so its position is measured at most twice a second.
   let bossPointCache={t:0,v:null};
+  window.addEventListener('resize',()=>{bossPointCache.v=null});
   function bossPoint(){
     const now=performance.now();if(now-bossPointCache.t<500&&bossPointCache.v)return bossPointCache.v;
     const v=bossPointRaw();bossPointCache={t:now,v};return v;
@@ -109,13 +112,14 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   // ---------- HP chip (the pale segment that drains after a hit) ----------
   function chip(meterId,fillId,delay){
     const meter=$(meterId),fill=$(fillId);if(!meter||!fill)return;
+    if(reduced()){meter.querySelector(':scope>.fx-chip')?.remove();return;}
     let c=meter.querySelector(':scope>.fx-chip');
     if(!c){c=document.createElement('div');c.className='fx-chip';meter.insertBefore(c,meter.firstChild);}
     if(!c._active){c.style.transition='none';c.style.width=fill.style.width||getComputedStyle(fill).width;void c.offsetWidth;}
-    c._active=true;clearTimeout(c._t);
+    c._active=true;clearTimeout(c._t);clearTimeout(c._end);
     c._t=setTimeout(()=>{
-      c.style.transition='width .5s cubic-bezier(.3,.7,.25,1)';c.style.width=fill.style.width||'0%';
-      setTimeout(()=>{c._active=false;},520);
+      c.style.transition='width .29s cubic-bezier(.18,.75,.22,1)';c.style.width=fill.style.width||'0%';
+      c._end=setTimeout(()=>{c._active=false;},310);
     },delay);
     restart(meter,'fx-meter-hit');
   }
@@ -123,10 +127,16 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   // ---------- numbers ----------
   function number(text,at,th,{crit=false,label='',cls=''}={}){
     if(!layer||!at)return;
-    const j=()=>(Math.random()-.5)*Math.min(70,(at.size||120)*.35);
-    const n=node(`fx-num fx-num--t${th.tier} fx-num--${th.kind}${crit?' fx-num--crit':''} ${cls}`,layer,{x:at.x+j(),y:at.y-Math.min(90,(at.size||120)*.45)+j()*.5,...colors(th)});
+    // Give simultaneous values separate positions, with the newest replacing the oldest.
+    const older=Array.from(layer.querySelectorAll(':scope > .fx-num'));
+    while(older.length>=3)older.shift().remove();
+    const slot=[0,-1,1].find(s=>!older.some(el=>el._numberSlot===s))??0;
+    const dx=slot*Math.min(113,Math.max(64,(at.size||180)*.34));
+    const y=at.y-Math.min(90,(at.size||120)*.45)+(slot?38:0);
+    const n=node(`fx-num fx-num--t${th.tier} fx-num--${th.kind}${crit?' fx-num--crit':''} ${cls}`,layer,{x:at.x+dx,y:Math.max(64,y),...colors(th)});
+    n._numberSlot=slot;
     n.innerHTML=`${label?`<small>${label}</small>`:''}<b>${text}</b>`;
-    life(n,crit?1400:1100);
+    life(n,crit?1050:825);
   }
   function hudNumber(text,meterId,kind){
     ensure();const m=$(meterId);if(!m||!hud)return;
@@ -144,42 +154,42 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   // ---------- projectiles: return travel time in ms ----------
   function geo(a,b){const dx=b.x-a.x,dy=b.y-a.y;return {dx,dy,len:Math.hypot(dx,dy),ang:`${Math.atan2(dy,dx)}rad`};}
   const PROJ={
-    std(a,b,th){const g=geo(a,b);life(node('fx-tracer',layer,{x:a.x,y:a.y,...g,...colors(th)}),420);return 110;},
+    std(a,b,th){const g=geo(a,b);life(node('fx-tracer',layer,{x:a.x,y:a.y,...g,...colors(th)}),420);return 112;},
     thrust(a,b,th){
       const g=geo(a,b);life(node('fx-tracer fx-tracer--needle',layer,{x:a.x,y:a.y,...g,...colors(th)}),460);
-      life(node('fx-lockon',layer,{x:b.x,y:b.y,...colors(th)}),420);return 150;},
+      life(node('fx-lockon',layer,{x:b.x,y:b.y,...colors(th)}),420);return 112;},
     ice(a,b,th){const g=geo(a,b);
       life(node('fx-shot fx-shard',layer,{x:a.x,y:a.y,...g,t:'.22s',...colors(th)},'<i></i>'),260);
-      life(node('fx-tracer fx-tracer--frost',layer,{x:a.x,y:a.y,...g,...colors(th)}),520);return 210;},
+      life(node('fx-tracer fx-tracer--frost',layer,{x:a.x,y:a.y,...g,...colors(th)}),800);return 220;},
     bash(a,b,th){const g=geo(a,b);
-      life(node('fx-shot fx-hexshot',layer,{x:a.x,y:a.y,...g,t:'.24s',...colors(th)},'<i></i>'),280);return 230;},
+      life(node('fx-shot fx-hexshot',layer,{x:a.x,y:a.y,...g,t:'.24s',...colors(th)},'<i></i>'),280);return 240;},
     hex(a,b,th){const g=geo(a,b);
-      life(node('fx-shot fx-crescent',layer,{x:a.x,y:a.y,...g,t:'.26s',...colors(th)},'<i></i>'),300);return 250;},
+      life(node('fx-shot fx-crescent',layer,{x:a.x,y:a.y,...g,t:'.26s',...colors(th)},'<i></i>'),300);return 260;},
     bolt(a,b,th){const g=geo(a,b);
       life(node('fx-shot fx-boltshot',layer,{x:a.x,y:a.y,...g,t:'.15s',...colors(th)},'<i></i>'),190);
-      life(node('fx-tracer fx-tracer--bolt',layer,{x:a.x,y:a.y,...g,...colors(th)}),380);return 140;},
+      life(node('fx-tracer fx-tracer--bolt',layer,{x:a.x,y:a.y,...g,...colors(th)}),550);return 150;},
     vial(a,b,th){const g=geo(a,b);
-      life(node('fx-arcshot fx-vial',layer,{x:a.x,y:a.y,...g,arc:-Math.max(60,g.len*.28),t:'.38s',...colors(th)},'<span><i></i></span>'),420);return 370;},
+      life(node('fx-arcshot fx-vial',layer,{x:a.x,y:a.y,...g,arc:-Math.max(60,g.len*.28),t:'.30s',...colors(th)},'<span><i></i></span>'),420);return 300;},
     phantom(a,b,th){const g=geo(a,b);
       for(let i=0;i<3;i++)life(node('fx-shot fx-dagger',layer,{x:a.x,y:a.y+(i-1)*9,...g,t:'.2s',d:`${i*55}ms`,...colors(th)},'<i></i>'),360);
-      return 230;},
+      return 255;},
     foxfire(a,b,th){const g=geo(a,b);
-      [[-70,-.2],[40,.15],[95,.32]].forEach(([arc,lag],i)=>life(node('fx-arcshot fx-wisp',layer,{x:a.x,y:a.y,...g,arc,t:`${.42+lag*.2}s`,d:`${i*70}ms`,...colors(th)},'<span><i></i><i></i></span>'),760));
-      return 470;},
+      [-65,34,80].forEach((arc,i)=>life(node('fx-arcshot fx-wisp',layer,{x:a.x,y:a.y,...g,arc,t:(190+i*14)+'ms',d:(i*31)+'ms',...colors(th)},'<span><i></i><i></i></span>'),320));
+      return 280;},
     claw(a,b,th){const g=geo(a,b);
-      life(node('fx-tracer fx-tracer--dash',layer,{x:a.x,y:a.y,...g,...colors(th)}),420);return 120;},
+      life(node('fx-tracer fx-tracer--dash',layer,{x:a.x,y:a.y,...g,...colors(th)}),420);return 112;},
     blast(a,b,th){const g=geo(a,b);
       life(node('fx-arcshot fx-shell',layer,{x:a.x,y:a.y,...g,arc:-Math.max(50,g.len*.18),t:'.32s',...colors(th)},'<span><i></i></span>'),360);
       for(let i=0;i<3;i++)life(node('fx-smoke',layer,{x:a.x+g.dx*(.18+i*.22),y:a.y+g.dy*(.18+i*.22)-Math.sin(Math.PI*(.18+i*.22))*Math.max(50,g.len*.18),d:`${60+i*70}ms`}),900);
       return 320;},
     fang(a,b,th){const g=geo(a,b);
-      life(node('fx-tracer fx-tracer--blood',layer,{x:a.x,y:a.y,...g,...colors(th)}),460);return 140;},
+      life(node('fx-tracer fx-tracer--blood',layer,{x:a.x,y:a.y,...g,...colors(th)}),460);return 112;},
     decree(a,b,th){life(node('fx-pillar',layer,{x:a.x,y:a.y,...colors(th)}),620);return 170;},
     // Kurone: a pink data packet zips to the boss, trailing pixel blocks.
     glitch(a,b,th){const g=geo(a,b);
       life(node('fx-tracer fx-tracer--glitch',layer,{x:a.x,y:a.y,...g,...colors(th)}),380);
       for(let i=0;i<4;i++)life(node('fx-pixel',layer,{x:a.x+g.dx*(.2+i*.2),y:a.y+g.dy*(.2+i*.2),d:`${i*40}ms`,...colors(th)}),520);
-      return 130;}
+      return 112;}
   };
 
   // ---------- impacts at the boss ----------
@@ -187,12 +197,14 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     const b=document.querySelector('.bossInner');if(b){b.dataset.fxHit=level;restart(b,'fx-boss-hit');}
   }
   function shakeField(level){
+    if(window.RPG_IMPACT){window.RPG_IMPACT.shake(level);return;}
     if(reduced())return;
     const bf=$('battlefield');if(!bf)return;
     bf.classList.remove('fx-shake-1','fx-shake-2','fx-shake-3');cancelAnimationFrame(bf._fxRaf);bf._fxRaf=requestAnimationFrame(()=>bf.classList.add(`fx-shake-${level}`)); // v148.34 no forced layout
     clearTimeout(bf._fxShake);bf._fxShake=setTimeout(()=>bf.classList.remove(`fx-shake-${level}`),460);
   }
   function radial(cls,at,count,th,dist,ms){
+    if(lite())count=Math.min(count,3);
     for(let i=0;i<count;i++){
       const a=(i/count)*Math.PI*2+Math.random()*.4;
       life(node(cls,layer,{x:at.x,y:at.y,a:`${a}rad`,dist:dist*(.7+Math.random()*.5),...colors(th)}),ms);
@@ -216,9 +228,13 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     phantom(at,th){life(node('fx-xslash',layer,{x:at.x,y:at.y,...colors(th)},'<i></i><i></i>'),620);life(node('fx-xslash fx-xslash--ghost',layer,{x:at.x+12,y:at.y-6,...colors(th)},'<i></i><i></i>'),700);},
     foxfire(at,th){life(node('fx-bloom',layer,{x:at.x,y:at.y,...colors(th)},'<i></i><i></i><i></i><i></i><i></i><i></i>'),900);life(node('fx-ring fx-ring--fox',layer,{x:at.x,y:at.y,...colors(th)}),700);radial('fx-ember',at,10,th,110,1100);},
     claw(at,th,o){
-      const big=/lupa-/.test(o.effect?.type||'')||/operator-lupa-weakpoint/.test(o.classes||'');
+      const big=o.effect?.type==='lupa-complete';
+      if(!big&&!/operator-lupa-weakpoint/.test(o.classes||'')){
+        life(node('fx-slashmark ta-single-claw',layer,{x:at.x,y:at.y,...colors(th)}),345);
+        life(node('fx-spark',layer,{x:at.x,y:at.y,...colors(th)}),360);return;
+      }
       life(node(`fx-moon${big?' fx-moon--full':''}`,layer,{x:at.x,y:at.y,...colors(th)}),big?1100:820);
-      life(node('fx-claws',layer,{x:at.x,y:at.y,...colors(th)},'<i></i><i></i><i></i>'),760);
+      life(node(big?'fx-claws ta-final-claw':'fx-claws',layer,{x:at.x,y:at.y,...colors(th)},'<i></i><i></i><i></i>'),760);
       radial('fx-petal',at,big?9:5,th,95,900);},
     blast(at,th,o){
       const big=o.effect?.type==='nitrate-release';
@@ -226,7 +242,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
       life(node('fx-shock',layer,{x:at.x,y:at.y,...colors(th)}),640);
       life(node('fx-hazardband',layer,{x:at.x,y:at.y,...colors(th)}),big?1000:620);
       radial('fx-debris',at,big?14:8,th,big?170:110,800);
-      shakeField(big?3:2);},
+      if(big)shakeField(3);},
     fang(at,th,o){
       const hunt=/hound-/.test(o.effect?.type||'')||/operator-hound-prey/.test(o.classes||'');
       life(node(`fx-jaws${hunt?' fx-jaws--hunt':''}`,layer,{x:at.x,y:at.y,...colors(th)},'<i></i><i></i>'),720);
@@ -255,18 +271,39 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
         number(o.display,to,th,{crit:!!o.crit,label:o.crit?'CRITICAL':extra});
       }
     };
-    if(!o.immune&&Number(o.damage)>0)chip('bossMeter','bossFill',reduced()?120:520);
-    if(reduced()||busy()){ if(to){showNumber();shakeBoss(1);} return; }
-    if(r)ghost(r,th);
-    const travel=from&&to?(PROJ[th.kind]||PROJ.std)(from,to,th,o):0;
-    setTimeout(()=>{
-      if(!to||!layer?.isConnected)return;
-      (IMPACT[th.kind]||IMPACT.std)(to,th,o);
-      shakeBoss(o.crit||th.tier===6?3:th.tier===5?2:1);
-      if(o.crit){life(node('fx-critflash',layer,{x:to.x,y:to.y,...colors(th)}),520);shakeField(2);}
+    const quiet=reduced()||busy()||document.hidden;
+    // The duel already animates each operator's thrown words. Keep the typing response local.
+    if(o.ranked){if(r&&!quiet)ghost(r,th);return {ms:0,land(){},point:null};}
+    if(r&&!quiet)ghost(r,th);
+    const ms=!quiet&&from&&to?(PROJ[th.kind]||PROJ.std)(from,to,th,o):0;
+    const type=o.effect?.type||'';
+    const special=['lupa-complete','nitrate-release','hound-complete','kurone-burst','cassian-decree'].includes(type);
+    if(ms&&!o.immune&&special)window.RPG_SFX?.launch149?.(th.id);
+    const land=lethal=>{
+      if(!layer?.isConnected)return;
+      if(!o.immune&&Number(o.damage)>0)chip('bossMeter','bossFill',reduced()?0:108);
+      if(!to)return;
+      if(!quiet&&!reduced()){
+        const intensity=lethal||special?3:o.crit||type==='boss-bonus'||type==='lupa-hit'?2:1;
+        const begin=layer.lastElementChild;
+        (IMPACT[th.kind]||IMPACT.std)(to,th,o);
+        // Scale the footprint of ordinary impacts; let passives own the screen.
+        if(intensity===1){
+          let e=begin?begin.nextElementSibling:layer.firstElementChild;
+          for(;e;e=e.nextElementSibling)e.classList.add('ta-basic');
+        }
+        if(window.RPG_IMPACT)window.RPG_IMPACT.recoil(intensity,to,th,lethal);
+        else shakeBoss(intensity);
+        if(o.crit)life(node('fx-critflash',layer,{x:to.x,y:to.y,...colors(th)}),440);
+        if(!lite()||intensity>1)auraBurst(to,o.operatorId);
+      }
+      if(!o.immune&&(special||lethal||o.crit))window.RPG_SFX?.contact149?.(th.id,lethal);
       showNumber();
-      auraBurst(to,o.operatorId);
-    },travel);
+    };
+    if(o.defer)return {ms,land,point:to};
+    // Guided operator battles and other independent callers.
+    const seq=revision;
+    setTimeout(()=>{if(seq===revision)land(false)},ms);
   }
 
   // The operator's equipped aura (Aura Workshop) adds its colour to every strike.
@@ -388,7 +425,11 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
       <div class="fx-cutin-art" style="width:${Math.round(artW)}px"><img alt="" decoding="async" src="assets/deployment/${id}.webp"
         style="height:${Math.round(imgH)}px;left:${Math.round(artW*0.5-imgW*face[0]/100)}px;top:${Math.round(h*0.40-imgH*face[1]/100)}px"></div>
       <div class="fx-cutin-text"><small>${'★'.repeat(6)} · ${nameOf(id)}</small><b>${skill}</b>${sub?`<em>${sub}</em>`:''}</div>`;
-    life(e,reduced()?1200:1500);
+    e.classList.add('ta-signature','ta-op-'+id);
+    e.dataset.signal=({'kurone':'ON AIR','heart':'OMERTÀ','tavi':'REWIND','lupa':'AMBUSH','hound':'TRACK','nitrate':'WRATH','cassian':'DECREE'})[id]||'';
+    const motif=document.createElement('div');motif.className='ta-motif';e.prepend(motif);
+    if(id==='kurone'&&skill==='RAGE QUIT'){e.classList.add('ta-off-air');e.querySelector('.fx-cutin-text b').textContent='STREAM DISCONNECTED';}
+    life(e,reduced()?1150:1260);
   }
   function laneState(cls,seconds){
     ensure();if(!laneBack)return;
@@ -418,7 +459,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   function passive(effect,lookup){
     if(!effect||!effect.type||!ensure())return;
     const now=performance.now(),key=effect.type+':'+(effect.wordId??'')+':'+(effect.chainHits??'');
-    if(now-(recent.get(key)||0)<250)return;recent.set(key,now);
+    if(recent.has(key)&&now-recent.get(key)<250)return;recent.set(key,now);
     const id=effect.characterId||'';
     const th=theme(id);
     const elFor=wid=>{try{return lookup?.(wid)||null;}catch(_){return null;}};
@@ -467,11 +508,22 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     }
   }
 
+  let revision=0;
   function reset(){
+    revision++;bossPointCache.v=null;
+    for(const id of ['bossMeter','playerMeter']){
+      const meter=$(id),c=meter?.querySelector(':scope>.fx-chip');
+      if(c){clearTimeout(c._t);clearTimeout(c._end);c.remove()}
+      meter?.classList.remove('fx-meter-hit');
+    }
+    $('bossImg')?.classList.remove('bossFlash');
     recent.clear();setReticle(false);
     layer?.querySelectorAll(':scope>*:not(.fx-vignette)').forEach(e=>e.remove());
     hud?.replaceChildren();
-    if(laneBack){laneBack.className='fx-lane';}
+    if(laneBack){
+      for(const cls of ['fx-slow','fx-hold','fx-cryo','fx-suppress'])clearTimeout(laneBack['_t_'+cls]);
+      laneBack.className='fx-lane';laneBack.replaceChildren();
+    }
     laneFront?.replaceChildren();
   }
 

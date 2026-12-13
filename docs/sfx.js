@@ -163,7 +163,20 @@
  document.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;pressed(e.target.closest?.(BUTTONS));},true);
  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){const a=document.activeElement;if(a&&a.matches?.(BUTTONS))pressed(a);}},true);
 
- window.RPG_SFX=Object.freeze({click,back,locked,item,confirm,star,whoosh,
+ // v149. Same compressor, mixer and mute flag as the menu. Hero accents are short.
+ function launch149(id){
+  if(!ac())return;
+  const t=now();
+  hiss(t,{freq:id==='kurone'?3400:650,to:1750,gain:.073,decay:.074});
+ }
+ function contact149(id,lethal){
+  if(!ac())return;
+  const f={lupa:620,kurone:1040,nitrate:130,tavi:760,cassian:246,hound:355,heart:450}[id]||390;
+  const t=now();
+  tone(t,{freq:f,to:f*.48,type:'triangle',gain:.128,decay:.105});
+  if(lethal)tone(t+.028,{freq:135,to:48,gain:.24,decay:.34});
+ }
+ window.RPG_SFX=Object.freeze({launch149,contact149,click,back,locked,item,confirm,star,whoosh,
   powerUp,slideIn,slideOut,panelOpen,boot,pageLeave,tick,go,deploy,fanfare,defeat,crtOn,staticHiss,channel,burst,windowOpen,
   setMuted:v=>{muted=!!v;},isMuted:()=>muted,unlock:()=>{ac();}});
 })();

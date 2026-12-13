@@ -85,7 +85,8 @@ function stopSim(){S.running=false;S.auto=0;}
 // ---- HUD ------------------------------------------------------------------------------
 function bars(){
  $('playerFill').style.width=`${Math.min(100,100*S.hp/S.maxHp)}%`;$('playerHpText').textContent=`${S.hp}/${S.maxHp}`;
- $('bossFill').style.width=`${100*S.boss/S.bossMax}%`;$('bossHpText').textContent=`${S.boss}/${S.bossMax}`;
+ const visible=window.RPG_IMPACT?.hp(S.boss,S.bossMax)??S.boss;
+ $('bossFill').style.width=`${100*visible/S.bossMax}%`;$('bossHpText').textContent=`${visible}/${S.bossMax}`;
  $('mistakesText').textContent=String(S.misses);$('scoreText').textContent=String(S.correct*100);
 }
 const FX=()=>window.RPG_FX;
@@ -103,10 +104,16 @@ function hurtPlayer(n=1,reason='input miss'){
 }
 function setHp(hp,reason='hit'){const n=S.hp-hp;S.hp=hp;bars();if(n>0){flashDamage();FX()?.player?.({amount:n,reason,display:n});}}
 function hitBoss(n=1,extra=0,o={}){
- S.boss=Math.max(1,S.boss-n-extra);bars();
- const b=$('bossImg');b.classList.remove('bossFlash');void b.offsetWidth;b.classList.add('bossFlash');
- const dmg=n+extra;
- FX()?.attack?.({rect:o.rect||null,classes:o.classes||'',operatorId:opId,damage:dmg,crit:false,effect:o.effect||null,score:dmg*100,display:String(dmg)});
+ const old=S.boss,dmg=n+extra;
+ S.boss=Math.max(1,S.boss-n-extra);
+ const strike=FX()?.attack?.({defer:true,rect:o.rect||null,classes:o.classes||'',operatorId:opId,damage:dmg,crit:false,effect:o.effect||null,score:dmg*100,display:String(dmg)});
+ const feedback=()=>{
+  if(window.RPG_MOTION?.quality()==='reduced')return;
+  const b=$('bossImg');b.classList.remove('bossFlash');requestAnimationFrame(()=>b.classList.add('bossFlash'));
+ };
+ if(window.RPG_IMPACT)window.RPG_IMPACT.contact({strike,loss:old-S.boss,lethal:false,feedback,refresh:bars});
+ else{strike?.land?.(false);feedback()}
+ bars();
 }
 function nitrateShieldUi(){
  const el=$('nitrateShield');if(!el)return;
@@ -700,7 +707,8 @@ function wrathMarks(on){clearInterval(wrathTimer);wrathMarks.full=false;if(!on)r
 // ---- page flow ----------------------------------------------------------------------
 function backToCollection(){
  if(fromGuide){try{sessionStorage.setItem('rpgCollectionGuideResume','after-whoami');}catch(_){}}
- location.href='collection.html'+(fromGuide?'':`?op=${encodeURIComponent(opId)}`);
+ const url='collection.html'+(fromGuide?'':`?op=${encodeURIComponent(opId)}`);
+ window.RPG_MOTION?.leave(url);location.href=url;
 }
 $('waiExit').addEventListener('click',backToCollection);
 $('waiBack').addEventListener('click',backToCollection);
@@ -734,6 +742,7 @@ async function start(){
  $('bossImg').src='assets/bosses/tutorial.webp';$('bgImg').src='assets/bosses/tutorial-bg.webp';
  S.boss=S.bossMax=30;bars();$('progressText').textContent='';
  loading.hidden=true;$('tutorialApp').hidden=false;input().disabled=false;run();
+ window.RPG_IMPACT?.scene({boss:'Tutorial'});window.RPG_MOTION?.stage();window.RPG_MOTION?.monitor();
  const b=$('bossBubble');b.textContent='Show me your skill!';b.classList.add('show');setTimeout(()=>b.classList.remove('show'),3500);
  // Big full-body art for the introduction (the picture explains "this is me").
  await say({title:`Who am I? · ${rule.name||cat.name}`,formula:'👤 → ❓',text:`Hi! I'm ${rule.name||cat.name}. Let me show you my skill!`,next:true,

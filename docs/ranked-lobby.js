@@ -365,7 +365,7 @@
   if(autoFind){autoFind=false;const card=window.ADVENTURE_PLAYER?.card_code;
    if(DUEL()?.mySpeed?.(card)){const go=n=>{if(!root)return;if(!lastData&&n<12)return void setTimeout(()=>go(n+1),300);void findDuel();};setTimeout(()=>go(0),500);}}
   const mood=pick(MOODS),st=STICKERS[mood];
-  root=document.createElement('div');root.className='rk';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Ranked');
+  root=document.createElement('div');root.className='rk';window.RPG_MOTION?.wipe('enter');root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Ranked');
   root.innerHTML=`<div class="rk-bg" aria-hidden="true"></div>
    <img class="rk-logo" src="${esc(media('assets/ranked/kuro-crest.webp'))}" alt="" aria-hidden="true" decoding="async" draggable="false">
    <button type="button" class="rk-close" aria-label="Back to Mode Select">✕</button>

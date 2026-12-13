@@ -2741,6 +2741,7 @@ function setBgm(src, loop=true, autoplay=true){
   window.RPG_MENU_BGM_STOP=()=>{if(isMenuTrack(currentBgm))stopBgm();};
   // v148.23: leaving for another page (Collection, Tutorial, Who Am I?…) fades the music out first.
   function leaveWithMusicFade(url,ms=450){
+    window.RPG_MOTION?.leave(url);
     globalThis.RPG_SFX?.pageLeave?.(); // v148.43
     if(bgm.paused||!bgm.getAttribute?.('src')){location.assign(url);return;}
     fadeOutAndPauseBgm(ms);setTimeout(()=>location.assign(url),ms+30);
@@ -2969,6 +2970,7 @@ function setBgm(src, loop=true, autoplay=true){
 
     if(introState === "ready"){
       hideIntroStartScreen();
+      window.RPG_MOTION?.wipe('enter');
       if(Number(window.ADVENTURE_PLAYER?.tutorial?.version)===0&&Number(window.ADVENTURE_PLAYER?.tutorial?.step||1)<4){
         // First-time accounts complete Lessons 1–3 on the tutorial battle screen.
         // Lesson 4 (step 4) happens right here on the real Mode Select, with guard rails.
@@ -2985,13 +2987,13 @@ function setBgm(src, loop=true, autoplay=true){
   // press Enter / Space to start once the screen is ready.
   introOverlay.addEventListener("click", (e) => {
     if(introState !== "ready" || !introOverlay.classList.contains("show")) return;
-    if(e.target.closest?.(".introSwitchPlayer, .introProfileCard, .introStartBtn")) return;
+    if(e.target.closest?.(".introSwitchPlayer, .introProfileCard, .introStartBtn, [data-motion-choice]")) return;
     introStartBtn.click();
   });
   document.addEventListener("keydown", (e) => {
     if(!introOverlay.classList.contains("show") || introState !== "ready" || e.repeat) return;
     if(e.key !== "Enter" && e.key !== " ") return;
-    if(document.activeElement?.closest?.(".introSwitchPlayer")) return;
+    if(document.activeElement?.closest?.(".introSwitchPlayer, [data-motion-choice]")) return;
     e.preventDefault(); e.stopPropagation();
     introStartBtn.click();
   }, true);
@@ -3017,6 +3019,7 @@ function setBgm(src, loop=true, autoplay=true){
     });
 }
   function playBossHitSfx(){
+    if(isMuted)return;
     const arr = sfxPool.bossHit;
     if(!arr || arr.length === 0) return;
     const a = arr[sfxPool.bossIdx % arr.length];
@@ -3025,6 +3028,7 @@ function setBgm(src, loop=true, autoplay=true){
   }
 
   function playPlayerHitSfx(){
+    if(isMuted)return;
     const arr = sfxPool.playerHit;
     if(!arr || arr.length === 0) return;
     const a = arr[sfxPool.playerIdx % arr.length];
@@ -3097,13 +3101,14 @@ async function launchStoryStage(stage){
   showOverlay(false);
   startGame();
 }
-async function completeConquestEncounter(){
+async function completeConquestEncounter(reveal){
   const core=window.RPG_CONQUEST,run=core?.run;
   if(!run||gameState!=='playing')return;
   gameState='stageclear';setInputsEnabled(false);stopBgm();pauseStageClock();
   const step=core.finishEncounter({index:storySquad.index,knockedOut:storySquad.knockedOut,hp:playerHp,passiveHp:operatorPassive?.getMaxHpBonus?.()||0,damage:Math.ceil(damageTakenThisStage-1e-8),correct:guildCorrectThisRun,incorrect:mistakes,attemptId:guildStoryAttemptId,unranked:runLocalOnly||!!window.RPG_V66_DISCONNECTED||!navigator.onLine});
   if(!step)return;
   if(!step.final){
+    if(!await reveal||core.run!==run||gameState!=='stageclear')return;
     const choice=await window.RPG_STORY.showConquestReward(run,step);
     if(core.run!==run||gameState!=='stageclear')return;
     // v148.9: retreating from Stage Select ends the run and returns to the Hall of Banners.
@@ -3131,6 +3136,7 @@ async function completeConquestEncounter(){
   }
   if(core.run!==run)return;
   window.RPG_BALANCE?.setStoryScale?.(null);
+  if(!await reveal||core.run!==run||gameState!=='stageclear')return;
   await window.RPG_STORY.showConquestResult(run,{saved,coins,heatNote});
   if(core.run!==run)return;
   // v148.9: back to the territory's Stage Select with an "all stages cleared" animation.
@@ -3436,6 +3442,7 @@ function showModeSelectScreen(){
     if(!soon&&previewOnly){const tag=document.createElement('span');tag.className='preview-tag';tag.textContent='TEACHER ACCESS';tag.title='Students see COMING SOON';button.appendChild(tag);}
     if(!disabled && typeof onClick === 'function') button.addEventListener('click', (event) => {
       event.stopPropagation();
+      if(feature==='adventure')window.RPG_MOTION?.wipe('enter');
       onClick();
     });
     overlayChoices.appendChild(button);
@@ -3622,7 +3629,7 @@ function showModeSelectScreen(){
   }
   const box = overlayChoices.closest('.overlayBox');
   if(box) box.scrollTop = 0;
-
+  window.RPG_MOTION?.menu(overlayChoices);
 }
 // ---- Game state ----
 
@@ -4046,6 +4053,7 @@ async function debugJumpTo(mode, idx){
       showModeSelectScreen();
       selectMount.replaceChildren();
       selectScreen.hidden=false;
+      window.RPG_MOTION?.wipe('enter');
       globalThis.RPG_SFX?.slideIn?.(); // v148.43
       selectScreen.setAttribute('aria-hidden','false');
       document.body.classList.add('story-squad-picker-open');
@@ -4145,6 +4153,7 @@ async function debugJumpTo(mode, idx){
         popOpen=true;popAnim?.cancel();
         sideTitle.textContent=single?'CHOOSE YOUR OPERATOR':`CHOOSE OPERATOR ${String(lockedCount+1).padStart(2,'0')}`;
         popAnim?.cancel();side.hidden=false;wrap.classList.add('pop-open');renderRoster();rosterList.scrollTop=0;
+        window.RPG_MOTION?.stagger(rosterList.querySelectorAll('.storySquadRosterCard'),14,19);
         globalThis.RPG_SFX?.slideIn?.();
         if(!reduced()&&side.animate)popAnim=side.animate([{clipPath:popFrom(),opacity:.6},{clipPath:'inset(0 round 8px)',opacity:1}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
         (rosterList.querySelector('.storySquadRosterCard:not([disabled])')||popClose).focus({preventScroll:true});
@@ -4239,11 +4248,19 @@ async function debugJumpTo(mode, idx){
         if(!popOpen)guide?.update(lockedCount,!!selected[lockedCount],false);
       }
       searchBox.addEventListener('input',()=>{search=searchBox.value;renderRoster();});
-      const finish=result=>{
+      const finish=async result=>{
         if(done)return;
         done=true;
+        if(result)window.RPG_MOTION?.wipe('deploy',storyOperatorName(result[0]),SLOTS===1?'OPERATOR LOCKED':'SQUAD READY');
+        else window.RPG_MOTION?.back();
         if(result)guide?.finish();else guide?.close();
         window.removeEventListener('keydown',keys);
+        if(result&&window.RPG_MOTION&&window.RPG_MOTION.quality()!=='reduced'&&!document.hidden){
+          // Close over the selected squad, then tear down at the opaque frame.
+          selectMount.inert=true;
+          await new Promise(resolve=>setTimeout(resolve,250));
+          selectMount.inert=false;
+        }
         selectMount.replaceChildren();
         selectScreen.hidden=true;
         selectScreen.setAttribute('aria-hidden','true');
@@ -4279,6 +4296,7 @@ async function debugJumpTo(mode, idx){
       });
       render();cards[0].card.focus();
       opts.onOpen?.({roster:rosterList,ready,slot:slotNow});
+      window.RPG_MOTION?.stagger(lineup.children,26,46);
     });
   }
   function swapToNextStoryOperator(){
@@ -4480,8 +4498,9 @@ async function debugJumpTo(mode, idx){
       const conquest=kuroneConquest();
       const shown=conquest?window.RPG_CONQUEST.displayed(exit.burst):exit.burst;
       pushMsg(`KURONE · ${kind==='swap'?'SHOUTOUT':'RAGE QUIT'} PARTING POST (+${shown} DMG)`,true);
-      try{globalThis.RPG_FX?.attack?.({operatorId:'kurone',damage:exit.burst,crit:false,effect:{type:'kurone-burst',characterId:'kurone'},display:shown});}catch(_){}
-      damageBoss(exit.burst);
+      let postStrike;
+      try{postStrike=globalThis.RPG_FX?.attack?.({defer:true,ranked:currentMode==='shared',operatorId:'kurone',damage:exit.burst,crit:false,effect:{type:'kurone-burst',characterId:'kurone'},display:shown});}catch(_){}
+      damageBoss(exit.burst,postStrike);
     }
     if(exit.hype>0)pushMsg(`📣 HYPE: +1 DAMAGE ON THE NEXT ${kuroneHype} WORDS`,true);
     kuroneSave();kuroneHudKey='';kuroneHud();
@@ -5473,13 +5492,14 @@ function updateUI(){
 
     const conquest=currentMode==='story'&&window.RPG_CONQUEST?.run;
     const showHp=n=>conquest?window.RPG_CONQUEST.displayed(n):n;
-    const bossHpStr = `${showHp(bossHp)}/${showHp(bossMaxHp)}`;
+    const visibleHp = window.RPG_IMPACT?.hp(bossHp,bossMaxHp) ?? bossHp;
+    const bossHpStr = `${showHp(visibleHp)}/${showHp(bossMaxHp)}`;
     if(bossHpStr !== uiCache.bossHpStr){
       uiCache.bossHpStr = bossHpStr;
       bossHpText.textContent = bossHpStr;
     }
 
-    const bossW = `${((bossMaxHp ? clamp(bossHp/bossMaxHp,0,1) : 0) * 100).toFixed(1)}%`;
+    const bossW = `${((bossMaxHp ? clamp(visibleHp/bossMaxHp,0,1) : 0) * 100).toFixed(1)}%`;
     if(bossW !== uiCache.bossFillW){
       uiCache.bossFillW = bossW;
       bossFill.style.width = bossW;
@@ -5609,6 +5629,7 @@ function updateUI(){
     clearChainCleaveHex();
     cancelFoxfireRewind();
     globalThis.RPG_FX?.reset?.();
+    window.RPG_IMPACT?.reset();
     resetOperatorPending();
     window.RPG_VALCREST?.reset();
     window.RPG_VESPER?.reset();
@@ -6406,13 +6427,14 @@ if(state === "landed"){
       const indicator=document.getElementById('conquestLastHit');
       if(indicator){indicator.textContent=`${hit.crit?'CRIT · ':''}${window.RPG_CONQUEST.displayed(dmg)} DMG`;indicator.classList.toggle('critical',hit.crit);}
     }
+    let strike;
     try{
       const fxStage=STAGES[stageIndex]||null;
-      globalThis.RPG_FX?.attack?.({rect:fxRect,classes:fxClasses,operatorId:activeOperatorId,damage:dmg,crit:fxCrit,effect:passiveEffect,score:pts,
+      strike=globalThis.RPG_FX?.attack?.({defer:true,ranked:currentMode==='shared',rect:fxRect,classes:fxClasses,operatorId:activeOperatorId,damage:dmg,crit:fxCrit,effect:passiveEffect,score:pts,
         immune:currentMode==='practice'||!!fxStage?.bossInvulnerable,
         display:currentMode==='story'&&window.RPG_CONQUEST?.run?window.RPG_CONQUEST.displayed(dmg):Math.round(dmg*10)/10});
     }catch(_){}
-    damageBoss(dmg);
+    damageBoss(dmg,strike);
     if(duelRt&&currentMode==='shared'){ // v148.71 every typed word SENDS pressure to the ghost
       duelLastTyped=String(best.answer||'').slice(0,24); // v148.73 shown on the block it sends
       const duelBonus=Math.max(0,bonusDamage-clearDamage); // every boss-damage passive (incl. Nitrate's release, Kurone, Hype) → sends
@@ -6429,22 +6451,25 @@ if(state === "landed"){
     return true;
   }
 
-  function damageBoss(amount){
+  function damageBoss(amount,strike){
     if(amount <= 0) return;
-
-    const stage = STAGES[stageIndex] || null;
-    if(currentMode === "practice" || (stage && stage.bossInvulnerable)){
-      // Keep feedback, but do not change HP or clear the stage.
-      playBossHitSfx();
-      showBossDamagedBriefly();
-      updateUI();
-      return;
+    const stage=STAGES[stageIndex]||null;
+    const immune=currentMode==='practice'||!!stage?.bossInvulnerable;
+    const oldHp=bossHp;
+    // Gameplay advances on Enter. Only the rendering of HP waits for contact.
+    if(!immune){
+      bossHp=Math.max(0,bossHp-amount);
+      if(currentMode==='story'&&window.RPG_CONQUEST?.run)bossHp=window.RPG_CONQUEST.q(bossHp);
     }
-    playBossHitSfx();
-    showBossDamagedBriefly();
-
-    bossHp = Math.max(0, bossHp - amount);
-    if(currentMode==='story'&&window.RPG_CONQUEST?.run)bossHp=window.RPG_CONQUEST.q(bossHp);
+    const feedback=()=>{
+      playBossHitSfx();
+      if(currentMode!=='shared'&&window.RPG_MOTION?.quality()!=='reduced')showBossDamagedBriefly();
+    };
+    if(window.RPG_IMPACT){
+      try{window.RPG_IMPACT.contact({strike,loss:immune?0:oldHp-bossHp,lethal:!immune&&bossHp===0,feedback,refresh:updateUI});}
+      catch(e){console.warn('Contact animation skipped',e);feedback();}
+    }else{strike?.land?.(false);feedback();}
+    if(immune){updateUI();return;}
 
     // Swap boss art when HP drops strictly below half (if stage.bossFile2 exists).
     // Disabled for Normal mode so boss sprites do not change at half HP.
@@ -6497,6 +6522,7 @@ if(state === "landed"){
     overlayTitle.textContent = "Paused";
     overlayDesc.textContent = "";
     overlayHint.textContent = "ESC to resume";
+    window.RPG_MOTION?.option(overlayHint);
     countdownText.textContent = "";
 
     overlayChoices.classList.add("show");
@@ -6855,6 +6881,7 @@ function storyIncomingDamage(key,fallback){
     cancelDefeatAnimation();
     showOverlay(false);
     resetField({ preservePermafrost: isNormalStage5() });
+    window.RPG_IMPACT?.scene({boss:STAGES[stageIndex]?.bossName,chapter:currentMode==='story'?String(storySelectedStage?.id||'').split('-')[0]:''});
     playerHp = Math.min(playerMaxHp,CONTINUE_HP);
     // Revive restores 3 HP in the same stage. Explicitly clear Fletcher's
     // previous-life effects. Mara also clears pending pushes and frozen marks
@@ -7160,6 +7187,10 @@ function storyIncomingDamage(key,fallback){
 
     msgBox.innerHTML = "";
 
+    if(currentMode!=='shared'){
+      window.RPG_IMPACT?.scene({boss:stage.bossName,chapter:currentMode==='story'?(window.RPG_CONQUEST?.run?.chapter?.id||String(storySelectedStage?.id||'').split('-')[0]):''});
+      window.RPG_MOTION?.stage(stage.stageName,stage.bossName);
+    }
     const okDialogue = await showBossDialogue(stage, flow);
     if(!okDialogue || !isUiFlow(flow)) return;
 
@@ -7183,6 +7214,7 @@ function storyIncomingDamage(key,fallback){
     window.RPG_CH1_SPECIAL?.start(currentMode,storySelectedStage?.id||'');
     window.RPG_VALCREST?.start(currentMode,storySelectedStage?.id||'');
     window.RPG_VESPER?.start(currentMode,storySelectedStage?.id||'');
+    window.RPG_MOTION?.monitor();
     // Normal carry HP. Fletcher can activate Last Stand at 1 HP;
     // Mara queues Emergency Readiness if already below her HP threshold.
     // Both are initialized after the countdown, with a fresh stage clock.
@@ -7404,6 +7436,7 @@ setMode("normal");
 
 
   function resetGame(reopenStoryMap = false){
+    if(gameState!=='modeselect'&&gameState!=='idle'&&!window.RPG_SIM_MODE)window.RPG_MOTION?.back();
     cancelPendingRun();
     rankedCalibActive=false; // v148.81 leaving the speed check: nothing saved, back to Ranked
     if(rankedTutorialActive&&gameState!=='victory'){rankedTutorialActive=false;if(tutorialHolding){tutorialHolding=false;window.RPG_TUTORIAL_GUIDE?.clear?.();}} // v148.44
@@ -7499,19 +7532,24 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
 
     setInputsEnabled(false);
     hideBossBubble();
-    pushMsg("✅ Boss defeated!");
-    if(currentMode==='story'&&window.RPG_CONQUEST?.run){void completeConquestEncounter().catch(error=>{console.error('Conquest transition:',error);window.RPG_STORY?.cancelConquestOverlay?.();resetGame(false);alert('Adventure could not continue. Please try again.');});return;}
+    const reveal=window.RPG_IMPACT?.ending()||Promise.resolve(true);
+    if(currentMode==='story'&&window.RPG_CONQUEST?.run){void completeConquestEncounter(reveal).catch(error=>{console.error('Conquest transition:',error);window.RPG_STORY?.cancelConquestOverlay?.();resetGame(false);alert('Adventure could not continue. Please try again.');});return;}
 
     (async () => {
+      gameState='stageclear';pauseStageClock();
+      const transitionToken=uiFlowToken;
       const clearedStage = STAGES[stageIndex];
       const isFinal = (stageIndex === STAGES.length - 1);
+      if(currentMode==='normal'&&stageIndex===0&&!runLocalOnly)saveNormalStage1();
+      if(!await reveal||!isUiFlow(transitionToken)||gameState!=='stageclear')return;
+      pushMsg("✅ Boss defeated!");
       if(currentMode === "story"){
         if(!await showStageClearScreen(clearedStage)) return;
         await completeStoryStage(storySelectedStage,damageTakenThisStage);
         return;
       }
       try{ window.RPG_REWARDS?.stageClear(); }catch(_){}
-      if(currentMode === "normal" && stageIndex === 0 && !runLocalOnly) saveNormalStage1(); // v148.103 operator pass unlock
+
 
       if(!await showStageClearScreen(clearedStage)) return;
       try{ requestCloudCheckpointSave("stage-clear"); }catch(_){/* ignore */}
