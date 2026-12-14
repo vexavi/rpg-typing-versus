@@ -88,20 +88,23 @@
  // v148.92d live chat: each line picks English or Japanese at random for every pull (kept friendly for school).
  // v148.92f much more variety: random usernames every pull, lots more lines per moment, and chat reacts to the Super Chat.
  // [options, shows from peel p]; nothing before the lock ever hints at the rarity. Locked lines come from SC_LOCKED by rarity.
- const SC_NAMES=['nyaa_404','hex_main','pinkhaze','tofu.exe','ghostrun','bunbun','onigiri_mk2','keyboard_neko','mochi.dev','typo_king','shift_key','enter_enjoyer','panda_ping','natto_lover','ramune.zip','capslock_kun','spacebar_san','umeboshi99','kotatsu_mode','purin_cup','homerow_hero','backspace_bob','melonpan.jpg','f_and_j','qwerty_queen','sushi_404','udon_dash','yuzu.lemon'];
+ const SC_NAMES=['nyaa_404','hex_main','pinkhaze','tofu.exe','ghostrun','bunbun','onigiri_mk2','keyboard_neko','mochi.dev','typo_king','shift_key','enter_enjoyer','panda_ping','natto_lover','ramune.zip','capslock_kun','spacebar_san','umeboshi99','kotatsu_mode','purin_cup','homerow_hero','backspace_bob','melonpan.jpg','f_and_j','qwerty_queen','sushi_404','udon_dash','yuzu.lemon',
+  // v158.1 more names
+  'kurone_fan_01','taiyaki.tail','gyoza_gamer','senpai_noticed','matcha_latte','dango_x3','neko_paws','pocky_stick','takoyaki.exe','furikake_fan','bento_boss','sakura_lag','ping_999ms','alt_f4_king','ctrl_z_queen','tab_tab_tab','esc_artist','numlock_ninja','hiragana_hero','katakana_kid','kanji_crusher','eraser_dust','pencil_case','lunchbox_5','homework_later','bell_rings','cleaning_duty','indoor_shoes','umbrella_lost','bus_stop_bee'];
  const SC_COLORS=['#7fd1ff','#b6f09c','#ff8cc6','#ffd27a','#c7a6ff','#ff9e7a','#8ef0e0','#f6f28a','#a8c8ff','#ffb3b3'];
  const SC_CHAT=[
-  [['kurone pulling today?','わこつ〜','待機してた！','first','1コメ','I brought snacks','宿題終わらせて来た','who else is here before dinner','今北','I was told there would be gacha','my cat walked on my keyboard sorry','おなかすいた','音量ちょうどいい','mic check: VERY loud'],0],
-  [['someone sent a super chat','スパチャきた！','誰からだろ','mystery_fan again??','また謎のファンだ','who IS mystery_fan','謎のファン、何者','that tape looks strong','テープ強そう','the box is sealed lol','封印されてる','it’s wrapped like a birthday present'],0],
-  [['PEEL IT','はよ剥がして','剥がせ剥がせ','slowly… slowly…','ゆっくりね','rip it off like a bandaid','一気にいけ','my grandma peels faster','テープに負けるな','peel peel peel','I can hear the tape','爪でいけ','use your nails kurone'],0],
-  [['what color is that','何色！？','光ってる…','is it glowing or is that my screen','画面拭いた','zooming in with my eyes','目を細めてる','can’t tell yet','まだ分からん…','my brightness is at 100%','明るさ最大にした'],.15],
-  [['it keeps changing??','色が変わりまくってる','rainbow mode activated','ゲーミングスパチャ','it’s doing the disco thing','チカチカしてる','buffering… my heart','心臓がロード中','the suspense is too much','引っ張りすぎ','this tape has a plot twist'],.3],
-  [['chat hold your breath','ドキドキ','心臓に悪い','I forgot to blink','まばたき忘れた','my snack is frozen halfway to my mouth','お菓子持ったまま固まってる','*dramatic music*','ここで広告入ったら泣く','HALFWAY HALFWAY','半分きた！','I’m standing up now'],.42]];
- const SC_LOCKED={4:[['IT STOPPED','止まった','and it stops…','決まった'],['purple. gg go next','紫か〜','次いこ次！','purple is a vibe','紫も好きだよ','4★ squad assemble','next pull is the one','まだ慌てる時間じゃない']],
-  5:[['IT STOPPED','止まった！','WAIT','ちょっと待って'],['GOLD?? GOLD!!','金きた！！','おお〜！','shiny!!','ピカピカ','gold gold gold','金色まぶしい','putting my sunglasses on']],
-  6:[['IT STOPPED','止まった！！','WAIT WAIT WAIT','え、え、え'],['ORANGE. 6★. I CAN’T','オレンジ！？','神引き！！','くろね落ち着いて','SCREAMING','叫んでいい？','clip it clip it','切り抜き班たのむ','my mom asked why I yelled']]};
+  [['kurone pulling today?','わこつ〜','待機してた！','first','1コメ','I brought snacks','宿題終わらせて来た','who else is here before dinner','今北','I was told there would be gacha','my cat walked on my keyboard sorry','おなかすいた','音量ちょうどいい','mic check: VERY loud','stream starting?? already??','配信きたー！','school just ended I RAN here','走って帰ってきた','hi kurone hi chat','こんばんは〜','notification gang','通知から来た','is it gacha day','今日ガチャの日？'],0],
+  [['someone sent a super chat','スパチャきた！','誰からだろ','mystery_fan again??','また謎のファンだ','who IS mystery_fan','謎のファン、何者','that tape looks strong','テープ強そう','the box is sealed lol','封印されてる','it’s wrapped like a birthday present','the tape has tape on it','テープの上にテープ','is it addressed to us','宛名なに？','I bet it’s a coupon for one hug','肩たたき券かも','mystery_fan sent one last week too','先週も来てたよね','the box is shaking a little','箱ちょっと揺れてない？'],0],
+  [['PEEL IT','はよ剥がして','剥がせ剥がせ','slowly… slowly…','ゆっくりね','rip it off like a bandaid','一気にいけ','my grandma peels faster','テープに負けるな','peel peel peel','I can hear the tape','爪でいけ','use your nails kurone','don’t use your teeth','歯はダメ','peel speedrun any%','剥がしRTA','the tape is winning','テープが勝ってる','ASMR stream when','剥がす音いい','one corner at a time','角からいこう'],0],
+  [['what color is that','何色！？','光ってる…','is it glowing or is that my screen','画面拭いた','zooming in with my eyes','目を細めてる','can’t tell yet','まだ分からん…','my brightness is at 100%','明るさ最大にした','I see a color I think','色見えた気がする','was that a sparkle','今キラッとした','my glasses are fogging up','メガネ曇った','I need a closer look','近くで見せて'],.15],
+  [['it keeps changing??','色が変わりまくってる','rainbow mode activated','ゲーミングスパチャ','it’s doing the disco thing','チカチカしてる','buffering… my heart','心臓がロード中','the suspense is too much','引っ張りすぎ','this tape has a plot twist','the colors are having a party','色がパーティしてる','my eyes are doing cardio','目が筋トレしてる','it’s like a traffic light','信号機みたい','pick a color please','どれかにして〜'],.3],
+  [['chat hold your breath','ドキドキ','心臓に悪い','I forgot to blink','まばたき忘れた','my snack is frozen halfway to my mouth','お菓子持ったまま固まってる','*dramatic music*','ここで広告入ったら泣く','HALFWAY HALFWAY','半分きた！','I’m standing up now','everyone stay calm','みんな落ち着いて','I’m holding my pencil like a sword','鉛筆にぎりしめてる','dad came in and is watching too','お父さんも見に来た','one more inch','あと少し！'],.42]];
+ const SC_LOCKED={4:[['IT STOPPED','止まった','and it stops…','決まった'],['purple. gg go next','紫か〜','次いこ次！','purple is a vibe','紫も好きだよ','4★ squad assemble','next pull is the one','まだ慌てる時間じゃない','purple is still cute','紫かわいい','we take those','いただきます','purple gang rise up','4★も大事な仲間']],
+  5:[['IT STOPPED','止まった！','WAIT','ちょっと待って'],['GOLD?? GOLD!!','金きた！！','おお〜！','shiny!!','ピカピカ','gold gold gold','金色まぶしい','putting my sunglasses on','that’s a good one','いいの来た','golden hour','ゴールデンタイム','kurone’s face lol','くろねの顔w']],
+  6:[['IT STOPPED','止まった！！','WAIT WAIT WAIT','え、え、え'],['ORANGE. 6★. I CAN’T','オレンジ！？','神引き！！','くろね落ち着いて','SCREAMING','叫んでいい？','clip it clip it','切り抜き班たのむ','my mom asked why I yelled','the neighbors heard that','近所に聞こえた','I dropped my rice','ごはん落とした','history was made','歴史が動いた','ORANGE ORANGE ORANGE','手が震えてる']]};
  // After the Super Chat opens, chat reacts to it (about the Super Chat, never the rarity).
- const SC_REACT=['ナイスパ！','mystery_fan W','謎のファンありがとう','that amount lol','その金額は何','草','lol','read it out loud kurone','読み上げて〜','the message 😂','メッセージ草','mystery_fan never misses','謎のファン、毎回いる','respect','who sends that','手紙みたいで好き','framing this super chat','スクショした','I’m telling my friends about this','明日学校で話す'];
+ const SC_REACT=['ナイスパ！','mystery_fan W','謎のファンありがとう','that amount lol','その金額は何','草','lol','read it out loud kurone','読み上げて〜','the message 😂','メッセージ草','mystery_fan never misses','謎のファン、毎回いる','respect','who sends that','手紙みたいで好き','framing this super chat','スクショした','I’m telling my friends about this','明日学校で話す',
+  'mystery_fan for president','謎のファン、いい人すぎる','that message is so real','わかる','same','それな','LOL the message','メッセージ天才','kurone is reading it with her whole chest','全力で読んでる','mystery_fan stays winning','謎のファン、今日も勝ち','I want that on a t-shirt','Tシャツにしたい','wholesome','ほっこり','chat is so nice today','今日のチャット平和'];
  // The Super Chat's own message: random, funny, nothing to do with the rarity.
  const SC_MSG=['今日のおやつ代です','宿題終わったので投げます','うちの猫からです','給食のプリン代','くろねちゃん、深呼吸して','テスト勉強の息抜きです',
   'ガチャ運おすそわけ','ちゃんと親に許可もらいました','さっきの叫び声で目が覚めました','配信おつかれさまです！','ナイス叫び','次の配信も絶対見ます',
@@ -117,13 +120,18 @@
   'タイピング練習の成果をここに','1分間に120文字打てるようになりました','ホームポジション守ってます','FとJのポッチに感謝',
   'ブラインドタッチで打ってます（見てない）','くろね、Enterキー強く押しすぎ','誤字ってもスパチャは誤字らない','おにぎりの具を決めかねてます',
   '冷蔵庫のプリン、名前書いておきました','このあと歯みがきします','早寝早起きの練習中です（失敗）','ゆっくり剥がす派です','一気に剥がす派です',
-  '家族全員でテレビの前に集合しました','おじいちゃんが「いい剥がしっぷり」と言ってます','このスパチャは手作りです','お釣りはいりません'];
+  '家族全員でテレビの前に集合しました','おじいちゃんが「いい剥がしっぷり」と言ってます','このスパチャは手作りです','お釣りはいりません',
+  // v158.1 more variety, English too (school-friendly)
+  'for your snack fund','my homework is done (mostly)','sent from my cat’s paw','this is my allowance for 0.3 seconds','I typed this with one finger','no typos in this super chat, checked twice','please say my name wrong on purpose','greetings from the bus','I can hear the tape from here','peel it like it owes you money (politely)','my dog says hi','sorry, my little brother pressed send','this is a thank-you for the last stream','my pencil broke, worth it','to the tape: you fought well','kurone, drink some water','I practiced typing so I could send this fast','one onigiri’s worth of support','spent my eraser money on this','saving the rest for the next pull',
+  '給食のおかわりじゃんけんに勝ちました','席替えで窓際になりました','漢字テスト100点でした','リコーダーの練習をさぼって見てます','上履き洗いました','ランドセルが軽い日です','明日は遠足です','傘を忘れたので濡れて帰りました','消しゴムがいい匂いです','たこ焼き一個分の応援','今日は早く寝ます（たぶん）','犬の散歩中に見てます','うちのインコがくろねって言いました','三者面談がんばります','夏休みの宿題、まだ…','お母さんにお手伝いしてから投げてます','朝ごはん食べてきました','歯医者帰りです','今日の運勢：大吉','くじ運ぜんぶあげます'];
+ // v158.1 now and then the Super Chat comes from one of mystery_fan's "other accounts"
+ const SC_SENDERS=['mystery_fan_2','mystery_fan (mom)','not_mystery_fan','mystery_fan_jr','definitely_not_mystery_fan','mystery_fan (on the bus)','mystery_fan’s cat'];
  const pick=a=>a[Math.floor(Math.random()*a.length)];
  const shuffled=a=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;};
  function intro(){
   clearTimers();setStage('intro');
   const best=Math.max(...session.operators.map(o=>o.rarity)),n=session.count;
-  session.peel={p:0,best,locked:false,opened:false,drag:false,tick:0,amount:scAmount(),msg:pick(SC_MSG),
+  session.peel={p:0,best,locked:false,opened:false,drag:false,tick:0,amount:scAmount(),msg:pick(SC_MSG),sender:Math.random()<.15?pick(SC_SENDERS):'mystery_fan',
    names:shuffled(SC_NAMES),colors:shuffled(SC_COLORS),react:shuffled(SC_REACT).slice(0,3)};
   {const pe=session.peel,who=k=>[pe.names[k],pe.colors[k%pe.colors.length]];
    pe.chat=SC_CHAT.map(([o,at],k)=>[...who(k),pick(o),at]);
@@ -138,7 +146,7 @@
      <div class="rv-sc-card">
       <i class="rv-sc-scan" aria-hidden="true"></i>
       <div class="rv-sc-face">
-       <header class="rv-sc-head"><img src="assets/profile-icons/kurone.webp" alt=""><span><strong>mystery_fan</strong><em class="rv-sc-amt">¥ ?????</em></span><small class="rv-sc-tag">SUPER CHAT</small></header>
+       <header class="rv-sc-head"><img src="assets/profile-icons/kurone.webp" alt=""><span><strong>${esc(session.peel.sender)}</strong><em class="rv-sc-amt">¥ ?????</em></span><small class="rv-sc-tag">SUPER CHAT</small></header>
        <div class="rv-sc-body">
         <i class="rv-sc-noise" aria-hidden="true"></i>
         <strong class="rv-sc-title">SEALED</strong>
@@ -151,7 +159,7 @@
        </div>
       </div>
      </div>
-     <p class="rv-sc-msg" aria-hidden="true"><b>mystery_fan</b> <em></em><span></span></p>
+     <p class="rv-sc-msg" aria-hidden="true"><b>${esc(session.peel.sender)}</b> <em></em><span></span></p>
     </div>
     <img class="rv-sc-react" src="assets/stickers/kurone-reveal-${best}.webp?v=2" alt="" draggable="false">
     <i class="rv-sc-boot" aria-hidden="true"></i>
@@ -224,7 +232,7 @@
   const nr=pe.opened&&pe.openedAt?Math.max(0,Math.min(pe.react.length,Math.floor((Date.now()-pe.openedAt-700)/1100)+1)):0;
   const row=([w,c,txt])=>`<li><b style="color:${c}">${esc(w)}</b> ${esc(txt)}</li>`;
   let html=lines.slice(pe.opened?-(4-Math.min(nr,2)):-6).map(row).join('');
-  if(pe.opened)html+=`<li class="is-sc"><b>mystery_fan</b> <em>${esc(pe.amount)}</em><span>${esc(pe.msg)}</span></li>`;
+  if(pe.opened)html+=`<li class="is-sc"><b>${esc(pe.sender||'mystery_fan')}</b> <em>${esc(pe.amount)}</em><span>${esc(pe.msg)}</span></li>`;
   if(nr>0)html+=pe.react.slice(0,nr).map(row).join('');
   if(ol&&ol.dataset.html!==html){ol.innerHTML=html;ol.dataset.html=html;}
  }

@@ -46,6 +46,7 @@
     const lv=img.dataset.auraForce!=null?Number(img.dataset.auraForce)||0:level(id);
     if(img.dataset.aura===String(lv)&&img.dataset.auraFor===id&&(lv===0||kind==='icon'||layerFor(host)))return;
     img.dataset.aura=String(lv);img.dataset.auraFor=id;img.dataset.auraKind=kind;img.classList.add('aura-img');
+    heroTag(host,lv);
     if(kind!=='icon')host.classList.add('aura-host'); // v148.9: keep the raised art inside its own frame
     img.style.setProperty('--aura',COLORS[lv]||'transparent');
     if(kind==='icon')return; // frame only, drawn on the image itself
@@ -59,6 +60,16 @@
       if(getComputedStyle(img).position==='static')img.style.position='relative';
     }
     layer.dataset.aura=String(lv);layer.dataset.kind=kind;layer.style.setProperty('--aura',COLORS[lv]);
+  }
+  // v158.1 Mode Select showcase: name the equipped aura under the stars ("GOLD AURA · 金光"), in its colour.
+  function heroTag(host,lv){
+    const hero=host.classList?.contains('operator-hero-art')?host.closest('.operator-showcase'):null;if(!hero)return;
+    hero.dataset.heroAura=String(lv);
+    let tag=hero.querySelector('.operator-hero-aura');
+    if(!lv){tag?.remove();return;}
+    if(!tag){tag=document.createElement('div');tag.className='operator-hero-aura';hero.querySelector('.operator-hero-rarity')?.after(tag);}
+    tag.style.setProperty('--aura',COLORS[lv]);
+    tag.innerHTML=`<i aria-hidden="true"></i>${NAMES[lv]} AURA <span lang="ja">· ${JP[lv]}</span>`;
   }
   function decorate(root=document){
     for(const [sel,kind] of TARGETS){

@@ -12,12 +12,19 @@
  let state=null,stateAt=0,loading=null,panel=null;
  const online=()=>!!(window.RPG_V68_CONNECTION?.connected&&!window.RPG_V66_DISCONNECTED&&window.ADVENTURE_PLAYER?.card_code&&window.RPG_V66?.call);
  const call=(path,body={})=>window.RPG_V66.call(path,{card_code:window.ADVENTURE_PLAYER.card_code,...body});
- function ensureCss(){if(document.getElementById('bp-css'))return;const l=document.createElement('link');l.id='bp-css';l.rel='stylesheet';l.href='battle-pass.css?v=4';document.head.appendChild(l);}
+ function ensureCss(){if(document.getElementById('bp-css'))return;const l=document.createElement('link');l.id='bp-css';l.rel='stylesheet';l.href='battle-pass.css?v=5';document.head.appendChild(l);}
+ // v158.1 a request that never answers no longer blocks loading for good (12 s timeout), and a failure waits
+ // 3 s, 6 s, 12 s … (max 1 min) before the next try instead of retrying (and reading Firebase) every second.
+ let failN=0,failAt=0;
+ const retryWait=()=>failN?Math.min(60000,3000*2**(failN-1)):0;
+ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timed out')),ms))]);
  async function load(force=false){
   if(!online())return state;
   if(!force&&state&&Date.now()-stateAt<60000)return state;
+  if(!force&&failN&&Date.now()-failAt<retryWait())return state;
   if(loading)return loading;
-  loading=call('/api/pass/state').then(s=>{state=s;stateAt=Date.now();renderChip();if(panel)renderPanel();return s;}).catch(e=>{console.info('Battle Pass:',e?.message||e);return state;}).finally(()=>{loading=null;});
+  loading=withTimeout(call('/api/pass/state'),12000).then(s=>{state=s;stateAt=Date.now();failN=0;renderChip();if(panel)renderPanel();return s;})
+   .catch(e=>{failN++;failAt=Date.now();console.info('Battle Pass:',e?.message||e);setTimeout(()=>{if(panel&&!state)renderPanel();},0);return state;}).finally(()=>{loading=null;});
   return loading;
  }
  const tierPP=()=>Number(state?.rules?.tierPP)||2000;
@@ -148,7 +155,12 @@
   if(!panel)return;
   const box=panel.querySelector('.bp-body');
   panel.querySelectorAll('[data-tab]').forEach(t=>{const on=t.dataset.tab===tab;t.classList.toggle('is-on',on);t.setAttribute('aria-selected',String(on));});
-  if(!state){box.innerHTML=`<p class="bp-empty">${online()?'Loading your Battle Pass…':'Connect to the internet to see your Battle Pass.'}</p>`;return;}
+  if(!state){
+   if(online()&&failN&&!loading){ // v158.1 say so (and offer a retry) instead of "Loading…" forever
+    box.innerHTML=`<p class="bp-empty">Couldn't load your Battle Pass. <button type="button" class="bp-retry">TRY AGAIN</button></p>`;
+    box.querySelector('.bp-retry')?.addEventListener('click',()=>{box.innerHTML='<p class="bp-empty">Loading your Battle Pass…</p>';void load(true);});
+    return;}
+   box.innerHTML=`<p class="bp-empty">${online()?'Loading your Battle Pass…':'Connect to the internet to see your Battle Pass.'}</p>`;return;}
   const p=state.pass,r=state.rules,pr=progress(),left=seasonLeft(state.config);
   const scroller=box.querySelector('.bp-cols'),keep=scroller?scroller.scrollLeft:null;
   box.innerHTML=`<header class="bp-level">
@@ -167,7 +179,7 @@
  }
  // v148.38: the exclusive operator gets the same single-pull reveal as Recruitment (it is not
  // a pull: no coins, no pity). The reveal files are loaded only when needed.
- const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2','recruitment-reveal-sc.css?v=5'],js:'recruitment-reveal.js?v=164'};
+ const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2','recruitment-reveal-sc.css?v=5'],js:'recruitment-reveal.js?v=165'};
  let revealLoad=null;
  function loadReveal(){
   if(window.RPG_RECRUITMENT_REVEAL)return Promise.resolve(true);

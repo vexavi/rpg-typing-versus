@@ -54,4 +54,25 @@
 .aura-img[data-aura-kind="icon"]:not([data-aura="0"]){box-shadow:0 0 0 2px var(--aura),0 0 10px color-mix(in srgb,var(--aura) 70%,transparent)!important}
 .aura-img[data-aura-kind="icon"]:is([data-aura="3"],[data-aura="4"]){box-shadow:0 0 0 2px var(--aura),0 0 0 4px #0009,0 0 0 5px var(--aura),0 0 14px var(--aura)!important}
 
+/* v158.1 Mode Select showcase: the art there is a full illustration with its own background, so a glow behind it
+   is hidden. Here the aura sits in front of the art: a coloured edge glow, floor light and motes (blended with
+   screen so they light the picture without hiding the face), plus the tier name under the stars. */
+.operator-hero-art>.aura-fx{z-index:2;mix-blend-mode:screen}
+.operator-hero-art>.aura-fx::before{inset:0;opacity:.9;scale:1;
+  background:radial-gradient(ellipse 64% 60% at 50% 46%,transparent 68%,color-mix(in srgb,var(--aura) 55%,transparent) 100%),
+    linear-gradient(0deg,color-mix(in srgb,var(--aura) 50%,transparent) 0,transparent 26%);
+  animation:aura-hero 3.2s ease-in-out infinite}
+@keyframes aura-hero{50%{opacity:.6}}
+.operator-hero-art>.aura-fx[data-aura="1"]::before{opacity:.55}
+.operator-hero-art>.aura-fx>i{opacity:1}
+.operator-hero-art>.aura-fx[data-aura="1"]>i{opacity:.6}
+.operator-hero-art>.aura-fx::after{opacity:.95;bottom:4%;width:82%}
+.operator-hero-art>.aura-fx[data-aura="1"]::after,.operator-hero-art>.aura-fx[data-aura="2"]::after{opacity:.6;animation:aura-ring 18s linear infinite}
+.operator-hero-art>.aura-fx>b{top:38%;width:90%;background:radial-gradient(circle,transparent 0 30%,color-mix(in srgb,var(--aura) 30%,transparent) 45%,transparent 62%)}
+.operator-hero-aura{display:inline-flex;align-items:center;gap:7px;margin-top:6px;padding:4px 10px 4px 8px;border:1px solid var(--aura);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--aura) 32%,transparent),transparent);color:#fff;
+  font:800 11px/1 var(--ak-display,system-ui,sans-serif);letter-spacing:.2em;text-shadow:0 0 8px var(--aura);box-shadow:0 0 12px color-mix(in srgb,var(--aura) 45%,transparent)}
+.operator-hero-aura i{width:9px;height:9px;rotate:45deg;background:var(--aura);box-shadow:0 0 8px var(--aura)}
+.operator-hero-aura span{letter-spacing:.08em;opacity:.85}
+
 @media (prefers-reduced-motion:reduce){.aura-fx,.aura-fx *,.aura-fx::before,.aura-fx::after{animation:none!important}}

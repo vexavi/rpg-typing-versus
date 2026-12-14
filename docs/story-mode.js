@@ -82,7 +82,7 @@ function isUnlocked(id){
  if(!completed.has(required))return false;
  return (bestStars[required]??0)>=(stage.unlock?.minStars||0);
 }
-function show(html){box.hidden=false;view='active';box.innerHTML=`<div class="story-screen">${html}</div>`;}
+function show(html){box.hidden=false;view='active';box.innerHTML=`<div class="story-screen">${html}</div>`;window.RPG_FACE?.scan(box);}
 function hide(){clearTimeout(autoTimer);autoTimer=0;box.hidden=true;box.innerHTML='';view='closed'}
 function leaveStoryToModes(){
  window.RPG_MOTION?.back();
@@ -414,7 +414,7 @@ function endScreenHtml(run,level,note=''){
  const core=window.RPG_CONQUEST,total=run.encounters.length,done=run.records.length;
  const ops=squadStatus(run).map(o=>{
   const art=o.id==='mc'?'assets/characters/mc.webp':`assets/deployment/${o.id}.webp`;
-  return `<div class="ae-op${o.ko?' is-ko':''}" style="--i:${o.i}"><div class="ae-face"><img src="${esc(media(art))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/${esc(o.id)}.webp'">${o.ko?'<i>K.O.</i>':o.active?'<i>ACTIVE</i>':''}<b>${esc(o.name)}</b></div>
+  return `<div class="ae-op${o.ko?' is-ko':''}" style="--i:${o.i}"><div class="ae-face"><img src="${esc(media(art))}" alt="" data-face="${esc(o.id)}" onerror="this.onerror=null;this.src='assets/profile-icons/${esc(o.id)}.webp'">${o.ko?'<i>K.O.</i>':o.active?'<i>ACTIVE</i>':''}<b>${esc(o.name)}</b></div>
    <div class="ae-hp"><span><em data-w="${o.max?Math.round(100*o.hp/o.max):0}"></em></span>${esc(core.displayed(o.hp))}</div></div>`;}).join('');
  return `<div class="ae-end" role="dialog" aria-label="Level ${level} completed">
   <div class="ae-head"><i class="ae-hatch"></i><div class="ae-plate"><small>Level ${level}</small><h2>Completed</h2></div><i class="ae-hatch"></i><div class="ae-rule"></div></div>

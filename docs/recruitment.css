@@ -63,3 +63,6 @@
 /* v148.92f rates modal: big enough to read from a desk */
 .dialog .rates-list{font-size:clamp(26px,calc(3.4 * var(--vw, 1vw)),34px);line-height:1.45;margin:6px 0 4px;font-weight:800;letter-spacing:.01em}
 .dialog .rates-pity{font-size:clamp(22px,calc(2.8 * var(--vw, 1vw)),28px);line-height:1.4;font-weight:800;margin:14px 0 0}
+
+/* v158.1 a permit is ready: RECRUIT ×1 is hidden until all permits are used */
+.pull-buttons .pull[hidden]{display:none!important}

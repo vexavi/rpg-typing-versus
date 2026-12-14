@@ -43,7 +43,11 @@
   adjMin:0.7,adjMax:1.8,adjStep:0.15,adjFast:4, // v148.79 matchmaking: each training duel nudges the next ghost (up to ±16 %, ±27 % in your first 4) toward a close fight
   botSpeedMul:1.2,botSpeedSlope:0.35, // v148.81 training ghost answers/s = your typing speed × (1.2 at 0.7 answers/s, more for fast typists, 1.05–1.6)
   botPaceMul:1.3, // a training ghost types at your duel pace ×1.3 minus its thinking pauses (≈ your speed)
-  maxEvents:1000
+  maxEvents:1000,
+  // v158.1 slow classmate ghosts were too easy to KO: a classmate's ghost slower than paceFloor (95 %) × your duel pace
+  // replays its recording faster (up to paceCatchMax×) so it types at about that pace. Training ghosts are already
+  // built from your pace. Matchmaking (online-spark.js) also skips classmates under 0.75× your pace.
+  paceFloor:0.95,paceCatchMax:1.35
  });
  // ---- ghost side: one entry per operator (game ids). M = price multiplier for its PP costs.
  const GHOST=Object.freeze({
@@ -200,7 +204,10 @@
   const tut=!!cfg.tutorial,R=rng(cfg.seed||hash(g.id+g.w.length));
   const ev=g.w.map(dec);
   const rec=[];let recSwap=-1;
-  const gRate=(()=>{const ok=ev.filter(e=>e.ok).length,dur=Math.max(20,g.dur||(ev.length?ev[ev.length-1].t:0));return ok?clamp(ok/dur,0.3,3):0.6;})();
+  let gRate=(()=>{const ok=ev.filter(e=>e.ok).length,dur=Math.max(20,g.dur||(ev.length?ev[ev.length-1].t:0));return ok?clamp(ok/dur,0.3,3):0.6;})();
+  const myPaceNow=Number(cfg.myPace)>0&&Number(cfg.myPace)<5?Number(cfg.myPace):0;
+  const catchUp=!g.bot&&!tut&&myPaceNow&&gRate<D.paceFloor*myPaceNow?clamp(D.paceFloor*myPaceNow/gRate,1,D.paceCatchMax):1;
+  if(catchUp>1){for(const e of ev)e.t/=catchUp;gRate*=catchUp;}
   const gAccR=ev.length?clamp(ev.filter(e=>e.ok).length/ev.length,0.6,1):0.9;
   const TU=cfg.tune||{};
   const gLong=ev.length?ev.filter(e=>e.long).length/ev.length:0.14;
@@ -409,7 +416,7 @@
   set('rating',v.bot?'TRAINING GHOST':`${v.rating} rating`,x=>{R.rating.textContent=x;});
   set('time',clock(v.left),x=>{R.time.textContent=x;});
   set('active',v.active,a=>{
-   const id=v.ops[a]||v.ops[0];R.art.src=artUrl(id);R.art.alt=opName(id);
+   const id=v.ops[a]||v.ops[0];R.art.src=artUrl(id);R.art.alt=opName(id);window.RPG_FACE?.frame(R.art,GHOST[id]?id:'mc','full');
    R.cells.forEach((c,i)=>{c.className='storySquadCell'+(i<a?' ko':i===a?' active':'');c.querySelector('small').textContent=i<a?'KO':i===a?'ACTIVE':'NEXT';});
   });
  }

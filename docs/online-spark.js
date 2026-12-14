@@ -928,7 +928,7 @@ async function duelFind(b={}){
    const order=[...cand.filter(c=>c.id!==last),...cand.filter(c=>c.id===last)];let why2=cand.length?'no-ghost':'top';
    for(const c of order){
     const gp=duelPace(c.g);
-    if(pace&&gp&&(gp>pace*2||gp<pace*0.5)){why2='pace';continue;}
+    if(pace&&gp&&(gp>pace*2||gp<pace*0.75)){why2='pace';continue;} // v158.1 0.5× → 0.75×: much slower ghosts were too easy
     const e=lad.entries.find(x=>x.id===c.id);
     return {ok:true,me,why:'above',ghost:{...ghostOut(c.id,c.g),rating:Math.max(Number(c.g.rating)||0,Number(e?.rp)||0),name:e?.name||c.g.name,grade:e?.grade||c.g.grade||'',above:cand.indexOf(c)+1}};
    }
@@ -944,7 +944,7 @@ async function duelFind(b={}){
   let g=null;try{g=await read('duelGhosts',e.id);}catch(_){g=null;}
   if(!(g&&Array.isArray(g.w)&&g.w.length>=20&&Array.isArray(g.ops)&&g.ops.length===2))continue;
   const gp=duelPace(g);
-  if(pace&&gp&&(gp>pace*2||gp<pace*0.5)){why='pace';continue;}
+  if(pace&&gp&&(gp>pace*2||gp<pace*0.75)){why='pace';continue;} // v158.1 0.5× → 0.75×
   return {ok:true,me,why:'above',ghost:{...ghostOut(e.id,g),rating:e.rp,name:e.name||g.name,grade:e.grade||g.grade||'',above:above.indexOf(e)+1}};
  }
  return {ok:true,ghost:null,me,why};

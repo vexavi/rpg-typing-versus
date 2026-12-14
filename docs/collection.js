@@ -96,7 +96,8 @@
   if(resume==='after-whoami'){guideExit();return;}
   filter='all';ownedOnly=false;$('ownedOnly').checked=false;render();
   guideStep='owned';
-  g.show({target:()=>$('grid').querySelector('.cl-card:not(.is-locked)'),kicker:KG,title:'Your characters',
+  // v158.1 look-only steps: the highlighted card cannot be tapped (it opened the character and broke the tour); NEXT goes on
+  g.show({target:()=>$('grid').querySelector('.cl-card:not(.is-locked)'),allowTarget:false,kicker:KG,title:'Your characters',
    text:'These are yours!',
    button:{label:'NEXT ▸',onClick:guideLocked}});
  }
@@ -104,7 +105,7 @@
   const locked=$('grid').querySelector('.cl-card.is-locked');
   if(!locked){guidePick();return;}
   locked.scrollIntoView({block:'nearest'});
-  G().show({target:()=>$('grid').querySelector('.cl-card.is-locked'),kicker:KG,title:'Not recruited yet',
+  G().show({target:()=>$('grid').querySelector('.cl-card.is-locked'),allowTarget:false,kicker:KG,title:'Not recruited yet',
    text:'🔒 = not yours yet.',
    button:{label:'NEXT ▸',onClick:guidePick}});
  }
@@ -117,7 +118,7 @@
    text:'Tap one!'});
  }
  function guideAura(){
-  G().show({target:'#dAuras',kicker:KG,title:'Auras',
+  G().show({target:'#dAuras',allowTarget:false,kicker:KG,title:'Auras',
    text:'AURA = a glow. Costs ◆ shards.',
    button:{label:'NEXT ▸',onClick:guideFree}});
  }
@@ -130,7 +131,7 @@
    text:'A FREE gift for you! Tap WHITE.'});
  }
  function guideEquipped(){
-  G().show({target:'#dArt',kicker:KG,title:'Aura unlocked!',
+  G().show({target:'#dArt',allowTarget:false,kicker:KG,title:'Aura unlocked!',
    text:'It glows! Tap NONE to turn it off.',
    button:{label:'NEXT ▸',onClick:guideBack}});
  }

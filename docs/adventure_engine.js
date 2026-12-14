@@ -3081,6 +3081,9 @@ async function launchStoryStage(stage){
       words:WORDS};
     // v148.9: stages without their own art yet use placeholder boss / background images.
     if(!storyBattleStage.bossFile)storyBattleStage.bossFile=window.RPG_DEFAULT_BOSS?.(stage.id)||'story/images/boss-placeholder.svg'; // v148.24 territory bosses
+    // v158.1 the stage's battle theme (e.g. The Rift) starts at the boss's pre-fight line and carries straight into the fight,
+    // instead of silence there and a restart when the battle begins.
+    storyBattleStage.dialogueBgmFile=storyBattleStage.playBgmFile;
     // Territory battle backgrounds: Valcrest (2-x) and Vesper (3-x) unless a stage sets its own.
     if(!storyBattleStage.bgFile){const tid=String(stage.id||'').split('-')[0];storyBattleStage.bgFile=tid==='1'?'story/images/bg-rift.webp':tid==='2'?'story/images/bg-valcrest.webp':tid==='3'?'story/images/bg-vesper.webp':'story/images/stage-bg-placeholder.svg';}
   }else storyBattleStage=null;
@@ -3366,16 +3369,17 @@ function startModeSelectTutorialGuide(){
   }
   // Follow-up guides after the first-time tutorial (this device only, once each).
   const pending=guide?.pending?.(tutorialPlayerId())||[];
-  if(guide&&pending.includes('pause')){
-    whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Normal Mode'),kicker:'GUIDE · NORMAL MODE',
-      title:'Normal Mode',
-      text:'Tap NORMAL MODE'}));
-    return;
-  }
+  // v158.1 Collection comes right after Recruitment (Lesson 04), then the Normal Mode guide.
   if(guide&&pending.includes('collection')){
     whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Collection'),kicker:'GUIDE · COLLECTION',
       title:'Collection',
       text:'Tap COLLECTION'}));
+    return;
+  }
+  if(guide&&pending.includes('pause')){
+    whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Normal Mode'),kicker:'GUIDE · NORMAL MODE',
+      title:'Normal Mode',
+      text:'Tap NORMAL MODE'}));
     return;
   }
   let done=false;try{done=sessionStorage.getItem('rpgTutorialJustDone')==='1';sessionStorage.removeItem('rpgTutorialJustDone');}catch(_){}
@@ -3386,7 +3390,7 @@ function startModeSelectTutorialGuide(){
       button:{label:'GOT IT',onClick:()=>guide.clear()}}));
   }
 }
-function showModeSelectScreen(){
+function showModeSelectScreen(opts){
   if(!rankedSelectOpen)document.body.classList.remove('ranked-run');
   window.RPG_V66_COMPETITIVE_ACTIVE=false;window.dispatchEvent(new Event("rpg-v66-unlock-settings"));
   closeRankings();
@@ -3415,7 +3419,8 @@ function showModeSelectScreen(){
   overlay.classList.add("mode-select-active");
   // v148.20 Menu music: continues from the title screen (or starts) on Mode Select.
   // v148.46: the Ranked operator pick sits on top of Mode Select; the Ranked music carries on.
-  playMenuBgm(rankedSelectOpen?'ranked':'modeSelect');
+  // v158.1 the squad picker keeps whatever is playing (Adventure music stays on for Adventure squads)
+  if(!opts?.keepMusic)playMenuBgm(rankedSelectOpen?'ranked':'modeSelect');
   // v148.25: after a ranked run (cleared, knocked out or quit) the Ranked screen opens again.
   if(window.RPG_RANKED?.consumeReturn?.())queueMicrotask(()=>{
     if(gameState==='modeselect'&&!rankedSelectOpen&&!overlay.inert)openRankedLobby(false);
@@ -3632,7 +3637,8 @@ function showModeSelectScreen(){
   if(!rankedTile.disabled&&!rankedTutorialDone()){const waitShown=setInterval(()=>{
    if(!rankedTile.isConnected){clearInterval(waitShown);return;}
    const r=__uiBox(rankedTile);
-   if(!modeSelectVisible()||gameState!=='modeselect'||!r.width||document.querySelector('.rk,.rk-gi,.rktv,.rk-result'))return;
+   // v158.1 also wait for ITEMS ACQUIRED and the operator pass, so the coach never lands on top of a reward window
+   if(!modeSelectVisible()||gameState!=='modeselect'||!r.width||document.querySelector('.rk,.rk-gi,.rktv,.rk-result,.acq,.opp-overlay')||window.RPG_ACQUIRE?.isOpen?.())return;
    clearInterval(waitShown);
    const g=window.RPG_TUTORIAL_GUIDE,key='rpgRankedUnlockSeen:'+tutorialPlayerId();
    try{if(!g||g.active()||localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');}catch(_){return;}
@@ -4025,6 +4031,7 @@ async function debugJumpTo(mode, idx){
         storySquadArt.dataset.src=src;
         storySquadArt.src=src;
       }
+      window.RPG_FACE?.frame(storySquadArt,activeOperatorId||'mc','full'); // v158.1 Ranked duels crop this art: keep the face
       storySquadArt.onerror=()=>{if(!storySquadArt.src.endsWith('mc.webp'))storySquadArt.src='assets/characters/mc.webp';};
       storySquadArt.alt=storyOperatorName(activeOperatorId);
     }
@@ -4069,7 +4076,7 @@ async function debugJumpTo(mode, idx){
       if(!selectScreen||!selectMount){resolve(null);return;}
       // Keep Mode Select underneath the picker so BACK -> Story Map ->
       // MODE SELECT cannot expose the inert battlefield.
-      showModeSelectScreen();
+      showModeSelectScreen({keepMusic:true});
       const previousInert=!!overlay.inert;
       overlay.inert=true;
       selectMount.replaceChildren();
@@ -4251,8 +4258,9 @@ async function debugJumpTo(mode, idx){
             image.hidden=false;
             if(image.dataset.src!==art){
               image.dataset.src=art;image.src=art;
-              image.onerror=()=>{image.onerror=null;image.src=storyArtUrl(id);};
+              image.onerror=()=>{image.onerror=null;image.src=storyArtUrl(id);window.RPG_FACE?.frame(image,'');};
             }
+            window.RPG_FACE?.frame(image,id); // v158.1 keep each operator's face in view (wide Chromebook slot)
           }else{
             image.hidden=true;image.removeAttribute('src');delete image.dataset.src;image.onerror=null;
           }
@@ -7208,6 +7216,9 @@ function storyIncomingDamage(key,fallback){
     if(window.RPG_LOADING){
       await window.RPG_LOADING.assets(battleAssets(stage),{label:battleLoadingLabel(),delay:650});
       if(!isUiFlow(flow)) return;
+      // v158.1 saved on the Chromebook is not the same as ready: also let the boss and background finish decoding
+      // (at most 1.5 s) so the stage never appears half-drawn.
+      if(artReady){await Promise.race([artReady,new Promise(resolve=>setTimeout(resolve,1500))]);if(!isUiFlow(flow)) return;}
     }else if(artReady){
       await Promise.race([artReady,new Promise(resolve=>setTimeout(resolve,650))]);
       if(!isUiFlow(flow)) return;
@@ -7285,9 +7296,11 @@ function storyIncomingDamage(key,fallback){
   }
   function battleAssets(stage){
     const list=[stage?.bgFile,stage?.bossFile,stage?.bossFile2,stage?.bossFile3,stage?.playBgmFile];
-    // Adventure squads: each operator's battle art and icon.
-    if(currentMode==='story')for(const id of storySquad?.ids||[])if(/^[a-z][a-z0-9_]{0,39}$/.test(id))list.push(id==='mc'?'assets/characters/mc.webp':`assets/recruitment/${id}.webp`,`assets/profile-icons/${id}.webp`);
-    return list.filter(Boolean);
+    // Every mode's squad (Adventure, Normal, Practice, Ranked): each operator's battle art, icon and attack cut-in.
+    // v158.1 was Adventure only, so in other modes the operator panel art popped in after the battle had started.
+    const ids=storySquad?.ids?.length?storySquad.ids:[activeOperatorId||getSelectedOperator?.()].filter(Boolean);
+    for(const id of ids)if(/^[a-z][a-z0-9_]{0,39}$/.test(id))list.push(id==='mc'?'assets/characters/mc.webp':`assets/recruitment/${id}.webp`,`assets/profile-icons/${id}.webp`,...(id==='mc'?[]:[`assets/deployment/${id}.webp`]));
+    return [...new Set(list.filter(Boolean))];
   }
   async function startGame(){
     const loading=window.RPG_LOADING?.begin({label:battleLoadingLabel()});
@@ -7673,7 +7686,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(duelRt||!duelPending||currentMode!=='shared'||!window.RPG_DUEL)return;
     const p=duelPending;duelPending=null;
     duelInfo={ghost:window.RPG_DUEL.cleanGhost(p.ghost),tutorial:!!p.tutorial};duelResult=null;
-    duelRt=window.RPG_DUEL.createDuel({ghost:p.ghost,tutorial:!!p.tutorial,seed:Date.now()&0x7fffffff,myOps:storySquad.ids.slice(0,2)});
+    duelRt=window.RPG_DUEL.createDuel({ghost:p.ghost,tutorial:!!p.tutorial,seed:Date.now()&0x7fffffff,myOps:storySquad.ids.slice(0,2),myPace:window.RPG_DUEL.myPace?.(ADVENTURE_CONTEXT.card_code)||0}); // v158.1 slow ghosts catch up
     duelMeter=window.RPG_DUEL.createMeter?.()||null; // v148.81 your real typing speed (hidden)
     duelRt.setLive(activeOperatorId);duelFx={};globalThis.RPG_DUEL_LIVE=true; // field-clearing passives trigger less often in a duel
     // v148.73 two lanes: yours, and the ghost's screen showing what your attacks do
@@ -7842,6 +7855,10 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   if(runLocalOnly){try{window.RPG_LOCAL_PRACTICE?.record({mode:currentMode,score:getActiveScore()});}catch(_){}}
   cleanupContinueListeners();
   gameState = "victory";
+  // v158.1 VICTORY plays first: rewards (Guild Coins, Battle Pass points, permits) wait ~2.5 s before ITEMS ACQUIRED
+  // shows on top of it; pressing MENU earlier lets them show straight away.
+  const releaseVictoryRewards=currentMode==='normal'?(window.RPG_ACQUIRE?.hold?.()||(()=>{})):(()=>{});
+  setTimeout(releaseVictoryRewards,2500);
   if(currentMode!=='shared')globalThis.RPG_SFX?.fanfare?.(); // v148.43
   setInputsEnabled(false);
   hideBossBubble();
@@ -7901,7 +7918,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   overlayChoices.classList.add("show");
   overlayChoices.innerHTML = `${guildEligible?'<div class="guild-result" id="guildResult" role="status">SAVING GUILD COINS…</div>':''}<button type="button" class="choiceBtn victory-continue" ${guildEligible?'disabled':''}>MENU</button>`;
   const menuButton=overlayChoices.querySelector('.victory-continue');
-  menuButton?.addEventListener('click',event=>{event.stopPropagation();if(gameState==='victory')resetGame(false);});
+  menuButton?.addEventListener('click',event=>{event.stopPropagation();releaseVictoryRewards();if(gameState==='victory')resetGame(false);});
   if(guildEligible)void Promise.resolve(guildSync).then(data=>{
     if(gameState!=='victory')return;
     const msg=overlayChoices.querySelector('#guildResult');

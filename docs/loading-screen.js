@@ -21,8 +21,17 @@
  const bytes=p=>Number(window.RPG_ASSET_MANIFEST?.[p]?.bytes)||60000;
 
  // Saved by the offline worker? (Keys are stored without ?v=, so ignore the query.)
+ // v158.1 a saved copy only counts if it is the same version (?v=) the battle will ask for. An older copy (the art
+ // was replaced in an update) used to count as saved, so no loading screen showed and the new file then
+ // downloaded during the battle.
  async function saved(path){
-  try{if(!('caches' in window))return false;return !!(await caches.match(new URL(path,document.baseURI).href,{ignoreSearch:true}));}catch(_){return false;}
+  try{
+   if(!('caches' in window))return false;
+   const want=new URL(url(path),document.baseURI),v=want.searchParams.get('v');
+   const hit=await caches.match(want.href,{ignoreSearch:true});if(!hit)return false;
+   if(!v)return true;
+   try{return new URL(hit.url).searchParams.get('v')===v;}catch(_){return true;}
+  }catch(_){return false;}
  }
  async function missing(list){const out=[];for(const p of clean(list))if(!await saved(p))out.push(p);return out;}
  // Download one file; resolves true/false, never throws, never waits forever.

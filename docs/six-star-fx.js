@@ -604,7 +604,7 @@
      scene={layer,canvas,ctx,shots:[],raf:0};scenes.set(layer,scene);
    }
    const w=layer.clientWidth||layer.parentNode?.clientWidth||1,h=layer.clientHeight||layer.parentNode?.clientHeight||1;
-   const k=min(lite?.85:1.5,window.devicePixelRatio||1,Math.sqrt(2000000/(w*h)));
+   const k=min(lite?.85:1,window.devicePixelRatio||1,Math.sqrt(1100000/(w*h)));
    const width=max(1,Math.round(w*k)),height=max(1,Math.round(h*k));
    if(width!==scene.canvas.width||height!==scene.canvas.height){scene.canvas.width=width;scene.canvas.height=height}
    scene.w=w;scene.h=h;scene.k=k;

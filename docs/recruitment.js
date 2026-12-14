@@ -104,10 +104,13 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const ten=document.querySelector('[data-pull="10"]'),one=document.querySelector('[data-pull="1"]');
   setCost(one,'coins','100 COINS');
   setCost(ten,(free||guided)?'permit':'coins',(free||guided)?'1 PERMIT':'1,000 COINS');
+  // v158.1 while a permit is ready, only RECRUIT ×10 (which uses it) is offered; ×1 comes back once all are used
+  if(one){one.hidden=!!(free||guided);document.querySelector('.pull-buttons')?.classList.toggle('only-ten',!!(free||guided));}
   const note=document.querySelector('.pity-note');if(note)note.textContent=guided?'YOUR FIRST RECRUITMENT · STARTER PERMIT':free?`${b.ready} PERMIT${b.ready>1?'S':''} READY · USED BEFORE COINS`:b.nextLevel?`NEXT PERMIT AT LV.${b.nextLevel} · EARN COINS IN THE BATTLE PASS`:'EARN COINS FROM BATTLE PASS TIERS';
  }
  async function showPull(n){
   if(pullBusy)return;
+  if(n===1&&permitCount()>0)return; // v158.1 permits first
   if(guided){
    if(n!==10)return;
    if(tutorialDemo){

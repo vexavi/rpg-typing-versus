@@ -31,12 +31,18 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  let state=null,stateAt=0,loading=null,root=null,busy=false,lastFocus=null;
 
  function ensureCss(){if(document.getElementById('opp-css'))return;const l=document.createElement('link');l.id='opp-css';l.rel='stylesheet';l.href='operator-pass.css?v=150';document.head.appendChild(l);}
+ // v158.1 a request that never answers no longer blocks the pass for good (12 s timeout), and a failure waits
+ // 3 s, 6 s, 12 s … (max 1 min) before the next try instead of retrying every second.
+ let failN=0,failAt=0;
+ const retryWait=()=>failN?Math.min(60000,3000*2**(failN-1)):0;
+ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timed out')),ms))]);
  async function load(force=false){
   if(!online())return state;
   if(!force&&state&&Date.now()-stateAt<60000)return state;
+  if(failN&&Date.now()-failAt<retryWait())return state;
   if(loading)return loading;
-  loading=call('/api/oppass/state',force?{fresh:true}:{}).then(s=>{state=s?.ok?s:state;stateAt=Date.now();return state;})
-   .catch(e=>{console.info('Operator pass:',e?.message||e);return state;}).finally(()=>{loading=null;});
+  loading=withTimeout(call('/api/oppass/state',force?{fresh:true}:{}),12000).then(s=>{state=s?.ok?s:state;stateAt=Date.now();failN=0;return state;})
+   .catch(e=>{failN++;failAt=Date.now();console.info('Operator pass:',e?.message||e);return state;}).finally(()=>{loading=null;});
   return loading;
  }
  const theme=()=>THEMES[state?.operator]||null;
@@ -48,7 +54,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  const seenKey=()=>state?.operator&&state.days>0&&state.last===state.today?`${state.operator}:${state.days}:${state.today}`:'';
  function seen(){try{return localStorage.getItem(SEEN)||'';}catch(_){return '';}}
  function markSeen(k){try{if(k)localStorage.setItem(SEEN,k);}catch(_){}}
- let onMode=false,autoKey='',failKey='';
+ let onMode=false,autoKey='',failKey='',failKeyAt=0;
  const needsCheck=()=>!state||(state.operator&&state.days<3&&state.last!==state.today);
  // v148.103 locked until Normal Mode Stage 1 is cleared once: nothing shows. The moment the clear is saved, check again.
  addEventListener('rpg:progress',e=>{if(state?.locked&&(e.detail?.normal_stage1||e.detail?.normal_clear))void load(true);});
@@ -67,6 +73,8 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   if(!hud)return;
   if(!root&&!busy&&!opening&&online()&&(!state||Date.now()-stateAt>60000||(!was&&needsCheck())))void load(!was&&!!state);
   const key=state?.canClaim?`${state.operator}:${state.today}:${state.days}`:'';
+  // v158.1 a claim that failed (e.g. a network blip) is tried again after a minute instead of only after a reload
+  if(key&&key===failKey&&Date.now()-failKeyAt>60000){failKey='';if(autoKey===key)autoKey='';}
   if(key&&key!==autoKey&&key!==failKey&&quiet()){autoKey=key;void open({auto:true});return;}
   const sk=state&&!state.canClaim&&!state.locked?seenKey():'';
   if(sk&&sk!==seen()&&sk!==autoKey&&quiet()){autoKey=sk;void open({replay:true});}
@@ -573,7 +581,7 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
    r=await call('/api/oppass/claim',{operator:op});
    if(!r?.ok)throw Error('Please reconnect and try again.');
   }catch(e){
-   controller=null;busy=false;failKey=key;skipButton(false);
+   controller=null;busy=false;failKey=key;failKeyAt=Date.now();skipButton(false);
    const stage=field();
    stage?.insertAdjacentHTML('beforeend','<p class="opp-error" role="alert">'+esc(String(e?.message||e))+'</p>');
    setTimeout(()=>stage?.querySelector('.opp-error')?.remove(),5000);

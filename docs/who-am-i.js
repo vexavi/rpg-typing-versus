@@ -373,7 +373,7 @@ function squadRuleDemo(){
     const id=selected[i],op=roster.find(o=>o.id===id),confirmed=i<lockedCount,locked=i!==lockedCount;
     holder.classList.toggle('selected',i===lockedCount);holder.classList.toggle('confirmed',confirmed);holder.classList.toggle('empty',!id);holder.classList.toggle('locked',locked&&!confirmed);
     card.disabled=locked;
-    if(id){const art=`assets/deployment/${id}.webp`;image.hidden=false;if(image.dataset.src!==art){image.dataset.src=art;image.src=art;}}
+    if(id){const art=`assets/deployment/${id}.webp`;image.hidden=false;if(image.dataset.src!==art){image.dataset.src=art;image.src=art;}window.RPG_FACE?.frame(image,id);}
     else{image.hidden=true;image.removeAttribute('src');delete image.dataset.src;}
     name.textContent=op?.name||(locked?'LOCKED':`SELECT ${['FIRST','SECOND','THIRD'][i]}`);
     stars.textContent=op?'★'.repeat(op.rarity):'';
@@ -735,7 +735,7 @@ async function start(){
  $('playerLabel').textContent=rule.name||cat.name;$('playerIcon').src=`assets/profile-icons/${opId}.webp`;
  // Adventure layout: the operator stands between the words and the boss.
  const art=$('storySquadArt');art.onload=()=>art.classList.toggle('storySquadArtWide',art.naturalWidth/art.naturalHeight>=.78);
- art.src=cat.art||`assets/recruitment/${opId}.webp`;$('storySquadHeroName').textContent=rule.name||cat.name;
+ art.src=cat.art||`assets/recruitment/${opId}.webp`;window.RPG_FACE?.frame(art,opId,'full');$('storySquadHeroName').textContent=rule.name||cat.name;
  $('storySquadRoster').innerHTML=`<div class="storySquadCell active"><img alt="" src="assets/profile-icons/${esc(opId)}.webp"><span>${esc(rule.name||cat.name)}</span><small>ACTIVE</small></div>`;
  $('storyActiveLabel').textContent=` · ${rule.name||cat.name}`;
  $('stageName').textContent=rule.name||cat.name;$('playerExpText').textContent=`${cat.rarity}★ OPERATOR`;
