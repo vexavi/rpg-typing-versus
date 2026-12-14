@@ -21,6 +21,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
 
 function fitAnswerToRight(wordEl){
     const el=wordEl&&(wordEl.el||wordEl),ans=el?.querySelector('.answer');
+    try{fitAnswerOnly(el,ans);}finally{window.RPG_FIT_PROMPT?.(el);} // v158.2 then a too-long Japanese prompt shrinks to fit
+  }
+  function fitAnswerOnly(el,ans){
     if(!ans||!ans.style||!ans.classList)return;
     // CSS sizes normal answers. Longer phrases get a readable adaptive font,
     // avoiding horizontal squashing or per-frame layout measurements.

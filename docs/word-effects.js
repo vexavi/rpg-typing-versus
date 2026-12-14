@@ -350,6 +350,21 @@
     if(word.hasAttribute(attr)===on)return;
     if(on)word.setAttribute(attr,'');else word.removeAttribute(attr);
   }
+  // v158.2 a Japanese prompt that is too long for its space gets a smaller font instead of being cut with "…".
+  // Only when it does not fit: a prompt that fits keeps the normal size, and the English answer never changes.
+  function fitPrompt(word){
+    try{
+      const pr=word&&word.querySelector&&word.querySelector('.prompt');if(!pr||!pr.style)return;
+      if(pr.style.removeProperty)pr.style.removeProperty('font-size');
+      if((pr.textContent||'').trim().length<4)return;
+      const room=Number(pr.clientWidth),need=Number(pr.scrollWidth);
+      if(!(room>0&&need>room+1))return;
+      const cs=typeof getComputedStyle==='function'?getComputedStyle(pr):null;
+      const size=parseFloat(cs&&cs.fontSize)||18;
+      pr.style.fontSize=Math.max(10,Math.floor(size*room/need*10)/10)+'px';
+    }catch(_){/* measuring is optional: never break the word effects */}
+  }
+  if(typeof window!=='undefined')window.RPG_FIT_PROMPT=fitPrompt;
   function refresh(word,field){
     if(!word.classList.contains('word'))return;
     let state=memo.get(word);
@@ -364,6 +379,7 @@
         word.style.removeProperty('--wf-left');
         word.style.removeProperty('--wf-right');
         memo.delete(word);
+        fitPrompt(word); // the badges are gone: more room again
       }
       return;
     }
@@ -387,6 +403,7 @@
       word.setAttribute('data-wf',mix?'pair':s.length?'stage':'passive');
       state={layout,rack,stage,passive,left:left.line,right:right.line};
       memo.set(word,state);
+      fitPrompt(word); // the badges take room between the two languages
     }
     const legacy=(tag?.textContent||'').trim();
     flag(word,'data-wf-tag',!legacy || /^(?:★(?:\s*\d+(?:\.\d+)?)?|[☾☄☀️🎯👻]+)$/u.test(legacy));

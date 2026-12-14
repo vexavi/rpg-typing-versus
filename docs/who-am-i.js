@@ -38,7 +38,7 @@ function spawn(pair,{y=-30,mark=null}={}){
  const [jp,en]=pair||nextPair(new Set(S.words.map(w=>w.answer)));
  const el=document.createElement('div');el.className='word';
  el.innerHTML=`<div class="prompt">${esc(jp)}</div><div class="right"><span class="tag"></span><span class="answer muted">${esc(en)}</span></div>`;
- lane().appendChild(el);
+ lane().appendChild(el);window.RPG_FIT_PROMPT?.(el); // v158.2 too-long Japanese shrinks to fit (no "…")
  const w={id:S.nextId++,el,prompt:jp,answer:en,y,state:'fall',frozenUntil:0,mark:null};
  el.dataset.wid=String(w.id);
  S.words.push(w);setY(w);if(mark)setMark(w,mark);
@@ -749,8 +749,9 @@ async function start(){
   arrows:[{sel:'#storySquadVisual',dir:'left'}],focus:['#storySquadVisual','#bossWrap']});
  await SCRIPTS[opId]();
  stopSim();stopSpot();setArrows([]);chip('');input().disabled=true;wrathMarks(false);laneStatus(null);
- $('waiDoneTitle').textContent=`✓ YOU KNOW ${String(rule.name||cat.name).toUpperCase()}!`;
- $('waiDoneText').textContent=rule.description;
+ // v158.2 a short cheer instead of the operator's full skill description
+ $('waiDoneTitle').textContent='✓ GOOD JOB!';
+ $('waiDoneText').textContent=`You learned ${rule.name||cat.name}'s skill!`;
  $('waiDoneCoins').textContent='Saving…';
  $('waiDone').classList.add('show');$('waiDone').setAttribute('aria-hidden','false');$('waiBack').focus();
  $('waiDoneCoins').textContent=await claim();
