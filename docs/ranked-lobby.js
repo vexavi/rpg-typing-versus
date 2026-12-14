@@ -1,4 +1,4 @@
-/* v153 Ranked screen for All Grades Challenge (Kurone's "climb" stream theme).
+/* v158 Ranked screen for All Grades Challenge (Kurone's "climb" stream theme).
  * v148.71 Ranked = GHOST DUELS: your duel rating, the class board (rating, wins–losses) and
  * FIND DUEL, which picks a classmate's ghost close to your rating (or a training ghost).
  *   RPG_RANKED.open({onPlay(ghost),onTutorial}) – rank screen
@@ -32,7 +32,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=18';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=158';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -120,16 +120,21 @@
  function render(data,msg=''){
   if(!root)return;
   const card=root.querySelector('.rk-card'),list=root.querySelector('.rk-list'),bar=root.querySelector('.rk-bar-stats');
-  if(!data){card.innerHTML=`<p class="rk-wait">${esc(msg||'Loading…')}</p>`;list.innerHTML='';bar.innerHTML='';return;}
+
+  if(!data){
+   card.innerHTML=`<p class="rk-wait" role="status">${esc(msg||'Loading…')}</p>${msg?'<button type="button" class="rk-play rk-retry">TRY AGAIN</button>':''}`;
+   if(msg)card.querySelector('.rk-retry').addEventListener('click',()=>{render(null);void load();});
+   list.innerHTML='';bar.innerHTML='';return;
+  }
   const me=data.me||{};
   const rows=[...(data.entries||[])];
   if(data.me&&!rows.some(e=>e.id===data.me_id))rows.push({...data.me,id:data.me_id,games:0}); // not played yet this season
   const placed=rows.filter(e=>e.position).length;
   const needTutorial=!tutorialDone();
   if(!needTutorial&&!opts.tutorialDone&&opts.onTutorialDone){opts.tutorialDone=true;opts.onTutorialDone();} // already played ranked (beta)
-  card.innerHTML=`<span class="rk-me-name">${esc(opts.myName||me.name||'Player')}</span>
+  card.innerHTML=`<div class="rk-id"><img src="${esc(iconSrc(opts.myIcon||me.icon_id))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><span class="rk-me-name">${esc(opts.myName||me.name||'Player')}</span></div>
    <span class="rk-rating"><small>DUEL RATING</small><b>${fmt(me.rp??1000)}</b></span>
-   <span class="rk-sub-line">${me.games?`${wl(me)} · #${me.position||'—'} of ${placed}`:'No duels yet this season'}</span>
+   <span class="rk-sub-line">${me.games?`${wl(me)} W–L · #${me.position||'—'} of ${placed}`:'No duels yet this season'}</span>
    ${duelsToday(me)?`<span class="rk-day-line${resting(me)?' is-full':''}">Ranked duels today: <b>${fmt(Math.min(duelsToday(me),dayCap()))} / ${fmt(dayCap())}</b></span>`:''}
    ${needTutorial?'<button type="button" class="rk-play rk-tut-main">TUTORIAL <span aria-hidden="true">▶</span></button>'
      :seasonClosed()?`<button type="button" class="rk-play rk-find is-closed">SEASON ENDED</button><span class="rk-closed-note">Season ${fmt(data.season)} is over. Wait for Season ${fmt((data.season||1)+1)}!</span><button type="button" class="rk-tut">TUTORIAL</button>`
@@ -140,12 +145,13 @@
   card.querySelector('.rk-tut')?.addEventListener('pointerenter',()=>void preloadTutorial(),{once:true});
   if(needTutorial){firstVisitGuide();void preloadTutorial();}
   list.innerHTML=rows.length?rows.map(e=>rowHtml(e,data.me_id)).join(''):'<li class="rk-empty">No duels yet.</li>';
-  bar.innerHTML=`<span class="rk-bar-box">Season ${fmt(data.season)}</span>${seasonBox()}
-   <span class="rk-bar-box"><i aria-hidden="true">♥</i><b>${fmt(me.rp??1000)}</b> rating</span>
-   <span class="rk-bar-box"><i aria-hidden="true">👤</i><b>${fmt(rows.length)}</b></span>
-   <span class="rk-bar-box"><i aria-hidden="true">⚔</i><b>${fmt(me.games)}</b> duels</span>
-   <span class="rk-bar-box"><i aria-hidden="true">★</i><b>${wl(me)}</b> W–L</span>`;
-  root.querySelector('.rk-bar-pos').textContent=me.position?`#${me.position}`:'--';
+
+  bar.innerHTML=`<span class="rk-bar-box rk-season-num">Season ${fmt(data.season)}</span>${seasonBox()}
+   <span class="rk-bar-box rk-total"><i aria-hidden="true">♥</i><b>${fmt(me.rp??1000)}</b> rating</span>
+   <span class="rk-bar-box rk-count"><b>${fmt(rows.length)}</b> players</span>
+   <span class="rk-bar-box rk-games"><b>${fmt(me.games)}</b> duels</span>
+   <span class="rk-bar-box rk-record"><b>${fmt(wins(me))}</b> W <i aria-hidden="true">/</i> <b>${fmt(losses(me))}</b> L</span>`;
+  root.querySelector('.rk-bar-pos').textContent=me.position?`#${me.position}`:'—';
   scrollToMe(list);
   boardTimer();
   seasonTimer();
@@ -197,7 +203,7 @@
  function close(keepMusic=false){
   pending?.cancel();stopTutorial?.();tutorialOwner=null;finding=false;
   clearInterval(seasonTick);seasonTick=0;clearInterval(lbTick);lbTick=0;clearTimeout(lbRetry);lbRetry=0;
-  meObs?.disconnect();meObs=null;
+  entrance?.stop();meObs?.disconnect();meObs=null;
   root?.remove();root=null;document.removeEventListener('keydown',onKey,true);
   if(menu)menu.inert=menuWasInert;menu=null;
   window.RPG_TUTORIAL_GUIDE?.clear?.();
@@ -237,7 +243,7 @@
  function mmWindow(onCancel){
   ensureCss();
   const w=document.createElement('div');w.className='rk-result rk-vs rk-mm';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Matchmaking');
-  w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>MATCHMAKING.exe</span><i>— □ ×</i></div>
+  w.innerHTML=`<div class="rk-res-win">${sticker(STICKERS.confused.file,'rk-reaction')}<div class="rk-win-bar"><span>MATCHMAKING.exe</span><i>— □ ×</i></div>
    <div class="rk-res-in"><small>RANKED · GHOST DUEL</small><b class="rk-mm-title"><span class="rk-spin" aria-hidden="true"></span>FINDING YOUR MATCH</b>
     <ol class="rk-mm-steps" aria-live="polite"></ol><button type="button" class="rk-vs-back">Cancel</button></div></div>`;
   const ol=w.querySelector('.rk-mm-steps');let cancelled=false;
@@ -298,7 +304,7 @@
 
   // v148.80 the training-ghost note and the ghost's operator list are gone (not useful to students)
   const w=document.createElement('div');w.className='rk-result rk-vs';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Ghost duel');
-  w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>MATCH_FOUND.exe</span><i>— □ ×</i></div>
+  w.innerHTML=`<div class="rk-res-win">${sticker(STICKERS.hype.file,'rk-reaction')}<div class="rk-win-bar"><span>MATCH_FOUND.exe</span><i>— □ ×</i></div>
    <div class="rk-res-in"><small>RANKED · GHOST DUEL</small>
     <div class="rk-vs-row"><span class="rk-vs-side"><img src="${esc(iconSrc(opts.myIcon))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(opts.myName||'You')}</b><small>${fmt(mine)}</small></span>
      <i class="rk-vs-x" aria-hidden="true">VS</i>
@@ -452,18 +458,23 @@
   if(autoFind){autoFind=false;const card=window.ADVENTURE_PLAYER?.card_code;
    if(DUEL()?.mySpeed?.(card)){const go=n=>{if(!live(owner))return;if(!lastData&&n<12)return void setTimeout(()=>go(n+1),300);void findDuel();};setTimeout(()=>go(0),500);}}
   const mood=pick(MOODS),st=STICKERS[mood];
-  root=owner;root.className='rk';window.RPG_MOTION?.wipe('enter');root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Ranked');
+
+  root=owner;root.className='rk';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Ranked');
+  if(!withIntro)root.classList.add('is-live');
   root.innerHTML=`<div class="rk-bg" aria-hidden="true"></div>
    <img class="rk-logo" src="${esc(media('assets/ranked/kuro-crest.webp'))}" alt="" aria-hidden="true" decoding="async" draggable="false">
+   <div class="rk-top" aria-hidden="true">${meter()}<span>KURO CH.</span><i></i><b>RANKED</b></div>
    <button type="button" class="rk-close" aria-label="Back to Mode Select">✕</button>
    <div class="rk-stage">
     <section class="rk-screen" aria-label="My rank"><div class="rk-screen-in">
-     <span class="rk-livenow" aria-hidden="true">L<i>●</i>VE NOW</span>
-     <div class="rk-kurone rk-mood-${mood}" aria-hidden="true"><img src="${esc(media(st.file))}" alt="" decoding="async"></div>
+     <div class="rk-camera" aria-hidden="true"><img class="rk-studio" src="${esc(media(STUDIO))}" alt="" draggable="false" onerror="this.hidden=true"></div>
+     <div class="rk-float" aria-hidden="true">${comments(2,Math.floor(Math.random()*DANMAKU.length))}</div>
+     <span class="rk-livenow" aria-hidden="true"><i></i>LIVE NOW</span>
+     <div class="rk-kurone rk-mood-${mood}" aria-hidden="true">${sticker(st.file,'rk-emote')}</div>
      <p class="rk-say"><b>Kurone</b><span>${esc(justTrained?'Tutorial done. Now it counts!':pick(st.lines))}</span></p>
      <div class="rk-card"></div>
     </div></section>
-    <section class="rk-comments" aria-label="Leaderboard"><header><i aria-hidden="true">💬</i>LEADERBOARD · DUEL RATING</header><ol class="rk-list"></ol><footer class="rk-lb-foot" hidden><span><i aria-hidden="true">⟳</i>UPDATES IN</span><b class="rk-lb-left" aria-live="off">--:--</b></footer></section>
+    <section class="rk-comments" aria-label="Leaderboard"><header><i aria-hidden="true"></i>LEADERBOARD <small>RATING</small></header><ol class="rk-list" tabindex="0" aria-label="Class standings"></ol><footer class="rk-lb-foot" hidden><span><i aria-hidden="true">⟳</i>UPDATES IN</span><b class="rk-lb-left" aria-live="off">--:--</b></footer></section>
    </div>
    <footer class="rk-bar"><span class="rk-bar-tag">RANKED</span><span class="rk-bar-stats"></span><span class="rk-bar-pos"></span></footer>`;
   document.body.appendChild(root);
@@ -474,66 +485,99 @@
   render(null);const dataP=load();
   justTrained=false;
   if(withIntro)void tvOn(dataP).then(()=>{if(live(owner))intro(owner);}).catch(()=>{
-   if(live(owner)){owner.inert=false;introDone=true;firstVisitGuide();}
-  }); // v148.43: the static lasts until the art AND the ladder are loaded // v148.40: TV switch-on + static (preloads), then the stream intro
- }
-
- // ---- v148.29 entry animation (stream "NOW LOADING" → burst), skippable --------------------
- const DANMAKU=['GO GO GO!','わこつ','ranked time!!','前列確保！','LET’S GOOO','クロちゃんの配信だ','88888','first!','がんばれー','climb climb climb','今日こそダイヤ！','typing god incoming','初見です','W streamer','ランク戦きた！','skill issue lol','神回の予感','LESS TALKING MORE TYPING','すごい！','who’s ready?','応援してる！','GG','チャレンジャー目指せ','here we go!!'];
- // ---- v148.40 TV switch-on: black → white line → picture → static. v148.43: the static lasts until
- // the ranked art and the leaderboard have loaded (at least 0.6 s; safety limit 12 s), so the
- // stream intro and the menu behind it are complete when they appear.
- const PRELOAD=()=>[...Object.values(STICKERS).map(s=>s.file),'assets/bosses/ranked-scarecrow.webp','assets/ranked/kuro-crest.webp'];
- function preload(){
-  return Promise.all(PRELOAD().map(p=>new Promise(res=>{const i=new Image();i.decoding='async';i.onload=i.onerror=()=>res();try{i.src=media(p);}catch(_){res();}})));
- }
- function tvOn(dataP){
-  const loading=Promise.all([preload(),dataP]);
-  if(matchMedia?.('(prefers-reduced-motion: reduce)').matches)return Promise.race([loading,new Promise(r=>setTimeout(r,400))]);
-  return new Promise(resolve=>{
-   const el=document.createElement('div');el.className='rktv';el.setAttribute('aria-hidden','true');
-   el.innerHTML='<canvas class="rktv-noise" width="160" height="90"></canvas><i class="rktv-roll"></i><i class="rktv-lines"></i><i class="rktv-beam"></i><span class="rktv-ch">CH 03 · RANKED</span>';
-   document.body.appendChild(el);
-   const S=window.RPG_SFX;S?.crtOn?.();let hissing=null;const hissT=setTimeout(()=>{hissing=S?.staticHiss?.()||null;},260); // v148.43
-   const cv=el.querySelector('canvas'),cx=cv.getContext('2d'),img=cx.createImageData(160,90),buf=new Uint32Array(img.data.buffer);
-   let raf=0,done=false,ready=false;const t0=performance.now();
-   const draw=()=>{for(let i=0;i<buf.length;i++){const v=(Math.random()*255)|0;buf[i]=0xff000000|(v<<16)|(v<<8)|v;}cx.putImageData(img,0,0);raf=requestAnimationFrame(draw);};
-   raf=requestAnimationFrame(draw);
-   const finish=()=>{if(done)return;done=true;clearTimeout(hissT);hissing?.stop?.();S?.channel?.();el.classList.add('is-off');resolve(); /* the stream intro starts underneath */setTimeout(()=>{cancelAnimationFrame(raf);el.remove();},200);removeEventListener('keydown',skip,true);};
-   const skip=e=>{if(e.type==='keydown'&&!['Enter',' ','Escape'].includes(e.key))return;e.preventDefault?.();e.stopPropagation?.();finish();};
-   el.addEventListener('pointerdown',skip);addEventListener('keydown',skip,true);
-   void loading.then(()=>{ready=true;});
-   const check=()=>{const t=performance.now()-t0;if(done)return;if((ready&&t>=900)||t>=12000)finish();else setTimeout(check,60);}; // safety limit 12 s
-   setTimeout(check,900); // 0.3 s switch-on + at least 0.6 s of static
+   if(live(owner)){entrance?.stop();owner.inert=false;introDone=true;owner.classList.add('is-live');firstVisitGuide();}
   });
  }
 
- function intro(owner){
-  const reduce=matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const el=document.createElement('div');el.className='rki'+(reduce?' is-reduced':'');el.setAttribute('aria-hidden','true');
-  const rows=12,chat=[];
-  for(let k=0;k<26;k++){
-   const t=DANMAKU[k%DANMAKU.length],row=k%rows,dur=3.2+Math.random()*2.6,del=-Math.random()*dur;
-   chat.push(`<span class="rki-c rki-c${k%5}" style="top:${4+row*7.6}%;animation-duration:${dur.toFixed(2)}s;animation-delay:${del.toFixed(2)}s">${esc(t)}</span>`);
-  }
-  const segs=Array.from({length:24},(_,k)=>`<i style="animation-delay:${(0.15+k*0.055).toFixed(3)}s"></i>`).join('');
-  const img=m=>`<img src="${esc(media(STICKERS[m].file))}" alt="">`;
-  el.innerHTML=`<div class="rki-bg"></div><div class="rki-chat">${chat.join('')}</div>
-   <span class="rki-live">LIVE</span>
-   <div class="rki-stage"><div class="rki-k rki-k1">${img('confused')}</div><div class="rki-k rki-k0">${img('hype')}</div><div class="rki-k rki-k2">${img('excited')}</div>
-    <span class="rki-ring"></span></div>
-   <div class="rki-load"><b>NOW LOADING<em>...</em></b><div class="rki-bar">${segs}</div></div>
-   <div class="rki-rays"></div>
-   <span class="rki-pop rki-p1">LET’S GO!!!</span><span class="rki-pop rki-p2">いくよ！</span><span class="rki-pop rki-p3">EVERYONE LOOK HERE!</span><span class="rki-pop rki-p4">みんな見てー！</span>
-   <div class="rki-flash"></div>`;
-  document.body.appendChild(el);
-  let done=false;
-  const end=()=>{if(done)return;done=true;if(live(owner)){owner.inert=false;introDone=true;setTimeout(()=>{if(live(owner))firstVisitGuide();},350);}el.classList.add('is-out');setTimeout(()=>el.remove(),320);removeEventListener('keydown',skip,true);};
-  const skip=e=>{if(e.type==='keydown'&&!['Enter',' ','Escape'].includes(e.key))return;e.preventDefault?.();e.stopPropagation?.();end();};
-  el.addEventListener('pointerdown',skip);addEventListener('keydown',skip,true);
-  setTimeout(end,reduce?900:2750);
-  if(!reduce)setTimeout(()=>{if(!done)window.RPG_SFX?.burst?.();},1850); // v148.43 rays + LET'S GO
+
+ // v158. One show per lobby. The slow work runs behind the loading tableau.
+ const DANMAKU=['わこつ！','LET’S GOOO','GG!','初見です','がんばれー！','88888888','RANKED TIME!!','今日は勝つぞ','NICE!','ナイス！','GO GO GO!','配信きた！','GOOD LUCK','待ってました','CLIP IT!','神回の予感','WHO’S NEXT?','ファイト！'];
+ const STUDIO='assets/ranked/kuro-studio.jpg',IDLE='assets/stickers/kurone-reveal-4.webp';
+ const PRELOAD=()=>[STUDIO,IDLE,...Object.values(STICKERS).map(s=>s.file),'assets/bosses/ranked-scarecrow.webp','assets/ranked/kuro-crest.webp'];
+ function preload(){
+  return Promise.all(PRELOAD().map(p=>new Promise(res=>{
+   const i=new Image();i.decoding='async';i.onerror=()=>res();
+   i.onload=()=>{if(i.decode)void i.decode().then(res,res);else res();};
+   try{i.src=media(p);}catch(_){res();}
+  })));
  }
+ function comments(rows,seed){
+  return Array.from({length:rows},(_,k)=>{
+   const a=DANMAKU[(k*5+seed)%DANMAKU.length],b=DANMAKU[(k*5+seed+7)%DANMAKU.length];
+   const dur=(rows>3?5.6:12)+k%4*1.15;
+   return `<div class="rk-lane" style="--dur:${dur}s;--advance:-${(dur*((.82+k*.381)%1)).toFixed(2)}s"><span>${a}</span><span>${b}</span></div>`;
+  }).join('');
+ }
+ const meter=()=>`<span class="rk-meter" aria-hidden="true">${Array.from({length:13},(_,i)=>`<i style="--n:${i%5}"></i>`).join('')}</span>`;
+ function sticker(file,cls){
+  return `<img class="${cls}" src="${esc(media(file))}" alt="" draggable="false" aria-hidden="true" decoding="async">`;
+ }
+ function introMarkup(){
+  const idle=sticker(IDLE,'rki-doll');
+  const bar=Array.from({length:28},(_,i)=>`<i style="--seg:${i}"></i>`).join('');
+  return `<div class="rki-back"></div>
+    <div class="rki-chat" aria-hidden="true">${comments(10,3)}</div>
+    <span class="rki-live">LIVE</span>
+    <div class="rki-tableau" aria-hidden="true"><div class="rki-trio">${idle}${idle}${idle}</div>
+    <div class="rki-load"><b>NOW LOADING<span>...</span></b><div class="rki-bar">${bar}</div></div></div>
+    <div class="rki-cold" aria-hidden="true"><i class="rktv-beam"></i>${sticker('assets/ranked/kuro-crest.webp','rki-sign')}</div>
+    <div class="rki-impact" aria-hidden="true"><div class="rki-ring"></div><div class="rki-rays"></div><div class="rki-flash"></div>
+    <div class="rki-rush">${sticker(STICKERS.confused.file,'rki-side is-left')}${sticker(STICKERS.excited.file,'rki-side is-right')}${sticker(STICKERS.hype.file,'rki-hero')}</div>
+    <div class="rki-tags"><span>いくよ！</span><span>LET’S GO!!!</span><span>全力で！</span><span>GG!</span><span>みんな見てー！</span><span>CLIP IT!</span></div></div>
+    <button type="button" class="rki-skip" aria-label="Skip Ranked entrance">SKIP ›</button>`;
+ }
+ let entrance=null;
+ function tvOn(dataP){
+  const owner=root,S=window.RPG_SFX;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const el=document.createElement('div');el.className='rki'+(reduce?' is-reduced':'');
+  el.setAttribute('role','dialog');el.setAttribute('aria-label','Loading Ranked');
+  el.innerHTML=introMarkup();document.body.appendChild(el);
+  const loading=Promise.all([preload(),dataP]);
+  return new Promise(resolve=>{
+   const timers=new Set();
+   const later=(fn,ms)=>{const id=setTimeout(()=>{timers.delete(id);if(entrance===session&&live(owner))fn();},ms);timers.add(id)};
+   let started=false,finished=false;
+   const finish=(show=true)=>{
+    if(finished)return;finished=true;
+    for(const id of timers)clearTimeout(id);
+    timers.clear();removeEventListener('keydown',skip,true);el.removeEventListener('pointerdown',skip);
+    el.remove();if(entrance===session)entrance=null;resolve();
+    if(!show||!live(owner))return;
+    owner.classList.remove('is-revealing');owner.inert=false;introDone=true;owner.classList.add('is-live');
+    setTimeout(()=>{if(live(owner)&&!owner.inert)firstVisitGuide();},260);
+   };
+   const skip=e=>{
+    if(e.type==='keydown'&&(!['Enter',' ','Escape'].includes(e.key)||e.repeat))return;
+    e.preventDefault?.();e.stopImmediatePropagation?.();
+    finish();
+   };
+   const session={owner,stop:()=>finish(false),play(){
+    if(started||finished)return;started=true;
+    if(reduce||!ready){finish();return;}
+    el.classList.add('is-rush');
+    S?.powerUp?.();
+    later(()=>S?.burst?.(),176);
+    later(()=>S?.slideIn?.(),483);
+    later(()=>owner.classList.add('is-revealing'),565);
+    later(()=>S?.channel?.(),724);
+    // Land the iris on a clean camera feed before the lower third arrives.
+    later(()=>{el.classList.add('is-feed');},855);
+    later(()=>finish(),1500);
+   }};
+   entrance=session;
+   el.addEventListener('pointerdown',skip);addEventListener('keydown',skip,true);
+   el.querySelector('.rki-skip')?.addEventListener('click',skip);
+   if(!reduce){S?.crtOn?.();later(()=>S?.windowOpen?.(),305);}
+   let ready=false,min=false;
+   const advance=()=>{if(ready&&min&&entrance===session)resolve();};
+   void loading.then(()=>{ready=true;advance();},()=>{ready=true;advance();});
+   later(()=>{min=true;advance();},reduce?300:1240);
+   // A stalled image must never strand a class. A late ladder stays in its own lobby.
+   later(resolve,reduce?760:12000);
+  });
+ }
+ function intro(owner){if(entrance?.owner===owner)entrance.play();}
 
  // ---- result window (v148.71 duel result) -----------------------------------------------------
  function result(promise,o={}){
@@ -568,7 +612,7 @@
     <p class="rk-res-line rk-res-wl">${fmt(r.wins)}–${fmt(r.losses)} this season</p>
     ${r.capped?`<p class="rk-res-line rk-res-note">Training ghosts can't take you above ${fmt(r.botCap||1150)}. Beat a classmate's ghost to climb higher!</p>`:r.bot?'<p class="rk-res-line rk-res-note">Training ghost: rating counted half.</p>':''}
     ${r.today?`<p class="rk-res-line rk-res-day">${r.today>=(r.dailyDuels||20)?`That was ranked duel ${fmt(r.dailyDuels||20)} of ${fmt(r.dailyDuels||20)} today. Ranked rests until midnight. Adventure is still open!`:`Ranked duels today: ${fmt(r.today)} / ${fmt(r.dailyDuels||20)}`}</p>`:''}
-    <p class="rk-res-line"><img class="rk-res-kurone" src="${esc(media(STICKERS[RESULT_MOOD[kind]].file))}" alt="" aria-hidden="true"><span><b>Kurone:</b> ${esc(pick(KURONE[kind]))}</span></p>`;
+    <p class="rk-res-line">${sticker(STICKERS[RESULT_MOOD[kind]].file,'rk-res-kurone rk-reaction')}<span><b>Kurone:</b> ${esc(pick(KURONE[kind]))}</span></p>`;
   }).catch(()=>{box.innerHTML='<p class="rk-res-change is-held">RATING NOT SAVED</p>';}).finally(()=>{btn.disabled=false;btn.focus();});
  }
  // v148.71 tutorial result: what a real duel would have done (nothing is saved)

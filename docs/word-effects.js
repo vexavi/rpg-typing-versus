@@ -1,4 +1,4 @@
-/* Typing Adventure v156. A presentation-only layer for the word lane. */
+/* Typing Adventure v157. A presentation-only layer for the word lane. */
 (function () {
   'use strict';
   // Each emblem uses a 24-unit grid. Only the accent path moves.
@@ -360,7 +360,7 @@
     if(!s.length && !p.length){
       if(state || word.hasAttribute('data-wf')){
         state?.rack.remove();
-        for(const a of ['data-wf','data-wf-tight','data-wf-tag'])word.removeAttribute(a);
+        for(const a of ['data-wf','data-wf-tag'])word.removeAttribute(a);
         word.style.removeProperty('--wf-left');
         word.style.removeProperty('--wf-right');
         memo.delete(word);
@@ -372,7 +372,10 @@
     if(!state || state.layout!==layout || state.rack.parentNode!==word){
       const rack=document.createElement('span');
       rack.className='wf-rack';
-      const stage=plate(rack,s,'stage'), passive=plate(rack,p,'passive');
+      // Measure only the gap between the two languages. Keep the absolute
+      // artwork outside the container so it still spans the entire row.
+      const badges=span(rack,'wf-badges');
+      const stage=plate(badges,s,'stage'), passive=plate(badges,p,'passive');
       const mix=s.length && p.length;
       if(mix)rack.classList.add('wf-pair');
       const a=s[0]||p[0], b=p[0]||s[1]||s[0];
@@ -387,8 +390,6 @@
     }
     const legacy=(tag?.textContent||'').trim();
     flag(word,'data-wf-tag',!legacy || /^(?:★(?:\s*\d+(?:\.\d+)?)?|[☾☄☀️🎯👻]+)$/u.test(legacy));
-    flag(word,'data-wf-tight',(word.querySelector('.answer')?.textContent.length||0)>10 ||
-      (word.querySelector('.prompt')?.textContent.length||0)>9);
     // Do not restart the motif or the original duel progress bar as time ticks.
     const urgent=m=>!!m?.[4] && parseFloat(m[4])<=2;
     flag(state.left,'data-wf-urgent',urgent(s[0]||p[0]));
@@ -413,8 +414,7 @@
           for(const e of r.addedNodes)if(e.classList?.contains('word'))pending.add(e);
         }else if(r.type==='attributes' && t.classList.contains('word')){
           if(r.attributeName!=='class' || r.oldValue!==t.className)pending.add(t);
-        }else if(t.classList?.contains('tag') || (r.type==='childList' &&
-          (t.classList?.contains('prompt') || t.classList?.contains('answer')))){
+        }else if(t.classList?.contains('tag')){
           const w=t.closest('.word');
           if(w)pending.add(w);
         }

@@ -1,7 +1,7 @@
-/* v155. The lane can stack fourteen touching 30-unit rows. Keep the art on
+/* v157. The lane can stack fourteen touching 30-unit rows. Keep the art on
    the inner edges and in the flexible gap between the two languages. */
 :root body #wordLane[data-wf-ready] .word[data-wf] {
-  box-sizing:border-box;container-type:inline-size;
+  box-sizing:border-box;
   padding:0 9px!important;gap:5px;
   border:1px solid #425062!important;border-radius:2px!important;
   background:#101721!important;
@@ -30,11 +30,35 @@
   pointer-events:none;box-shadow:none;border:0;border-radius:0;clip-path:none;
 }
 :root body #wordLane[data-wf-ready] .word[data-wf-tag] .tag{display:none!important}
-:root body #wordLane[data-wf-ready] .word[data-wf] .prompt{
-  flex:0 3 auto;min-width:0;animation:none!important;
+/* The engine fits a new answer synchronously, before the observer installs
+   badges. Reserve the same horizontal space in that first measurement.
+   Suppress only old effect glyphs during that handover. */
+:root body.adventure-client #wordLane[data-wf-ready] .word:not(.ex3ExpiredGhost){
+  box-sizing:border-box;padding-inline:9px!important;border-inline-width:1px!important;
 }
-:root body #wordLane[data-wf-ready] .word[data-wf] .right{order:2;flex:0 1 auto;min-width:0;max-width:65%;gap:3px}
-:root body #wordLane[data-wf-ready] .word[data-wf] .answer.answer-wrap{line-height:12px;max-height:26px}
+:root body #wordLane[data-wf-ready] .word .tag:empty,
+:root body #wordLane[data-wf-ready] .word:not([data-wf]):is(.challengeComet,.ex5StarStruck,.ex1ShootingStar,.operator-chain-hex) .tag{
+  display:none!important;
+}
+/* Reserve the English run first, using the ordinary 68% limit. Keep
+   the same width budget before the mark, during the mark and after it.
+   The game's existing long-phrase fitter is the only font-size owner. */
+:root body #wordLane[data-wf-ready] .word .right{
+  flex:0 0 auto;min-width:0;max-width:68%;gap:3px
+}
+:root body #wordLane[data-wf-ready] .word[data-wf] .right{order:2}
+:root body #wordLane[data-wf-ready] .word[data-wf] .prompt{
+  flex:0 1 auto;min-width:0;animation:none!important;
+}
+:root body #wordLane[data-wf-ready] .word[data-wf].operator-lupa-weakpoint :is(.prompt,.right){
+  font-size:inherit;line-height:normal
+}
+/* The scrim is part of the text's paint, never a spacer. It follows
+   visibility and opacity for Repression, fog and other hidden words. */
+:root body #wordLane[data-wf-ready] .word[data-wf] .answer:not(:empty){
+  background:linear-gradient(90deg,#07101ec9,#070e1bd9);
+  box-shadow:0 0 5px 3px #07101eb3;border-radius:3px;
+}
 /* Retain engine-owned motion and opacity. Never set a visibility or display
    value on a prompt, an answer or a word. */
 :root body #wordLane[data-wf-ready] .word[data-wf]:is(.challengeComet,.ex1ShootingStar):not(.operator-foxfire-rewinding){filter:none!important}
@@ -50,22 +74,20 @@
   }
 }
 
-/* Preserve two lines for longer answers after a status is applied mid-fall. */
-:root body #wordLane[data-wf-ready] .word[data-wf-tight] .answer {
-  white-space:normal;overflow-wrap:anywhere;line-height:13px;max-height:26px;
-  text-overflow:clip;font-size:clamp(12px,3.4cqw,16px)
-}
-@container (max-width:340px){
-  #wordLane .word[data-wf-tight] .right .answer{font-size:12px!important}
-}
-/* The rack has no positioning or transform. Absolute lines use the word as their containing block. */
+/* Only the status consumes leftover space. The rack stays unpositioned
+   for the two full-width art layers. Reserve room for live timers. */
 #wordLane .wf-rack {
-  display:flex;flex-direction:column;align-items:center;justify-content:center;order:1;
-  margin-inline:auto;flex:0 0 auto;gap:1px;pointer-events:none;user-select:none;
+  display:flex;align-items:center;justify-content:center;order:1;
+  flex:1 0 26px;min-width:0;pointer-events:none;user-select:none;
+}
+#wordLane .wf-rack:has(.wf-time:not(:empty)){flex-basis:44px}
+#wordLane .wf-badges {
+  width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:1px;container:wfSlots / inline-size;
 }
 #wordLane .wf-chip {
   display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;
-  height:22px;padding:0 8px 0 6px;color:var(--ink);
+  box-sizing:border-box;max-width:100%;height:22px;padding:0 8px 0 6px;color:var(--ink);
   font:800 10px/1 Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.045em;
   background:#070e18;
   background:linear-gradient(110deg,color-mix(in srgb,var(--signal) 26%,#050c19),#060d18 38% 89%,color-mix(in srgb,var(--signal) 21%,#070e18));
@@ -89,10 +111,24 @@
 #wordLane .wf-time:empty{display:none}
 #wordLane .wf-urgent .wf-time{color:#fff;background:#bd1235;animation:wf-urgent .68s ease-out infinite}
 #wordLane .wf-urgent svg{color:#ff536c}
-@container (max-width:405px){#wordLane .word[data-wf-tight] .wf-name{display:none}}
-@container (max-width:340px){#wordLane .wf-chip{font-size:9px;gap:2px;padding-inline:4px;letter-spacing:0}}
-@container (max-width:277px){#wordLane .wf-name{display:none}#wordLane .wf-chip{padding:0 3px;box-shadow:none}}
-
+#wordLane .wf-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#wordLane .wf-time{flex:none}
+@container wfSlots (max-width:165px){
+  #wordLane .wf-chip:has(.wf-time:not(:empty)) .wf-name,
+  #wordLane .wf-chip:has(.wf-extra) .wf-name{display:none}
+}
+@container wfSlots (max-width:124px){
+  #wordLane .wf-name{display:none}
+}
+@container wfSlots (max-width:94px){
+  #wordLane .wf-chip{gap:2px;padding-inline:4px}
+  #wordLane .wf-chip .wf-extra{display:none}
+}
+@container wfSlots (max-width:70px){
+  #wordLane .wf-chip:has(.wf-time:not(:empty)) svg{display:none}
+  #wordLane .wf-time{padding-inline:0}
+  #wordLane .wf-chip{padding-inline:3px;clip-path:none}
+}
 /* A bright silhouette is fixed behind each half of the bar. The middle
    of the drawing is dimmer, keeping the two text runs readable even mid-pulse. */
 #wordLane .wf-line{
