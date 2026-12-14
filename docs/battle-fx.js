@@ -461,7 +461,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   }
 
   const recent=new Map();
-  function passive(effect,lookup){
+  function passive(effect,lookup,units=n=>n){
     if(!effect||!effect.type||!ensure())return;
     const now=performance.now(),key=effect.type+':'+(effect.wordId??'')+':'+(effect.chainHits??'');
     if(recent.has(key)&&now-recent.get(key)<250)return;recent.set(key,now);
@@ -474,17 +474,17 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
       case 'slowdown':toast(`${name} · ${id==='alden'?'SECOND WIND':'QUICK RECOVERY'}`,th);laneState('fx-slow',effect.seconds);break;
       case 'word-freeze':toast(`${name} · SHADOW HOLD`,th);wordPing(elFor(effect.wordId),'fx-ping--shadow',900);break;
       case 'spawn-pause':toast(`${name} · BREATHING ROOM`,th);laneState('fx-hold',effect.seconds);break;
-      case 'heal':toast(`${name} · ENDURANCE`,th);healFx(effect.hp);break;
+      case 'heal':toast(`${name} · ENDURANCE`,th);healFx(units(effect.hp));break;
       case 'mistake-guard':toast(`${name} · TRICKSTER`,th);guard('evade');break;
       // ---- 5★: themed banner + field effect ----
-      case 'charge':banner(id,'WEAK POINT READY',th,'NEXT HIT +2');setReticle(true);break;
+      case 'charge':banner(id,'WEAK POINT READY',th,`NEXT HIT +${units(2)}`);setReticle(true);break;
       case 'boss-bonus':setReticle(false);break;
       case 'domain-freeze':banner(id,'FROZEN DOMAIN',th,`${effect.seconds}s FREEZE`);laneFlash('fx-laneflash--frost',1100);break;
       case 'shield-advance':banner(id,'SHIELD ADVANCE',th,effect.freezeSeconds?`PUSH 35% · HOLD ${effect.freezeSeconds}s`:'PUSH 10%');laneFlash('fx-laneflash--shield',800);break;
       case 'chain-cleave-start':banner(id,'CHAIN CLEAVE',th,`HEX ${effect.seconds||4}s`);laneFlash('fx-laneflash--hex',1000);break;
       case 'crossbow-showoff':banner(id,'SHOW-OFF',th,'BULLSEYE MARKED');{const w=elFor(effect.wordId);if(w)wordPing(w,'fx-ping--bull',900);}break;
       case 'fletcher-last-stand':banner(id,'ADRENALINE RUSH',th,'LAST STAND');laneFlash('fx-laneflash--adrenaline',1100);break;
-      case 'anodyne-serum':banner(id,'RECOVERY SERUM',th,`+${effect.hp} HP`);healFx(effect.hp);break;
+      case 'anodyne-serum':banner(id,'RECOVERY SERUM',th,`+${units(effect.hp)} HP`);healFx(units(effect.hp));break;
       case 'anodyne-cryo':banner(id,'CRYOGENIC SOLUTION',th,`SLOW ${effect.percent||30}%`);laneState('fx-cryo',effect.seconds);laneFlash('fx-laneflash--cryo',900);break;
       case 'anodyne-suppression':banner(id,'SUPPRESSION FORMULA',th,'SPAWNS HALTED');laneState('fx-suppress',effect.seconds);break;
       case 'anodyne-suppression-ended':ensure();laneBack?.classList.remove('fx-suppress');break;
@@ -495,7 +495,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
         (effect.wordIds||[]).forEach(w=>wordPing(elFor(w),'fx-ping--moon',900));break;
       case 'nitrate-mark':(effect.wordIds||[]).forEach(w=>wordPing(elFor(w),'fx-ping--hazard',700));break;
       case 'nitrate-charge':{const s=$('nitrateShield');if(s)restart(s,'fx-shield-charge');}break;
-      case 'nitrate-release':cutin(id,'WRATH RELEASE',th,'SHIELD DETONATED · +7');break;
+      case 'nitrate-release':cutin(id,'WRATH RELEASE',th,`SHIELD DETONATED · +${units(effect.damage??7)}`);break;
       case 'hound-mark':wordPing(elFor(effect.wordId),effect.chain?'fx-ping--hunt':'fx-ping--prey',800);break;
       case 'hound-next':if(!(effect.damage>0))cutin(id,'BLOOD HUNT',th,'3 PREY · 3s EACH');break;
       case 'hound-complete':banner(id,'HUNT COMPLETE',th);break;

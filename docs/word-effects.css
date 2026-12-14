@@ -1,4 +1,4 @@
-/* v154. The lane can stack fourteen touching 30-unit rows. Keep the art on
+/* v155. The lane can stack fourteen touching 30-unit rows. Keep the art on
    the inner edges and in the flexible gap between the two languages. */
 :root body #wordLane[data-wf-ready] .word[data-wf] {
   box-sizing:border-box;container-type:inline-size;
@@ -6,13 +6,17 @@
   border:1px solid #425062!important;border-radius:2px!important;
   background:#101721!important;
   background:
-    linear-gradient(105deg,color-mix(in srgb,var(--wf-left) 18%,transparent),transparent 34%),
-    linear-gradient(285deg,color-mix(in srgb,var(--wf-right) 15%,transparent),transparent 35%),
-    linear-gradient(#1c2531,#0d141e)!important;
-  border-color:color-mix(in srgb,var(--wf-left) 35%,#263446) color-mix(in srgb,var(--wf-right) 52%,#263446)
-               #0a1018 color-mix(in srgb,var(--wf-left) 52%,#263446)!important;
-  box-shadow:inset 0 1px #ffffff0d,inset 0 -1px #0007!important;
+    linear-gradient(to bottom,#ffffff10,transparent 26% 77%,#03061155),
+    linear-gradient(90deg,color-mix(in srgb,var(--wf-left) 37%,#081022),
+      color-mix(in srgb,var(--wf-left) 18%,#0b1321) 37%,#0d1521 50%,
+      color-mix(in srgb,var(--wf-right) 18%,#0b1321) 63%,color-mix(in srgb,var(--wf-right) 37%,#081022))!important;
+  border-color:#b4c3d08c var(--wf-right) #050a12 var(--wf-left)!important;
+  box-shadow:inset 0 1px #ffffff17,inset 0 -1px #0005,
+    -3px 0 7px -3px var(--wf-left),3px 0 7px -3px var(--wf-right)!important;
   outline:none!important;
+}
+:root body #wordLane[data-wf-ready] .word[data-wf] :is(.prompt,.answer){
+  text-shadow:0 1px 2px #000,1px 0 2px #020711,-1px 0 2px #020711,0 -1px 2px #020711,0 0 6px #040a14!important;
 }
 /* Retire legacy decorations only on a successfully enhanced word. Keep the
    original duel duration bar on the word, so changing a passive can't reset it. */
@@ -27,7 +31,7 @@
 }
 :root body #wordLane[data-wf-ready] .word[data-wf-tag] .tag{display:none!important}
 :root body #wordLane[data-wf-ready] .word[data-wf] .prompt{
-  flex:0 3 auto;min-width:0;animation:none!important;text-shadow:0 1px 2px #030710!important;
+  flex:0 3 auto;min-width:0;animation:none!important;
 }
 :root body #wordLane[data-wf-ready] .word[data-wf] .right{order:2;flex:0 1 auto;min-width:0;max-width:65%;gap:3px}
 :root body #wordLane[data-wf-ready] .word[data-wf] .answer.answer-wrap{line-height:12px;max-height:26px}
@@ -61,57 +65,129 @@
 }
 #wordLane .wf-chip {
   display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;
-  height:20px;padding:0 7px 0 4px;color:var(--ink);
+  height:22px;padding:0 8px 0 6px;color:var(--ink);
   font:800 10px/1 Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.045em;
-  background:linear-gradient(115deg,#ffffff0a,transparent),#070e18;
-  box-shadow:inset 2px 0 var(--ink);text-shadow:none;
+  background:#070e18;
+  background:linear-gradient(110deg,color-mix(in srgb,var(--signal) 26%,#050c19),#060d18 38% 89%,color-mix(in srgb,var(--signal) 21%,#070e18));
+  border-block:1px solid #ffffff29;
+  box-shadow:inset 3px 0 var(--signal);text-shadow:none;
   clip-path:polygon(0 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%);
   animation:wf-open .26s cubic-bezier(.17,.81,.28,1) both;
 }
 #wordLane .wf-passive {
-  box-shadow:inset -2px 0 var(--ink);padding:0 5px 0 7px;
+  box-shadow:inset -3px 0 var(--signal);padding:0 6px 0 8px;
   clip-path:polygon(5px 0,100% 0,100% 100%,0 100%,0 5px);
 }
-#wordLane .wf-pair .wf-chip{height:13px;gap:3px;font-size:9px;letter-spacing:.02em}
+#wordLane .wf-pair .wf-chip{height:13px;border-block:0;gap:3px;font-size:9.5px;letter-spacing:.02em}
 #wordLane .wf-chip svg {
-  display:block;width:16px;height:16px;flex:none;overflow:visible;
+  display:block;width:18px;height:18px;flex:none;overflow:visible;
   color:inherit;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
 }
-#wordLane .wf-pair svg,#wordLane .wf-chip .wf-extra{width:11px;height:11px;stroke-width:2.4}
+#wordLane .wf-pair svg,#wordLane .wf-chip .wf-extra{width:12px;height:12px;stroke-width:2.4}
 #wordLane .wf-chip svg path:last-child{transform-origin:12px 12px;stroke:#fff}
 #wordLane .wf-time{font:800 11px/1 Consolas,'Courier New',monospace;letter-spacing:0;color:#fff;padding:1px 3px}
 #wordLane .wf-time:empty{display:none}
-#wordLane .wf-urgent .wf-time{color:#fff;background:#a82542;animation:wf-urgent .68s ease-out infinite}
+#wordLane .wf-urgent .wf-time{color:#fff;background:#bd1235;animation:wf-urgent .68s ease-out infinite}
 #wordLane .wf-urgent svg{color:#ff536c}
 @container (max-width:405px){#wordLane .word[data-wf-tight] .wf-name{display:none}}
 @container (max-width:340px){#wordLane .wf-chip{font-size:9px;gap:2px;padding-inline:4px;letter-spacing:0}}
 @container (max-width:277px){#wordLane .wf-name{display:none}#wordLane .wf-chip{padding:0 3px;box-shadow:none}}
 
-/* Each rule carries the color and speed of one effect. */
-#wordLane .wf-line {
-  position:absolute;top:0;bottom:0;width:28%;pointer-events:none;overflow:hidden;
-  color:var(--wf-left);left:0;box-shadow:inset 3px 0 currentColor;
-  background:linear-gradient(90deg,currentColor,transparent) top left/100% 1px no-repeat;
+/* A bright silhouette is fixed behind each half of the bar. The middle
+   of the drawing is dimmer, keeping the two text runs readable even mid-pulse. */
+#wordLane .wf-line{
+  position:absolute;inset:0 auto 0 0;width:50%;z-index:-1;
+  overflow:hidden;pointer-events:none;color:var(--wf-left);
+  background:linear-gradient(90deg,currentColor,transparent) 0 0/100% 2px no-repeat,
+             linear-gradient(90deg,currentColor,transparent) 0 100%/100% 1px no-repeat;
 }
-#wordLane .wf-right{left:auto;right:0;color:var(--wf-right);transform:rotate(180deg)}
-#wordLane .wf-line::before {
-  content:'';position:absolute;inset:0 auto 0 0;width:6px;
-  background:repeating-linear-gradient(-40deg,currentColor 0 4px,transparent 4px 7px);
-  opacity:.72;animation:wf-lock .42s ease-out;
+#wordLane .wf-right{left:auto;right:0;color:var(--wf-right);transform:scaleX(-1)}
+#wordLane .wf-line svg{
+  position:absolute;inset:0;width:100%;height:100%;display:block;
+  mask-image:linear-gradient(to bottom,#000 0%,#000c 22%,#0008 36% 65%,#000d 80%,#000 100%);
+  animation:wf-deploy .42s cubic-bezier(.12,.8,.18,1) both;
+  transform-origin:left center;
 }
-#wordLane .wf-line::after {
-  content:'';position:absolute;left:0;top:0;width:48%;height:2px;
-  background:linear-gradient(90deg,transparent,currentColor,#fff 91%,transparent);
-  animation:wf-trace 2.9s cubic-bezier(.2,.62,.43,1) infinite;
+#wordLane .wf-line path{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;
+  stroke-width:1.7;opacity:.82;transform-origin:72px 14px}
+#wordLane .wf-line path:first-child{fill:currentColor;stroke:none;opacity:.54}
+#wordLane .wf-line path:last-child{
+  stroke:#fff;stroke-width:1.65;opacity:.82;
+  animation:var(--travel-fx,wf-glint) var(--tempo,2.5s) ease-in-out infinite;
 }
-#wordLane .wf-line:is([data-action=clamp],[data-action=ice])::before {
-  background:linear-gradient(currentColor 0 23%,transparent 23% 33%,currentColor 33% 67%,transparent 67% 77%,currentColor 77%);
+#wordLane .wf-line::before{
+  content:'';position:absolute;inset:0 auto 0 0;width:6px;z-index:1;
+  background:linear-gradient(90deg,#fffc 0 1px,currentColor 2px);
+  box-shadow:0 0 10px currentColor,inset 0 0 1px #fff;
+  clip-path:polygon(0 0,100% 0,100% 25%,56% 37%,56% 63%,100% 75%,100% 100%,0 100%);
 }
-#wordLane .wf-line[data-action=ice]::before{clip-path:polygon(0 0,100% 0,46% 52%,100% 100%,0 100%)}
-#wordLane .wf-line:is([data-action=drain],[data-action=alert],[data-action=surge],[data-action=toxic])::after{animation-duration:1.24s}
-#wordLane .wf-line:is([data-action=trail],[data-action=slice],[data-action=reverse])::after{animation-direction:reverse;animation-duration:1.5s}
-#wordLane .word.challengeComet .wf-line[data-action=trail]{box-shadow:inset 3px 0 currentColor,inset 3px 0 7px rgba(130,219,255,var(--cometOuterAlpha,.3))}
-#wordLane .wf-line[data-action=hunt]{color:#ff4857}
+#wordLane .wf-line::after{
+  content:'';position:absolute;inset:0 auto 0 0;width:46%;
+  background:linear-gradient(110deg,transparent 20%,currentColor 65%,#fff 76%,transparent 89%);
+  opacity:.84;clip-path:polygon(0 0,100% 0,100% 10%,32% 10%,16% 92%,100% 92%,100% 100%,0 100%);
+  animation:wf-trace 2.25s cubic-bezier(.2,.62,.43,1) infinite;
+}
+#wordLane .wf-line[data-flow=bubbles]{--travel-fx:wf-bubbles;--tempo:1.6s}
+#wordLane .wf-line[data-flow=bubbles] path:last-child{stroke-width:2.2;stroke:#efffcc}
+#wordLane .wf-line[data-action=toxic]{--tempo:.89s}
+#wordLane .wf-line[data-action=toxic] path:first-child{opacity:.85}
+#wordLane .wf-line[data-flow=beat]{--travel-fx:wf-throb;--tempo:1.54s}
+#wordLane .wf-line[data-flow=claw]{--travel-fx:wf-rake;--tempo:1.86s}
+#wordLane .wf-line[data-shape=wolf] path:first-child{opacity:.97}
+#wordLane .wf-line[data-shape=wolf] path:last-child{stroke:#ffe7ed;stroke-width:2}
+#wordLane .wf-line[data-flow=arc]{--travel-fx:wf-voltage;--tempo:1.9s}
+#wordLane .wf-line[data-action=surge]{--tempo:1.08s}
+#wordLane .wf-line[data-action=surge] path:nth-child(2){stroke:#ffda2e;stroke-width:3.2}
+#wordLane .wf-line[data-action=surge] path:first-child{opacity:.95}
+#wordLane .wf-line[data-flow=alarm]{--travel-fx:wf-caution;--tempo:1.55s}
+#wordLane .wf-line[data-flow=alarm] path:first-child{opacity:.78}
+#wordLane .wf-line[data-flow=alarm] path:last-child{stroke-width:3;stroke:#ffde98}
+#wordLane .wf-line[data-flow=lock]{--travel-fx:wf-weld;--tempo:3.3s}
+#wordLane .wf-line[data-flow=lock] path:first-child{opacity:.65}
+#wordLane .wf-line[data-flow=fire]{--travel-fx:wf-ember;--tempo:1.16s}
+#wordLane .wf-line[data-flow=fire] path:last-child{stroke:#fff087;stroke-width:2.75}
+#wordLane .wf-line[data-flow=fire] path:nth-child(2){stroke:#ffca48;stroke-width:2.3}
+#wordLane .wf-line[data-flow=closing]{--travel-fx:wf-press;--tempo:1.7s}
+#wordLane .wf-line[data-flow=rewind]{--travel-fx:wf-reverse;--tempo:1.1s}
+#wordLane .wf-line[data-flow=rewind]::after{animation-direction:reverse}
+#wordLane .wf-line[data-flow=focus]{--travel-fx:wf-catch;--tempo:1.74s}
+#wordLane .wf-line[data-flow=focus] path:last-child{transform-origin:54px 14px}
+#wordLane .wf-line:is([data-flow=step],[data-flow=frost]){--travel-fx:wf-thaw;--tempo:2.7s}
+#wordLane .wf-line[data-flow=drop]{--travel-fx:wf-descend;--tempo:1.28s}
+#wordLane .wf-line[data-flow=wind]{--travel-fx:wf-stream;--tempo:1.46s}
+#wordLane .wf-line[data-flow=mist]{--travel-fx:wf-billow;--tempo:2.6s}
+#wordLane .wf-line[data-flow=runes]{--travel-fx:wf-rune;--tempo:1.84s}
+#wordLane .wf-line[data-flow=cross]{--travel-fx:wf-cross;--tempo:2.1s}
+#wordLane .wf-line[data-flow=moon]{--travel-fx:wf-crescent;--tempo:2.24s}
+#wordLane .wf-line[data-flow=heat]{--travel-fx:wf-ignite;--tempo:1.8s}
+#wordLane .wf-line[data-flow=gilt]{--travel-fx:wf-gold;--tempo:2.46s}
+#wordLane .word.challengeComet .wf-line[data-shape=comet]{box-shadow:inset 5px 0 14px rgba(130,219,255,var(--cometOuterAlpha,.42))}
+#wordLane .wf-line[data-wf-urgent]:is([data-action=drain],[data-action=alert],[data-action=hunt]){
+  --tempo:1s;box-shadow:inset 0 2px #ffbf99,inset 0 -2px #ff506a;
+}
+#wordLane .wf-line[data-wf-urgent]:is([data-action=drain],[data-action=alert],[data-action=hunt])::after,
+#wordLane .wf-line:is([data-action=toxic],[data-action=surge])::after{animation-duration:1.16s}
+@keyframes wf-deploy{0%{opacity:.1;transform:scaleX(.23)}70%{opacity:1;transform:scaleX(1.035)}100%{opacity:1;transform:none}}
+@keyframes wf-bubbles{0%{transform:translateY(11px);opacity:0}36%,62%{opacity:.96}100%{transform:translateY(-15px);opacity:0}}
+@keyframes wf-throb{0%,30%,100%{transform:scaleY(.68);opacity:.56}10%,22%{transform:scaleY(1.22);opacity:1}16%{transform:scaleY(.86)}}
+@keyframes wf-rake{0%{transform:translate(14px,-13px);opacity:0}15%,28%{transform:none;opacity:1}49%,100%{transform:translate(-16px,16px);opacity:0}}
+@keyframes wf-voltage{0%,50%,100%{opacity:.19}9%,27%{opacity:1;transform:translateY(0)}18%{opacity:.38;transform:translateY(1.5px)}35%{opacity:.85;transform:translateY(-1.5px)}}
+@keyframes wf-caution{0%{transform:translateX(-25px);opacity:.32}50%{opacity:1}100%{transform:none;opacity:.32}}
+@keyframes wf-weld{0%,100%{opacity:.28}28%,43%{opacity:1}68%{opacity:.48}}
+@keyframes wf-ember{0%{opacity:0;transform:translate(-1px,7px)}32%,52%{opacity:1}100%{opacity:0;transform:translate(4px,-13px)}}
+@keyframes wf-press{0%{transform:translateX(-14px);opacity:0}35%{transform:none;opacity:1}84%,100%{transform:translateX(11px);opacity:0}}
+@keyframes wf-reverse{0%{transform:translateX(15px);opacity:0}44%{opacity:.94}100%{transform:translateX(-12px);opacity:0}}
+@keyframes wf-catch{0%,100%{transform:scaleX(1.37);opacity:.36}29%{transform:scaleX(.89);opacity:1}44%,77%{transform:none;opacity:1}}
+@keyframes wf-thaw{0%,100%{transform:scaleY(.35);opacity:.25}30%,54%{transform:scaleY(1);opacity:1}}
+@keyframes wf-descend{0%{transform:translateY(-10px);opacity:0}40%{opacity:1}90%,100%{transform:translateY(12px);opacity:0}}
+@keyframes wf-stream{0%{transform:translateX(-28px);opacity:0}46%{opacity:1}90%,100%{transform:translateX(22px);opacity:0}}
+@keyframes wf-billow{0%,100%{transform:translate(-6px,-2px);opacity:.32}49%{transform:translate(6px,2px);opacity:.89}}
+@keyframes wf-rune{0%,100%{transform:scaleY(.32);opacity:.31}30%,62%{transform:scaleY(1);opacity:1}}
+@keyframes wf-cross{0%{transform:scaleX(.55);opacity:0}28%,44%{transform:none;opacity:1}80%,100%{transform:scaleX(1.16);opacity:0}}
+@keyframes wf-crescent{0%,100%{transform:translate(6px,-3px);opacity:.14}44%{transform:none;opacity:1}68%{transform:translate(-3px,2px);opacity:.46}}
+@keyframes wf-ignite{0%,100%{transform:scale(.8);opacity:.35}47%{transform:scale(1.08);opacity:1}}
+@keyframes wf-gold{0%,100%{transform:translateY(1px);opacity:.3}50%{transform:translateY(-2px);opacity:1}}
+@keyframes wf-glint{0%,100%{opacity:.37}50%{opacity:.97}}
 #wordLane .wf-chip[data-action=hunt] svg{color:#c6d0da}
 #wordLane .wf-chip[data-action=hunt] svg path:last-child{stroke:#ff3746;stroke-width:2.6;animation:wf-pulse 1.45s ease-in-out infinite}
 #wordLane .wf-chip[data-action=orbit] svg path:last-child{animation:wf-orbit 7s linear infinite}
@@ -138,36 +214,6 @@
 @keyframes wf-cut{0%,100%{transform:translateX(0);opacity:1}65%{opacity:1}78%{transform:translateX(-3px);opacity:0}79%{transform:translateX(3px);opacity:0}}
 @keyframes wf-boost{0%,50%{opacity:1}100%{opacity:0}}
 
-/* Tinted metal, cuts, arcs and suspended particles. All texture sits behind type. */
-#wordLane .wf-line{z-index:-1}
-#wordLane .wf-inlay{
-  position:absolute;inset:0 0 0 5px;opacity:.095;
-  mask-image:linear-gradient(90deg,#000,transparent);
-  background:repeating-linear-gradient(115deg,currentColor 0 2px,transparent 2px 12px);
-  animation:wf-inlay .62s cubic-bezier(.16,.8,.26,1) both;
-}
-#wordLane [data-action=clamp] .wf-inlay{
-  background:repeating-linear-gradient(55deg,currentColor 0 1px,transparent 1px 14px),
-             repeating-linear-gradient(-55deg,currentColor 0 1px,transparent 1px 14px);
-}
-#wordLane :is([data-action=ice],[data-action=orbit],[data-action=sight]) .wf-inlay{
-  background:repeating-radial-gradient(circle at 35% 50%,transparent 0 9px,currentColor 10px 11px,transparent 12px 17px);
-}
-#wordLane :is([data-action=slice],[data-action=hunt]) .wf-inlay{
-  background:currentColor;opacity:.18;
-  clip-path:polygon(0 100%,17% 0,7% 100%,12% 100%,31% 0,19% 100%,24% 100%,45% 0,31% 100%);
-}
-#wordLane [data-action=alert] .wf-inlay{background:repeating-linear-gradient(115deg,currentColor 0 7px,transparent 7px 13px)}
-#wordLane [data-action=haze] .wf-inlay{background:radial-gradient(ellipse at 35% 60%,currentColor,transparent 64%)}
-#wordLane :is([data-action=rise],[data-action=toxic],[data-action=trail],[data-action=reverse]) .wf-inlay{
-  background:radial-gradient(circle at 8px 5px,currentColor 1px,transparent 2px) 0 0/19px 15px,
-             radial-gradient(circle at 3px 11px,currentColor .8px,transparent 1.5px) 0 0/15px 17px;
-  opacity:.25;inset-block:-16px;animation:wf-float 3.6s linear infinite;
-}
-#wordLane .wf-right:is([data-action=rise],[data-action=toxic],[data-action=trail],[data-action=reverse]) .wf-inlay{animation-direction:reverse}
-@keyframes wf-inlay{from{transform:translateX(-45%);opacity:0}to{transform:translateX(0)}}
-@keyframes wf-float{0%{transform:translateY(13px);opacity:0}35%,65%{opacity:.24}100%{transform:translateY(-13px);opacity:0}}
-
 @media(prefers-reduced-motion:reduce){
   #wordLane[data-wf-ready] .word .wf-rack *,
   #wordLane[data-wf-ready] .word .wf-line::before,
@@ -182,9 +228,9 @@
 /* The existing FX dispatcher supplies the positions and lifetimes for these hits. */
 @media(prefers-reduced-motion:no-preference) {
   :root:not([data-motion=reduced]) .fx-layer .fx-ping{
-    border-width:2px;box-shadow:none;
-    clip-path:polygon(0 0,23px 0,23px 37%,calc(100% - 23px) 37%,calc(100% - 23px) 0,100% 0,
-      100% 100%,calc(100% - 23px) 100%,calc(100% - 23px) 63%,23px 63%,23px 100%,0 100%);
+    border-width:3px;box-shadow:inset 0 0 8px #ffffff32;
+    clip-path:polygon(0 0,32px 0,32px 37%,calc(100% - 32px) 37%,calc(100% - 32px) 0,100% 0,
+      100% 100%,calc(100% - 32px) 100%,calc(100% - 32px) 63%,32px 63%,32px 100%,0 100%);
     animation:wf-acquire .58s cubic-bezier(.16,.76,.16,1) both;
   }
   .fx-layer .fx-ping--moon{border-color:#ffe4b3}
@@ -192,7 +238,7 @@
   .fx-layer .fx-ping--shadow{border-color:#ce9ffa}
   .fx-layer .fx-ping--phantom{border-color:#ff8dae}
   .fx-layer .fx-armorbreak i{
-    width:13%;height:76%;top:10%;
+    width:15%;height:90%;top:5%;
     background:linear-gradient(128deg,#e7fbff,#6790b6 35%,#274567 37%,#5883b1 75%,#b5e1ff);
     clip-path:polygon(0 0,100% 0,70% 100%,24% 69%);
     animation:wf-fragment .52s cubic-bezier(.16,.76,.2,1) both;
@@ -207,9 +253,9 @@
   }
   .fx-layer .fx-shatter{animation:wf-split .43s ease-out both}
   .fx-layer .fx-shard-red{height:5px;width:11px}
-  .fx-layer .fx-starburst i{width:130px;height:68px;filter:drop-shadow(0 0 5px #ffcc7880)}
+  .fx-layer .fx-starburst i{width:162px;height:84px;filter:drop-shadow(0 0 5px #ffcc7880)}
   .fx-layer .fx-cometboom{
-    height:72px;width:var(--w);background:radial-gradient(ellipse at 50% 100%,#fff,#a4edff 21%,#5dbdff42 55%,transparent 71%);
+    height:86px;width:var(--w);background:radial-gradient(ellipse at 50% 100%,#fff,#a4edff 21%,#5dbdff42 55%,transparent 71%);
   }
   .fx-layer .fx-cometboom::after{
     content:'';position:absolute;inset:95% 0 0;background:linear-gradient(90deg,transparent,#75dcff,#fff,#75dcff,transparent);
@@ -217,7 +263,18 @@
   }
 }
 @keyframes wf-ripple{from{transform:scaleX(.08)}to{transform:scaleX(1);opacity:0}}
-@keyframes wf-split{0%{opacity:.85;transform:scale(1,.72)}50%{transform:scale(1.04,1)}100%{opacity:0;transform:scale(1.12,.08)}}
-@keyframes wf-acquire{0%{opacity:0;transform:scale(1.12,1.15)}26%{opacity:1;transform:scale(.99,.96)}53%{opacity:.95;transform:scale(1,1)}100%{opacity:0;transform:scale(1.025,1.05)}}
+@keyframes wf-split{0%{opacity:.98;transform:scale(1,.78)}50%{transform:scale(1.04,1.08)}100%{opacity:0;transform:scale(1.12,.08)}}
+@keyframes wf-acquire{0%{opacity:0;transform:scale(1.12,1.36)}26%{opacity:1;transform:scale(.99,.96)}53%{opacity:.95;transform:scale(1,1)}100%{opacity:0;transform:scale(1.025,1.05)}}
 @keyframes wf-fragment{0%{opacity:.9;transform:scale(.84)}100%{opacity:0;transform:translate(var(--px),var(--dy)) rotate(var(--pr)) scale(.36)}}
 @keyframes wf-break{0%{opacity:0;transform:translateY(5px)}22%,68%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-6px)}}
+
+/* Nitrate's compact Ranked fallback if the primary canvas is unavailable. */
+.dfx-proj .dfx-g.dfx-bash,.dfx-proj--t6 .dfx-g.dfx-bash{
+  display:block;position:relative;width:21px;height:48px;border-radius:0;border:1px solid #b9a898;
+  clip-path:polygon(0 5%,16% 0,86% 0,100% 6%,92% 77%,43% 100%,9% 80%);
+  background:linear-gradient(90deg,#524650 0 11%,#ffb920 11% 19%,#17141d 19% 25%,#41363b 25% 88%,#918378 88%);
+  box-shadow:inset 0 2px #ac9985;
+}
+.dfx-proj .dfx-g.dfx-bash i,.dfx-proj--t6 .dfx-g.dfx-bash i{position:absolute;left:6px;top:5px;margin:0;width:12px;height:6px;background:linear-gradient(120deg,#181828,#fff3db,#554952);border:1px solid #140f15;border-radius:0}
+.dfx-bash::before{content:"";position:absolute;left:0;top:11px;height:3px;width:8px;transform:skewY(-24deg);background:#ccba9c;box-shadow:1px 14px #aa9888,11px 24px #aa9888}
+.dfx-bash::after{content:"";position:absolute;right:1px;top:16px;width:11px;height:6px;background:repeating-linear-gradient(116deg,#ffb51b 0 3px,transparent 3px 4px);transform:skewY(-27deg)}

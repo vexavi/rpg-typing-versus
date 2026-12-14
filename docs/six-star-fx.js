@@ -1,4 +1,4 @@
-/* Typing Adventure v152 • Six-star attack choreography.
+/* Typing Adventure v155 • Six-star attack choreography.
  * All distances are local design units. Time is measured in milliseconds either
  * side of contact. The game supplies the contact signal, the review page samples
  * the same painters at arbitrary times. No damage, audio or portrait state here. */
@@ -319,26 +319,59 @@
  }
 
  // Wrath • a plated shield turns into the strike, then sheds heated fragments.
- const shield='M0-96L75-68L71 18Q60 69 0 100Q-60 69-71 18L-75-68Z';
- function plate(q){
-   path(shield,grad(-70,-60,63,88,'#ffe375','#fffce0','#a86118','#ffcf44','#fffad0'),'#301920',4);
-   at(0,0,0,.92);path(shield,grad(-60,-40,48,51,'#171925','#484b4d','#171622','#070b11'));back();
-   at(0,0,0,.83);path(shield,null,'#ffbf22',2);back();
-   for(const j of [-1,1]){
-     at(0,0,0,j,1);
-     path('M3-76L55-56L51-28L32-39L3-48Z',grad(16,-77,48,-16,'#111721','#61636a','#231821'),'#e59d30',1.2);
-     path('M11-27L47-16L43 14L9 46Z','#131523','#74705d',2);
-     path('M2 53L48 12Q39 46 2 76Z',grad(20,15,43,64,'#ff8200','#ffe69b','#8b3a0b'));
-     for(let i=0;i<3;i++){
-       at(27+i*10,-59+i*4,0,1,1,.3+.68*q);
-       path('M-1 0L5 2L-1 12L-7 10Z','#ffda45');back();
-     }
-     path('M58-47L56-8L40 27L55 18L65 3L66-52Z','#ffc124','#ffeb94',1.3);
-     back();
+ // Nitrate's illustrated shield in a 256 x 710 frame. Keep the handle,
+ // window, yellow rail, three yellow slashes and offset steel braces readable at range.
+ const shield='M5 92L71 59L225 70L252 98L249 339L232 520L183 597L103 708L62 602L16 392Z';
+ const shieldRivet='M-5 0A5 5 0 1 0 5 0A5 5 0 1 0-5 0Z';
+ function plate(q,small=false){
+   at(-45,-122,0,.35);
+   const steel=grad(15,78,213,124,'#fff0d2','#ada09d','#695653','#392f34','#9c8983','#e3cfb8');
+   const gold=grad(0,56,25,535,'#ffe486','#ffbb08','#e88c00','#ffc11c');
+   path('M32 93L42 22L63 1L199 10L219 30L224 110L197 108L191 39L72 32L60 98Z',grad(35,14,208,67,'#514a4c','#c1a995','#3b3034','#17151b','#71605e'),'#100e16',6);
+   path('M50 25L65 9L195 17L208 31M72 30L190 39',null,'#fbe3c5',3);
+   at(-10,3);path(shield,'#120f17','#504448',6);back();
+   path(shield,grad(0,100,249,490,'#514546','#29252d','#42393b','#2d262b','#16171e'),'#100e15',7);
+   path('M6 98L74 63L222 73L247 102L242 321L230 525L186 591L101 705L66 597L17 391Z',null,'#c6aa8d',4);
+   path('M8 99L66 70L72 300L96 557L64 607L20 373Z',grad(0,120,71,123,'#19161b','#78615a','#292129','#503c32'),'#151218',5);
+   path('M25 101L42 95L51 366L80 571L70 592L34 373Z',gold);
+   path('M50 106L60 100L67 351L90 558L86 562L59 351Z','#131019');
+   path('M62 114L73 104L223 119L234 178L202 184L202 205L127 247L70 233Z',grad(124,104,160,237,'#131219','#483d3c','#29242d'),'#100f14',6);
+   path('M86 242L128 247L201 205L201 182L239 183L218 495L147 558L99 566L78 341Z',grad(69,211,225,428,'#413231','#29242a','#3e3336','#211e27'),'#19151c',3);
+   // The visor catches the light as the shield turns into the hit.
+   path('M70 117L82 105L220 115L235 129L234 183L225 190L85 179L70 168Z',steel,'#0e0c12',6);
+   path('M87 125L213 134L219 141L217 168L211 172L88 163Z',grad(116,121,180,173,'#121626','#625963','#ded2c9','#504a50','#2c2730'),'#110e15',7);
+   path('M96 159L116 129L132 130L113 161ZM145 163L165 133L198 136L177 165Z','#fff6e693');
+   path('M89 162L214 172',null,'#fcedde',3);
+   const paint='M130 320L147 267L174 249L157 302ZM168 295L184 243L210 225L195 278ZM204 271L218 219L239 206L232 252Z';
+   path(paint,gold,'#faad0a',2);
+   path('M65 605L100 569L149 565L106 702Z',grad(65,590,129,605,'#89746a','#362c30','#1e181e'),'#161318',5);
+   path('M66 604L101 569L146 565L107 690L115 590L99 588L74 614Z','#b3a196');
+   path('M114 590L106 690L96 590Z','#191820');
+   const braces=[
+     'M0 89L64 55L94 61L94 89L34 122L0 138Z',
+     'M199 66L226 68L255 100L255 143L225 111L199 108Z',
+     'M0 250L72 199L94 204L94 239L39 285L0 311Z',
+     'M18 428L82 378L99 381L104 418L62 452L30 486Z',
+     'M213 328L254 293L250 376L236 394L228 501L206 511Z',
+     'M149 549L237 480L232 536L182 575L138 641Z'
+   ];
+   for(const d of braces){
+     path(d,small?'#a98f81':grad(24,103,186,81,'#d4b69b','#72605d','#44373a','#877471','#c0a99a'),'#1a151b',6);
    }
-   path('M0-58L32-9L0 43L-32-9Z','#090e18','#cf8434',3);
-   path('M4-47L-19-4L-2-5L-9 28L20-16L1-14Z',grad(-6,-31,10,20,'#fff','#fff390','#ff8200'));
-   glow(0,-6,58,'#ffb200',q*.76);glint(1,-8,13*q,'#fff');
+   path('M2 131L5 90L63 58L91 62M203 68L225 70L251 100M4 302L5 251L73 201L91 205M29 473L20 429L82 380M214 329L252 295M145 623L151 550L236 482',null,'#ffe8c4',4.5);
+   path('M7 92L33 84L33 119L4 134ZM5 253L25 242L25 288L6 301ZM21 431L43 418L48 460L30 477Z','#f7dec780');
+   if(!small){
+     for(const [x,y] of [[16,100],[45,93],[78,73],[214,89],[81,120],[222,177],[19,263],[46,241],[78,222],[37,438],[83,402],[230,340],[209,524],[162,564]]){
+       at(x,y);path(shieldRivet,'#181318','#e6c9a3',1.6);back();
+     }
+     path('M94 346L146 266M163 393L201 345M86 424L124 372M103 467L169 396M152 498L201 439M126 231L144 199M95 303L103 294',null,'#cbb49480',1.65);
+     path('M95 347L111 322M124 232L130 223M153 499L164 486M168 302L188 274',null,'#ffe1a9',2);
+   }
+   const light=ramp(q,.5,1);
+   glow(185,260,76,'#ffb300',.15+.2*light);
+   glint(102+91*light,145+6*light,8+11*light,'#fff8d4',.85,.07);
+   glint(228,70,16*light,'#fff4c4',.88,-.11);
+   back();
  }
  function nitrate(f){
    const {t,big,lite}=f,q=smooth(ramp(t,-256,-18)),returning=ease(ramp(t,26,329));
@@ -353,13 +386,12 @@
    }
    if(fade>0){
      at(-116+load*31+85*ram-47*returning,8-12*load+4*ram,
-       -.31+.42*q-.22*returning,(.21+.79*q)*(1-.21*crush),.7+.3*load+.1*crush,load*fade);
-     if(!lite){at(-13,3);path(shield,'#050812','#854120',3);back()}
-     plate(.5+.5*ram);back();
+       -.28+.44*q-.14*crush-.25*returning,(.46+.54*q)*(1-.08*crush),.83+.17*load+.018*crush,load*fade);
+     plate(.5+.5*ram,lite);back();
    }
    if(t>=0){
      const hit=1-ramp(t,0,126);
-     glow(48,0,109,'#ffb800',hit);glint(60,0,43,'#fffdd7',hit,-.1);
+     glow(46,0,77,'#ffb800',hit*.76);glint(48,0,35,'#fffdd7',hit,-.1);
      for(let i=0;i<(lite?4:12);i++){
        const u=sat(t/(341+seed(i)*143)),a=i*2.4,d=(68+seed(i+2)*106)*ease(u);
        at(15+d*cos(a),d*sin(a)+91*u*u,7*u+a,1.4-u,.46+seed(i),1-u*u);
@@ -543,7 +575,7 @@
      else if(id==='heart'){at(0,0,p*5,.32*cos(p*6),.35);card();back()}
      else if(id==='kurone'){at(0,-1,0,2.5);path(pixel,col,'#fff',.6);back()}
      else if(id==='hound'){at(0,0,-1.31,.66,.81);path(fang,'#fffbe4','#eb314a',1.7);back()}
-     else if(id==='nitrate'){at(0,0,0,.2);plate(.6);back()}
+     else if(id==='nitrate'){at(0,0,dx<0?PI:0,dx<0?-.262:.262,.262);plate(.6,true);back()}
      else if(id==='lupa')path('M-14-25Q21 0-14 25Q32 0-14-25Z',hot,col,1.4);
      else glint(0,0,14,hot);
      back();

@@ -4524,7 +4524,7 @@ async function debugJumpTo(mode, idx){
       try{postStrike=globalThis.RPG_FX?.attack?.({defer:true,ranked:currentMode==='shared',operatorId:'kurone',damage:exit.burst,crit:false,effect:{type:'kurone-burst',characterId:'kurone'},display:shown});}catch(_){}
       damageBoss(exit.burst,postStrike);
     }
-    if(exit.hype>0)pushMsg(`📣 HYPE: +1 DAMAGE ON THE NEXT ${kuroneHype} WORDS`,true);
+    if(exit.hype>0)pushMsg(`📣 HYPE: +${operatorUnits(1)} DAMAGE ON THE NEXT ${kuroneHype} WORDS`,true);
     kuroneSave();kuroneHudKey='';kuroneHud();
   }
   // v148.83 Not On Stream!: once per run, a hit that would knock Kurone out leaves her at 1 HP and
@@ -4763,7 +4763,7 @@ async function debugJumpTo(mode, idx){
     const text=phase==='last-stand'
       ?`LAST STAND · ${Math.max(0,until-time).toFixed(1)}s`
       :fletcherState.adrenalineMomentumUnlocked
-        ?'ADRENALINE MOMENTUM · +1 DMG'
+        ?`ADRENALINE MOMENTUM · +${operatorUnits(1)} DMG`
         :`OVERDRIVE · ${Math.min(3,fletcherState.adrenalineMomentumStreak||0)}/3 WORDS`;
     if(text!==fletcherStatusLastText){fletcherStatusEl.textContent=text;fletcherStatusLastText=text;}
   }
@@ -4920,7 +4920,7 @@ async function debugJumpTo(mode, idx){
       word.el?.classList?.remove('operator-crossbow-bullseye','operator-crossbow-adrenaline');
     }
     bossHpText?.classList?.remove('operator-weak-point-ready');
-    wordLane?.classList?.remove('operator-frozen-domain','operator-foxfire-active','operator-sovereign-guard','operator-fletcher-last-stand','operator-fletcher-overdrive','operator-nitrate-ready');
+    wordLane?.classList?.remove('operator-frozen-domain','operator-foxfire-active','operator-sovereign-guard','operator-fletcher-last-stand','operator-fletcher-overdrive','operator-nitrate-ready','operator-nitrate-banked','operator-conquest-units');
     uiCache.nitrateShield=null;uiCache.nitrateVisible=null;
     operatorClearLupaVisuals();
   }
@@ -4955,6 +4955,10 @@ async function debugJumpTo(mode, idx){
     uiCache.nitrateVisible=null;uiCache.nitrateShield=null;
     // Old passive messages must not be announced as the next operator's.
     msgBox?.replaceChildren();
+  }
+  // Only convert the final number shown to the player. Combat keeps its internal units.
+  function operatorUnits(value){
+    return currentMode==='story'&&window.RPG_CONQUEST?.run ? window.RPG_CONQUEST.displayed(value) : value;
   }
   function operatorStageWithoutBoss(){
     // Survival/time trials have a visible boss HP bar but no boss to defeat.
@@ -5105,7 +5109,7 @@ async function debugJumpTo(mode, idx){
     });
     if(!effect)return null;
     if(effect.type==='kurone-chat')kuroneOnChat(effect);
-    if(effect.momentumUnlocked)pushMsg('FLETCHER · ADRENALINE MOMENTUM (+1 DAMAGE UNLOCKED)',true);
+    if(effect.momentumUnlocked)pushMsg(`FLETCHER · ADRENALINE MOMENTUM (+${operatorUnits(1)} DAMAGE UNLOCKED)`,true);
     if(effect.type==='word-freeze')pushMsg('NORA · SHADOW HOLD (1.5s)',true);
     else if(effect.type==='spawn-pause'){
       // Discard prior spawn progress: this is a pause, not a delayed burst.
@@ -5116,13 +5120,13 @@ async function debugJumpTo(mode, idx){
     }else if(effect.type==='heal'){
       playerHp=Math.min(playerMaxHp,playerHp+effect.hp);
       if(window.RPG_CONQUEST?.run)playerHp=window.RPG_CONQUEST.q(playerHp);
-      pushMsg('VEX · ENDURANCE (+1 HP)',true);
+      pushMsg(`VEX · ENDURANCE (+${operatorUnits(effect.hp)} HP)`,true);
       updateUI();
     }else if(effect.type==='anodyne-serum'){
       // Overheal is intentionally allowed. Preserve the base max HP for each stage.
       playerHp+=effect.hp;
       if(window.RPG_CONQUEST?.run)playerHp=window.RPG_CONQUEST.q(playerHp);
-      pushMsg('ANODYNE · RECOVERY SERUM (+2 HP)',true);
+      pushMsg(`ANODYNE · RECOVERY SERUM (+${operatorUnits(effect.hp)} HP)`,true);
       updateUI();
     }else if(effect.type==='anodyne-cryo'){
       pushMsg('ANODYNE · CRYOGENIC SOLUTION (30% SLOW · 5s)',true);
@@ -5131,11 +5135,11 @@ async function debugJumpTo(mode, idx){
       spawnAccMs=0;
       pushMsg('ANODYNE · SUPPRESSION FORMULA (4s)',true);
     }else if(effect.type==='nitrate-charge'){
-      pushMsg(`NITRATE · WRATH SHIELD (${effect.shield}/5)`,true);
+      pushMsg(`NITRATE · WRATH SHIELD (${operatorUnits(effect.shield)}/${operatorUnits(5)})`,true);
       updateUI();
     }else if(effect.type==='nitrate-release'){
-      pushMsg(currentMode==='shared'&&duelRt?'NITRATE · WRATH RELEASE (+7 → THE GHOST)':'NITRATE · WRATH RELEASE (+7 BOSS DAMAGE)',true);
-      nitrateReleaseVisual();
+      pushMsg(currentMode==='shared'&&duelRt?'NITRATE · WRATH RELEASE (+7 → THE GHOST)':`NITRATE · WRATH RELEASE (+${operatorUnits(effect.damage)} BOSS DAMAGE)`,true);
+      nitrateReleaseVisual(operatorUnits(effect.damage));
       updateUI();
     }else if(effect.type==='crossbow-showoff'){
       operatorPendingCrossbow=null;
@@ -5151,7 +5155,7 @@ async function debugJumpTo(mode, idx){
       pushMsg('AVELINE · WEAK POINT READY',true);
     }else if(effect.type==='boss-bonus'){
       bossHpText?.classList?.remove('operator-weak-point-ready');
-      pushMsg('AVELINE · WEAK POINT (+2 DAMAGE)',true);
+      pushMsg(`AVELINE · WEAK POINT (+${operatorUnits(effect.damage)} DAMAGE)`,true);
     }else if(effect.type==='domain-freeze'){
       wordLane?.classList?.add('operator-frozen-domain');
       spawnAccMs=0;
@@ -5164,9 +5168,9 @@ async function debugJumpTo(mode, idx){
       operatorStartLupa();
       return effect;
     }else if(effect.type==='lupa-hit'){
-      pushMsg(`LUPA · WEAK POINT (+${effect.damage} BOSS DMG)`,true);
+      pushMsg(`LUPA · WEAK POINT (+${operatorUnits(effect.damage)} BOSS DMG)`,true);
     }else if(effect.type==='lupa-complete'){
-      pushMsg(`LUPA · MOONLIT AMBUSH COMPLETE (+${effect.damage} BOSS DMG)`,true);
+      pushMsg(`LUPA · MOONLIT AMBUSH COMPLETE (+${operatorUnits(effect.damage)} BOSS DMG)`,true);
       operatorClearLupaVisuals();
     }
     applyOperatorFieldEffect(effect);
@@ -5176,7 +5180,7 @@ async function debugJumpTo(mode, idx){
   // after frame spawns, so timed effects can pick up newly arriving words.
   function applyOperatorFieldEffect(effect){
     if(!effect)return;
-    globalThis.RPG_FX?.passive?.(effect,id=>wordsOnField.find(w=>w.id===id)?.el);
+    globalThis.RPG_FX?.passive?.(effect,id=>wordsOnField.find(w=>w.id===id)?.el,operatorUnits);
     if(effect.type==='nitrate-mark'){
       if(effect.wordIds?.length)pushMsg(`NITRATE · WRATH MARKED (${effect.wordIds.length})`,true);
     }else if(effect.type==='chain-cleave-start'){
@@ -5286,7 +5290,7 @@ async function debugJumpTo(mode, idx){
       pushMsg('HOUND · WAITING FOR PREY',true);
     }else if(effect.type==='hound-next'){
       pushMsg(effect.damage>0
-        ?`HOUND · BLOOD HUNT (+${effect.damage} BOSS DMG)`
+        ?`HOUND · BLOOD HUNT (+${operatorUnits(effect.damage)} BOSS DMG)`
         :'HOUND · BLOOD HUNT START',true);
     }else if(effect.type==='hound-complete'){
       pushMsg('HOUND · BLOOD HUNT COMPLETE',true);
@@ -5513,7 +5517,7 @@ function updateUI(){
 
 
     const conquest=currentMode==='story'&&window.RPG_CONQUEST?.run;
-    const showHp=n=>conquest?window.RPG_CONQUEST.displayed(n):n;
+    const showHp=operatorUnits;
     const visibleHp = window.RPG_IMPACT?.hp(bossHp,bossMaxHp) ?? bossHp;
     const bossHpStr = `${showHp(visibleHp)}/${showHp(bossMaxHp)}`;
     if(bossHpStr !== uiCache.bossHpStr){
@@ -5565,9 +5569,16 @@ function updateUI(){
     if(nitrateVisible!==uiCache.nitrateVisible){
       uiCache.nitrateVisible=nitrateVisible;
       if(nitrateShieldEl)nitrateShieldEl.hidden=!nitrateVisible;
-      if(!nitrateVisible)wordLane?.classList?.remove('operator-nitrate-ready');
     }
-    if(nitrateShield!==uiCache.nitrateShield){
+    // A full shield carries over on survival stages. Re-evaluate when the stage
+    // changes even if the number of shield segments has not changed.
+    const banked=nitrateVisible&&nitrateShield>=5&&operatorStageWithoutBoss();
+    const conquestUnits=!!conquest;
+    if(nitrateShield!==uiCache.nitrateShield||banked!==uiCache.nitrateBanked||conquestUnits!==uiCache.conquestUnits){
+      uiCache.nitrateBanked=banked;
+      uiCache.conquestUnits=conquestUnits;
+      wordLane?.classList?.toggle('operator-conquest-units',conquestUnits);
+      wordLane?.classList?.toggle('operator-nitrate-banked',banked);
       uiCache.nitrateShield=nitrateShield;
       for(let i=0;i<nitrateShieldSegments.length;i++){
         nitrateShieldSegments[i].classList.toggle('filled',i<nitrateShield);
@@ -5580,7 +5591,7 @@ function updateUI(){
         nitrateShieldEl.classList.toggle('charged',nitrateShield>=5);
         nitrateShieldEl.setAttribute('aria-label',`Wrath Shield ${showHp(nitrateShield)} of ${showHp(5)}`);nitrateShieldEl.title=`Shield ${showHp(nitrateShield)}/${showHp(5)}`;
       }
-      wordLane?.classList?.toggle('operator-nitrate-ready',nitrateVisible&&nitrateShield>=5);
+      wordLane?.classList?.toggle('operator-nitrate-ready',nitrateVisible&&nitrateShield>=5&&!banked);
     }
 
     if(mistakes !== uiCache.mistakes){
@@ -6713,19 +6724,19 @@ function togglePause(fromGesture=false){
     else if(gameState === "playing") pauseGame();
   }
 
-function nitrateReleaseVisual(){
+function nitrateReleaseVisual(bonus){
     if(!wordLane)return;
     const hit=document.createElement('div');
     hit.className='operator-nitrate-release';
     hit.setAttribute('aria-hidden','true');
-    hit.textContent='WRATH · +7';
+    hit.textContent=`WRATH · +${bonus}`;
     wordLane.appendChild(hit);
     setTimeout(()=>hit.remove(),800);
   }
   function nitrateBlockVisual(blocked){
     if(!nitrateShieldEl)return;
     replayClass(nitrateShieldEl,'nitrate-block-impact');
-    pushMsg(`NITRATE · SHIELD BLOCKED ${blocked} DAMAGE`,true);
+    pushMsg(`NITRATE · SHIELD BLOCKED ${operatorUnits(blocked)} DAMAGE`,true);
   }
 // Story-only incoming damage, independent of operator damage and other modes.
 function storyIncomingDamage(key,fallback){
