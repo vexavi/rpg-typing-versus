@@ -21,7 +21,7 @@
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmt=n=>Number(n||0).toLocaleString('en-US');
  const media=p=>window.RPG_MEDIA_URL?window.RPG_MEDIA_URL(p):p;
- const reduced=()=>matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ const reduced=()=>window.RPG_MOTION?.quality?.()==='reduced'||!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
  function ensureCss(){
   if(document.querySelector('link[data-acquire-css]'))return;
   const l=document.createElement('link');l.rel='stylesheet';l.href='acquire-fx.css?v=3';l.dataset.acquireCss='1';document.head.appendChild(l);
@@ -75,9 +75,10 @@
   items.sort((a,b)=>KINDS[a.kind].order-KINDS[b.kind].order);
   const el=document.createElement('div');el.className='acq'+(reduced()?' is-reduced':'');
   el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Items acquired');
-  const sparks=Array.from({length:26},()=>{const up=Math.random()<.5,x=(Math.random()*100).toFixed(1),y=(Math.random()*100).toFixed(1),d=(2.4+Math.random()*3).toFixed(2),dl=(-Math.random()*4).toFixed(2),s=(5+Math.random()*7).toFixed(1),w=Math.random()<.3;
+  const pass=document.querySelector('.opp-overlay'),lite=window.RPG_MOTION?.quality?.()==='lite';
+  const sparks=Array.from({length:pass||reduced()?0:lite?6:26},()=>{const up=Math.random()<.5,x=(Math.random()*100).toFixed(1),y=(Math.random()*100).toFixed(1),d=(2.4+Math.random()*3).toFixed(2),dl=(-Math.random()*4).toFixed(2),s=(5+Math.random()*7).toFixed(1),w=Math.random()<.3;
    return `<i class="acq-tri${up?' up':''}${w?' w':''}" style="left:${x}%;top:${y}%;--s:${s}px;animation-duration:${d}s;animation-delay:${dl}s"></i>`;}).join('');
-  const pillars=Array.from({length:6},(_,i)=>`<i class="acq-pillar" style="left:${8+i*16+Math.random()*6}%;animation-delay:${(-Math.random()*3).toFixed(2)}s;--w:${(30+Math.random()*60).toFixed(0)}px"></i>`).join('');
+  const pillars=Array.from({length:pass||lite||reduced()?0:6},(_,i)=>`<i class="acq-pillar" style="left:${8+i*16+Math.random()*6}%;animation-delay:${(-Math.random()*3).toFixed(2)}s;--w:${(30+Math.random()*60).toFixed(0)}px"></i>`).join('');
   el.innerHTML=`<div class="acq-bg" aria-hidden="true">${pillars}${sparks}</div>
    <header class="acq-head"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 20l22-10 22 10-22 10z" fill="#d9dde3"/><path d="M8 20v24l22 10V30z" fill="#9aa1ab"/><path d="M52 20v24L30 54V30z" fill="#bfc5cd"/><path d="M19 15l22 10v9" stroke="#7b828c" stroke-width="3" fill="none"/><path d="M54 4v12M48 10h12" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg><h2>ITEMS ACQUIRED</h2></header>
    <div class="acq-grid">${items.map(badge).join('')}</div>
@@ -92,7 +93,7 @@
    if(done)return;
    if(shown<nodes.length){timers.forEach(clearTimeout);const from=shown;nodes.forEach((_,i)=>reveal(i,true));window.RPG_SFX?.item(from,items[from]?.kind);return;} // first tap: show everything (one ting)
    done=true;window.RPG_SFX?.confirm();removeEventListener('keydown',key,true);el.classList.add('is-out');
-   setTimeout(()=>{el.remove();open=false;if(holds)return;const next=queue.shift();if(next)show(next);},260);
+   setTimeout(()=>{el.remove();open=false;if(pass?.isConnected)pass.querySelector('.opp-close')?.focus({preventScroll:true});if(holds)return;const next=queue.shift();if(next)show(next);},260);
   };
   const key=e=>{if(['Enter',' ','Escape'].includes(e.key)){e.preventDefault();e.stopPropagation();close();}};
   el.addEventListener('click',close);addEventListener('keydown',key,true);

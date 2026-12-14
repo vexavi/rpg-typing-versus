@@ -217,9 +217,6 @@ body.duel-split .duelHpRow .meter .duelHpFill{position:absolute;left:0;top:0;bot
 .dfx-claws{width:60px;height:50px}
 .dfx-claws i{position:absolute;top:0;width:5px;height:50px;border-radius:3px;background:var(--c1);box-shadow:0 0 8px var(--c1);transform:skewX(-20deg)}
 .dfx-claws i:nth-child(1){left:12px}.dfx-claws i:nth-child(2){left:27px}.dfx-claws i:nth-child(3){left:42px}
-.dfx-fang{width:44px;height:30px}
-.dfx-fang i{position:absolute;top:0;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:28px solid var(--c1);filter:drop-shadow(0 0 5px var(--c1))}
-.dfx-fang i:nth-child(1){left:4px}.dfx-fang i:nth-child(2){right:4px}
 .dfx-seal{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,var(--c1) 0 55%,#a07a18 56% 100%);color:var(--c2);font:900 28px/1 Georgia,serif;box-shadow:0 0 18px var(--c1)}
 
 /* v148.81 speed check finished */

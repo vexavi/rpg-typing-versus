@@ -34,7 +34,7 @@
 @keyframes ta-accent{0%{scale:0 1}28%{scale:1 1;opacity:1}100%{scale:1.2 .5;opacity:0}}
 .fx-layer .ta-basic{opacity:.85}
 .fx-layer .ta-basic:is(.fx-hazardband,.fx-lightcol,.fx-seal,.fx-splat:nth-child(odd),.fx-debris:nth-child(odd),.fx-pixel--burst:nth-child(even)){display:none}
-.fx-layer .ta-basic:is(.fx-boom,.fx-shock,.fx-jaws,.fx-bloom,.fx-popup,.fx-sword){animation-duration:.45s}
+.fx-layer .ta-basic:is(.fx-boom,.fx-shock,.fx-bloom,.fx-popup,.fx-sword){animation-duration:.45s}
 .fx-layer .ta-signature{isolation:isolate;overflow:hidden;animation:ta-signal 1.21s cubic-bezier(.19,.78,.23,1) both}
 .fx-layer .ta-signature :is(.fx-cutin-band,.fx-cutin-art,.fx-cutin-deco,.fx-cutin-text){animation-duration:1.19s}
 .fx-layer .ta-signature .fx-cutin-text{max-width:56%;z-index:5;text-shadow:0 2px 6px #020409}
@@ -77,3 +77,10 @@
 :root[data-motion=reduced] .fx-layer .ta-signature .ta-motif{display:none}
 :root[data-motion=reduced] .fx-layer>:not(.fx-banner,.fx-toast,.fx-cutin,.fx-num,.fx-boss-reticle){visibility:hidden}
 
+
+/* The attack stays above ambient particles, behind skill text and values. */
+.fx-layer>.six-strike{z-index:0}
+.fx-layer>.fx-num,.fx-layer>.fx-banner,.fx-layer>.ta-signature{z-index:2}
+.fx-layer .ta-signature .fx-cutin-text b{font-size:clamp(15px,min(var(--h)*.225,var(--w)*.055),32px);line-height:1.01}
+.fx-layer .ta-signature .fx-cutin-text small{font-size:clamp(10px,var(--h)*.1,14px)}
+.fx-layer .ta-signature .fx-cutin-text em{font-size:clamp(10px,var(--h)*.095,13px)}

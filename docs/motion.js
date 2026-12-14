@@ -1,4 +1,4 @@
-/* Typing Adventure 149 | student screen choreography. No game-state ownership. */
+/* Typing Adventure 150 | student screen choreography. No game-state ownership. */
 (()=>{
  'use strict';
  const html=document.documentElement,media=window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -45,23 +45,38 @@
   if(!curtain)return;
   clearTimeout(curtain._expire);curtain.remove();curtain=null;
  }
- // One pair of shutters, mirrored for Back. Never intercept pointer or keyboard input.
+ // Short navigation uses a tinted scan with one leading edge. Only deployment masks
+ // the full screen during the existing 250 ms squad handoff. Never hold input.
+ let lastStart=-Infinity;
  function wipe(kind='enter',title='',tag=''){
-  dismiss();if(quality()==='reduced'||document.hidden||!document.body)return;
+  if(quality()==='reduced'||document.hidden||!document.body)return;
+  const now=performance.now();
+  if(curtain && kind==='enter' && (curtain.classList.contains('ta-deploy')||now-lastStart<170))return;
+  if(curtain && kind==='back' && curtain.classList.contains('ta-back')&&now-lastStart<200)return;
+  dismiss();lastStart=now;
   const el=document.createElement('div');curtain=el;
   el.className='ta-wipe ta-'+kind;el.setAttribute('aria-hidden','true');
-  el.innerHTML='<i></i><i></i><div><small></small><strong></strong></div>';
-  el.querySelector('strong').textContent=title;
-  el.querySelector('small').textContent=tag;
+  el.innerHTML='<i class="ta-field"></i><i class="ta-line"></i>';
+  if(kind==='deploy'){
+   el.innerHTML+='<div class="ta-lockup"><span aria-hidden="true"><i></i></span><div><small></small><strong></strong></div></div>';
+   el.querySelector('strong').textContent=title||'READY';
+   el.querySelector('small').textContent=tag||'DEPLOYMENT';
+  }
   document.body.appendChild(el);
-  el._expire=setTimeout(()=>{el.remove();if(curtain===el)curtain=null},kind==='deploy'?975:kind==='leave'?950:510);
+  el._expire=setTimeout(()=>{el.remove();if(curtain===el)curtain=null},kind==='deploy'?920:kind==='leave'?900:340);
+ }
+ function route(next,prev){
+  if(curtain||document.hidden||next==='result'||prev==='gate'||next==='intro')return;
+  if(document.querySelector('.rl,.ri,.opp-overlay,.acq,.rk'))return;
+  if(next==='home'||(next==='conquest'&&prev==='squad'))back();
+  else if(next!=='battle')wipe('enter');
  }
  function back(){returning=true;wipe('back')}
  function menu(el){
   if(!el)return;
   const reverse=returning;returning=false;
   el.querySelectorAll('.student-mode-card').forEach((e,i)=>{
-   e.style.setProperty('--ta-i',String(i));e.style.setProperty('--ta-x',reverse?'-28px':'28px');
+   e.style.setProperty('--ta-i',String(Math.min(i,7)));e.style.setProperty('--ta-x',reverse?'-13px':'13px');
   });
  }
  function leave(url){
@@ -71,18 +86,16 @@
  function stage(label,boss){
   const bf=document.getElementById('battlefield');
   if(!bf)return;
-  if(curtain?.classList.contains('ta-deploy')){
-   curtain.querySelector('small').textContent=label||'DEPLOY';
-   curtain.querySelector('strong').textContent=boss||'READY';
-  }else wipe('enter');
-  stagger([bf.querySelector('.bossWrap'),...document.querySelectorAll('.uiRow > .panel')],22,45);
+  // The deployment title stays stable even when stage art finishes decoding.
+  if(!curtain)wipe('enter');
+  stagger(document.querySelectorAll('.uiRow > .panel'),12,30);
  }
  function stagger(nodes,distance=16,delay=32){
   if(quality()==='reduced')return;
-  Array.from(nodes).slice(0,12).forEach((e,i)=>{
+  Array.from(nodes).slice(0,quality()==='lite'?5:12).forEach((e,i)=>{
    if(!e?.animate)return;
    e.animate([{opacity:0,translate:distance+'px 0'},{opacity:1,translate:'0 0'}],
-    {duration:285,easing:'cubic-bezier(.18,.8,.22,1)',delay:i*delay,fill:'backwards'});
+    {duration:235,easing:'cubic-bezier(.18,.8,.22,1)',delay:i*delay,fill:'backwards'});
   });
  }
  function init(){
@@ -97,7 +110,7 @@
  media?.addEventListener?.('change',apply);
  window.addEventListener('pagehide',dismiss);
  window.addEventListener('pageshow',e=>{if(e.persisted){dismiss();back()}});
- window.RPG_MOTION=Object.freeze({quality,option,monitor,menu,wipe,leave,back,dismiss,stage,stagger});
+ window.RPG_MOTION=Object.freeze({quality,option,monitor,menu,wipe,leave,back,dismiss,stage,stagger,route});
  apply();
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

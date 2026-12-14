@@ -1,8 +1,8 @@
-/* Typing Adventure — battle effects (v149).
+/* Typing Adventure — battle effects (v151).
  * Presentation only. The engine calls RPG_FX at a few points (correct word,
  * player damage, operator passives, special impacts); nothing here changes
- * scoring, damage, timers or which words exist. Every effect is a short-lived
- * element animated with transform/opacity and removed when it finishes.
+ * scoring, damage, timers or which words exist. Six-star attacks use the shared
+ * canvas choreography when available, with lightweight CSS fallbacks.
  */
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (()=>{
@@ -132,7 +132,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     while(older.length>=3)older.shift().remove();
     const slot=[0,-1,1].find(s=>!older.some(el=>el._numberSlot===s))??0;
     const dx=slot*Math.min(113,Math.max(64,(at.size||180)*.34));
-    const y=at.y-Math.min(90,(at.size||120)*.45)+(slot?38:0);
+    const y=at.y-Math.min(th.tier===6?129:90,(at.size||120)*.45)+(slot?38:0);
     const n=node(`fx-num fx-num--t${th.tier} fx-num--${th.kind}${crit?' fx-num--crit':''} ${cls}`,layer,{x:at.x+dx,y:Math.max(64,y),...colors(th)});
     n._numberSlot=slot;
     n.innerHTML=`${label?`<small>${label}</small>`:''}<b>${text}</b>`;
@@ -243,10 +243,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
       life(node('fx-hazardband',layer,{x:at.x,y:at.y,...colors(th)}),big?1000:620);
       radial('fx-debris',at,big?14:8,th,big?170:110,800);
       if(big)shakeField(3);},
-    fang(at,th,o){
-      const hunt=/hound-/.test(o.effect?.type||'')||/operator-hound-prey/.test(o.classes||'');
-      life(node(`fx-jaws${hunt?' fx-jaws--hunt':''}`,layer,{x:at.x,y:at.y,...colors(th)},'<i></i><i></i>'),720);
-      radial('fx-splat',at,hunt?10:7,th,hunt?120:90,640);},
+    fang(at,th){radial('fx-spark',at,5,th,68,430);},
     glitch(at,th,o){
       const big=o.effect?.type==='kurone-burst';
       life(node(`fx-popup${big?' fx-popup--big':''}`,layer,{x:at.x,y:at.y,...colors(th)},'<i></i><b>×</b>'),big?1100:700);
@@ -275,9 +272,16 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     // The duel already animates each operator's thrown words. Keep the typing response local.
     if(o.ranked){if(r&&!quiet)ghost(r,th);return {ms:0,land(){},point:null};}
     if(r&&!quiet)ghost(r,th);
-    const ms=!quiet&&from&&to?(PROJ[th.kind]||PROJ.std)(from,to,th,o):0;
     const type=o.effect?.type||'';
-    const special=['lupa-complete','nitrate-release','hound-complete','kurone-burst','cassian-decree'].includes(type);
+    const special=['lupa-complete','nitrate-release','hound-complete','kurone-burst','cassian-decree','foxfire-start','heart-omerta'].includes(type);
+    let painted=null;
+    if(!quiet&&to&&th.tier===6&&window.RPG_SIX?.has(th.id)){
+      const lane=laneRect();
+      const edge=lane&&lane.x+lane.w<to.x?lane.x+lane.w+2:0;
+      const big=special||type==='hound-next'||type==='lupa-hit'||/operator-(?:hound-(prey|chain)|lupa-weakpoint)/.test(o.classes||'');
+      painted=window.RPG_SIX.launch(layer,{id:th.id,from,to,big,crit:!!o.crit,edge,lite:lite()});
+    }
+    const ms=painted?painted.ms:!quiet&&from&&to?(PROJ[th.kind]||PROJ.std)(from,to,th,o):0;
     if(ms&&!o.immune&&special)window.RPG_SFX?.launch149?.(th.id);
     const land=lethal=>{
       if(!layer?.isConnected)return;
@@ -286,9 +290,10 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
       if(!quiet&&!reduced()){
         const intensity=lethal||special?3:o.crit||type==='boss-bonus'||type==='lupa-hit'?2:1;
         const begin=layer.lastElementChild;
-        (IMPACT[th.kind]||IMPACT.std)(to,th,o);
+        if(painted)painted.land(lethal);
+        else (IMPACT[th.kind]||IMPACT.std)(to,th,o);
         // Scale the footprint of ordinary impacts; let passives own the screen.
-        if(intensity===1){
+        if(!painted&&intensity===1){
           let e=begin?begin.nextElementSibling:layer.firstElementChild;
           for(;e;e=e.nextElementSibling)e.classList.add('ta-basic');
         }
@@ -416,9 +421,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   function cutin(id,skill,th,sub=''){
     const a=stageArea();if(!a||!layer)return;
     layer.querySelectorAll(':scope>.fx-cutin').forEach(e=>e.remove());
-    const h=Math.max(150,Math.min(260,a.H*0.36));
+    const h=Math.max(90,Math.min(154,a.h*.255));
     // Sits below the boss's centre so strikes and damage numbers stay visible during the cut-in.
-    const e=node(`fx-cutin fx-cutin--${th.kind}`,layer,{x:a.x,y:Math.min(a.y+a.h*0.66-h/2,a.y+a.h-h),w:a.w,h,...colors(th)});
+    const e=node(`fx-cutin fx-cutin--${th.kind}`,layer,{x:a.x,y:a.y+a.h-h,w:a.w,h,...colors(th)});
     const face=FACE[id]||[50,14];
     const artW=Math.min(a.w*0.46,h*1.05),imgH=h*2.7,imgW=imgH*480/900;
     e.innerHTML=`<div class="fx-cutin-band"></div><div class="fx-cutin-deco"></div>
@@ -510,6 +515,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
 
   let revision=0;
   function reset(){
+    window.RPG_SIX?.clear(layer);
     revision++;bossPointCache.v=null;
     for(const id of ['bossMeter','playerMeter']){
       const meter=$(id),c=meter?.querySelector(':scope>.fx-chip');

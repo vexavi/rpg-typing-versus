@@ -6,6 +6,9 @@
 <title>Operator Pass Animations</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="motion.css?v=150"><script src="motion.js?v=150"></script>
+<link rel="stylesheet" href="acquire-fx.css?v=3" data-acquire-css="1">
+<link rel="stylesheet" href="operator-pass.css?v=150" id="opp-css">
 <style>
 @font-face{font-family:"AK Display";src:url("assets/fonts/ak-roboto-var.woff2") format("woff2");font-weight:100 900;font-stretch:75% 100%;font-display:swap}
 :root{--ak-display:"AK Display","Arial Narrow","Roboto Condensed",system-ui,sans-serif}
@@ -35,14 +38,23 @@ body{background:radial-gradient(120% 90% at 50% 0%,#1d2230 0%,#0d0f15 70%);color
 .pv-play:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
 .pv-note{margin:0;color:#7f8796;font-size:13px}
 @media (max-width:820px){.pv-ops{grid-template-columns:repeat(2,1fr)}.pv-play{margin-left:0;width:100%}}
+.pv-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid #424953;padding-top:15px}
+.pv-tools button:not([data-motion-choice]){background:transparent;min-height:38px;color:#f5f6f8;font:700 14px var(--ak-display);letter-spacing:.07em;border:1px solid #626974;padding:0 14px;cursor:pointer}
+.pv-tools button:hover,.pv-tools button:focus-visible{border-color:#ffda43;color:#ffda43}
+.pv-tools b{font:700 13px var(--ak-display);letter-spacing:.18em;color:#bec5cb}
+#pvMotion{margin-left:auto}
+.pv-op{clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%);border:1px solid #39404a;border-left:3px solid #505969}
+.pv-note{color:#afbac5;margin:0}.pv-head small{color:#ffdb3e}.pv-play{background:#ffda3f}.pv-play:hover{background:#ffefab}
+@media(max-width:620px){.pv-op{flex-direction:column;align-items:flex-start}.pv-head h1{font-size:33px}.pv-op b{font-size:17px}.pv-row>strong{display:none}.pv-day{min-width:95px;flex:1}.pv-day em{font-size:10px}.pv-ops{gap:7px}#pvMotion{margin-left:0}}
+@media(max-height:680px){.pv{padding-block:15px;gap:14px}.pv-op img{width:68px;height:68px}}
 </style>
 </head>
 <body>
 <main class="pv">
   <header class="pv-head">
-    <small>TEACHER TOOL</small>
-    <h1>OPERATOR PASS ANIMATIONS</h1>
-    <p>Pick an operator and a day, then press PLAY to watch exactly what students see. Nothing is saved and no coins are given.</p>
+    <small>TYPING ADVENTURE &nbsp; / &nbsp; V150</small>
+    <h1>OPERATOR PASSES</h1>
+    <p>Choose an operator and a day to preview the login reward. No coins are granted and no student progress is saved.</p>
   </header>
   <section class="pv-ops" aria-label="Operator"></section>
   <div class="pv-row" role="group" aria-label="Day">
@@ -52,11 +64,12 @@ body{background:radial-gradient(120% 90% at 50% 0%,#1d2230 0%,#0d0f15 70%);color
     <button type="button" class="pv-day" data-day="2" aria-pressed="false">DAY 3<em>2,000 · finale</em></button>
     <button type="button" class="pv-play" id="pvPlay">PLAY ▶</button>
   </div>
-  <p class="pv-note">Close the pass with × or Esc to come back here. Sound plays if the device is not muted.</p>
+  <div class="pv-tools"><b>TRANSITIONS</b><button id="pvEnter">FORWARD</button><button id="pvBack">BACK</button><button id="pvDeploy">DEPLOY</button><span id="pvMotion"></span><button id="pvSound" aria-pressed="true">SOUND ON</button></div>
+  <p class="pv-note">Esc skips the animation or closes the current panel. Reduced motion shows rewards immediately.</p>
 </main>
-<script src="sfx.js?v=2"></script>
-<script src="acquire-fx.js?v=5"></script>
-<script src="operator-pass.js?v=7"></script>
+<script src="sfx.js?v=150"></script>
+<script src="acquire-fx.js?v=150"></script>
+<script src="operator-pass.js?v=150"></script>
 <script>
 (function(){
  const OPS=[['hound','HOUND',"HOUND'S TRAIL",'#f0b43c'],['lupa','LUPA',"LUPA'S BAKERY",'#f2b84b'],['nitrate','NITRATE','PRESSURE RISING','#f5b800'],
@@ -68,9 +81,19 @@ body{background:radial-gradient(120% 90% at 50% 0%,#1d2230 0%,#0d0f15 70%);color
  box.addEventListener('click',e=>{const b=e.target.closest('.pv-op');if(!b)return;op=b.dataset.op;mark('.pv-op','op',op);});
  document.querySelectorAll('.pv-day').forEach(b=>b.addEventListener('click',()=>{day=Number(b.dataset.day);mark('.pv-day','day',day);}));
  document.getElementById('pvPlay').addEventListener('click',()=>{try{window.RPG_SFX?.unlock?.();}catch(_){}window.RPG_OPPASS?.preview(op,day);});
+ const M=window.RPG_MOTION,S=window.RPG_SFX;
+ M.option(document.getElementById('pvMotion'));
+ document.getElementById('pvEnter').onclick=()=>{M.wipe('enter');M.stagger(box.children,13,23);S.slideIn()};
+ document.getElementById('pvBack').onclick=()=>{M.back();M.stagger(box.children,-13,23);S.slideOut()};
+ document.getElementById('pvDeploy').onclick=()=>{M.wipe('deploy',op,'OPERATOR LOCKED');S.deploy()};
+ document.getElementById('pvSound').onclick=e=>{
+  S.setMuted(!S.isMuted());e.currentTarget.textContent=S.isMuted()?'SOUND OFF':'SOUND ON';
+  e.currentTarget.setAttribute('aria-pressed',String(!S.isMuted()));
+  if(!S.isMuted()){S.unlock();S.tick()}
+ };
  // ?op=kurone&day=2 opens straight into that pass (handy for a bookmark)
  const q=new URLSearchParams(location.search);
- if(q.get('op')){op=q.get('op');day=Math.max(0,Math.min(2,(Number(q.get('day'))||1)-1));mark('.pv-op','op',op);mark('.pv-day','day',day);
+ if(OPS.some(([id])=>id===q.get('op'))){op=q.get('op');day=Math.max(0,Math.min(2,(Number(q.get('day'))||1)-1));mark('.pv-op','op',op);mark('.pv-day','day',day);
   if(q.has('play'))setTimeout(()=>window.RPG_OPPASS?.preview(op,day),300);}
 })();
 </script>

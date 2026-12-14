@@ -1,12 +1,12 @@
-/* v148.78 Ghost duel THROWS: when a word goes from one side to the other, the sending operator
+/* v151 Ghost duel THROWS: when a word goes from one side to the other, the sending operator
  * throws it, in its own style.
  *   6★ (Tavi, Lupa, Nitrate — a shield bash, Hound, Cassian, Heart, Kurone): a signature projectile with a trail,
  *      a mini cut-in by the thrower and a signature impact.
  *   5★ (Aveline, Isolde, Mara, Nyx, Fletcher, Anodyne, Seraphine): the operator's own projectile in its
  *      colours with a themed impact ring.
  *   4★ and the Recruit: a neutral word chip on an arc.
- * Performance: one layer, each throw is 1–5 short-lived elements animated with transform/opacity
- * only (compositor). At most 3 throws in flight; when the machine is slow (frames over ~24 ms for
+ * Six-star throws share a canvas with independent labels and cut-ins.
+ * At most two throws per side; when the machine is slow (frames over ~24 ms for
  * 3 s) every throw becomes the neutral chip; with "reduce motion" there are no throws at all.
  *   RPG_DUEL_FX.throwWord({from:'player'|'ghost', op, n, text, tag})  */
 (function(){
@@ -64,8 +64,9 @@
  }
  function pop(el,ms=420,to=1.6){if(!el.animate){el.remove();return null;}return el.animate([{transform:'translate(-50%,-50%) scale(.4)',opacity:1},{transform:`translate(-50%,-50%) scale(${to})`,opacity:0}],{duration:ms,easing:'ease-out',fill:'both'});}
  function impact(st,x,y,tier,delay){
+  const owner=layer;
   setTimeout(()=>{
-   if(!layer?.isConnected)return;
+   if(layer!==owner||!layer?.isConnected)return;
    if(tier===4){const r=node('dfx-ring dfx-ring--neutral',null,x,y);gone(r,pop(r,360,1.4));return;}
    const ring=node('dfx-ring',null,x,y);ring.style.setProperty('--c1',st.c1);gone(ring,pop(ring,tier===6?520:420,tier===6?2.3:1.7));
    if(tier!==6)return;
@@ -77,7 +78,7 @@
     case 'bash':{const w=node('dfx-shock',null,x,y);w.style.setProperty('--c1',st.c1);gone(w,pop(w,460,2.4));
       const c=node('dfx-crack','<i></i><i></i><i></i>',x,y);c.style.setProperty('--c1',st.c1);gone(c,pop(c,520,1.3));
       const k=node('dfx-bashword','BASH!',x,y-26);gone(k,pop(k,600,1.35));break;}
-    case 'fang':{const f=node('dfx-fang','<i></i><i></i>',x,y);f.style.setProperty('--c1',st.c1);gone(f,pop(f,480,1.3));break;}
+    case 'fang':bits(3,'✦');break;
     case 'seal':{const s=node('dfx-seal','♛',x,y);s.style.setProperty('--c1',st.c1);s.style.setProperty('--c2',st.c2);gone(s,pop(s,600,1.5));break;}
     case 'rose':bits(3,'🌹',40);break;
     case 'hearts':bits(4,'♥',50);break;
@@ -99,14 +100,29 @@
   if(!src||!dst)return;
   const sx=src.x+src.w/2,sy=src.y+src.h*0.42;
   const tx=dst.x+dst.w/2+(Math.random()*0.3-0.15)*dst.w,ty=from==='ghost'?dst.y+Math.min(60,dst.h*0.15):dst.y+Math.max(30,dst.h*(1-(o.fill??0)))-24;
-  const id=String(o.op||'mc'),st=STYLE[id],tier=lite||window.RPG_MOTION?.quality()==='lite'||!st?4:tierOf(id),n=Math.max(1,o.n|0);
+  const id=String(o.op||'mc'),st=STYLE[id],light=window.RPG_MOTION?.quality()==='lite';
+  // On a low-memory device use the smaller canvas budget. An actual frame
+  // slowdown still switches all throws to neutral chips.
+  const tier=lite||!st||(light&&!window.RPG_SIX?.has(id))?4:tierOf(id),n=Math.max(1,o.n|0);
   const ms=tier===6?720:tier===5?600:480;
-  inFlight[from]++;setTimeout(()=>{inFlight[from]=Math.max(0,inFlight[from]-1);},ms+80);
+  const owner=layer;
+  inFlight[from]++;setTimeout(()=>{if(layer===owner)inFlight[from]=Math.max(0,inFlight[from]-1);},ms+80);
   const badge=n>1?`<em>×${n}</em>`:'';
   if(tier===4){
    const label=o.tag||o.text||'word';
    const p=node(`dfx-chip dfx-chip--${from}`,`${esc(String(label).slice(0,14))}${badge}`,sx,sy);
    gone(p,arc(p,tx-sx,ty-sy,ms,0));impact(st||{},tx,ty,4,ms);return;
+  }
+  if(tier===6&&window.RPG_SIX?.has(id)){
+   const label=o.tag||badge?node('dfx-proj dfx-label', (o.tag?'<i>'+esc(o.tag)+'</i>':'')+badge,sx,sy):null;
+   if(label){label.style.left=label.style.top='0px';label.style.setProperty('--c1',st.c1);label.style.setProperty('--c2',st.c2)}
+   const shot=window.RPG_SIX.launch(layer,{id,from:{x:sx,y:sy},to:{x:tx,y:ty},compact:true,flip:tx<sx,big:n>1,lite:light,label});
+   if(shot){
+    const now=performance.now();
+    if(now-lastCut[from]>=6000){lastCut[from]=now;cutin(st,id,from,{x:sx,y:src.y+src.h*.12})}
+    return;
+   }
+   label?.remove();
   }
   const glyph=st.g==='card'?'<span class="dfx-g dfx-card">♥</span>':st.g==='bash'?'<span class="dfx-g dfx-bash"><i></i></span>':`<span class="dfx-g">${st.g}</span>`;
   const p=node(`dfx-proj dfx-proj--t${tier}`,`${glyph}${o.tag?`<i>${esc(o.tag)}</i>`:''}${badge}`,sx,sy);
@@ -125,6 +141,6 @@
  let lastNow=0,ema=16,slowFor=0;
  function frame(){const now=performance.now();if(lastNow&&!lite){const d=Math.min(200,now-lastNow);ema=ema*0.9+d*0.1;slowFor=ema>24?slowFor+d:0;if(slowFor>3000)lite=true;}lastNow=now;}
  function setLite(v){lite=!!v;}
- function reset(){layer?.remove();layer=null;rects=null;inFlight.player=inFlight.ghost=0;lastCut.player=lastCut.ghost=-1e9;lastNow=0;slowFor=0;ema=16;}
+ function reset(){window.RPG_SIX?.clear(layer);layer?.remove();layer=null;rects=null;inFlight.player=inFlight.ghost=0;lastCut.player=lastCut.ghost=-1e9;lastNow=0;slowFor=0;ema=16;}
  window.RPG_DUEL_FX=Object.freeze({throwWord,frame,setLite,reset,STYLE,tierOf,get lite(){return lite;}});
 })();

@@ -152,13 +152,8 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     if(show&&show.dataset.akName!==opName)show.dataset.akName=opName;
   }
 
-  // ---- Screen-to-screen shutter wipe ----------------------------------------
-  // Plays when the player moves between major screens. The new screen is already
-  // rendered underneath; the shutter covers it on the first frame, holds briefly,
-  // then sweeps away diagonally. It never intercepts clicks or keys.
-  const LABELS={home:'MODE SELECT',conquest:'ADVENTURE',squad:'SQUAD ASSEMBLY',battle:'OPERATION START',intro:'TYPING ADVENTURE',rankings:'RANKINGS',result:''};
-  const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  let shutter=null,lastScreen=null,shutterTimer=0;
+  // v150. Report unmatched screen changes to the same controller as explicit navigation.
+  let lastScreen=null;
   function currentScreen(){
     if(document.getElementById('introOverlay')?.classList.contains('show'))return 'intro';
     const squad=document.getElementById('storySquadSelectScreen');
@@ -174,17 +169,6 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     if(document.getElementById('adventureGate'))return 'gate';
     return 'battle';
   }
-  function playShutter(label){
-    if(reduceMotion?.matches)return;
-    if(!shutter){
-      shutter=document.createElement('div');shutter.className='ak-shutter';shutter.setAttribute('aria-hidden','true');
-      shutter.innerHTML='<i class="ak-sh-main"></i><i class="ak-sh-line"></i><i class="ak-sh-edge"></i><div class="ak-sh-label"></div>';
-      document.body.appendChild(shutter);
-    }
-    shutter.querySelector('.ak-sh-label').textContent=label||'';
-    shutter.classList.remove('is-on');void shutter.offsetWidth;shutter.classList.add('is-on');
-    clearTimeout(shutterTimer);shutterTimer=setTimeout(()=>shutter.classList.remove('is-on'),640);
-  }
   function checkScreen(){
     const next=currentScreen();
     if(next===lastScreen)return;
@@ -193,7 +177,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     // Results get their own banner entrance; continuing after defeat should feel instant.
     if((prev==='battle'&&next==='result')||(prev==='result'&&next==='battle'))return;
     if(prev===null&&!['home','intro'].includes(next))return;
-    playShutter(LABELS[next]);
+    if(prev && prev!=='gate')window.RPG_MOTION?.route?.(next,prev);
   }
 
   let queued=false;

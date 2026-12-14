@@ -1,31 +1,49 @@
-/* 149 • shared student transitions */
+/* 150 • shared student transitions */
 :root body button[data-motion-choice]{font:800 12px/1.15 var(--ak-display,Arial,sans-serif);letter-spacing:.11em;padding:9px 14px!important;min-height:38px;color:#fff;background:#101319e8;border:1px solid #ffffff7f;border-left:4px solid #ffcf1f;cursor:pointer;transition:color .12s,background .12s,scale .07s;pointer-events:auto}
 :root body button[data-motion-choice]:hover,:root body button[data-motion-choice]:focus-visible{background:#ffcf1f;color:#090c10}
 :root body #introOverlay button[data-motion-choice]{position:absolute;right:var(--tt-pad-x,4%);top:calc(var(--tt-pad-y,5%) + 48px);z-index:4}
 :root body #overlayHint button[data-motion-choice]{margin-left:16px;vertical-align:middle}
-.ta-wipe{position:fixed;inset:0;overflow:hidden;z-index:2147483646;pointer-events:none;contain:strict;display:grid;place-items:center;color:#fff;--ta-gold:var(--ak-yellow,#ffcf1f)}
-.ta-wipe>i{position:absolute;--exit:-112%;inset:-1% 49% -1% -18%;background:repeating-linear-gradient(100deg,#0e1116 0 38px,#13171d 39px 40px);border-right:8px solid var(--ta-gold);transform:skewX(-11deg);animation:ta-open .38s cubic-bezier(.64,0,.22,1) both}
-.ta-wipe>i+i{--exit:112%;inset:-1% -18% -1% 49%;rotate:180deg;border-right:3px solid #fff;background:#11151b;animation-delay:36ms}
-.ta-wipe>div{display:none;position:relative;text-align:center;max-width:90%;font:italic 900 clamp(25px,4.5vw,64px)/1.06 var(--ak-display,Arial,sans-serif);text-transform:uppercase}
-.ta-wipe small{display:block;font:800 14px/1.3 Arial,sans-serif;letter-spacing:.26em;background:var(--ta-gold);color:#141516;padding:.22em .62em;margin:auto auto 8px;width:fit-content}
-.ta-wipe strong{display:block;padding:.08em .43em;background:#090c12;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ta-back>i{transform:skewX(11deg);animation-name:ta-back}
-.ta-leave>i{animation:ta-close .37s cubic-bezier(.58,0,.3,1) both}
-.ta-deploy>i{animation:ta-lock .88s cubic-bezier(.54,0,.22,1) both}
-.ta-deploy>div{display:block;animation:ta-title .88s cubic-bezier(.2,.8,.22,1) both}
-@keyframes ta-close{from{translate:var(--exit) 0}to{translate:0 0}}
-@keyframes ta-open{from{translate:0 0}to{translate:var(--exit) 0}}
-@keyframes ta-back{from{translate:0 0}to{translate:var(--exit) 0}}
-@keyframes ta-lock{0%,100%{translate:var(--exit) 0}29%,61%{translate:0 0}}
-@keyframes ta-title{0%,19%{opacity:0;translate:-44px 0;clip-path:inset(0 100% 0 0)}34%,64%{opacity:1;translate:0 0;clip-path:inset(0 0 0 0)}80%,100%{opacity:0;translate:34px 0;clip-path:inset(0 0 0 100%)}}
-:root:not([data-motion=reduced]) body.adventure-client #overlay.mode-select-active .student-mode-card{animation:ta-card .32s cubic-bezier(.16,.75,.22,1) calc(35ms * var(--ta-i,0)) backwards}
-@keyframes ta-card{from{opacity:0;translate:var(--ta-x,22px) 0;clip-path:inset(0 0 0 70%)}to{opacity:1;translate:0 0;clip-path:inset(0)}}
-:root:not([data-motion=reduced]) :is(.storySquadReadyBtn,.storySquadRosterCard,.student-mode-card,.operator-hero-change,.cl-card,.rk-play,button[data-motion-choice]):active:not(:disabled){scale:.965;transition:scale 70ms ease-out}
+/* One edge for travel, a dark contact sheet for deployment. */
+.ta-wipe{--signal:var(--ak-yellow,#ffdc35);--ink:#101316;position:fixed;inset:0;z-index:2147483646;overflow:hidden;pointer-events:none;contain:strict;isolation:isolate;color:#f4f6f7}
+.ta-field,.ta-line{position:absolute;inset:0;display:block}
+.ta-field{background:linear-gradient(100deg,#111519b0,#12161973),repeating-linear-gradient(90deg,#fff1 0 1px,transparent 1px 88px);animation:ta-unveil .265s cubic-bezier(.24,.76,.32,1) both}
+.ta-line{width:1px;background:#ffffffab;box-shadow:-2px 0 28px 2px #fff3;animation:ta-track .29s cubic-bezier(.2,.62,.3,1) both}
+.ta-line:after,.ta-line:before{content:"";position:absolute;background:var(--signal);left:-1px;width:3px;height:8%;top:9%}
+.ta-line:after{top:auto;bottom:7%;height:17%}
+.ta-back{transform:scaleX(-1)}
+.ta-leave .ta-field{background:var(--ink);animation:ta-cover .31s cubic-bezier(.45,0,.45,1) both}
+.ta-leave .ta-line{animation-timing-function:cubic-bezier(.48,0,.52,1)}
+@keyframes ta-unveil{0%{opacity:1;clip-path:inset(0)}100%{opacity:0;clip-path:inset(0 0 0 100%)}}
+@keyframes ta-cover{0%{opacity:0;clip-path:inset(0 100% 0 0)}100%{opacity:1;clip-path:inset(0)}}
+@keyframes ta-track{0%{left:0;opacity:0}14%,70%{opacity:.88}100%{left:100%;opacity:0}}
+.ta-deploy{display:grid;place-items:center}
+.ta-deploy .ta-field{background:linear-gradient(90deg,#161a1eb0,#15191d55),repeating-linear-gradient(90deg,#ffffff0a 0 1px,transparent 1px 86px),repeating-linear-gradient(#ffffff08 0 1px,transparent 1px 86px),#0e1114;animation:ta-cover-lock .86s cubic-bezier(.57,0,.21,1) both}
+.ta-deploy .ta-line{height:1px;width:auto;inset:50% 0 auto;background:linear-gradient(90deg,transparent,#ffffff75 25% 75%,transparent);animation:ta-rail .82s ease both}
+.ta-deploy .ta-line:before,.ta-deploy .ta-line:after{width:72px;height:4px;top:-2px;left:9%;background:repeating-linear-gradient(-55deg,var(--signal) 0 3px,transparent 3px 6px)}
+.ta-deploy .ta-line:after{left:auto;right:9%}
+.ta-lockup{max-width:70%;position:relative;display:flex;gap:22px;align-items:center;padding:16px 28px;background:#12161a;border-left:4px solid var(--signal);animation:ta-ident .86s cubic-bezier(.18,.76,.2,1) both}
+.ta-lockup>span{height:35px;aspect-ratio:1;rotate:45deg;border:1px solid #f4f5f6;display:grid;place-items:center}
+.ta-lockup>span i{width:54%;height:54%;background:var(--signal);animation:ta-core .53s .12s cubic-bezier(.24,.74,.19,1) backwards}
+.ta-lockup>div{min-width:0}.ta-lockup small,.ta-lockup strong{display:block;font-family:var(--ak-display,Arial,sans-serif);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ta-lockup small{font-size:13px;font-weight:700;color:var(--signal);letter-spacing:.22em}
+.ta-lockup strong{font-size:clamp(24px,calc(3.5 * var(--vw,1vw)),52px);line-height:1.05;letter-spacing:.025em;font-weight:850}
+@keyframes ta-cover-lock{0%{clip-path:inset(49.9% 0)}24%,68%{clip-path:inset(0);opacity:1}100%{clip-path:inset(0 0 0 100%);opacity:0}}
+@keyframes ta-rail{0%,100%{scale:0 1;opacity:0}28%,69%{opacity:.76;scale:1}}
+@keyframes ta-ident{0%,12%{opacity:0;translate:-16px 0;clip-path:inset(0 100% 0 0)}35%,69%{opacity:1;translate:0 0;clip-path:inset(0)}92%,100%{opacity:0;translate:12px 0;clip-path:inset(0 0 0 100%)}}
+@keyframes ta-core{from{scale:.35;opacity:0;rotate:-90deg}}
+:root:not([data-motion=reduced]) body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu .student-mode-card{animation:ta-card .25s cubic-bezier(.21,.75,.24,1) calc(18ms * var(--ta-i,0)) backwards!important}
+@keyframes ta-card{from{opacity:.1;translate:var(--ta-x,12px) 0}to{opacity:1;translate:0 0}}
+:root:not([data-motion=reduced]) :is(.storySquadReadyBtn,.storySquadRosterCard,.student-mode-card,.operator-hero-change,.cl-card,.rk-play,button[data-motion-choice]):active:not(:disabled){scale:.982;transition:scale 70ms ease-out}
 :root:not([data-motion=reduced]) :is(.storySquadRosterCard,.student-mode-card,.storySquadReadyBtn,.cl-card){transition:background-color .12s,color .12s,scale .12s,filter .12s,transform .12s}
-:root:not([data-motion=reduced]) :is(.storySquadSelectScreen:not([hidden]) .storySquadSelectHeader,.rk>.rk-stage,.cq-hall .story-world-top,.operator-selection-backdrop>.operator-selection-dialog,.cl-grid,.aw-main){animation:ta-intro .36s cubic-bezier(.16,.72,.2,1) backwards}
+:root:not([data-motion=reduced]) :is(.storySquadSelectScreen:not([hidden]) .storySquadSelectHeader,.rk>.rk-stage,.cq-hall .story-world-top,.operator-selection-backdrop>.operator-selection-dialog,.cl-grid,.aw-main){animation:ta-intro .27s cubic-bezier(.16,.72,.2,1) backwards}
 @keyframes ta-intro{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
 :root:not([data-motion=reduced]) body.adventure-client #overlay[data-state=stageclear] h2 .stageClearSlide{animation:ta-stamp .49s cubic-bezier(.18,.85,.23,1) backwards}
-@keyframes ta-stamp{0%{opacity:0;translate:-16% 0;clip-path:inset(0 100% 0 0)}61%{opacity:1;translate:2% 0;clip-path:inset(0)}100%{translate:0 0}}
+@keyframes ta-stamp{from{opacity:0;translate:-15px 0;clip-path:inset(0 100% 0 0)}to{opacity:1;translate:0 0;clip-path:inset(0)}}
+:root:not([data-motion=reduced]) body.adventure-client #overlay.defeat-active.show .overlayBox.defeat-card h2{animation:ta-stamp .31s .05s cubic-bezier(.2,.8,.3,1) both!important}
+:root[data-motion=lite] .ta-line{display:none}
+:root[data-motion=lite] .ta-wipe:is(.ta-enter,.ta-back) .ta-field{animation:ta-lite-switch .18s ease both;background:#10141888}
+@keyframes ta-lite-switch{to{opacity:0}}
+:root[data-motion=reduced] body.adventure-client #overlay.show :is(.overlayBox,.overlayChoices,h2,.ak-home-hud,.student-mode-card,.stageClearSlide,.operator-selection-dialog),:root[data-motion=reduced] :is(.rk-stage,.cq-hall .story-world-top,.cq-hall .cq-map-panel,.cq-hall .cq-side){animation:none!important}
 :root[data-motion=reduced] :is(.ta-wipe,.ta-particles,.ta-climate,.ta-fractures){display:none!important}
 :root[data-motion=reduced] :is(.student-mode-card,.storySquadSelectScreen *,.storySquadDeploy,.operator-showcase *,.rk,.rk-result,.stageClearSlide,.story-world,.ss-stage,.cl-grid,.aw-main,.rl img,.battlefield,.bossInner,.bossImg,.fx-lane,.fx-lane:before,.fx-cutin *,.fx-boss-reticle,.fx-meter-hit,.introStartBtn){animation:none!important;transition:none!important}
 :root[data-motion=reduced] :is(.fx-num,.fx-hudnum,.fx-toast,.fx-banner,.fx-cutin){animation:none!important;opacity:1}

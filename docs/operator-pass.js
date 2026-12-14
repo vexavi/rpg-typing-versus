@@ -1,4 +1,4 @@
-/* Operator pass (student side), v148.100 to v148.106.
+/* Operator pass (student side), v150.
  * While an operator is featured on the recruitment banner, students get a 3-day pass themed for that operator:
  * 1,000 / 1,000 / 2,000 Guild Coins, one day per JST day. Progress belongs to the operator (no repeat after it is
  * finished; an unfinished pass carries on the next time that operator is featured).
@@ -15,7 +15,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  const media=p=>window.RPG_MEDIA?.url?.(p)||p;
  const online=()=>!!(window.RPG_V68_CONNECTION?.connected&&!window.RPG_V66_DISCONNECTED&&window.ADVENTURE_PLAYER?.card_code&&window.RPG_V66?.call);
  const call=(path,body={})=>window.RPG_V66.call(path,{card_code:window.ADVENTURE_PLAYER.card_code,...body});
- const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ const quality=()=>window.RPG_MOTION?.quality?.()||(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?'reduced':'full');
+ const reduced=()=>quality()==='reduced'||document.hidden;
+ const full=()=>quality()==='full';
  const sfx=n=>{try{globalThis.RPG_SFX?.[n]?.();}catch(_){}};
  const COIN='assets/pass/coins.webp',W=1280,H=720;
  const THEMES={
@@ -28,12 +30,12 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  };
  let state=null,stateAt=0,loading=null,root=null,busy=false,lastFocus=null;
 
- function ensureCss(){if(document.getElementById('opp-css'))return;const l=document.createElement('link');l.id='opp-css';l.rel='stylesheet';l.href='operator-pass.css?v=8';document.head.appendChild(l);}
+ function ensureCss(){if(document.getElementById('opp-css'))return;const l=document.createElement('link');l.id='opp-css';l.rel='stylesheet';l.href='operator-pass.css?v=150';document.head.appendChild(l);}
  async function load(force=false){
   if(!online())return state;
   if(!force&&state&&Date.now()-stateAt<60000)return state;
   if(loading)return loading;
-  loading=call('/api/oppass/state',force?{fresh:true}:{}).then(s=>{state=s?.ok?s:state;stateAt=Date.now();if(root)render();return state;})
+  loading=call('/api/oppass/state',force?{fresh:true}:{}).then(s=>{state=s?.ok?s:state;stateAt=Date.now();return state;})
    .catch(e=>{console.info('Operator pass:',e?.message||e);return state;}).finally(()=>{loading=null;});
   return loading;
  }
@@ -51,7 +53,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  // v148.103 locked until Normal Mode Stage 1 is cleared once: nothing shows. The moment the clear is saved, check again.
  addEventListener('rpg:progress',e=>{if(state?.locked&&(e.detail?.normal_stage1||e.detail?.normal_clear))void load(true);});
  function quiet(){
-  if(document.visibilityState==='hidden'||root||busy)return false;
+  if(document.visibilityState==='hidden'||root||opening||busy)return false;
   // v148.105 never before the player has pressed GAME START: the title screen (and the loading screen) come first
   if(document.querySelector('#introOverlay.show,.rl'))return false;
   if(window.RPG_TUTORIAL_GUIDE?.active?.()||document.querySelector('.rpg-guide-coach'))return false;
@@ -63,7 +65,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const hud=document.querySelector('#overlay.mode-select-active .ak-home-hud');
   const was=onMode;onMode=!!hud;
   if(!hud)return;
-  if(online()&&(!state||Date.now()-stateAt>60000||(!was&&needsCheck())))void load(!was&&!!state);
+  if(!root&&!busy&&!opening&&online()&&(!state||Date.now()-stateAt>60000||(!was&&needsCheck())))void load(!was&&!!state);
   const key=state?.canClaim?`${state.operator}:${state.today}:${state.days}`:'';
   if(key&&key!==autoKey&&key!==failKey&&quiet()){autoKey=key;void open({auto:true});return;}
   const sk=state&&!state.canClaim&&!state.locked?seenKey():'';
@@ -128,7 +130,7 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
  // ---- One layout per operator (1280 x 720 stage)
  const LAYOUT={
   hound(){
-   const pos=[[150,300],[470,330],[750,96]];
+   const pos=[[133,277],[453,301],[744,122]];
    // v148.103 a trail of boot prints: start -> Day 1 -> Day 2 -> Day 3. A section turns gold once its day is claimed;
    // the last print of each section is that day's mark (the magnifier and FOUND land there).
    const prints=HOUND_TRAIL.map((seg,d)=>{const pts=trailPoints(seg),st=dayState(d);
@@ -140,7 +142,7 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
     <div class="opp-steps" aria-hidden="true">${prints}</div>
     ${pos.map(([x,y],i)=>`<div class="${cardCls(i)}${i===2?' is-big':''}" style="left:${x}px;top:${y}px;--i:${i}" data-day="${i}">
      <span class="opp-dlabel">DAY ${i+1}</span>${coinImg()}<strong>${amount(i)}</strong>${note(i)}</div>`).join('')}
-    ${sticker('is-hound')}`;
+    `;
   },
   lupa(){
    return `<div class="opp-bg" aria-hidden="true"><i class="opp-shelf s1"></i><i class="opp-shelf s2"></i>${dots(12,'opp-bokeh',[0,0,1280,420])}</div>
@@ -148,7 +150,7 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
      ${[0,1,2].map(i=>`<div class="${cardCls(i)}${i===2?' is-big':''}" style="--i:${i}" data-day="${i}">
       <span class="opp-mark opp-stampspot" data-mark="${i}">${i<state.days?paw:i===2?'<em>BIG<br>TREAT</em>':coinImg()}</span>
       <span class="opp-dlabel">DAY ${i+1}</span><strong>${amount(i)}</strong>${note(i)}</div>`).join('')}
-    </div>${sticker('is-lupa')}`;
+    </div>`;
   },
   nitrate(){
    const ang=[-80,-55,0,62][Math.min(3,state.days)],ready=dayState(Math.min(2,state.days))==='ready';
@@ -161,7 +163,7 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
     <div class="opp-rows">${[0,1,2].map(i=>`<div class="${cardCls(i)} opp-row" style="--i:${i}" data-day="${i}">
      ${coinImg()}<span class="opp-rtext"><span class="opp-dlabel">DAY ${i+1}${i===2?' · MAX':''}</span><strong>${amount(i)}</strong></span>${note(i)}
      <span class="opp-mark" data-mark="${i}"></span></div>`).join('')}</div>
-    ${sticker('is-nitrate')}`;
+    `;
   },
   tavi(){
    const n=Math.min(3,state.days),spots=[[92,222],[52,92],[140,132]];
@@ -173,7 +175,7 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
     ${dayState(n)==='ready'?`<span class="opp-fly is-wild">${fly}</span>`:''}
     <div class="opp-rows">${[0,1,2].map(i=>`<div class="${cardCls(i)} opp-row" style="--i:${i}" data-day="${i}">
      ${coinImg()}<span class="opp-rtext"><span class="opp-dlabel">DAY ${i+1}</span><strong>${amount(i)}</strong></span>${note(i)}</div>`).join('')}</div>
-    ${sticker('is-tavi')}`;
+    `;
   },
   kurone(){
    const n=Math.min(3,state.days),asleep=n<3&&dayState(n)==='ready';
@@ -183,184 +185,426 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
      ${coinImg()}<span class="opp-rtext"><span class="opp-dlabel">DAY ${i+1}</span><strong>${amount(i)}</strong></span>${note(i)}</div>`).join('')}</div>
     <div class="opp-phone${asleep?' is-asleep':''}${n>=3?' is-trend':''}" aria-hidden="true"><i class="opp-buzz l"></i><i class="opp-buzz r"></i>
      <div class="opp-screen"><i class="opp-island"></i><span class="opp-pdate">${esc(phoneDate(state.today))}</span><span class="opp-ptime">${esc(phoneTime())}</span>
-      ${n>=3?'<span class="opp-trend">TRENDING #1</span>':''}<div class="opp-notifs">${stack}</div>
+      ${n>=3?'<span class="opp-trend">#1</span>':''}<div class="opp-notifs">${stack}</div>
       <span class="opp-pbtn l"><svg viewBox="0 0 24 24"><path d="M9 2h6v5l-1.5 3v11a1.5 1.5 0 0 1-3 0V10L9 7z"/></svg></span><span class="opp-pbtn r"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4" fill="#2a0f33"/></svg></span><i class="opp-homebar"></i>
       <i class="opp-sleep"></i></div></div>
-    ${sticker('is-kurone')}`;
+    `;
   },
   cassian(){
    return `<div class="opp-bg" aria-hidden="true"><i class="opp-banner b1"></i><i class="opp-banner b2"></i><i class="opp-candle c1"></i><i class="opp-candle c2"></i></div>
     <div class="opp-scroll"><i class="opp-ribbon"></i><div class="opp-seals">${[0,1,2].map(i=>`<div class="${cardCls(i)}${i===2?' is-big':''}" style="--i:${i}" data-day="${i}">
      <span class="opp-mark opp-seal${i<state.days?' is-on':''}" data-mark="${i}">${crown}</span>
      <span class="opp-dlabel">DAY ${i+1}</span><strong>${amount(i)}</strong>${note(i)}</div>`).join('')}</div></div>
-    ${sticker('is-cassian')}`;
+    `;
   }
  };
 
- let entered='';
- function render(){
-  if(!root)return;
-  const t=theme(),stage=root.querySelector('.opp-stage');
-  if(!t){close();return;}
-  const done=state.days>=3,enter=entered!==state.operator;entered=state.operator;
-  stage.className=`opp-stage opp-${state.operator}${done?' is-complete':''}${enter?' is-enter':''}`;
-  stage.innerHTML=`${LAYOUT[state.operator]()}
-   <div class="opp-head"><span class="opp-badge">OPERATOR PASS · ${esc(t.name)}</span><h2 id="opp-title">${esc(t.title)}</h2></div>
-   <div class="opp-progress" aria-label="${Math.min(3,state.days)} of 3 days claimed">${[0,1,2].map(i=>`<i class="${i<state.days?'is-on':''}"></i>`).join('')}<b>${Math.min(3,state.days)} / 3</b></div>
-   ${done?'<div class="opp-complete"><span>COMPLETE</span></div>':''}
-   <i class="opp-vignette" aria-hidden="true"></i><i class="opp-frame" aria-hidden="true"></i>
-   <button type="button" class="opp-close" aria-label="Close the operator pass">✕</button>`;
-  stage.querySelector('.opp-close').addEventListener('click',close);
-  if(enter)setTimeout(()=>stage.classList.remove('is-enter'),1600);
- }
+ // All times are measured from first presentation, including the opening tilt.
+ // The day rate is independent of the operator and of any server response time.
+ const DURATIONS=[2540,3290,4390], CONTACT=[1250,1620,2030];
+ const ENDINGS={hound:'TREASURE FOUND',lupa:'BIG TREAT!',nitrate:'MAXIMUM PRESSURE',tavi:'WISH CAPTURED',cassian:'ROYAL APPROVAL',kurone:'TRENDING #1'};
+ const NAMES={hound:['TRACK FOUND','TRAIL CONFIRMED'],lupa:['FIRST STAMP','FRESH BATCH'],nitrate:['VALVE OPEN','PRESSURE HIGH'],tavi:['FIRST LIGHT','TWIN LIGHTS'],cassian:['FIRST SEAL','DECREE SIGNED'],kurone:['10 VIEWERS','20 VIEWERS']};
+ const caption=(op,i)=>i===2?ENDINGS[op]:NAMES[op][i];
+ let closing=false,opening=false,controller=null,started=0;
+ const sound=(id,cue,d)=>{try{window.RPG_SFX?.operatorPass?.(id,cue,d)}catch{}};
+ const field=()=>root?.querySelector('.opp-stage');
  function fit(){
   if(!root)return;
-  const s=Math.min(__uiW()/W,__uiH()/H);
-  root.querySelector('.opp-stage').style.setProperty('--s',String(Math.max(.3,s)));
+  const scale=Math.min(__uiW()/W,__uiH()/H);
+  field().style.setProperty('--s',String(scale*.95));
  }
- const keys=e=>{if(e.key==='Escape'&&root&&!busy&&!window.RPG_ACQUIRE?.isOpen?.()){e.preventDefault();close();}};
- async function open(o={}){
-  if(root)return;
-  ensureCss();lastFocus=document.activeElement;entered='';
-  root=document.createElement('div');root.className='opp-overlay';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','opp-title');
+ function center(base,el){
+  const area=__uiBox(base),box=__uiBox(el),z=area.width/W||1;
+  return {x:(box.left+box.width/2-area.left)/z,y:(box.top+box.height/2-area.top)/z};
+ }
+ function forest(night){
+  // Cut paper silhouettes in two depth planes. One path per plane.
+  let result='';
+  for(let j=0;j<2;j++){
+   let path='';
+   for(let k=0;k<=20;k++){
+    const x=k*68-j*41,h=80+((k*89+j*43)%210)+Math.abs(k-10)*10;
+    const y=(night?535:486)+j*107,w=h*.22;
+    path+='M'+x+' '+(y-h)+'l'+[-w*.56,h*.42,w*.18,0,-w*.4,h*.32,w*.25,-4,-w*.49,h*.32,2.04*w,0,-w*.49,-h*.32,w*.25,4,-w*.4,-h*.32,w*.18,0].join(' ')+'Z';
+   }
+   result+='<path d="'+path+'" opacity="'+(j ? .85 : .46)+'" fill="'+(night?'#081526':'#0c1513')+'"/>';
+  }
+  return '<svg class="opp-forest" viewBox="0 0 1280 720" aria-hidden="true">'+result+'</svg>';
+ }
+ function detail(op){
+  if(op==='hound'||op==='tavi')return forest(op==='tavi')+'<i class="opp-rays"></i>';
+  if(op==='nitrate')return '<i class="opp-conduit"></i><i class="opp-siren"></i>';
+  if(op==='lupa')return '<i class="opp-bakery-light"></i>'+dots(full()?22:6,'opp-flour',[10,110,1200,430]);
+  if(op==='cassian')return '<i class="opp-arch"></i>';
+  return '<i class="opp-voice"></i>';
+ }
+ function render(enter=false,receipt=-1){
+  const t=theme(),stage=field();if(!t||!stage)return;
+  const op=state.operator,n=state.days,done=n>=3,shown=receipt>=0;
+  stage.className='opp-stage opp-'+op+(done?' is-complete':'')+(enter&&!reduced()?' is-enter':'')+(shown?' has-receipt':'');
+  stage.dataset.day=String(Math.min(3,shown?receipt+1:n+1));
+  stage.dataset.level=String(n);
+  const artwork=LAYOUT[op]();
+  // Keep the original illustration outside the effect camera.
+  stage.innerHTML='<div class="opp-world">'+artwork+'<i class="opp-spot"></i></div>'+sticker('is-'+op)+
+   '<div class="opp-head"><span class="opp-badge">OPERATOR PASS <i></i> '+esc(t.name)+'</span><h2 id="opp-title">'+esc(t.title)+'</h2></div>'+
+   '<div class="opp-progress" aria-label="'+n+' of 3 days claimed">'+[0,1,2].map(i=>'<i class="'+(i<n?'is-on':'')+'"></i>').join('')+'<b>'+n+' / 3</b></div>'+
+   '<i class="opp-vignette" aria-hidden="true"></i><i class="opp-frame" aria-hidden="true"></i>'+
+   '<div class="opp-receipt" role="status"><div><small></small><strong></strong></div><span>'+coinImg()+'<b></b> GUILD COINS</span></div>'+
+   '<button type="button" class="opp-close" data-sfx="off" aria-label="Close the operator pass">×</button>';
+  stage.querySelector('.opp-bg').insertAdjacentHTML('beforeend',detail(op));
+  if(op==='cassian')stage.querySelector('.opp-scroll').insertAdjacentHTML('beforeend','<span class="opp-writing"></span>');
+  if(op==='kurone')stage.querySelector('.opp-ptime').insertAdjacentHTML('afterend','<div class="opp-view"><i></i> LIVE &nbsp; <b>'+n*10+'</b> VIEWERS</div>');
+  stage.querySelector('.opp-close').addEventListener('click',close);
+  if(shown)stampReceipt(stage,op,receipt);
+ }
+ function stampReceipt(stage,op,i){
+  const info=stage.querySelector('.opp-receipt');
+  info.querySelector('small').textContent='DAY 0'+(i+1)+(i===2?'    /    PASS COMPLETE':'    /    REWARD');
+  info.querySelector('strong').textContent=caption(op,i);
+  info.querySelector('b').textContent='+'+amount(i);
+  stage.classList.add('has-receipt');
+  if(op==='cassian')stage.querySelector('.opp-writing').textContent=['Witnessed','By my hand','By royal decree'][i];
+ }
+ function updateProgress(stage,i){
+  const p=stage.querySelector('.opp-progress');
+  p.querySelectorAll('i')[i].classList.add('is-on','is-new');
+  p.querySelector('b').textContent=(i+1)+' / 3';
+  p.setAttribute('aria-label',(i+1)+' of 3 days claimed');
+  stage.dataset.level=String(i+1);
+  if(i===2)stage.classList.add('is-complete');
+  const card=stage.querySelector('[data-day="'+i+'"]');
+  card.classList.remove('is-ready','is-claiming');card.classList.add('is-done');
+  const note=card.querySelector('.opp-note');note.textContent=theme().done;note.className='opp-note is-done';
+  const next=stage.querySelector('[data-day="'+(i+1)+'"]');
+  if(next){next.classList.remove('is-locked');next.classList.add('is-tomorrow');next.insertAdjacentHTML('beforeend','<span class="opp-note">TOMORROW</span>')}
+ }
+ function skipButton(on){
+  const b=root?.querySelector('.opp-close');if(!b)return;
+  b.textContent=on?'SKIP  ›':'×';b.classList.toggle('is-skip',on);
+  b.setAttribute('aria-label',on?'Skip animation':'Close the operator pass');
+ }
+ const keys=e=>{
+  if(!root||window.RPG_ACQUIRE?.isOpen?.())return;
+  if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();e.stopPropagation();if(e.key==='Escape')close();else root.querySelector('.opp-close')?.focus()}
+ };
+ function close(){
+  if(!root||closing||window.RPG_ACQUIRE?.isOpen?.())return;
+  if(busy){
+   if(controller&&!controller.signal.aborted){
+    controller.abort();
+    const b=root.querySelector('.opp-close');b.textContent='…';b.setAttribute('aria-label','Waiting for the reward');
+   }
+   return;
+  }
+  closing=true;
+  const el=root;el.classList.add('is-exiting');sfx('back');
+  const finish=()=>{
+   if(el!==root)return;
+   removeEventListener('resize',fit);removeEventListener('keydown',keys,true);
+   el.remove();root=null;closing=false;
+   if(state?.preview)state=null;
+   try{lastFocus?.focus?.({preventScroll:true})}catch{}
+  };
+  if(reduced())finish();else setTimeout(finish,190);
+ }
+ function attach(){
+  ensureCss();lastFocus=document.activeElement;
+  root=document.createElement('div');root.className='opp-overlay';
+  root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','opp-title');
   root.innerHTML='<div class="opp-stage"></div>';
   document.body.appendChild(root);fit();addEventListener('resize',fit);addEventListener('keydown',keys,true);
+  started=performance.now();render(true);root.querySelector('.opp-close')?.focus({preventScroll:true});
   sfx('panelOpen');
-  if(state)render();
-  if(o.preview){render();root.querySelector('.opp-close')?.focus({preventScroll:true});void previewPlay();return;}
-  await load(true);
-  if(!root)return;
-  if(o.replay&&!state?.canClaim&&seenKey()&&seenKey()!==seen()){void replay();return;}
-  render();root.querySelector('.opp-close')?.focus({preventScroll:true});
-  if(state?.canClaim)void claim(state.days,{delay:1300});
  }
- function close(){
-  if(!root)return;removeEventListener('resize',fit);removeEventListener('keydown',keys,true);
-  root.remove();root=null;busy=false;sfx('back');try{lastFocus?.focus?.({preventScroll:true});}catch(_){}
+ async function open(o={}){
+  if(root||opening)return;
+  if(o.preview){attach();void previewPlay();return;}
+  opening=true;
+  try{await load(true);}finally{opening=false}
+  if(!state||!theme()||state.locked||root)return;
+  if((o.auto||o.replay)&&(!document.querySelector('#overlay.mode-select-active .ak-home-hud')||!quiet())){autoKey='';return;}
+  if(state.canClaim){attach();void claim(state.days);return}
+  if(seenKey()&&seenKey()!==seen()){void replay();return}
+  if(!o.auto&&!o.replay)attach();
+ }
+ // Single cancellable presentation. Skip never cancels, repeats, or invents a server claim.
+ function play(stage,op,i,signal){
+  if(signal.aborted||reduced())return Promise.resolve(false);
+  return new Promise(resolve=>{
+   const world=stage.querySelector('.opp-world'),one=q=>stage.querySelector(q);
+   const card=one('[data-day="'+i+'"]'),mark=one('[data-mark="'+i+'"]');
+   const hit=CONTACT[i],duration=DURATIONS[i],final=i===2,lite=!full();
+   const base=Math.max(started,performance.now()-440);
+   const tasks=[],timers=[],anim=[];
+   let ended=false;
+   const cue=(ms,fn)=>tasks.push([ms,fn]);
+   const stop=ok=>{
+    if(ended)return;ended=true;
+    timers.forEach(clearTimeout);signal.removeEventListener('abort',cancel);
+    document.removeEventListener('visibilitychange',visibility);window.removeEventListener('ta-motion-change',qualityChange);
+    if(!ok)anim.forEach(a=>a.cancel());
+    resolve(ok);
+   };
+   const cancel=()=>stop(false),visibility=()=>{if(document.hidden)cancel()},qualityChange=()=>{if(reduced())cancel()};
+   signal.addEventListener('abort',cancel,{once:true});
+   document.addEventListener('visibilitychange',visibility);
+   window.addEventListener('ta-motion-change',qualityChange);
+   function move(el,frames,ms,easing='cubic-bezier(.19,.78,.31,1)',delay=0,hold=false){
+    if(!el?.animate)return;
+    const a=el.animate(frames,{duration:ms,delay,easing,fill:hold?'both':'backwards'});
+    anim.push(a);
+   }
+   function add(parent,cls,html=''){
+    const el=document.createElement('span');el.className=cls;el.setAttribute('aria-hidden','true');
+    if(html)el.innerHTML=html;parent.appendChild(el);return el;
+   }
+   function position(el,p){el.style.left=p.x+'px';el.style.top=p.y+'px';return el}
+   // Ballistic fragments, flour, fireflies and chat float using the same bounded emitter.
+   function emit(point,kind,count){
+    const n=lite?Math.min(count,5):count;
+    for(let k=0;k<n;k++){
+     const a=(k+.3)*2.39996,r=49+(k*43%114),high=kind==='steam'||kind==='chat';
+     const x=Math.cos(a)*r,y=high?-135-(k*13%94):Math.sin(a)*r*.59-36;
+     const el=position(add(world,'opp-bit bit-'+kind),point);
+     const size=kind==='glass'?12+(k%5)*4:kind==='steam'?50+k%4*17:4+k%5;
+     el.style.setProperty('--sz',size+'px');
+     if(kind==='chat')el.textContent=['♥','GG','+1','★','!!'][k%5];
+     const spin=(k%2?1:-1)*(kind==='chat'?14:kind==='glass'?172:42);
+     const drop=kind==='glass'?149:kind==='flour'?58:0;
+     move(el,[{opacity:0,transform:'scale(.25)'},{opacity:1,offset:.15},
+       {offset:.5,opacity:.86,transform:'translate('+x*.67+'px,'+(y*.72-19)+'px) rotate('+spin*.48+'deg) scale(1)'},
+       {opacity:0,transform:'translate('+x+'px,'+(y+drop)+'px) rotate('+spin+'deg) scale('+(kind==='steam'?2.1:.72)+')'}],
+       660+(k%6)*75,'linear',(k%7)*(high?55:12),true);
+    }
+   }
+   function coinTrail(el){
+    const from=center(stage,el),to=center(stage,one('.opp-receipt .opp-coin'));
+    const n=lite?3:5+i*2;
+    for(let k=0;k<n;k++){
+     const token=position(add(stage,'opp-token',coinImg()),from);
+     const dx=to.x-from.x,dy=to.y-from.y,offset=(k-n/2)*22;
+     const mid=-Math.min(152,from.y*.58)+Math.abs(offset)*.42;
+     move(token,[{opacity:0,transform:'translate(0,0) scale(.3)'},{opacity:1,offset:.15},
+      {offset:.38,transform:'translate('+(dx*.24+offset)+'px,'+mid+'px) rotateY(165deg) scale(1.04)'},
+      {offset:.88,opacity:1},{opacity:0,transform:'translate('+dx+'px,'+dy+'px) rotateY(360deg) scale(.64)'}],
+      520,'cubic-bezier(.35,.06,.66,1)',k*35,true);
+    }
+   }
+   const focus={hound:mark,lupa:mark,nitrate:one('.opp-gauge'),tavi:one('.opp-jar'),cassian:mark,kurone:one('.opp-phone')}[op]||card;
+   cue(450,()=>{
+    stage.classList.remove('is-enter');card.classList.add('is-claiming');
+    const p=center(world,focus);
+    world.style.setProperty('--fx',p.x+'px');world.style.setProperty('--fy',p.y+'px');
+    stage.classList.add('is-focusing');
+    if(!lite)move(world,[{scale:1},{offset:.52,scale:final?1.045:1.022},{offset:.73,scale:final?1.045:1.022},{scale:1}],hit+520,'ease-in-out');
+    sound(op,'start',i);
+   });
+   let rewardOrigin=focus;
+   if(op==='hound'){
+    const steps=Array.from(stage.querySelectorAll('.opp-step[data-seg="'+i+'"]'));
+    steps.forEach((s,k)=>cue(480+k*(hit-930)/steps.length,()=>{
+     s.classList.add('is-walk');if(!(k%2))sound(op,'step',i);
+    }));
+    let lens;
+    cue(hit-440,()=>{
+     const p=center(world,mark);
+     lens=position(add(world,'opp-glass-tool',magnifier),p);
+     move(lens,[{opacity:0,transform:'translate(165px,-68px) rotate(-27deg)'},{opacity:1,offset:.35},
+      {transform:'translate(-6px,7px) rotate(4deg)',offset:.82},{transform:'none'}],440,'ease-out');
+    });
+    cue(hit,()=>{
+     mark.classList.add('is-lit');
+     const zoom=add(lens,'opp-lens-image',boot);
+     zoom.style.rotate=mark.style.getPropertyValue('--r');
+     move(zoom,[{opacity:0,scale:.54},{opacity:1,scale:1.08},{scale:1}],235);
+     emit(center(world,mark),'gold',8+i*4);
+     card.classList.add('is-found');
+     if(final){const box=add(card,'opp-cache','<i></i><b></b>');move(box,[{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],240)}
+    });
+    cue(hit+(final?880:430),()=>{move(lens,[{opacity:1},{opacity:0,translate:'-15px -12px'}],215,'ease-in',0,true)});
+   }
+   if(op==='lupa'||op==='cassian'){
+    const royal=op==='cassian';
+    let tool;
+    if(royal)cue(hit-605,()=>{
+     mark.classList.add('is-pouring');
+     const drop=add(mark,'opp-wax');
+     move(drop,[{scale:'.1 1.6',translate:'0 -102px'},{offset:.42,scale:'.24 .5',translate:'0 -4px'},
+      {offset:.57,scale:'1 .62',translate:'0 0'},{scale:'.94 .94'}],585,'ease-in-out',0,true);
+    });
+    cue(hit-365,()=>{
+     const p=center(world,mark);
+     tool=position(add(world,'opp-tool '+(royal?'is-seal':'is-rubber'),royal?sealTool:rubber),p);
+     move(tool,[{opacity:0,transform:'translateY(-138px) rotate(-11deg)'},{opacity:1,offset:.28},{transform:'translateY(0) scaleY(.97)'}],365,'cubic-bezier(.54,0,.84,.24)',0,true);
+    });
+    cue(hit,()=>{
+     if(royal){mark.querySelector('.opp-wax')?.remove();mark.classList.remove('is-pouring');mark.classList.add('is-on','is-press')}
+     else{mark.innerHTML='<span class="opp-pawdrop">'+paw+'<i class="opp-ink"></i></span>';mark.classList.add('is-inked')}
+     const paper=one(royal?'.opp-scroll':'.opp-lupa-card');
+     move(paper,[{translate:'0 0'},{translate:'0 4px',offset:.13},{translate:'0 -1px',offset:.45},{translate:'0 0'}],215);
+     emit(center(world,mark),royal?'gold':'flour',9+5*i);
+     if(royal){one('.opp-writing').textContent=['Witnessed','By my hand','By royal decree'][i];one('.opp-writing').classList.add('is-signed')}
+     if(final)paper.classList.add('is-gilded');
+    });
+    cue(hit+145,()=>move(tool,[{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-125px) rotate(6deg)'}],315,'ease-in',0,true));
+   }
+   if(op==='nitrate'){
+    const g=one('.opp-gauge'),needle=one('.opp-needle');
+    cue(520,()=>{
+     needle.classList.remove('is-shake');
+     const start=[-80,-55,0][i],target=[-55,0,62][i];
+     needle.style.setProperty('--a',target+'deg');
+     move(needle,[start,start+7,start+2,target+6,target-2,target].map((d,k)=>({rotate:d+'deg',offset:[0,.17,.25,.82,.94,1][k]})),hit-520,'ease-in-out');
+     stage.classList.add('is-pressure');
+    });
+    cue(hit,()=>{
+     stage.classList.remove('is-pressure');one('.opp-lamp').classList.remove('is-on');
+     g.classList.add('is-vent');one('.opp-gauge-n').textContent=(i+1)+' / 3';
+     stage.querySelectorAll('.opp-pipe').forEach(p=>p.classList.add('is-vent'));
+     emit({x:522,y:285},'steam',4+i*2);emit({x:807,y:290},'steam',4+i*2);
+     if(final){
+      g.classList.add('is-pop');g.insertAdjacentHTML('beforeend',crack);
+      emit(center(world,g),'glass',24);
+     }
+    });
+   }
+   if(op==='tavi'){
+    const wild=one('.opp-fly.is-wild'),jar=one('.opp-jar'),lid=one('.opp-lid');
+    cue(485,()=>{
+     wild.classList.add('is-flying');
+     const from=center(world,wild),p=center(world,mark),mouth=center(world,lid);
+     const frame=(x,y,deg,offset)=>({transform:'translate('+(x-from.x)+'px,'+(y-from.y)+'px) rotate('+deg+'deg)',offset});
+     move(lid,[{transform:'none'},{transform:'translate(58px,-34px) rotate(19deg)',offset:.35},{transform:'translate(58px,-34px) rotate(19deg)',offset:.82},{transform:'none'}],hit-370,'ease-in-out');
+     move(wild,[frame(from.x,from.y,0,0),frame(784,161,-14,.21),frame(664,144,-28,.43),frame(mouth.x,mouth.y,7,.62),frame(p.x-24,p.y-47,15,.84),frame(p.x,p.y,0,1)],hit-485,'ease-in-out',0,true);
+    });
+    cue(hit,()=>{
+     mark.classList.add('is-in');wild.remove();one('.opp-glow').style.setProperty('--g',String(i+1));
+     jar.classList.add('is-caught');stage.classList.add('is-lit');
+     emit(center(world,mark),'wish',8+5*i);
+     if(i===1){
+      const pair=Array.from(stage.querySelectorAll('.opp-glass .opp-fly.is-in'));
+      const p=pair.map(e=>center(world,e));
+      pair.forEach((e,k)=>{
+       const dx=(p[1-k].x-p[k].x)/2,dy=(p[1-k].y-p[k].y)/2;
+       move(e,Array.from({length:17},(_,j)=>{
+        const a=j/8*Math.PI;
+        return {translate:(dx*(1-Math.cos(a))+dy*Math.sin(a))+'px '+(dy*(1-Math.cos(a))-dx*Math.sin(a))+'px'};
+       }),1150,'ease-in-out');
+      });
+     }
+     if(final){
+      // Two composited SVG planes give depth without a per-light update loop.
+      for(let j=0;j<(lite?1:2);j++){
+       const count=lite?25:104,numbers=R(count*3+17*j);
+       const stars=Array.from({length:count},(_,k)=>'<circle cx="'+Math.floor(numbers[k*3]*1280)+'" cy="'+Math.floor(126+numbers[k*3+1]*545)+'" r="'+(1+numbers[k*3+2]*(2+j)).toFixed(1)+'"/>').join('');
+       one('.opp-bg').insertAdjacentHTML('beforeend','<svg class="opp-swarm swarm-'+j+'" viewBox="0 0 1280 720">'+stars+'</svg>');
+      }
+     }
+    });
+   }
+   if(op==='kurone'){
+    const phone=one('.opp-phone'),list=one('.opp-notifs');
+    cue(460,()=>{phone.classList.add('is-buzz');sound(op,'buzz',i)});
+    if(i)cue(670,()=>sound(op,'buzz',i));
+    cue(hit-535,()=>{
+     phone.classList.remove('is-buzz','is-asleep');phone.classList.add('is-wake');
+     stage.classList.add('is-online');sound(op,'wake',i);
+    });
+    cue(hit-245,()=>{
+     list.insertAdjacentHTML('afterbegin',notif(i,true));rewardOrigin=list.firstElementChild;
+    });
+    for(let k=1;k<=10;k++)cue(hit-105+k*50,()=>{one('.opp-view b').textContent=String(i*10+k)});
+    cue(hit,()=>{
+     rewardOrigin.classList.add('is-hot');emit({x:873,y:444},'chat',5+4*i);
+     if(i)emit({x:496,y:400},'chat',4+i*2);
+    });
+    if(final)cue(hit+470,()=>{
+     phone.classList.add('is-trend');list.insertAdjacentHTML('beforebegin','<span class="opp-trend is-pop">TRENDING #1</span>');
+    });
+   }
+   cue(hit,()=>{
+    stage.classList.add('is-struck');sound(op,'hit',i);
+    if(!lite)move(card,[{scale:1},{scale:1.034,offset:.22},{scale:1}],315);
+   });
+   const collect=hit+[210,360,610][i];
+   cue(collect,()=>{
+    stage.classList.remove('is-focusing');
+    stampReceipt(stage,op,i);
+    coinTrail(rewardOrigin);
+    if(final)sound(op,'finish',i);
+   });
+   cue(collect+530,()=>{
+    updateProgress(stage,i);sound(op,'coin',i);
+    move(one('.opp-receipt b'),[{scale:1},{scale:1.15},{scale:1}],230);
+   });
+   cue(duration-205,()=>stage.classList.add('is-transfer'));
+   cue(duration,()=>stop(true));
+   for(const [ms,fn] of tasks.sort((a,b)=>a[0]-b[0])){
+    timers.push(setTimeout(()=>{
+     if(ended)return;
+     if(!stage.isConnected||reduced()){cancel();return}
+     try{fn()}catch(error){console.warn('Pass effect skipped',error);cancel()}
+    },Math.max(0,base+ms-performance.now())));
+   }
+  });
  }
 
- // ---- Claim: themed moment on the day's mark, light ring + sparkles, then ITEMS ACQUIRED (like every other reward)
- const wait=ms=>new Promise(r=>setTimeout(r,reduced()?0:ms));
- function local(stage,el){const sb=__uiBox(stage),s=sb.width/W||1,b=__uiBox(el);return {x:(b.left+b.width/2-sb.left)/s,y:(b.top+b.height/2-sb.top)/s,s};}
- function flash(stage,at){
-  if(reduced()||!at)return;
-  const {x,y}=local(stage,at),bits=document.createElement('div');bits.className='opp-fx';bits.style.cssText=`left:${x}px;top:${y}px`;
-  bits.innerHTML='<i class="opp-ring"></i><i class="opp-ring r2"></i>'+Array.from({length:14},(_,k)=>{const a=k/14*Math.PI*2,d=70+(k%3)*38;
-   return `<i class="opp-spark" style="--dx:${(Math.cos(a)*d).toFixed(0)}px;--dy:${(Math.sin(a)*d).toFixed(0)}px;animation-delay:${(k%4)*30}ms"></i>`;}).join('');
-  stage.appendChild(bits);setTimeout(()=>bits.remove(),1200);
-  stage.classList.remove('is-shake');void stage.offsetWidth;stage.classList.add('is-shake');
+ function begin(){
+  busy=true;controller=new AbortController();skipButton(true);
+  return controller.signal;
  }
- function confetti(stage){
-  if(reduced())return;
-  const box=document.createElement('div');box.className='opp-confetti';
-  const r=R(150);box.innerHTML=Array.from({length:48},(_,k)=>`<i style="left:${(r[k*3]*100).toFixed(1)}%;--d:${(1.6+r[k*3+1]*1.4).toFixed(2)}s;animation-delay:${(r[k*3+2]*.6).toFixed(2)}s;--r:${(r[k]*720-360).toFixed(0)}deg"></i>`).join('');
-  stage.appendChild(box);setTimeout(()=>box.remove(),3400);
+ async function present(i,op,signal){
+  try{return await play(field(),op,i,signal)}
+  catch(error){console.warn('Pass presentation skipped',error);return false}
  }
- function coinPour(stage,at){
-  if(reduced()||!at)return;
-  const {x,y}=local(stage,at),box=document.createElement('div');box.className='opp-fx opp-pour';box.style.cssText=`left:${x+100}px;top:${y}px`;
-  const r=R(40);box.innerHTML=Array.from({length:9},(_,k)=>`<img src="${esc(media(COIN))}" alt="" style="--dx:${(r[k]*260-130).toFixed(0)}px;--dy:${(-120-r[k+9]*150).toFixed(0)}px;animation-delay:${k*45}ms">`).join('');
-  stage.appendChild(box);setTimeout(()=>box.remove(),1400);
+ function complete(i,played){
+  if(!played)render(false,i);
+  const stage=field();
+  setTimeout(()=>stage?.classList.remove('is-transfer'),420);
+  controller=null;busy=false;skipButton(false);
+  root.querySelector('.opp-close')?.focus({preventScroll:true});
  }
- function toolAt(stage,el,html,cls){
-  const {x,y}=local(stage,el),t=document.createElement('span');t.className='opp-tool '+cls;t.innerHTML=html;t.style.cssText=`left:${x}px;top:${y}px`;stage.appendChild(t);return t;
- }
- async function moment(stage,i){
-  let mark=stage.querySelector(`[data-mark="${i}"]`);const card=stage.querySelector(`.opp-day[data-day="${i}"]`);
-  stage.classList.add('is-claiming');card?.classList.add('is-claiming');
-  stage.querySelector('.opp-sticker')?.classList.add('is-react');
-  const op=state.operator;
-  if(op==='hound'){
-   const steps=[...stage.querySelectorAll(`.opp-step[data-seg="${i}"]`)];
-   for(const s of steps){s.classList.add('is-walk');sfx('tick');await wait(110);}
-   await wait(150);
-   const {x,y}=local(stage,mark),lens=document.createElement('span');lens.className='opp-lens';lens.innerHTML=magnifier;
-   lens.style.setProperty('--x',`${x}px`);lens.style.setProperty('--y',`${y}px`);stage.appendChild(lens);
-   sfx('whoosh');await wait(850);mark?.classList.add('is-lit');flash(stage,mark);
-   card?.insertAdjacentHTML('beforeend','<span class="opp-stamp">FOUND</span>');sfx('burst');await wait(520);lens.classList.add('is-out');setTimeout(()=>lens.remove(),400);
-  }else if(op==='lupa'){
-   const tool=toolAt(stage,mark,rubber,'is-rubber');sfx('whoosh');await wait(420);
-   mark?.insertAdjacentHTML('beforeend',`<span class="opp-pawdrop">${paw}<i class="opp-ink"></i></span>`);flash(stage,mark);sfx('burst');
-   await wait(380);tool.classList.add('is-up');setTimeout(()=>tool.remove(),500);await wait(200);
-  }else if(op==='nitrate'){
-   const n=stage.querySelector('.opp-needle'),g=stage.querySelector('.opp-gauge');
-   n?.classList.remove('is-shake');n?.style.setProperty('--a',`${[-55,0,62][i]}deg`);stage.querySelector('.opp-lamp')?.classList.remove('is-on');
-   g?.classList.add('is-vent');stage.querySelectorAll('.opp-pipe').forEach(p=>p.classList.add('is-vent'));sfx('powerUp');await wait(650);
-   flash(stage,mark||card);
-   if(i===2){g?.classList.add('is-pop');g?.insertAdjacentHTML('beforeend',crack);sfx('burst');await wait(420);}
-   await wait(200);
-  }else if(op==='tavi'){
-   const wild=stage.querySelector('.opp-fly.is-wild');
-   if(wild&&mark){const a=local(stage,wild),b=local(stage,mark);
-    wild.style.setProperty('--tx',`${b.x-a.x}px`);wild.style.setProperty('--ty',`${b.y-a.y}px`);wild.classList.add('is-catch');}
-   sfx('whoosh');await wait(900);mark?.classList.add('is-in');wild?.remove();
-   stage.querySelector('.opp-lid')?.classList.add('is-twist');
-   const g=stage.querySelector('.opp-glow');g?.style.setProperty('--g',String(i+1));flash(stage,mark);
-   if(i===2)stage.classList.add('is-lit');sfx('star');await wait(520);
-  }else if(op==='kurone'){
-   // the phone buzzes, the screen wakes, today's notification drops in, glows, and coins burst out of it
-   const phone=stage.querySelector('.opp-phone'),list=stage.querySelector('.opp-notifs');
-   phone?.classList.add('is-buzz');sfx('tick');await wait(260);sfx('tick');await wait(420);
-   phone?.classList.remove('is-buzz','is-asleep');phone?.classList.add('is-wake');sfx('crtOn');await wait(480);
-   if(list){list.insertAdjacentHTML('afterbegin',notif(i,true));mark=list.firstElementChild;}
-   sfx('item');await wait(820);
-   mark?.classList.add('is-hot');flash(stage,mark);coinPour(stage,mark);sfx('burst');await wait(700);
-   if(i===2&&phone){phone.classList.add('is-trend');list?.insertAdjacentHTML('beforebegin','<span class="opp-trend is-pop">TRENDING #1</span>');sfx('star');await wait(450);}
-  }else if(op==='cassian'){
-   const tool=toolAt(stage,mark,sealTool,'is-seal');sfx('whoosh');await wait(420);
-   mark?.classList.add('is-press','is-on');flash(stage,mark);sfx('burst');await wait(380);tool.classList.add('is-up');setTimeout(()=>tool.remove(),500);await wait(200);
-  }
-  if(i===2){confetti(stage);sfx('fanfare');await wait(600);}
-  return mark||card;
- }
- async function claim(i,o={}){
+ async function claim(i){
   if(busy||!root||!state)return;
-  busy=true;const op=state.operator,key=`${op}:${state.today}:${state.days}`;
-  const req=call('/api/oppass/claim',{operator:op}); // saved while the pass slides in
-  let r=null;
-  try{[r]=await Promise.all([req,wait(o.delay||0)]);}
-  catch(e){busy=false;failKey=key;const m=String(e?.message||e);const stage=root?.querySelector('.opp-stage');
-   stage?.insertAdjacentHTML('beforeend',`<p class="opp-error" role="alert">${esc(m)}</p>`);setTimeout(()=>stage?.querySelector('.opp-error')?.remove(),5000);
-   void load(true);return;}
-  if(!root||state.operator!==op){busy=false;return;}
-  const stage=root.querySelector('.opp-stage');stage.classList.remove('is-enter');
-  if(r&&!r.already){await moment(stage,i);await wait(1100);} // v148.101 let the moment breathe before ITEMS ACQUIRED
+  const signal=begin(),op=state.operator,key=op+':'+state.today+':'+i;
+  let r;
+  try{
+   r=await call('/api/oppass/claim',{operator:op});
+   if(!r?.ok)throw Error('Please reconnect and try again.');
+  }catch(e){
+   controller=null;busy=false;failKey=key;skipButton(false);
+   const stage=field();
+   stage?.insertAdjacentHTML('beforeend','<p class="opp-error" role="alert">'+esc(String(e?.message||e))+'</p>');
+   setTimeout(()=>stage?.querySelector('.opp-error')?.remove(),5000);
+   void load(true);return;
+  }
+  if(!root||state.operator!==op){controller=null;busy=false;close();return}
+  const played=!r.already&&await present(i,op,signal);
   state={...state,days:r.days,last:r.last,coins:r.coins,canClaim:false};stateAt=Date.now();
-  busy=false;if(root){render();root.querySelector('.opp-close')?.focus({preventScroll:true});}
-  // v148.101 the coins arrive the same way as every other reward: the ITEMS ACQUIRED screen
+  if(r.already){render();complete(i,true)}else complete(i,played);
   if(r&&!r.already&&r.gained>0)window.RPG_ACQUIRE?.add([{kind:'coins',amount:r.gained}],{now:true});
   if(r)markSeen(`${op}:${r.days}:${r.last}`);
-  try{window.dispatchEvent(new CustomEvent('rpg:coins',{detail:{coins:r.coins}}));}catch(_){}
+  try{window.dispatchEvent(new CustomEvent('rpg:coins',{detail:{coins:r.coins}}))}catch{}
  }
- // Replay of today's claim (already saved) for a player who closed the game before seeing it: display only.
+ // Previously granted rewards may be replayed once. This path never calls the claim API.
  async function replay(){
-  if(busy||!root||!state)return;
-  busy=true;const real=state,k=seenKey(),i=real.days-1,gained=Number(real.rewards?.[i]??[1000,1000,2000][i]);
-  state={...real,days:i,last:'',canClaim:true};render();root.querySelector('.opp-close')?.focus({preventScroll:true});
-  await wait(1300);
-  if(!root){state=real;busy=false;return;}
-  const stage=root.querySelector('.opp-stage');stage.classList.remove('is-enter');
-  await moment(stage,i);await wait(1100);
-  state=real;busy=false;if(root){render();root.querySelector('.opp-close')?.focus({preventScroll:true});}
+  if(busy||root||!state)return;
+  const real=state,k=seenKey(),i=real.days-1,gained=Number(real.rewards?.[i]??[1000,1000,2000][i]);
+  state={...real,days:i,last:'',canClaim:true};attach();
+  const played=await present(i,real.operator,begin());
+  state=real;complete(i,played);
   if(gained>0)window.RPG_ACQUIRE?.add([{kind:'coins',amount:gained}],{now:true});
   markSeen(k);
  }
- // v148.106 Preview (operator-pass-animations.html): plays a day's moment and ITEMS ACQUIRED with a made-up state.
- // Display only: no server call, nothing saved, no seen marker.
  async function previewPlay(){
   if(busy||!root||!state?.preview)return;
-  busy=true;const i=state.days;
-  await wait(1300);
-  if(!root){busy=false;return;}
-  const stage=root.querySelector('.opp-stage');stage.classList.remove('is-enter');
-  await moment(stage,i);await wait(1100);
-  if(!root||!state?.preview){busy=false;return;}
-  state={...state,days:i+1,last:state.today,canClaim:false};busy=false;render();root.querySelector('.opp-close')?.focus({preventScroll:true});
+  const i=state.days,played=await present(i,state.operator,begin());
+  state={...state,days:i+1,last:state.today,canClaim:false};complete(i,played);
   window.RPG_ACQUIRE?.add([{kind:'coins',amount:[1000,1000,2000][i]}],{now:true});
  }
  function preview(op,day=0){
-  if(!THEMES[op])return false;
-  if(root)close();
+  if(!Object.prototype.hasOwnProperty.call(THEMES,op)||root||opening||busy||window.RPG_ACQUIRE?.isOpen?.())return false;
   const i=Math.max(0,Math.min(2,Math.trunc(Number(day)||0)));
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo'}).format(new Date());
   state={ok:true,preview:true,operator:op,days:i,last:'',today,rewards:[1000,1000,2000],rules:'ok',locked:false,canClaim:true};stateAt=Date.now();

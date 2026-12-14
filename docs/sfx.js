@@ -176,7 +176,40 @@
   tone(t,{freq:f,to:f*.48,type:'triangle',gain:.128,decay:.105});
   if(lethal)tone(t+.028,{freq:135,to:48,gain:.24,decay:.34});
  }
- window.RPG_SFX=Object.freeze({launch149,contact149,click,back,locked,item,confirm,star,whoosh,
+ // v150. Pass cues use the existing limiter, context and mute switch.
+ function operatorPass(id,cue,day){
+  if(!ac())return;
+  const t=now(),pitch=({hound:330,lupa:440,tavi:660,nitrate:196,cassian:294,kurone:554})[id]||440;
+  const ring=(dt,hz,vol=.11,len=.22)=>tone(t+dt,{freq:hz,gain:vol,decay:len});
+  const tap=(hz,vol,d)=>tone(t,{freq:hz,to:hz*.45,type:'triangle',gain:vol,decay:d});
+  if(cue==='coin'){ring(0,1318,.074,.18);ring(.045,1760,.065,.2);return}
+  if(cue==='finish'){
+   [0,7,12,16].forEach((n,k)=>ring(k*.09,semi(pitch,n),.084,.44));
+   return;
+  }
+  if(cue==='start'){
+   if(id==='tavi'){ring(0,880,.043,.48);ring(.12,1320,.035,.42)}
+   else if(id==='nitrate'){
+    tone(t,{freq:96,to:225+day*62,attack:.22,decay:.58+day*.22,type:'triangle',gain:.085});
+    hiss(t,{freq:380,to:1420,q:2,attack:.11,gain:.06,decay:.63});
+   }else if(id==='cassian'||id==='lupa')hiss(t,{freq:980,to:460,gain:.11,decay:.21});
+   return;
+  }
+  if(cue==='step'){tap(155,.09,.069);hiss(t,{freq:1240,to:530,gain:.062,decay:.088});return}
+  if(cue==='buzz'){tone(t,{freq:143,to:123,type:'triangle',gain:.13,decay:.105});ring(.006,276,.04,.09);return}
+  if(cue==='wake'){ring(0,740,.08,.13);ring(.071,1109,.078,.18);return}
+  if(cue!=='hit')return;
+  if(id==='hound'){hiss(t,{freq:1920,to:570,gain:.13,decay:.09});ring(.042,659,.092)}
+  if(id==='lupa'){tap(207,.26,.15);hiss(t,{freq:840,to:240,gain:.19,decay:.095});ring(.072,880,.06,.14)}
+  if(id==='nitrate'){
+   tap(134,.2,.26);hiss(t,{freq:3200,to:570,gain:.135,decay:.44});
+   if(day===2)[1690,2142,2770,3120].forEach((n,k)=>ring(k*.023,n,.042,.22));
+  }
+  if(id==='tavi'){[0,7,12].slice(0,day+1).forEach((n,k)=>ring(k*.09,semi(784,n),.106,.48));ring(.12,1568,.037,.36)}
+  if(id==='cassian'){tap(146,.24,.19);ring(.045,587,.094,.47);ring(.052,1177,.047,.36)}
+  if(id==='kurone'){ring(0,988,.085,.14);ring(.072,1480,.074,.19)}
+ }
+ window.RPG_SFX=Object.freeze({operatorPass,launch149,contact149,click,back,locked,item,confirm,star,whoosh,
   powerUp,slideIn,slideOut,panelOpen,boot,pageLeave,tick,go,deploy,fanfare,defeat,crtOn,staticHiss,channel,burst,windowOpen,
   setMuted:v=>{muted=!!v;},isMuted:()=>muted,unlock:()=>{ac();}});
 })();
