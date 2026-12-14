@@ -1,0 +1,223 @@
+/* v154. The lane can stack fourteen touching 30-unit rows. Keep the art on
+   the inner edges and in the flexible gap between the two languages. */
+:root body #wordLane[data-wf-ready] .word[data-wf] {
+  box-sizing:border-box;container-type:inline-size;
+  padding:0 9px!important;gap:5px;
+  border:1px solid #425062!important;border-radius:2px!important;
+  background:#101721!important;
+  background:
+    linear-gradient(105deg,color-mix(in srgb,var(--wf-left) 18%,transparent),transparent 34%),
+    linear-gradient(285deg,color-mix(in srgb,var(--wf-right) 15%,transparent),transparent 35%),
+    linear-gradient(#1c2531,#0d141e)!important;
+  border-color:color-mix(in srgb,var(--wf-left) 35%,#263446) color-mix(in srgb,var(--wf-right) 52%,#263446)
+               #0a1018 color-mix(in srgb,var(--wf-left) 52%,#263446)!important;
+  box-shadow:inset 0 1px #ffffff0d,inset 0 -1px #0007!important;
+  outline:none!important;
+}
+/* Retire legacy decorations only on a successfully enhanced word. Keep the
+   original duel duration bar on the word, so changing a passive can't reset it. */
+:root body #wordLane[data-wf-ready] .word[data-wf]::before,
+:root body #wordLane[data-wf-ready] .word[data-wf]:not(.duel-mark)::after,
+:root body #wordLane[data-wf-ready] .word[data-wf] .right::before,
+:root body #wordLane[data-wf-ready] .word[data-wf] .tag::before{content:none!important;animation:none!important}
+:root body #wordLane[data-wf-ready] .word[data-wf].duel-mark::after{
+  content:""!important;position:absolute;inset:auto 0 0 0;margin:0;width:100%;height:2px;
+  background:#ffd874;transform-origin:left;animation:duel-mark var(--duel-mark-sec,3s) linear forwards!important;
+  pointer-events:none;box-shadow:none;border:0;border-radius:0;clip-path:none;
+}
+:root body #wordLane[data-wf-ready] .word[data-wf-tag] .tag{display:none!important}
+:root body #wordLane[data-wf-ready] .word[data-wf] .prompt{
+  flex:0 3 auto;min-width:0;animation:none!important;text-shadow:0 1px 2px #030710!important;
+}
+:root body #wordLane[data-wf-ready] .word[data-wf] .right{order:2;flex:0 1 auto;min-width:0;max-width:65%;gap:3px}
+:root body #wordLane[data-wf-ready] .word[data-wf] .answer.answer-wrap{line-height:12px;max-height:26px}
+/* Retain engine-owned motion and opacity. Never set a visibility or display
+   value on a prompt, an answer or a word. */
+:root body #wordLane[data-wf-ready] .word[data-wf]:is(.challengeComet,.ex1ShootingStar):not(.operator-foxfire-rewinding){filter:none!important}
+:root body #wordLane[data-wf-ready] .word[data-wf]:is(.operator-hound-prey,.operator-crossbow-adrenaline,.operator-chain-hex,.operator-foxfire-released,.chapter-panic-word,.valcrest-duel,.vesper-poison,.vesper-death_mark,.rift-repressed,.operator-nitrate-wrath,.ex1ShootingStar,.challengeComet,.ex5StarStruck):not(.valcrest-entering,.vesper-summoned,.operator-heart-escorting,.operator-foxfire-rewinding,.operator-shield-pushing,.operator-sovereign-slash,.operator-phantom-slash){animation:none!important}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=reduced]) body #wordLane[data-wf-ready] .word[data-wf].valcrest-entering{animation:valcrest-entry var(--valcrest-entry,.5s) ease-out both!important}
+  :root:not([data-motion=reduced]) body #wordLane[data-wf-ready] .word[data-wf].operator-heart-escorting{animation:heart-escort .5s ease-in forwards!important}
+  :root:not([data-motion=reduced]) body #wordLane[data-wf-ready] .word[data-wf].operator-shield-pushing{animation:mara-shield-push 420ms cubic-bezier(.19,.78,.28,1) both!important}
+  :root:not([data-motion=reduced]) body #wordLane[data-wf-ready] .word[data-wf].operator-foxfire-hidden.operator-foxfire-rewinding{animation:tavi-foxfire-rewind 580ms cubic-bezier(.26,.02,.50,1) both!important}
+  #wordLane[data-wf-ready] .operator-shield-pushing:not([data-wf])::after{
+    content:'';position:absolute;inset:0;pointer-events:none;border-inline:3px solid #ffdc85;
+    background:linear-gradient(transparent 72%,#efbd5830);animation:wf-boost .5s ease-out forwards;
+  }
+}
+
+/* Preserve two lines for longer answers after a status is applied mid-fall. */
+:root body #wordLane[data-wf-ready] .word[data-wf-tight] .answer {
+  white-space:normal;overflow-wrap:anywhere;line-height:13px;max-height:26px;
+  text-overflow:clip;font-size:clamp(12px,3.4cqw,16px)
+}
+@container (max-width:340px){
+  #wordLane .word[data-wf-tight] .right .answer{font-size:12px!important}
+}
+/* The rack has no positioning or transform. Absolute lines use the word as their containing block. */
+#wordLane .wf-rack {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;order:1;
+  margin-inline:auto;flex:0 0 auto;gap:1px;pointer-events:none;user-select:none;
+}
+#wordLane .wf-chip {
+  display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;
+  height:20px;padding:0 7px 0 4px;color:var(--ink);
+  font:800 10px/1 Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.045em;
+  background:linear-gradient(115deg,#ffffff0a,transparent),#070e18;
+  box-shadow:inset 2px 0 var(--ink);text-shadow:none;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%);
+  animation:wf-open .26s cubic-bezier(.17,.81,.28,1) both;
+}
+#wordLane .wf-passive {
+  box-shadow:inset -2px 0 var(--ink);padding:0 5px 0 7px;
+  clip-path:polygon(5px 0,100% 0,100% 100%,0 100%,0 5px);
+}
+#wordLane .wf-pair .wf-chip{height:13px;gap:3px;font-size:9px;letter-spacing:.02em}
+#wordLane .wf-chip svg {
+  display:block;width:16px;height:16px;flex:none;overflow:visible;
+  color:inherit;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+}
+#wordLane .wf-pair svg,#wordLane .wf-chip .wf-extra{width:11px;height:11px;stroke-width:2.4}
+#wordLane .wf-chip svg path:last-child{transform-origin:12px 12px;stroke:#fff}
+#wordLane .wf-time{font:800 11px/1 Consolas,'Courier New',monospace;letter-spacing:0;color:#fff;padding:1px 3px}
+#wordLane .wf-time:empty{display:none}
+#wordLane .wf-urgent .wf-time{color:#fff;background:#a82542;animation:wf-urgent .68s ease-out infinite}
+#wordLane .wf-urgent svg{color:#ff536c}
+@container (max-width:405px){#wordLane .word[data-wf-tight] .wf-name{display:none}}
+@container (max-width:340px){#wordLane .wf-chip{font-size:9px;gap:2px;padding-inline:4px;letter-spacing:0}}
+@container (max-width:277px){#wordLane .wf-name{display:none}#wordLane .wf-chip{padding:0 3px;box-shadow:none}}
+
+/* Each rule carries the color and speed of one effect. */
+#wordLane .wf-line {
+  position:absolute;top:0;bottom:0;width:28%;pointer-events:none;overflow:hidden;
+  color:var(--wf-left);left:0;box-shadow:inset 3px 0 currentColor;
+  background:linear-gradient(90deg,currentColor,transparent) top left/100% 1px no-repeat;
+}
+#wordLane .wf-right{left:auto;right:0;color:var(--wf-right);transform:rotate(180deg)}
+#wordLane .wf-line::before {
+  content:'';position:absolute;inset:0 auto 0 0;width:6px;
+  background:repeating-linear-gradient(-40deg,currentColor 0 4px,transparent 4px 7px);
+  opacity:.72;animation:wf-lock .42s ease-out;
+}
+#wordLane .wf-line::after {
+  content:'';position:absolute;left:0;top:0;width:48%;height:2px;
+  background:linear-gradient(90deg,transparent,currentColor,#fff 91%,transparent);
+  animation:wf-trace 2.9s cubic-bezier(.2,.62,.43,1) infinite;
+}
+#wordLane .wf-line:is([data-action=clamp],[data-action=ice])::before {
+  background:linear-gradient(currentColor 0 23%,transparent 23% 33%,currentColor 33% 67%,transparent 67% 77%,currentColor 77%);
+}
+#wordLane .wf-line[data-action=ice]::before{clip-path:polygon(0 0,100% 0,46% 52%,100% 100%,0 100%)}
+#wordLane .wf-line:is([data-action=drain],[data-action=alert],[data-action=surge],[data-action=toxic])::after{animation-duration:1.24s}
+#wordLane .wf-line:is([data-action=trail],[data-action=slice],[data-action=reverse])::after{animation-direction:reverse;animation-duration:1.5s}
+#wordLane .word.challengeComet .wf-line[data-action=trail]{box-shadow:inset 3px 0 currentColor,inset 3px 0 7px rgba(130,219,255,var(--cometOuterAlpha,.3))}
+#wordLane .wf-line[data-action=hunt]{color:#ff4857}
+#wordLane .wf-chip[data-action=hunt] svg{color:#c6d0da}
+#wordLane .wf-chip[data-action=hunt] svg path:last-child{stroke:#ff3746;stroke-width:2.6;animation:wf-pulse 1.45s ease-in-out infinite}
+#wordLane .wf-chip[data-action=orbit] svg path:last-child{animation:wf-orbit 7s linear infinite}
+#wordLane .wf-chip:is([data-action=rise],[data-action=toxic]) svg path:last-child{animation:wf-rise 1.75s ease-in infinite}
+#wordLane .wf-chip[data-action=toxic] svg path:last-child{animation-duration:.93s}
+#wordLane .wf-chip[data-action=sight] svg path:last-child{animation:wf-focus 1.8s cubic-bezier(.2,.9,.25,1) infinite}
+#wordLane .wf-chip[data-action=beat] svg path:last-child{animation:wf-beat 1.42s ease-in-out infinite}
+#wordLane .wf-chip[data-action=haze] svg path:last-child{animation:wf-haze 2.6s ease-in-out infinite}
+#wordLane .wf-chip:is([data-action=spark],[data-action=surge],[data-action=alert]) svg path:last-child{animation:wf-pulse 1.05s ease-in-out infinite}
+#wordLane .wf-chip:is([data-action=drain],[data-action=dive],[data-action=trail]) svg path:last-child{animation:wf-rise 1.6s ease-in-out infinite reverse}
+#wordLane .wf-chip:is([data-action=reverse],[data-action=sweep],[data-action=slice]) svg path:last-child{animation:wf-cut 1.7s ease-in-out infinite}
+#wordLane .wf-chip[data-action=clamp] svg path:last-child{animation:wf-lock .45s ease-out both}
+#wordLane .wf-chip[data-action=ice] svg path:last-child{animation:wf-focus .65s ease-out both}
+@keyframes wf-open{from{opacity:.25;transform:translateY(-2px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes wf-lock{0%{transform:scaleY(.12);opacity:.1}62%{transform:scaleY(1.09)}100%{transform:scaleY(1)}}
+@keyframes wf-trace{0%{transform:translateX(-105%);opacity:0}9%{opacity:1}48%,100%{transform:translateX(218%);opacity:0}}
+@keyframes wf-urgent{0%,100%{box-shadow:inset 0 0 0 1px #ffb3a8}55%{box-shadow:inset 0 0 0 1px #ffb3a820}}
+@keyframes wf-orbit{to{transform:rotate(360deg)}}
+@keyframes wf-rise{0%{transform:translateY(3px);opacity:.05}35%,65%{opacity:1}100%{transform:translateY(-3px);opacity:.05}}
+@keyframes wf-focus{0%{transform:scale(1.32);opacity:.36}24%{transform:scale(.89);opacity:1}40%,85%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:.36}}
+@keyframes wf-beat{0%,33%,100%{transform:scaleY(1)}10%,23%{transform:scaleY(1.45)}16%{transform:scaleY(.7)}}
+@keyframes wf-haze{0%,100%{transform:translateX(-1px);opacity:.4}50%{transform:translateX(1px);opacity:1}}
+@keyframes wf-pulse{0%,78%,100%{opacity:1}48%{opacity:.4}}
+@keyframes wf-cut{0%,100%{transform:translateX(0);opacity:1}65%{opacity:1}78%{transform:translateX(-3px);opacity:0}79%{transform:translateX(3px);opacity:0}}
+@keyframes wf-boost{0%,50%{opacity:1}100%{opacity:0}}
+
+/* Tinted metal, cuts, arcs and suspended particles. All texture sits behind type. */
+#wordLane .wf-line{z-index:-1}
+#wordLane .wf-inlay{
+  position:absolute;inset:0 0 0 5px;opacity:.095;
+  mask-image:linear-gradient(90deg,#000,transparent);
+  background:repeating-linear-gradient(115deg,currentColor 0 2px,transparent 2px 12px);
+  animation:wf-inlay .62s cubic-bezier(.16,.8,.26,1) both;
+}
+#wordLane [data-action=clamp] .wf-inlay{
+  background:repeating-linear-gradient(55deg,currentColor 0 1px,transparent 1px 14px),
+             repeating-linear-gradient(-55deg,currentColor 0 1px,transparent 1px 14px);
+}
+#wordLane :is([data-action=ice],[data-action=orbit],[data-action=sight]) .wf-inlay{
+  background:repeating-radial-gradient(circle at 35% 50%,transparent 0 9px,currentColor 10px 11px,transparent 12px 17px);
+}
+#wordLane :is([data-action=slice],[data-action=hunt]) .wf-inlay{
+  background:currentColor;opacity:.18;
+  clip-path:polygon(0 100%,17% 0,7% 100%,12% 100%,31% 0,19% 100%,24% 100%,45% 0,31% 100%);
+}
+#wordLane [data-action=alert] .wf-inlay{background:repeating-linear-gradient(115deg,currentColor 0 7px,transparent 7px 13px)}
+#wordLane [data-action=haze] .wf-inlay{background:radial-gradient(ellipse at 35% 60%,currentColor,transparent 64%)}
+#wordLane :is([data-action=rise],[data-action=toxic],[data-action=trail],[data-action=reverse]) .wf-inlay{
+  background:radial-gradient(circle at 8px 5px,currentColor 1px,transparent 2px) 0 0/19px 15px,
+             radial-gradient(circle at 3px 11px,currentColor .8px,transparent 1.5px) 0 0/15px 17px;
+  opacity:.25;inset-block:-16px;animation:wf-float 3.6s linear infinite;
+}
+#wordLane .wf-right:is([data-action=rise],[data-action=toxic],[data-action=trail],[data-action=reverse]) .wf-inlay{animation-direction:reverse}
+@keyframes wf-inlay{from{transform:translateX(-45%);opacity:0}to{transform:translateX(0)}}
+@keyframes wf-float{0%{transform:translateY(13px);opacity:0}35%,65%{opacity:.24}100%{transform:translateY(-13px);opacity:0}}
+
+@media(prefers-reduced-motion:reduce){
+  #wordLane[data-wf-ready] .word .wf-rack *,
+  #wordLane[data-wf-ready] .word .wf-line::before,
+  #wordLane[data-wf-ready] .word .wf-line::after,
+  :root body #wordLane[data-wf-ready] .word[data-wf].duel-mark::after{animation:none!important;transition:none!important}
+}
+:root[data-motion=reduced] #wordLane .wf-rack *,
+:root[data-motion=reduced] #wordLane .wf-line::before,
+:root[data-motion=reduced] #wordLane .wf-line::after,
+:root[data-motion=reduced] body #wordLane[data-wf-ready] .word[data-wf].duel-mark::after{animation:none!important;transition:none!important}
+
+/* The existing FX dispatcher supplies the positions and lifetimes for these hits. */
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduced]) .fx-layer .fx-ping{
+    border-width:2px;box-shadow:none;
+    clip-path:polygon(0 0,23px 0,23px 37%,calc(100% - 23px) 37%,calc(100% - 23px) 0,100% 0,
+      100% 100%,calc(100% - 23px) 100%,calc(100% - 23px) 63%,23px 63%,23px 100%,0 100%);
+    animation:wf-acquire .58s cubic-bezier(.16,.76,.16,1) both;
+  }
+  .fx-layer .fx-ping--moon{border-color:#ffe4b3}
+  .fx-layer .fx-ping--prey,.fx-layer .fx-ping--hunt{border-color:#ff4857}
+  .fx-layer .fx-ping--shadow{border-color:#ce9ffa}
+  .fx-layer .fx-ping--phantom{border-color:#ff8dae}
+  .fx-layer .fx-armorbreak i{
+    width:13%;height:76%;top:10%;
+    background:linear-gradient(128deg,#e7fbff,#6790b6 35%,#274567 37%,#5883b1 75%,#b5e1ff);
+    clip-path:polygon(0 0,100% 0,70% 100%,24% 69%);
+    animation:wf-fragment .52s cubic-bezier(.16,.76,.2,1) both;
+  }
+  .fx-layer .fx-armorbreak i:nth-child(1){left:0;--dy:12px}
+  .fx-layer .fx-armorbreak i:nth-child(2){left:14%;--dy:-17px;animation-delay:.045s}
+  .fx-layer .fx-armorbreak i:nth-child(3){left:73%;--dy:14px;animation-delay:.025s}
+  .fx-layer .fx-armorbreak i:nth-child(4){left:87%;--dy:-14px}
+  .fx-layer .fx-stamp--armor{
+    font:800 10px/1.15 Arial,sans-serif;letter-spacing:.09em;background:#102336;box-shadow:inset 2px 0 #a9ddff;
+    clip-path:polygon(0 0,100% 0,calc(100% - 7px) 100%,0 100%);animation:wf-break .72s ease-out both;
+  }
+  .fx-layer .fx-shatter{animation:wf-split .43s ease-out both}
+  .fx-layer .fx-shard-red{height:5px;width:11px}
+  .fx-layer .fx-starburst i{width:130px;height:68px;filter:drop-shadow(0 0 5px #ffcc7880)}
+  .fx-layer .fx-cometboom{
+    height:72px;width:var(--w);background:radial-gradient(ellipse at 50% 100%,#fff,#a4edff 21%,#5dbdff42 55%,transparent 71%);
+  }
+  .fx-layer .fx-cometboom::after{
+    content:'';position:absolute;inset:95% 0 0;background:linear-gradient(90deg,transparent,#75dcff,#fff,#75dcff,transparent);
+    animation:wf-ripple .52s ease-out both;
+  }
+}
+@keyframes wf-ripple{from{transform:scaleX(.08)}to{transform:scaleX(1);opacity:0}}
+@keyframes wf-split{0%{opacity:.85;transform:scale(1,.72)}50%{transform:scale(1.04,1)}100%{opacity:0;transform:scale(1.12,.08)}}
+@keyframes wf-acquire{0%{opacity:0;transform:scale(1.12,1.15)}26%{opacity:1;transform:scale(.99,.96)}53%{opacity:.95;transform:scale(1,1)}100%{opacity:0;transform:scale(1.025,1.05)}}
+@keyframes wf-fragment{0%{opacity:.9;transform:scale(.84)}100%{opacity:0;transform:translate(var(--px),var(--dy)) rotate(var(--pr)) scale(.36)}}
+@keyframes wf-break{0%{opacity:0;transform:translateY(5px)}22%,68%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-6px)}}
