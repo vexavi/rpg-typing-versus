@@ -2741,10 +2741,11 @@ function setBgm(src, loop=true, autoplay=true){
   window.RPG_MENU_BGM_STOP=()=>{if(isMenuTrack(currentBgm))stopBgm();};
   // v148.23: leaving for another page (Collection, Tutorial, Who Am I?…) fades the music out first.
   function leaveWithMusicFade(url,ms=450){
-    window.RPG_MOTION?.leave(url);
+    const current=window.RPG_MOTION?.leave(url);
+    if(current===false)return;
     globalThis.RPG_SFX?.pageLeave?.(); // v148.43
     if(bgm.paused||!bgm.getAttribute?.('src')){location.assign(url);return;}
-    fadeOutAndPauseBgm(ms);setTimeout(()=>location.assign(url),ms+30);
+    fadeOutAndPauseBgm(ms);setTimeout(()=>{if(!current||current())location.assign(url);},ms+30);
   }
   window.RPG_MUSIC_LEAVE=url=>{leaveWithMusicFade(url);return true;};
   // Same for ordinary links to other pages (Recruitment links are handled by its intro cover).
@@ -3050,7 +3051,14 @@ async function launchStoryStage(stage){
     if(!chosen){showModeSelectScreen();window.RPG_STORY.openStageSelect(String(stage.id));return;}
     const operation=window.RPG_CONQUEST.begin(stage,chosen);
     storySquad.ids=chosen;
-    await heatPrepare(operation); // v148.85 this territory's Heat (difficulty) and reward
+    // The squad picker leaves Mode Select underneath. Cover that menu
+    // before the territory difficulty lookup can take up to four seconds.
+    const serial=pendingRunSerial;
+    showOverlay(false);
+    const cover=window.RPG_LOADING?.begin({label:'PREPARING ADVENTURE',delay:250});
+    try{await heatPrepare(operation);}
+    finally{void cover?.end(true);}
+    if(serial!==pendingRunSerial||window.RPG_CONQUEST.run!==operation)return;
     return launchStoryStage(operation.encounters[0]);
   }
   storySelectedStage = stage;
@@ -3087,6 +3095,7 @@ async function launchStoryStage(stage){
   const scenesOk = window.RPG_CONQUEST?.run ? true : await window.RPG_STORY.showSlides(stage.intro,stage.id,'intro');
   if(!scenesOk){ showModeSelectScreen();window.RPG_STORY.openMap(launchStoryStage); return }
   if(!wantsBattle){
+    showOverlay(false);
     await completeStoryStage(stage,null);
     return;
   }
@@ -3174,9 +3183,14 @@ async function completeStoryStage(stage,damage=null){
   try{ await window.RPG_STORY.showResult(stage.id,result,damage??0); }catch(e){console.warn(e)}
   const completedId=stage.id;
   storySelectedStage=null;storyBattleStage=null;
+  // Resolve the next node before rebuilding the menu. A reset while we
+  // wait must never reopen Adventure over another mode.
+  const serial=pendingRunSerial;
+  let stages=[];
+  try{stages=(await window.RPG_STORY.loadManifest()).flatMap(c=>c.stages);}
+  catch(e){console.warn('Story stage list unavailable',e);}
+  if(serial!==pendingRunSerial)return;
   resetGame(false);
-  // The newly unlocked successor becomes the selected node.
-  const stages=(await window.RPG_STORY.loadManifest()).flatMap(c=>c.stages);
   const i=stages.findIndex(s=>s.id===completedId);
   const next=(i>=0&&stages[i+1])?stages[i+1].id:completedId;
   window.RPG_STORY.openMap(launchStoryStage,next);
@@ -3195,7 +3209,8 @@ function modeTile(title){
 let modeSelectGuideTimer=0;
 function modeSelectVisible(){
   const ov=document.getElementById('overlay');
-  return !!ov&&ov.classList.contains('show')&&ov.classList.contains('mode-select-active')&&
+  return !!ov&&!ov.inert&&!document.body.inert&&document.getElementById('storyRoot')?.hidden!==false&&
+    ov.classList.contains('show')&&ov.classList.contains('mode-select-active')&&
     !document.body.classList.contains('story-squad-picker-open')&&
     !document.getElementById('introOverlay')?.classList.contains('show')&&!document.getElementById('adventureGate');
 }
@@ -3402,7 +3417,9 @@ function showModeSelectScreen(){
   // v148.46: the Ranked operator pick sits on top of Mode Select; the Ranked music carries on.
   playMenuBgm(rankedSelectOpen?'ranked':'modeSelect');
   // v148.25: after a ranked run (cleared, knocked out or quit) the Ranked screen opens again.
-  if(window.RPG_RANKED?.consumeReturn?.())setTimeout(()=>openRankedLobby(false),0);
+  if(window.RPG_RANKED?.consumeReturn?.())queueMicrotask(()=>{
+    if(gameState==='modeselect'&&!rankedSelectOpen&&!overlay.inert)openRankedLobby(false);
+  });
 
   if(overlayBox){
     overlayBox.classList.remove("debugSmall");
@@ -3442,6 +3459,8 @@ function showModeSelectScreen(){
     if(!soon&&previewOnly){const tag=document.createElement('span');tag.className='preview-tag';tag.textContent='TEACHER ACCESS';tag.title='Students see COMING SOON';button.appendChild(tag);}
     if(!disabled && typeof onClick === 'function') button.addEventListener('click', (event) => {
       event.stopPropagation();
+      if(!button.isConnected||button.disabled||overlay.inert||document.body.inert||gameState!=='modeselect'||
+         !overlay.classList.contains('mode-select-active')||document.getElementById('storyRoot')?.hidden===false)return;
       if(feature==='adventure')window.RPG_MOTION?.wipe('enter');
       onClick();
     });
@@ -3613,7 +3632,7 @@ function showModeSelectScreen(){
   if(!rankedTile.disabled&&!rankedTutorialDone()){const waitShown=setInterval(()=>{
    if(!rankedTile.isConnected){clearInterval(waitShown);return;}
    const r=__uiBox(rankedTile);
-   if(introOverlay.classList.contains('show')||gameState!=='modeselect'||!r.width||document.querySelector('.rk,.rk-gi,.rktv,.rk-result'))return;
+   if(!modeSelectVisible()||gameState!=='modeselect'||!r.width||document.querySelector('.rk,.rk-gi,.rktv,.rk-result'))return;
    clearInterval(waitShown);
    const g=window.RPG_TUTORIAL_GUIDE,key='rpgRankedUnlockSeen:'+tutorialPlayerId();
    try{if(!g||g.active()||localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');}catch(_){return;}
@@ -4051,6 +4070,8 @@ async function debugJumpTo(mode, idx){
       // Keep Mode Select underneath the picker so BACK -> Story Map ->
       // MODE SELECT cannot expose the inert battlefield.
       showModeSelectScreen();
+      const previousInert=!!overlay.inert;
+      overlay.inert=true;
       selectMount.replaceChildren();
       selectScreen.hidden=false;
       window.RPG_MOTION?.wipe('enter');
@@ -4263,6 +4284,7 @@ async function debugJumpTo(mode, idx){
         }
         selectMount.replaceChildren();
         selectScreen.hidden=true;
+        overlay.inert=previousInert;
         selectScreen.setAttribute('aria-hidden','true');
         document.body.classList.remove('story-squad-picker-open');
         selectScreen.classList.remove('single-select');

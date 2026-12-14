@@ -184,6 +184,10 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  async function go(url){
   url=url||'recruitment.html';
   if(active)return;
+  const current=window.RPG_MOTION?.leave(url,{wipePage:false,onRelease:()=>{
+   active?.remove?.();active=null;
+  }});
+  if(current===false)return;
   if(reduce()){location.assign(url);return;}
   window.RPG_MENU_BGM_STOP?.(); // v148.20: the menu music hands over to Recruitment's own
   try{
@@ -192,13 +196,16 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    // Usually answered from the shared banner cache within a few ms; otherwise start the cover
    // with the last known colours and recolour it when the answer arrives.
    const early=await within(lookup,260,null);
+   if(current&&!current())return;
    if(early&&hasSeen(player,early.run)){active=null;location.assign(url);return;} // v148.99 already watched this banner: straight in
    await ensureCss();
+   if(current&&!current())return;
    let guess=early?.theme||'';
    if(!early){try{guess=JSON.parse(localStorage.getItem(BANNER_CACHE)||'null')?.data?.banners?.find?.(x=>x?.id==='featured')?.intro_theme||'';}catch(_){}}
    const el=build({id:'',name:'',rarity:6,art:'',title:'',theme:guess},{arrive:false});
    active=el;document.body.appendChild(el);
    const data=early||await within(lookup,1400,null);
+   if(current&&!current())return;
    if(data&&!hasSeen(player,data.run)){
     const t=parseTheme(data.theme);el.style.setProperty('--ri-a',t.a);el.style.setProperty('--ri-d',t.d);
     try{sessionStorage.setItem(STASH,JSON.stringify({at:Date.now(),player:playerKey(),...data}));}catch(_){}
@@ -206,7 +213,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    }
    await wait(120);
   }catch(_){}
-  location.assign(url);
+  if(!current||current())location.assign(url);
  }
 
  // The cover stays up while the next page loads; Back (bfcache) must not show it again.

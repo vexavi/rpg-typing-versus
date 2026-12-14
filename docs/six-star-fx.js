@@ -1,4 +1,4 @@
-/* Typing Adventure v151 • Six-star attack choreography.
+/* Typing Adventure v152 • Six-star attack choreography.
  * All distances are local design units. Time is measured in milliseconds either
  * side of contact. The game supplies the contact signal, the review page samples
  * the same painters at arbitrary times. No damage, audio or portrait state here. */
@@ -10,7 +10,7 @@
  const mix=(x,y,u)=>x+(y-x)*u;
  const seed=i=>{let x=sin(i*275.19+3.01)*23576.87;return x-Math.floor(x)};
  const palette={
-   hound:  [286,470,'#fc2142','#fff0db'],
+   hound:  [286,470,'#a8b4bf','#f7f8f9'],
    lupa:   [112,534,'#ea2049','#effaff'],
    tavi:   [280,628,'#ff7120','#fff6b6'],
    nitrate:[320,502,'#ffb700','#fff6cb'],
@@ -85,13 +85,13 @@
    for(const [shape,x,y,w,h,a] of lower?bottomTeeth:topTeeth){
      at(x,y,a,w,lower?-h:h);
      const long=shape===fang, size=long?11:shape===carnassial?15:shape===incisor?5:9;
-     const enamel=far?grad(-size,0,size,24,'#682238','#b46571','#8b3e4e'):grad(-size,1,size,long?10:3,'#a94450','#edaa97','#fffbe2','#fffdeb','#d18e82');
-     path(shape,enamel,far?'#431120':'#501423',1.5);
+     const enamel=far?grad(-size,0,size,24,'#39434c','#89929a','#535a64'):grad(-size,1,size,long?10:3,'#867b79','#d4c3b2','#fffbe2','#fffdeb','#c8b7aa');
+     path(shape,enamel,far?'#1b222b':'#25272d',1.5);
      if(!far){
-       path(shape,grad(0,-5,0,long?19:9,'#4a1320c9','#b25f5157','#fff3c800'));
+       path(shape,grad(0,-5,0,long?19:9,'#242832c9','#877c7957','#fff3c800'));
        if(long){
          path('M7 0C10 14 0 33-10 43Q3 24 4 1Z','#ffffff');
-         path('M-8 1Q-3 19-9 34Q0 14-4 3Z','#ae595655');
+         path('M-8 1Q-3 19-9 34Q0 14-4 3Z','#6d636355');
          path('M-11 44Q4 30 9 11',null,'#fffceb',1.25);
        }else if(!lite)path('M-2 0L2 0Q1 6-2 8Z','#ffffffa8');
      }
@@ -99,53 +99,92 @@
    }
  }
  function skull(f){
-   const {t,big,lite,v}=f, s=sin(t*.021+v);
-   // The red rim continues beyond the charcoal silhouette as streaks of fur.
+   const {t,lite}=f;
+   // Silver fur over charcoal shadows. Keep the red markings narrow, even in Lite.
    path('M-243-96Q-193-96-167-91L-202-120Q-136-95-112-101L-152-131Q-66-119-27-76Q-23-63-3-62L50-59Q75-52 67-24Q62-5 50-5L25-9Q-1-4-22-9L-85-5Q-120-7-147-17L-213-6L-168-29L-245-27L-194-47L-271-71L-184-65Z',
-    grad(-232,-42,34,-46,'#ff082500','#bd0f3399','#421022','#100f1b','#200d1a'),'#ff234925',1.5);
+    grad(-232,-42,34,-46,'#95a3af00','#b0bdcd99','#666f7b','#353b45','#5c6570'),'#d4deeb42',1.5);
    path('M-190-110Q-88-104-44-85L-62-101Q-37-88-32-78L-41-78Q-24-59 7-59L51-56Q58-49 62-41Q45-34 34-21Q7-35-20-20Q-76-37-126-31L-87-49Q-160-56-185-85L-143-79Z',
-    grad(-34,-106,-18,-9,'#be2042','#561428','#201221','#130e18'));
+    grad(-34,-106,-18,-9,'#dfe5eb','#929da7','#59626d','#343b43'));
    // The folded ear follows the skull, with an inner rim in reflected light.
    path('M-127-77Q-148-109-161-156Q-114-139-79-101L-91-104L-74-85Q-97-108-110-96L-111-82Z',
-     grad(-148,-145,-113,-78,'#b92743','#200c1b','#4a1428'));
-   path('M-119-85Q-131-120-153-148Q-127-139-94-104L-106-109L-99-99Q-110-111-119-85Z','#180e1b');
-   path('M-161-156Q-116-140-79-101L-92-105L-74-86Q-119-130-137-134L-119-120Z','#fa3849');
-   path('M-138-120L-119-94L-128-100L-116-86Z','#b73b4f');
+     grad(-148,-145,-113,-78,'#b5bec6','#515961','#919aa3'));
+   path('M-119-85Q-131-120-153-148Q-127-139-94-104L-106-109L-99-99Q-110-111-119-85Z','#2c323a');
+   path('M-161-156Q-116-140-79-101L-92-105L-74-86Q-119-130-137-134L-119-120Z','#e0e6e9');
+   path('M-138-120L-119-94L-128-100L-116-86Z','#e3394c');
    path('M-122-95Q-96-99-52-85L-68-99Q-22-83-22-68Q-5-59 14-60L57-57',null,
-    grad(-189,0,38,0,'#ff385000','#ff143d','#ffa281','#ff3654'),2.5);
+    grad(-189,0,38,0,'#b5bdc700','#e4e7ea','#f6f9fa','#c2cbd0'),2.5);
    path('M-162-29L-95-25Q-59-19-32-24Q-11-29 6-32Q37-37 55-22L61-12Q59-7 50-9Q37-7 24-10Q11-17 1-10Q-15-5-27-9L-72-8Q-118-4-162-29Z',
-    grad(-21,-34,-24,-6,'#1a0915','#540f24','#bd3643'));
+    grad(-21,-34,-24,-6,'#3b434c','#302b33','#873940'));
    teeth(false,false,lite);
    path('M-167-47Q-139-35-104-31Q-71-27-30-31Q5-37 22-36Q56-35 62-15L58-11Q52-15 48-12Q43-15 37-10Q28-6 21-14Q9-24-1-12Q-6-8-15-12Q-22-10-33-11Q-38-7-49-12Q-58-16-72-12Q-79-11-90-12Q-126-9-167-47Z',
-    grad(-13,-42,-14,-10,'#311529','#160e19','#75192c'));
-   path('M-118-19Q-96-8-65-14Q-50-17-36-12M-3-12Q7-26 20-16M31-10L39-13M-41-53Q-29-60-26-48M-38-46Q-26-52-22-44',null,'#f55d60',1.45);
+    grad(-13,-42,-14,-10,'#aab3bd','#464f5b','#23252d'));
+   path('M-118-19Q-96-8-65-14Q-50-17-36-12M-3-12Q7-26 20-16M31-10L39-13M-41-53Q-29-60-26-48M-38-46Q-26-52-22-44',null,'#e65561',1.45);
    // Bridge, nose leather, nostril and whisker pits.
    path('M38-57Q48-65 67-61Q75-58 70-46L63-38Q54-35 48-41L44-51Z',
-    grad(60,-63,59,-36,'#b53b4a','#331624','#0b0b14'),'#ff6365',1.4);
-   path('M54-45Q56-55 67-51Q64-44 59-46L54-42Z','#070914');
-   path('M48-58Q54-61 65-59M-11-58L34-55',null,'#ffd8b9',1.6);
-   path('M-84-45L-123-72L-79-61Q-42-65-36-72Q-55-49-84-45Z','#0e0a19');
-   path('M-165-82Q-116-76-85-68Q-59-73-43-71L-72-65L-94-65Z','#c8324d');
-   glow(-62,-59,27,'#ff1433',.84);
-   path('M-97-66Q-77-63-47-63Q-64-44-77-54Z','#ff1836');
-   path('M-83-62L-52-61Q-66-48-83-62Z','#fff6c7');
-   path('M-72-63L-68-54L-66-63Z','#5c061b');
-   at(-61,-60,-.06,1.08+s*.13,.12,.58);glint(0,0,big?23:17,'#ffb5a0');back();
+    grad(60,-63,59,-36,'#8d989f','#343b42','#161d25'),'#d2d9df',1.4);
+   path('M54-45Q56-55 67-51Q64-44 59-46L54-42Z','#090d13');
+   path('M48-58Q54-61 65-59M-11-58L34-55',null,'#f2f5f8',1.6);
+   // The far eye stays behind the bridge in this side view. On the visible
+   // side, the brow pulls down towards the nose just ahead of jaw contact.
+   const focus=smooth(ramp(t,-158,-6))*(1-smooth(ramp(t,43,226)));
+   at(-67,-59,.07+.19*(1-focus));
+   path('M-77-20L-41-17L-59-32Q-20-24 4-11L23-14L36 5L27 10L36 17Q19 12 5 18L-29 26L-21 17L-55 11L-34 6Z',
+     grad(-20,-22,-10,25,'#353c47','#0c1017','#1e242e','#65707d'));
+   path('M-108-6Q-74-7-39-10L-17-4L-70-6L-49-3Z','#e32740');
+   path('M-96 3L-23 11L-6 15L-45 14Z','#b2beca');
+   path('M-65 20L-7 12L10 14L-39 25L-22 18Z','#242d38');
+   glow(0,2,42,'#ff0d31',.66+.18*focus);
+   path('M-47-16Q-19-21 5-8L30 6Q28 10 13 15Q-10 22-30 3Z','#0b0b12');
+   path('M-42-14Q-16-17 0-9L27 6Q9 19-8 14Q-25 10-42-14Z',
+      grad(-13,-11,-10,18,'#900c27','#ff1133','#ff4853'),'#fb3047',1.1);
+   path('M-31-8Q-10-12 23 6Q1 19-15 8Z',
+      grad(0,-9,0,14,'#c71a35','#fff4c9','#ff9974'));
+   at(3+1.6*focus,2);
+   path('M-13 0A13 12 0 1 1 13 0A13 12 0 1 1-13 0Z',
+      grad(-4,-11,2,12,'#670616','#ed042d','#ff2039','#ffa074'),'#380811',1.9);
+   path('M-7-7Q0-12 9-5Q12 3 5 8Q0 11-5 7Q-10 2-7-7Z','#1c0710');
+   path('M-5-5Q0-10 6-5Q10 3 3 7Q-5 7-5-5Z','#080810');
+   path('M-6 0L0-2L-3 2L-7 3Z','#fffcdf');
+   path('M7 6L11 3L8 8L4 10Z','#ffdeb0');
+   back();
+   // Move the two eyelids independently. The pupil stays fixed on the target.
+   at(0,-focus*1.95);
+   path('M-36 0Q-11 20 5 13L27 7L33 13Q6 18-9 21L-5 17Z','#1b1c25');
+   path('M-26 5Q-8 17 7 13L22 9Q-4 24-26 5Z','#ff3543');
+   back();
+   at(0,1.6+focus*3.45,.04*focus);
+   path('M-76-40Q-34-34-15-24L-25-35Q-6-27 6-23L24-12L17-21L39-4L46 5L30 9Q1-7-39-14L-55-26L-30-21Z',
+     grad(-12,-35,-21,-3,'#dae1ea','#778694','#353b48','#151820'));
+   path('M-62-25L-29-19Q-9-16 9-8L34 8L24 8Q-8-7-36-10Z','#090c12');
+   path('M-61-22L-23-15Q4-8 27 7Q-11-10-31-10Z','#f51e38');
+   path('M-67-38Q-35-34-16-24L-27-35Q0-24 17-14L29-3L3-16L6-12Z','#f1f6fa');
+   path('M-25-30L-1-20L18-11L27-1L7-13Z','#383f4d');
+   path('M24-13L43-1L39 5Z','#d9e4e9');
+   back();
+   back();
+   at(-67,-59,0,1,1);
+   path('M34 9Q45-3 52 5Q44 1 37 15L31 21Z','#222837');
+   path('M42 13Q54 3 58 9Q52 8 48 15Z','#343e4a');
+   path('M36 1Q46-8 52 2Q46-3 36 5Z','#cbd4de');
+   path('M43 10Q51 0 57 7L53 6L46 11Z','#a2afbb');
+   path('M36 10Q43-1 49 3',null,'#ff4857',1.6);
+   back();
    if(!lite){
-     for(let i=0;i<7;i++){at(10+i*4,-44+seed(i)*8);arc(1.1,0,TAU,'#a7545b',1);back()}
-     path('M-206-66L-128-53L-172-61L-99-37L-146-41L-117-31L-180-43L-153-44Z','#ee183d98');
-     path('M-153-73L-116-63L-154-69M-173-28L-113-22L-153-32M-86-80L-47-75L-101-77','#ff8a72a8');
+     for(let i=0;i<7;i++){at(10+i*4,-44+seed(i)*8);arc(1.1,0,TAU,'#30363e',1);back()}
+     path('M-206-66L-128-53L-172-61L-99-37L-146-41L-117-31L-180-43L-153-44Z','#dfe6ed9e');
+     path('M-153-73L-116-63L-154-69M-173-28L-113-22L-153-32M-86-80L-47-75L-101-77','#f4f8fdbc');
    }
  }
  function mandible(f){
    path('M-245 18L-141-19Q-112-19-97 4Q-24 18 25 9Q66 1 57 25Q48 49 8 44Q-42 46-85 63L-64 49L-153 70L-133 52L-200 59L-169 34L-231 43L-185 15Z',
-    grad(-216,24,37,10,'#f7002900','#bc1239c4','#321125','#150b16','#851229'));
+    grad(-216,24,37,10,'#b2bbc900','#818d9bc4','#414b57','#242930','#84909c'));
    teeth(true,false,f.lite);
    path('M-149-9Q-113-6-95 7Q-82 14-73 11Q-64 10-55 13Q-41 11-26 12Q-3 10 8 13Q18 16 23 13Q32 21 40 11L55 10Q63 15 50 30Q41 44 4 41Q-74 39-155 55L-129 37L-169 37L-132 18Z',
-    grad(4,10,3,48,'#91233a','#291323','#140e18','#a61731'));
-   path('M-127 33L-81 35L-110 26Q-66 37-20 36Q27 39 49 27Q39 41 15 44L22 47Q-45 39-129 56L-84 41Z','#ec2444a9');
-   path('M-78 45Q-15 37 6 42Q50 47 56 22M24 14Q31 21 40 11',null,'#ff947d',1.8);
-   path('M-99 30Q-59 27-11 32L-56 33Z','#ab3652');
+    grad(4,10,3,48,'#322f37','#404955','#6f7a85','#c2ccd6'));
+   path('M-127 33L-81 35L-110 26Q-66 37-20 36Q27 39 49 27Q39 41 15 44L22 47Q-45 39-129 56L-84 41Z','#d8e2ecb8');
+   path('M-78 45Q-15 37 6 42Q50 47 56 22M24 14Q31 21 40 11',null,'#f54150',1.8);
+   path('M-175 49Q-122 24-63 39L-123 36L-108 40Z','#eb2841');
+   path('M-99 30Q-59 27-11 32L-56 33Z','#dfe6ed');
  }
  function hound(f){
    const {t,v,big,lite}=f;
@@ -162,15 +201,15 @@
    if(alpha>0){
      const zoom=.87+.13*rise+.05*lunge-.11*recoil;
      at(dx+12,12*(1-rise)-14*recoil,pitch,zoom,zoom,alpha);
-     glow(-52,0,big?161:130,'#d40030',.51);
+     glow(-52,0,big?161:130,'#92a0b2',.33);
      if(!lite)for(let i=0;i<10;i++){
        const y=seed(i)*140-74,x=-112-(t+286)*.24-54*seed(i+3);
        at(x,y,sin(i+t*.013)*.17,.84+seed(i+5),.17+seed(i)*.39,.61);
-       path('M-85 12Q-34-14 62 2L-12 4L41 9Q-31 0-85 12Z',grad(-70,0,60,0,'#ec052600','#fa1435','#ff9372'));back();
+       path('M-85 12Q-34-14 62 2L-12 4L41 9Q-31 0-85 12Z',i===2||i===7?grad(-70,0,60,0,'#ed213d00','#f52740','#ff8891'):grad(-70,0,60,0,'#98a6b600','#9da9b4','#e4ebef'));back();
      }
      at(-116,0,(lower+upper)*.5,1,.22+open*.9,.9);
      path('M-75-32Q25-81 147-80L122-40Q80-4 131 35L145 69Q64 82-39 38Z',
-      grad(0,0,143,0,'#1d0916','#170914','#7e152a88','#fb375200'));back();
+      grad(0,0,143,0,'#1b222a','#10151e','#31343c88','#666e7800'));back();
      if(!lite&&open>.13){
        for(const dir of [-1,1]){
          at(-116,0,dir===1?lower*.81:upper*.75,.86,.84,sat(open*1.6)*.84);
@@ -185,7 +224,7 @@
      let a=1-ramp(t,0,127);
      glow(28,0,62,'#ff1735',a*.54);
      glint(38,1,7+16*a,'#fff2bf',a*.91,.12);
-     sparks(f,14,.06,3.95,58);
+     sparks({...f,col:'#ff2944'},14,.06,3.95,58);
    }
  }
 
@@ -503,7 +542,7 @@
      if(id==='tavi')flame(elapsed*.054+i,.57);
      else if(id==='heart'){at(0,0,p*5,.32*cos(p*6),.35);card();back()}
      else if(id==='kurone'){at(0,-1,0,2.5);path(pixel,col,'#fff',.6);back()}
-     else if(id==='hound'){at(0,0,-1.31,.66,.81);path(fang,'#ffeacf',col,1.7);back()}
+     else if(id==='hound'){at(0,0,-1.31,.66,.81);path(fang,'#fffbe4','#eb314a',1.7);back()}
      else if(id==='nitrate'){at(0,0,0,.2);plate(.6);back()}
      else if(id==='lupa')path('M-14-25Q21 0-14 25Q32 0-14-25Z',hot,col,1.4);
      else glint(0,0,14,hot);

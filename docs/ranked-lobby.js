@@ -1,4 +1,4 @@
-/* v148.25 Ranked screen for All Grades Challenge (Kurone's "climb" stream theme).
+/* v153 Ranked screen for All Grades Challenge (Kurone's "climb" stream theme).
  * v148.71 Ranked = GHOST DUELS: your duel rating, the class board (rating, wins–losses) and
  * FIND DUEL, which picks a classmate's ghost close to your rating (or a training ghost).
  *   RPG_RANKED.open({onPlay(ghost),onTutorial}) – rank screen
@@ -106,7 +106,7 @@
  }
  async function refreshBoard(){
   lbRetry=0;if(!root)return;
-  if(finding||!introDone){lbRetry=setTimeout(refreshBoard,10000);return;} // never in the middle of finding a duel or the intro
+  if(finding||pending||tutorialOwner||!introDone){lbRetry=setTimeout(refreshBoard,10000);return;} // never in the middle of finding a duel or the intro
   lbTries++;await load(true);
  }
  function scrollToMe(list){
@@ -150,13 +150,65 @@
   boardTimer();
   seasonTimer();
  }
+ // A reply belongs to the exact lobby that requested it. A reopened lobby
+ // can have the same player and still be a different navigation session.
+ let menu=null,menuWasInert=false,pending=null,tutorialOwner=null,stopTutorial=null;
+ const live=owner=>!!owner&&root===owner&&owner.isConnected;
  async function load(fresh=false){
-  try{lastData=await call('/api/ranked/ladder',fresh?{fresh:true}:{});render(lastData);}
-  catch(e){render(null,`Could not load the ladder: ${String(e?.message||e).slice(0,90)}`);}
+  const owner=root;
+  try{
+   const data=await call('/api/ranked/ladder',fresh?{fresh:true}:{});
+   if(!live(owner))return;
+   lastData=data;render(data);
+  }catch(e){if(live(owner))render(null,'Could not load the ladder: '+String(e?.message||e).slice(0,90));}
  }
- // keepMusic: going on into a Ranked run, so the Ranked music carries on until the battle starts.
- function close(keepMusic=false){clearInterval(seasonTick);seasonTick=0;clearInterval(lbTick);lbTick=0;clearTimeout(lbRetry);lbRetry=0;root?.remove();root=null;document.removeEventListener('keydown',onKey,true);if(keepMusic!==true)window.RPG_MENU_BGM?.('modeSelect');}
- function onKey(e){if(e.key==='Escape'&&root){e.preventDefault();e.stopPropagation();close();}}
+ // Disable the lobby immediately, but only show the loading panel if the
+ // request outlasts a short cache hit. Escape and Cancel abandon this request.
+ function prepare(owner,label,task,limit){
+  return new Promise(resolve=>{
+   let panel=null,settled=false;
+   const focus=document.activeElement;
+   owner.inert=true;owner.setAttribute('aria-busy','true');
+   const finish=(ok,value)=>{
+    if(settled)return;
+    settled=true;clearTimeout(show);clearTimeout(timeout);panel?.remove();
+    if(pending===request)pending=null;
+    owner.inert=false;owner.removeAttribute('aria-busy');
+    if(!ok&&live(owner)&&focus?.isConnected)focus.focus?.({preventScroll:true});
+    resolve({ok:ok&&live(owner),value});
+   };
+   const request={cancel:()=>finish(false)};
+   pending=request;
+   const show=setTimeout(()=>{
+    if(settled||!live(owner))return;
+    panel=document.createElement('div');panel.className='rk-result rk-vs rk-mm rk-pending';
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',label);
+    panel.innerHTML='<div class="rk-res-win"><div class="rk-win-bar"><span>RANKED</span><i aria-hidden="true">— □ ×</i></div>'+
+     '<div class="rk-res-in"><b role="status" class="rk-mm-title"><span class="rk-spin" aria-hidden="true"></span>'+esc(label)+'</b>'+
+     '<button type="button" class="rk-vs-back">Cancel</button></div></div>';
+    const back=panel.querySelector('.rk-vs-back');back.addEventListener('click',request.cancel);
+    document.body.appendChild(panel);back.focus({preventScroll:true});
+   },120);
+   // Artwork is optional. The duel endpoint also checks the season itself.
+   const timeout=setTimeout(()=>finish(true,null),limit);
+   Promise.resolve().then(task).then(value=>finish(true,value),()=>finish(true,null));
+  });
+ }
+ function close(keepMusic=false){
+  pending?.cancel();stopTutorial?.();tutorialOwner=null;finding=false;
+  clearInterval(seasonTick);seasonTick=0;clearInterval(lbTick);lbTick=0;clearTimeout(lbRetry);lbRetry=0;
+  meObs?.disconnect();meObs=null;
+  root?.remove();root=null;document.removeEventListener('keydown',onKey,true);
+  if(menu)menu.inert=menuWasInert;menu=null;
+  window.RPG_TUTORIAL_GUIDE?.clear?.();
+  if(keepMusic!==true)window.RPG_MENU_BGM?.('modeSelect');
+ }
+ function onKey(e){
+  if(e.key!=='Escape'||!root)return;
+  e.preventDefault();e.stopPropagation();
+  if(pending){pending.cancel();return;}
+  if(!tutorialOwner&&!root.inert)close();
+ }
  // ---- v148.79 FIND DUEL = matchmaking: the classmate just above you first; if nobody above you fits,
  // a training ghost built from your own pattern (pace, accuracy, how close your last duels were).
  // The search shows what it is doing; there is no "another ghost" reroll.
@@ -182,14 +234,14 @@
    addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-pl-go').focus();
   });
  }
- function mmWindow(){
+ function mmWindow(onCancel){
   ensureCss();
   const w=document.createElement('div');w.className='rk-result rk-vs rk-mm';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Matchmaking');
   w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>MATCHMAKING.exe</span><i>— □ ×</i></div>
    <div class="rk-res-in"><small>RANKED · GHOST DUEL</small><b class="rk-mm-title"><span class="rk-spin" aria-hidden="true"></span>FINDING YOUR MATCH</b>
     <ol class="rk-mm-steps" aria-live="polite"></ol><button type="button" class="rk-vs-back">Cancel</button></div></div>`;
   const ol=w.querySelector('.rk-mm-steps');let cancelled=false;
-  const end=()=>{cancelled=true;removeEventListener('keydown',key,true);w.remove();};
+  const end=()=>{if(cancelled)return;cancelled=true;removeEventListener('keydown',key,true);w.remove();onCancel?.();};
   const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
   w.querySelector('.rk-vs-back').addEventListener('click',end);addEventListener('keydown',key,true);document.body.appendChild(w);
   return {get cancelled(){return cancelled||!w.isConnected;},
@@ -197,43 +249,50 @@
    close(){removeEventListener('keydown',key,true);w.remove();}};
  }
  async function findDuel(){
-  if(finding||!opts.onPlay)return;finding=true;
-  try{const s=await call('/api/ranked/season',{});if(lastData&&s?.ok){const was=seasonClosed();lastData={...lastData,endsAt:s.endsAt??null,season:s.season??lastData.season};
-   if(s.closed){finding=false;render(lastData);seasonOverWindow();return;}
-   if(was)render(lastData);}}catch(_){/* offline check failed: the server's own check in duel/find still applies */}
+  const owner=root;
+  if(!live(owner)||owner.inert||pending||tutorialOwner||finding||!opts.onPlay)return;
+  const search={};finding=search;
+  const release=()=>{if(finding===search){finding=false;owner.inert=false;}};
+  const check=await prepare(owner,'CHECKING SEASON',()=>call('/api/ranked/season',{}),6000);
+  if(!check.ok||!live(owner)||finding!==search){release();return;}
+  const s=check.value;
+  if(lastData&&s?.ok){const was=seasonClosed();lastData={...lastData,endsAt:s.endsAt??null,season:s.season??lastData.season};
+   if(s.closed){release();render(lastData);seasonOverWindow();return;}
+   if(was)render(lastData);}
+  owner.inert=true;
   const mine=lastData?.me?.rp??1000,D=DUEL(),card=window.ADVENTURE_PLAYER?.card_code,pace=D?.myPace?.(card)||0;
   // v148.81 no typing speed yet → the speed check run first (Later = stay in the lobby)
-  if(D?.mySpeed&&!D.mySpeed(card)&&opts.onCalibrate){let go=false;try{go=await calibIntro();}finally{finding=false;}
-   if(go){const run=opts.onCalibrate;close(true);run();}return;}
-  const mm=mmWindow(),t0=Date.now();let ghost=null,why='';
+  if(D?.mySpeed&&!D.mySpeed(card)&&opts.onCalibrate){let go=false;try{go=await calibIntro();}finally{release();}
+   if(go&&live(owner)){const run=opts.onCalibrate;close(true);run();}return;}
+  const mm=mmWindow(release),t0=Date.now();let ghost=null,why='';
   try{
    const done=mm.step('Looking for the classmate just above you…');
    let r=null;try{r=await call('/api/duel/find',{last:lastOpp(),pace});}catch(err){console.warn('Duel search:',err);}
-   await wait(Math.max(0,900-(Date.now()-t0)));if(mm.cancelled)return;
+   await wait(Math.max(0,900-(Date.now()-t0)));if(mm.cancelled||!live(owner))return;
    ghost=r?.ghost||null;why=r?.why||'';
-   if(r?.closed){mm.close();finding=false;if(lastData){lastData={...lastData,endsAt:r.endsAt??lastData.endsAt};render(lastData);}seasonOverWindow();return;}
-   if(r?.rest){mm.close();finding=false;if(lastData){lastData={...lastData,me:{...(lastData.me||{}),day:jstToday(),dayGames:r.today}};render(lastData);}return;} // v148.91 daily limit
+   if(r?.closed){mm.close();release();if(lastData){lastData={...lastData,endsAt:r.endsAt??lastData.endsAt};render(lastData);}seasonOverWindow();return;}
+   if(r?.rest){mm.close();release();if(lastData){lastData={...lastData,me:{...(lastData.me||{}),day:jstToday(),dayGames:r.today}};render(lastData);}return;} // v148.91 daily limit
    done(ghost?`${ghost.name} · ${fmt(ghost.rating)}`:'');
    if(!ghost){
     mm.step(why==='top'?'Nobody is above you on the ladder yet.':why==='pace'?'The ghosts above you are not a fair match for your speed yet.':why==='rules'?'Classmate ghosts are not switched on yet.':'Nobody above you has a ghost yet.')(false);
-    await wait(500);if(mm.cancelled)return;
+    await wait(500);if(mm.cancelled||!live(owner))return;
     const read=mm.step('Reading your last duels…');
     const f=D?.myForm?.(card)||{n:0,last:[],acc:0};
-    await wait(700);if(mm.cancelled)return;
+    await wait(700);if(mm.cancelled||!live(owner))return;
     read(f.n||f.acc?`${f.acc?`${Math.round(f.acc*100)}% right`:''}${f.acc&&f.last.length?' · ':''}${f.last.length?`last ${f.last.map(x=>x>0?'W':'L').join(' ')}`:''}`:'First duel: starting at an even pace');
     const build=mm.step('Building a training ghost for a close fight…');
     if(D)ghost=D.matchBot?D.matchBot(mine,card,Date.now()&0x7fffffff):D.botGhost(mine,Date.now()&0x7fffffff,{pace});
-    await wait(600);if(mm.cancelled)return;
+    await wait(600);if(mm.cancelled||!live(owner))return;
     build(true);
    }
-   await wait(350);if(mm.cancelled)return;
-  }finally{finding=false;}
-  mm.close();
-  if(!ghost||!root)return;
+   await wait(350);if(mm.cancelled||!live(owner))return;
+  }finally{release();mm.close();}
+  if(!ghost||!live(owner))return;
   vsWindow(ghost,mine);
  }
  // VS window: who the ghost is and what a win / loss is worth.
  function vsWindow(ghost,mine){
+  const owner=root;owner.inert=true;
   ensureCss();window.RPG_SFX?.windowOpen?.();
   const D=DUEL(),bot=!!ghost.bot,win=D?D.elo(mine,ghost.rating,true,bot):16,lose=D?D.elo(mine,ghost.rating,false,bot):-16;
 
@@ -248,31 +307,45 @@
     <div class="rk-confirm-btns"><button type="button" class="rk-play rk-vs-go">PICK SQUAD <span aria-hidden="true">▶</span></button></div>
     <button type="button" class="rk-vs-back">Back</button></div></div>`;
   // v148.72: Escape closes only this window (window capture runs before the Ranked screen's own Escape)
-  const end=()=>{removeEventListener('keydown',key,true);w.remove();};
+  const end=()=>{removeEventListener('keydown',key,true);w.remove();owner.inert=false;};
   const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
   w.querySelector('.rk-vs-back').addEventListener('click',end);
-  w.querySelector('.rk-vs-go').addEventListener('click',()=>{end();remember(ghost.id);const go=opts.onPlay;close(true);go(ghost);}); // the game calls markReturn() once the duel really starts
+  w.querySelector('.rk-vs-go').addEventListener('click',()=>{if(!w.isConnected||!live(owner))return;end();remember(ghost.id);const go=opts.onPlay;close(true);go(ghost);}); // the game calls markReturn() once the duel really starts
   addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-vs-go').focus();
  }
  // v148.44 Ranked tutorial: required once (TUTORIAL replaces PLAY RANKED), always available after.
  const tutorialDone=()=>!!opts.tutorialDone||(lastData?.me?.games||0)>0;
- function startTutorial(){
-  if(!opts.onTutorial)return;window.RPG_TUTORIAL_GUIDE?.clear?.();
-  const go=opts.onTutorial,grade=opts.myGrade,name=opts.myName;close(true);
-  void gradesIntro({grade,name}).then(()=>go());
+ async function startTutorial(){
+  const owner=root;
+  if(!live(owner)||owner.inert||pending||finding||tutorialOwner||!opts.onTutorial)return;
+  const go=opts.onTutorial,grade=opts.myGrade,name=opts.myName;
+  tutorialOwner=owner;
+  window.RPG_TUTORIAL_GUIDE?.clear?.();
+  try{
+   const ready=await prepare(owner,'LOADING TUTORIAL',preloadTutorial,3000);
+   if(!ready.ok||!live(owner))return;
+   // Keep the Ranked screen underneath the intro until the squad picker
+   // takes over. There must never be an interactive frame of Mode Select.
+   owner.inert=true;
+   await gradesIntro({grade,name},owner);
+   if(!live(owner))return;
+   close(true);go();
+  }finally{
+   if(tutorialOwner===owner){tutorialOwner=null;owner.inert=false;}
+  }
  }
  // ---- v148.44 tutorial visual: 1年生 / 2年生 / 3年生 → same words → one fight → the ranks
  const CHIBI=()=>media('assets/ranked/tutorial-chibi.webp');
  const TUT_ART=['assets/ranked/grade-1.webp','assets/ranked/grade-2.webp','assets/ranked/grade-3.webp','assets/ranked/grades-fight.webp','assets/ranked/tutorial-chibi.webp',
   'assets/ranked/duel-player.webp','assets/ranked/duel-ghost.webp','assets/ranked/duel-fight.webp'];
  let tutArtP=null;
- const preloadTutorial=()=>tutArtP||(tutArtP=Promise.all(TUT_ART.map(p=>new Promise(res=>{const i=new Image();i.decoding='async';i.onload=i.onerror=()=>res();i.src=media(p);}))));
+ const preloadTutorial=()=>tutArtP||(tutArtP=Promise.all(TUT_ART.map(p=>new Promise(res=>{const i=new Image();i.decoding='async';i.onload=i.onerror=()=>res();try{i.src=media(p);}catch(_){res();}}))));
  // v148.93 how a duel works, almost no words: you (your name) VS a ghost (1年生 / 2年生 / 3年生 / TRAINING),
  // then the two of them typing at each other, then the demo duel.
  const GHOST_ROLL=['1年生','2年生','3年生','TRAINING'];
- async function gradesIntro({grade,name}={}){
+ async function gradesIntro({grade,name}={},owner=null){
   ensureCss();
-  await Promise.race([preloadTutorial(),new Promise(r=>setTimeout(r,3000))]);
+  if(!owner)await Promise.race([preloadTutorial(),wait(3000)]);
   const S=window.RPG_SFX,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,T=reduce?0:1;
   const el=document.createElement('div');el.className='rk-gi';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','How Ranked duels work');
   const g=['1','2','3'].includes(String(grade))?String(grade):'';
@@ -316,7 +389,15 @@
   };
   const onResize=()=>drawArrows();addEventListener('resize',onResize);
   let phase=1,resolveP;const doneP=new Promise(r=>resolveP=r);
-  const finish=()=>{if(!el.isConnected)return;timers.forEach(clearTimeout);removeEventListener('resize',onResize);el.classList.add('is-out');setTimeout(()=>el.remove(),reduce?0:260);resolveP();};
+  let finished=false;
+  const finish=()=>{
+   if(finished)return;finished=true;
+   if(stopTutorial===finish)stopTutorial=null;
+   timers.forEach(clearTimeout);removeEventListener('resize',onResize);
+   el.inert=true;el.classList.add('is-out');setTimeout(()=>el.remove(),reduce?0:260);resolveP();
+  };
+  if(owner)stopTutorial=finish;
+  el.querySelector('.rk-gi-skip').focus({preventScroll:true});
   const showNext=label=>{next.innerHTML=`${label} <span aria-hidden="true">▶</span>`;next.hidden=false;next.focus({preventScroll:true});};
   // Phase 1: the three grades pop in, yours lights up, arrows grow into one fight.
   [0,1,2].forEach(i=>later(350+i*480,()=>{el.querySelectorAll('.rk-gi-card')[i].classList.add('is-in');S?.item?.();}));
@@ -326,6 +407,7 @@
   later(g?4100:3200,()=>{el.classList.add('is-fight');S?.burst?.();});
   later(g?4700:3800,()=>showNext('NEXT'));
   next.addEventListener('click',()=>{
+   if(finished||next.hidden)return;
    if(phase===2){finish();return;}
    phase=2;next.hidden=true;S?.slideOut?.();
    el.querySelector('.rk-gi-p1').hidden=true;el.querySelector('.rk-gi-p2').hidden=false;el.classList.add('is-p2');
@@ -348,24 +430,29 @@
  let introDone=true,justTrained=false,guided=false;
  function firstVisitGuide(){
   const g=window.RPG_TUTORIAL_GUIDE;
-  if(!g||guided||!root||!introDone||!lastData||tutorialDone()||!root.querySelector('.rk-tut-main'))return;
+  if(!g||guided||!root||root.inert||tutorialOwner||!introDone||!lastData||tutorialDone()||!root.querySelector('.rk-tut-main'))return;
   guided=true;const K='KURO CH. RANKED';
   const steps=[
    {target:'.rk-comments',title:'The board',text:'Your class ranking.'},
    {target:'.rk-tut-main',title:'Tutorial first',text:'Tap TUTORIAL first!',last:true}];
-  const show=i=>{const st=steps[i];if(!st||!root)return;
+  const owner=root;
+  const show=i=>{const st=steps[i];if(!st||!live(owner)||owner.inert)return;
    g.show({target:st.target,allowTarget:!!st.last,clearOnTarget:true,chibi:CHIBI(),kicker:K,title:st.title,text:st.text,
     button:st.last?null:{label:'NEXT',onClick:()=>show(i+1)}});}; // v148.54: the first time, TUTORIAL is the way forward
   show(0);
  }
  function open(o){
   const withIntro=!!o&&o.intro!==false;introDone=!withIntro;
-  if(o)opts=o;ensureCss();root?.remove();guided=false;window.RPG_TUTORIAL_GUIDE?.clear?.();
+  if(root)close(true);
+  if(o)opts=o;ensureCss();guided=false;lastData=null;window.RPG_TUTORIAL_GUIDE?.clear?.();
+  menu=document.getElementById('overlay');
+  if(menu){menuWasInert=!!menu.inert;menu.inert=true;}
+  const owner=document.createElement('div');
   // v148.81 back from the speed check: go straight into matchmaking (once the ladder has loaded)
   if(autoFind){autoFind=false;const card=window.ADVENTURE_PLAYER?.card_code;
-   if(DUEL()?.mySpeed?.(card)){const go=n=>{if(!root)return;if(!lastData&&n<12)return void setTimeout(()=>go(n+1),300);void findDuel();};setTimeout(()=>go(0),500);}}
+   if(DUEL()?.mySpeed?.(card)){const go=n=>{if(!live(owner))return;if(!lastData&&n<12)return void setTimeout(()=>go(n+1),300);void findDuel();};setTimeout(()=>go(0),500);}}
   const mood=pick(MOODS),st=STICKERS[mood];
-  root=document.createElement('div');root.className='rk';window.RPG_MOTION?.wipe('enter');root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Ranked');
+  root=owner;root.className='rk';window.RPG_MOTION?.wipe('enter');root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Ranked');
   root.innerHTML=`<div class="rk-bg" aria-hidden="true"></div>
    <img class="rk-logo" src="${esc(media('assets/ranked/kuro-crest.webp'))}" alt="" aria-hidden="true" decoding="async" draggable="false">
    <button type="button" class="rk-close" aria-label="Back to Mode Select">✕</button>
@@ -380,12 +467,15 @@
    </div>
    <footer class="rk-bar"><span class="rk-bar-tag">RANKED</span><span class="rk-bar-stats"></span><span class="rk-bar-pos"></span></footer>`;
   document.body.appendChild(root);
-  root.querySelector('.rk-close').addEventListener('click',close);
+  owner.inert=withIntro;
+  root.querySelector('.rk-close').addEventListener('click',()=>{if(live(owner)&&!owner.inert)close();});
   document.addEventListener('keydown',onKey,true);
   window.RPG_MENU_BGM?.('ranked');
   render(null);const dataP=load();
   justTrained=false;
-  if(withIntro)void tvOn(dataP).then(intro); // v148.43: the static lasts until the art AND the ladder are loaded // v148.40: TV switch-on + static (preloads), then the stream intro
+  if(withIntro)void tvOn(dataP).then(()=>{if(live(owner))intro(owner);}).catch(()=>{
+   if(live(owner)){owner.inert=false;introDone=true;firstVisitGuide();}
+  }); // v148.43: the static lasts until the art AND the ladder are loaded // v148.40: TV switch-on + static (preloads), then the stream intro
  }
 
  // ---- v148.29 entry animation (stream "NOW LOADING" → burst), skippable --------------------
@@ -395,7 +485,7 @@
  // stream intro and the menu behind it are complete when they appear.
  const PRELOAD=()=>[...Object.values(STICKERS).map(s=>s.file),'assets/bosses/ranked-scarecrow.webp','assets/ranked/kuro-crest.webp'];
  function preload(){
-  return Promise.all(PRELOAD().map(p=>new Promise(res=>{const i=new Image();i.decoding='async';i.onload=i.onerror=()=>res();i.src=media(p);})));
+  return Promise.all(PRELOAD().map(p=>new Promise(res=>{const i=new Image();i.decoding='async';i.onload=i.onerror=()=>res();try{i.src=media(p);}catch(_){res();}})));
  }
  function tvOn(dataP){
   const loading=Promise.all([preload(),dataP]);
@@ -418,7 +508,7 @@
   });
  }
 
- function intro(){
+ function intro(owner){
   const reduce=matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const el=document.createElement('div');el.className='rki'+(reduce?' is-reduced':'');el.setAttribute('aria-hidden','true');
   const rows=12,chat=[];
@@ -438,7 +528,7 @@
    <div class="rki-flash"></div>`;
   document.body.appendChild(el);
   let done=false;
-  const end=()=>{if(done)return;done=true;introDone=true;setTimeout(()=>firstVisitGuide(),350);el.classList.add('is-out');setTimeout(()=>el.remove(),320);removeEventListener('keydown',skip,true);};
+  const end=()=>{if(done)return;done=true;if(live(owner)){owner.inert=false;introDone=true;setTimeout(()=>{if(live(owner))firstVisitGuide();},350);}el.classList.add('is-out');setTimeout(()=>el.remove(),320);removeEventListener('keydown',skip,true);};
   const skip=e=>{if(e.type==='keydown'&&!['Enter',' ','Escape'].includes(e.key))return;e.preventDefault?.();e.stopPropagation?.();end();};
   el.addEventListener('pointerdown',skip);addEventListener('keydown',skip,true);
   setTimeout(end,reduce?900:2750);

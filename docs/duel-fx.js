@@ -1,4 +1,4 @@
-/* v151 Ghost duel THROWS: when a word goes from one side to the other, the sending operator
+/* v152 Ghost duel THROWS: when a word goes from one side to the other, the sending operator
  * throws it, in its own style.
  *   6★ (Tavi, Lupa, Nitrate — a shield bash, Hound, Cassian, Heart, Kurone): a signature projectile with a trail,
  *      a mini cut-in by the thrower and a signature impact.
@@ -6,12 +6,13 @@
  *      colours with a themed impact ring.
  *   4★ and the Recruit: a neutral word chip on an arc.
  * Six-star throws share a canvas with independent labels and cut-ins.
- * At most two throws per side; when the machine is slow (frames over ~24 ms for
- * 3 s) every throw becomes the neutral chip; with "reduce motion" there are no throws at all.
+ * At most two throws per side. Full FX disables automatic demotion.
+ * With "reduce motion" there are no throws at all.
  *   RPG_DUEL_FX.throwWord({from:'player'|'ghost', op, n, text, tag})  */
 (function(){
  'use strict';
  const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const fullLocked=()=>window.RPG_MOTION?.fullLock!==false;
  const RULES=()=>window.RPG_OPERATOR_PASSIVES?.RULES||{};
  const tierOf=id=>{const r=Number(RULES()[id]?.rarity)||0;return r>=6?6:r>=5?5:4;};
  const nameOf=id=>String(RULES()[id]?.name||(id==='mc'?'Recruit':'')).toUpperCase();
@@ -100,10 +101,10 @@
   if(!src||!dst)return;
   const sx=src.x+src.w/2,sy=src.y+src.h*0.42;
   const tx=dst.x+dst.w/2+(Math.random()*0.3-0.15)*dst.w,ty=from==='ghost'?dst.y+Math.min(60,dst.h*0.15):dst.y+Math.max(30,dst.h*(1-(o.fill??0)))-24;
-  const id=String(o.op||'mc'),st=STYLE[id],light=window.RPG_MOTION?.quality()==='lite';
+  const id=String(o.op||'mc'),st=STYLE[id],light=!fullLocked()&&window.RPG_MOTION?.quality()==='lite';
   // On a low-memory device use the smaller canvas budget. An actual frame
   // slowdown still switches all throws to neutral chips.
-  const tier=lite||!st||(light&&!window.RPG_SIX?.has(id))?4:tierOf(id),n=Math.max(1,o.n|0);
+  const tier=(!fullLocked()&&lite)||!st||(light&&!window.RPG_SIX?.has(id))?4:tierOf(id),n=Math.max(1,o.n|0);
   const ms=tier===6?720:tier===5?600:480;
   const owner=layer;
   inFlight[from]++;setTimeout(()=>{if(layer===owner)inFlight[from]=Math.max(0,inFlight[from]-1);},ms+80);
@@ -139,8 +140,8 @@
  }
  // slow-machine guard: the engine calls frame() every duel frame
  let lastNow=0,ema=16,slowFor=0;
- function frame(){const now=performance.now();if(lastNow&&!lite){const d=Math.min(200,now-lastNow);ema=ema*0.9+d*0.1;slowFor=ema>24?slowFor+d:0;if(slowFor>3000)lite=true;}lastNow=now;}
- function setLite(v){lite=!!v;}
+ function frame(){if(fullLocked())return;const now=performance.now();if(lastNow&&!lite){const d=Math.min(200,now-lastNow);ema=ema*0.9+d*0.1;slowFor=ema>24?slowFor+d:0;if(slowFor>3000)lite=true;}lastNow=now;}
+ function setLite(v){lite=!fullLocked()&&!!v;}
  function reset(){window.RPG_SIX?.clear(layer);layer?.remove();layer=null;rects=null;inFlight.player=inFlight.ghost=0;lastCut.player=lastCut.ghost=-1e9;lastNow=0;slowFor=0;ema=16;}
- window.RPG_DUEL_FX=Object.freeze({throwWord,frame,setLite,reset,STYLE,tierOf,get lite(){return lite;}});
+ window.RPG_DUEL_FX=Object.freeze({throwWord,frame,setLite,reset,STYLE,tierOf,get lite(){return !fullLocked()&&lite;}});
 })();

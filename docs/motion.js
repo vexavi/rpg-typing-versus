@@ -1,16 +1,20 @@
-/* Typing Adventure 150 | student screen choreography. No game-state ownership. */
+/* Typing Adventure 152 | student screen choreography. No game-state ownership. */
 (()=>{
  'use strict';
  const html=document.documentElement,media=window.matchMedia?.('(prefers-reduced-motion: reduce)');
  const modes=['auto','full','lite','reduced'], key='typingAdventure.motion.v149';
- let choice='auto',slow=false,curtain=null,watch=null,returning=false;
- try{choice=localStorage.getItem(key)||'auto';}catch{}
+ // Temporary release setting. Changing this single flag restores the FX
+ // selector, previous player preferences and adaptive performance tiers.
+ const fullLock=true;
+ let choice=fullLock?'full':'auto',slow=false,curtain=null,watch=null,returning=false;
+ if(!fullLock)try{choice=localStorage.getItem(key)||'auto';}catch{}
  if(!modes.includes(choice))choice='auto';
  const deviceLite=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
- const quality=()=>media?.matches?'reduced':choice==='auto'?(slow||deviceLite?'lite':'full'):choice;
+ const quality=()=>media?.matches?'reduced':fullLock?'full':choice==='auto'?(slow||deviceLite?'lite':'full'):choice;
  function apply(){
   html.dataset.motion=quality();
   document.querySelectorAll('[data-motion-choice]').forEach(b=>{
+   if(fullLock){b.remove();return}
    const forced=!!media?.matches;
    b.textContent='FX · '+(forced?'REDUCED':choice.toUpperCase());
    b.title=forced?'Reduced motion from device settings':'Effects quality · '+quality()+' · click to change';
@@ -20,7 +24,7 @@
   window.dispatchEvent(new Event('ta-motion-change'));
  }
  function option(parent){
-  if(!parent||parent.querySelector('[data-motion-choice]'))return;
+  if(fullLock||!parent||parent.querySelector('[data-motion-choice]'))return;
   const b=document.createElement('button');b.type='button';b.dataset.motionChoice='';
   b.addEventListener('click',e=>{
    e.stopPropagation();choice=modes[(modes.indexOf(choice)+1)%modes.length];
@@ -30,7 +34,7 @@
   parent.appendChild(b);apply();
  }
  function monitor(){
-  if(choice!=='auto'||quality()!=='full'||watch!==null)return;
+  if(fullLock||choice!=='auto'||quality()!=='full'||watch!==null)return;
   let last=0,total=0,frames=0;
   function step(now){
    if(document.hidden||choice!=='auto'||quality()!=='full'){watch=null;return}
@@ -79,10 +83,31 @@
    e.style.setProperty('--ta-i',String(Math.min(i,7)));e.style.setProperty('--ta-x',reverse?'-13px':'13px');
   });
  }
- function leave(url){
-  try{sessionStorage.setItem('ta149-page',JSON.stringify([new URL(url,location.href).pathname,Date.now()]))}catch{}
-  wipe('leave');
+ // Commit to the first destination before a music fade, banner lookup or
+ // page navigation can yield. Keep a page restored with Back interactive.
+ let departure=null;
+ function releaseDeparture(){
+  if(!departure)return;
+  clearTimeout(departure.timer);
+  if(departure.body)departure.body.inert=departure.wasInert;
+  const release=departure.onRelease;
+  departure=null;
+  release?.();
  }
+ function leave(url,{wipePage=true,onRelease=null}={}){
+  if(departure)return false;
+  const body=document.body;
+  const ticket=departure={body,onRelease,wasInert:!!body?.inert};
+  if(body)body.inert=true;
+  // A cancelled or failed browser navigation may never dispatch pagehide.
+  ticket.timer=setTimeout(releaseDeparture,15000);
+  try{sessionStorage.setItem('ta149-page',JSON.stringify([new URL(url,location.href).pathname,Date.now()]))}catch{}
+  if(wipePage)wipe('leave');
+  return ()=>departure===ticket;
+ }
+ window.addEventListener('pagehide',releaseDeparture);
+ window.addEventListener('pageshow',e=>{if(e.persisted)releaseDeparture()});
+ window.navigation?.addEventListener?.('navigateerror',releaseDeparture);
  function stage(label,boss){
   const bf=document.getElementById('battlefield');
   if(!bf)return;
@@ -110,7 +135,7 @@
  media?.addEventListener?.('change',apply);
  window.addEventListener('pagehide',dismiss);
  window.addEventListener('pageshow',e=>{if(e.persisted){dismiss();back()}});
- window.RPG_MOTION=Object.freeze({quality,option,monitor,menu,wipe,leave,back,dismiss,stage,stagger,route});
+ window.RPG_MOTION=Object.freeze({fullLock,quality,option,monitor,menu,wipe,leave,back,dismiss,stage,stagger,route});
  apply();
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
