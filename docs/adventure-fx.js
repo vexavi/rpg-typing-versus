@@ -79,7 +79,7 @@
     root.querySelector('.av-mark').append(img);
    }
    text(root,'strong',`Level ${number(level)}`);
-   text(root,'.av-caption span',(territory?territory+'   /   ':'')+'Battle Commencing');
+   text(root,'.av-caption span',territory||'');
    text(root,'small',note.replace(/^🔥\s*/u,''));
    const strokes=root.querySelectorAll('.av-stroke'),heads=root.querySelectorAll('.av-head');
    const digits=root.querySelectorAll('.av-head b'),clock=root.querySelector('.av-clock b');

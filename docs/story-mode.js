@@ -167,7 +167,7 @@ function openConquestChapter(chIndex,preferred=null,requestedId=null,focus=false
  const stageProgress=`<div class="cq-stage-progress"><span>STAGES CLEARED</span><strong>${done} / ${battles.length}</strong><div class="cq-stage-meter" role="progressbar" aria-label="Stages cleared" aria-valuemin="0" aria-valuemax="${battles.length}" aria-valuenow="${done}"><i style="width:${battles.length?100*done/battles.length:0}%"></i></div></div>`;
  const lockHint=state(selected)==='locked'&&!starter(ch)&&!startersComplete?`<p class="cq-stage-status">Clear The Rift, Valcrest and Vesper (${starterClears}/3).</p>`:'';
  const actionLabel=activeRun?(isActive(selected)?`CONTINUE · STAGE ${stageNo(done)}`:'OPERATION ACTIVE'):allowed?(cleared(ch)?'REPLAY · STAGE 01':'START · STAGE 01'):(state(selected)==='unpublished'?'COMING SOON':'LOCKED');
- show(`<div class="story-world conquest-world cq-atlas cq-hall"><div class="story-world-top"><button id="story-close" class="story-map-back" type="button" aria-label="${activeRun?'Back to reward':'Back to Mode Select'}">‹ <span>${activeRun?'REWARD':'MODE SELECT'}</span></button><div class="story-map-title">ADVENTURE</div><div class="cq-progress">TERRITORIES <strong>${enabledRegions.filter(cleared).length} / ${enabledRegions.filter(c=>territoryVisible(c.id)||cleared(c)).length}</strong></div></div><div class="cq-main"><section class="cq-map-panel cq-banner-panel" aria-label="Hall of Banners"><div class="cq-hall-heading">HALL OF BANNERS <small class="cq-hall-hint">· CHOOSE A TERRITORY</small></div><div class="cq-banner-row ${pageCount===1?'cq-single-page':''}">${pageCount>1?`<button id="cq-prev" type="button" aria-label="Previous banners" ${page===0?'disabled':''}>‹</button>`:''}<div class="cq-banner-grid cq-count-${pageItems.length}">${banners}</div>${pageCount>1?`<button id="cq-next" type="button" aria-label="Next banners" ${page===pageCount-1?'disabled':''}>›</button>`:''}</div><div class="cq-map-footer" ${pageCount===1?'hidden':''}><span class="cq-page">${page+1} / ${pageCount}</span><label class="cq-jump"><span class="cq-jump-label">Territory</span><select id="cq-territory-select" aria-label="Select territory">${choices.map(c=>`<option value="${esc(c.id)}" ${c.id===selected?'selected':''}>${esc(c.name)} · ${status[state(c.id)]}</option>`).join('')}</select></label></div></section><aside class="cq-side" style="--territory:${selectedColor}" aria-label="Selected territory"><div class="cq-side-head"><span class="cq-side-status">${status[state(selected)]}</span><h2>${esc(label)}</h2></div>${ch&&state(selected)!=='unpublished'?`${stageProgress}<div class="cq-encounters" role="list" aria-label="Stage order"><h3>STAGE ORDER</h3>${entries}</div>`:'<div class="cq-empty">Coming soon.</div>'}<div class="cq-actions">${lockHint}<button id="conquest-start" class="story-start" type="button" ${canStart?'':'disabled'}>${actionLabel} <span>${canStart?'››':''}</span></button></div></aside></div></div>`);
+ show(`<div class="story-world conquest-world cq-atlas cq-hall"><div class="story-world-top"><button id="story-close" class="story-map-back" type="button" aria-label="${activeRun?'Back to reward':'Back to Mode Select'}">‹ <span>${activeRun?'REWARD':'MODE SELECT'}</span></button><div class="story-map-title">ADVENTURE</div><div class="cq-progress">TERRITORIES <strong>${enabledRegions.filter(cleared).length} / ${enabledRegions.filter(c=>territoryVisible(c.id)||cleared(c)).length}</strong></div></div><div class="cq-main"><section class="cq-map-panel cq-banner-panel" aria-label="Hall of Banners"><div class="cq-hall-heading">HALL OF BANNERS</div><div class="cq-banner-row ${pageCount===1?'cq-single-page':''}">${pageCount>1?`<button id="cq-prev" type="button" aria-label="Previous banners" ${page===0?'disabled':''}>‹</button>`:''}<div class="cq-banner-grid cq-count-${pageItems.length}">${banners}</div>${pageCount>1?`<button id="cq-next" type="button" aria-label="Next banners" ${page===pageCount-1?'disabled':''}>›</button>`:''}</div><div class="cq-map-footer" ${pageCount===1?'hidden':''}><span class="cq-page">${page+1} / ${pageCount}</span><label class="cq-jump"><span class="cq-jump-label">Territory</span><select id="cq-territory-select" aria-label="Select territory">${choices.map(c=>`<option value="${esc(c.id)}" ${c.id===selected?'selected':''}>${esc(c.name)} · ${status[state(c.id)]}</option>`).join('')}</select></label></div></section><aside class="cq-side" style="--territory:${selectedColor}" aria-label="Selected territory"><div class="cq-side-head"><span class="cq-side-status">${status[state(selected)]}</span><h2>${esc(label)}</h2></div>${ch&&state(selected)!=='unpublished'?`${stageProgress}<div class="cq-encounters" role="list" aria-label="Stage order"><h3>STAGE ORDER</h3>${entries}</div>`:'<div class="cq-empty">Coming soon.</div>'}<div class="cq-actions">${lockHint}<button id="conquest-start" class="story-start" type="button" ${canStart?'':'disabled'}>${actionLabel} <span>${canStart?'››':''}</span></button></div></aside></div></div>`);
  view='map';
  const list=box.querySelector('.cq-encounters'),currentRow=box.querySelector('.cq-stage-current');
  if(list?.getBoundingClientRect&&currentRow?.getBoundingClientRect){const a=__uiBox(list),b=__uiBox(currentRow);if(b.bottom>a.bottom)list.scrollTop+=b.bottom-a.bottom;}
@@ -332,7 +332,7 @@ function openStageSelect(territoryId,opts={}){
    <button type="button" class="ss-close" id="ss-close" aria-label="${run?'Retreat from the operation':'Back to Hall of Banners'}">✕</button></header>
   <aside class="ss-left"><div class="ss-left-head"><span>STAGES</span><b id="ss-count">${shownDone} / ${battles.length}</b></div>
    <ol class="ss-list" id="ss-list">${battles.map(card).join('')}</ol>
-   ${run?'':'<div class="ss-heat" id="ss-heat" hidden></div>'}<div class="ss-info">${run?`<b>SQUAD HP</b> ${esc(core.displayed(run.hp??0))} · <b>ENHANCEMENTS</b> ${run.rewards.length}`:'Clear every stage in one run. If your whole squad is knocked out, the run restarts from Stage 01.'}</div></aside>
+   ${run?`<div class="ss-info"><b>SQUAD HP</b> ${esc(core.displayed(run.hp??0))} · <b>ENHANCEMENTS</b> ${run.rewards.length}</div>`:'<div class="ss-heat" id="ss-heat" hidden></div>'}</aside>
   <main class="ss-mid"><div class="ss-boss-wrap"><img class="ss-boss" id="ss-boss" alt="" decoding="async"></div>
    <div class="ss-boss-meta"><small id="ss-boss-stage">STAGE 01</small><h2 id="ss-boss-name">—</h2><span id="ss-boss-hp"></span></div>
    <button type="button" class="ss-go" id="ss-go"><span>GO TO BATTLE</span><i>››</i></button></main>
@@ -425,7 +425,7 @@ function endScreenHtml(run,level,note='',step={}){
  const record=run.records[done-1]||{};
  const awarded=step.reward;
  const rewards=[awarded?`${awarded.rarity}★ ${awarded.name} · ${awarded.label} ${awarded.display}`:'',step.healed?`Recovered ${step.healed} HP`:''].filter(Boolean);
- const status=rewards.length?rewards.join('   /   '):done<total?`Next   /   Stage ${stageNo(done)}`:'All stages cleared';
+ const status=rewards.join('   /   ');
  const tiles=ops.map(o=>{
   const art=o.id==='mc'?'assets/characters/mc.webp':`assets/deployment/${o.id}.webp`;
   return `<div class="ae-op${o.ko?' is-ko':o.active?' is-active':''}" style="--i:${o.i}">
@@ -443,7 +443,7 @@ function endScreenHtml(run,level,note='',step={}){
    <div class="ae-squad">${tiles}</div>
    <div class="ae-details">
     <div>${esc(record.correct||0)} correct　 /　${esc(record.incorrect||0)} misses</div>
-    <strong>${esc(status)}</strong>
+    ${status?`<strong>${esc(status)}</strong>`:''}
     ${note?`<p class="ae-note">${note}</p>`:''}
    </div>
    <footer>
@@ -495,10 +495,9 @@ async function paintHeat(tid,el){
  let h=null;try{h=await window.RPG_V66.call('/api/adventure/hard',{action:'get',territory:String(tid)});}catch(_){return;}
  if(!h?.ok||!el.isConnected)return;
  window.RPG_HEAT_CACHE={...(window.RPG_HEAT_CACHE||{}),[String(tid)]:{at:Date.now(),h}};
- const eased=h.fails===1?'<small>Eased a little after the last try. You’ve got this!</small>':h.fails>=2?'<small>Back to the original difficulty.</small>':'';
  const reward=!h.firstDone?`<b class="ss-heat-coins">FIRST CLEAR · ${R.RAMP.firstCoins} COINS</b>`
-  :`<b class="ss-heat-coins">${h.coins} COINS</b><small>${h.coins>=R.RAMP.repeatCoins?`Full reward ${Math.min(R.RAMP.paidPerDay,h.paidToday)}/${R.RAMP.paidPerDay} today`:'Full reward used up here today: try another territory!'}</small>`;
- el.innerHTML=`<span class="ss-heat-lv${h.level?' is-hot':''}">${h.level?`🔥 HEAT ${h.level}`:'HEAT 0'}</span><span>${h.level?`Words +${Math.round((h.scale.fall-1)*100)}% faster · Boss +${Math.round((h.scale.hp-1)*100)}% HP`:'Original difficulty'}</span>${eased}${reward}`;
+  :`<b class="ss-heat-coins">${h.coins} COINS</b><small>${h.coins>=R.RAMP.repeatCoins?`Full reward ${Math.min(R.RAMP.paidPerDay,h.paidToday)}/${R.RAMP.paidPerDay} today`:'Full reward used up today'}</small>`;
+ el.innerHTML=`<span class="ss-heat-lv${h.level?' is-hot':''}">${h.level?`🔥 HEAT ${h.level}`:'HEAT 0'}</span>${h.level?`<span>Words +${Math.round((h.scale.fall-1)*100)}% faster · Boss +${Math.round((h.scale.hp-1)*100)}% HP</span>`:''}${reward}`;
  el.hidden=false;
 }
 function showConquestResult(run,result){
