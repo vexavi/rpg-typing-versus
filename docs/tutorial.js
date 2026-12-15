@@ -298,8 +298,12 @@ async function start(){
   lesson(first);   // set up underneath so the intro fades straight into Lesson 1
   if(first===1&&!seen&&window.RPG_TUTORIAL_INTRO){
    try{sessionStorage.setItem(introKey,'1');}catch(_){}
-   await window.RPG_TUTORIAL_INTRO.play(context.name);
-   $('coachNext').focus({preventScroll:true});
+   // The coach is rendered behind the intro. Don't let Tab/Enter advance it early.
+   const app=$('tutorialApp');
+   app.inert=true;
+   try{await window.RPG_TUTORIAL_INTRO.play(context.name);}
+   catch(error){console.warn('Tutorial intro skipped',error);}
+   finally{app.inert=false;$('coachNext').focus({preventScroll:true});}
   }
  }catch(e){$('loading').textContent=e?.message||String(e);}
 }

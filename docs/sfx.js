@@ -242,7 +242,42 @@
    if(i===2)ping(.081,1568,.047,.59);
   }
  }
- window.RPG_SFX=Object.freeze({adventure,operatorPass,launch149,contact149,click,back,locked,item,confirm,star,whoosh,
+
+ // Fire from the animation events. A suspended context must never queue the
+ // intro to be played over Pip when the student presses the first key.
+ function tutorial(beat,lesson=false){
+  if(!ac()||ctx.state!=='running')return;
+  const t=now(),base=lesson?147:123;
+  switch(beat){
+   case 'open':
+    tone(t,{freq:1000,to:620,gain:.064,decay:.067});
+    hiss(t,{freq:470,to:2650,gain:.1,attack:.084,decay:.17});
+    break;
+   case 'read':
+    tone(t,{freq:base*1.6,to:62,gain:.29,decay:.32});
+    tone(t+.023,{freq:base,to:base*.86,type:'triangle',gain:.105,decay:.43});
+    hiss(t,{type:'lowpass',freq:1250,to:370,gain:.23,decay:.26});
+    // A short, uneven rattle tails off under the stationary name.
+    [0,.035,.083,.142,.211,.295].forEach((dt,i)=>{
+     const gain=.088-i*.011;
+     hiss(t+dt,{freq:3750-i*320,q:1.9,gain,decay:.046});
+     tone(t+dt,{freq:base*(7-i*.6),type:'triangle',gain:gain*.65,decay:.038});
+    });
+    break;
+   case 'seal':
+    hiss(t,{freq:1250,to:4100,gain:.12,attack:.079,decay:.13});
+    tone(t+.071,{freq:base*5,gain:.09,decay:.25});
+    tone(t+.092,{freq:base*10,gain:.056,decay:.22});
+    break;
+   case 'close':
+    hiss(t,{freq:3850,to:350,gain:.105,attack:.15,decay:.19});
+    tone(t+.103,{freq:base*2,to:91,gain:.12,decay:.275});
+    hiss(t+.319,{freq:1300,to:530,gain:.096,decay:.08});
+    tone(t+.327,{freq:base*3,to:base*2,type:'triangle',gain:.065,decay:.07});
+    break;
+  }
+ }
+ window.RPG_SFX=Object.freeze({tutorial,adventure,operatorPass,launch149,contact149,click,back,locked,item,confirm,star,whoosh,
   powerUp,slideIn,slideOut,panelOpen,boot,pageLeave,tick,go,deploy,fanfare,defeat,crtOn,staticHiss,channel,burst,windowOpen,
   setMuted:v=>{muted=!!v;},isMuted:()=>muted,unlock:()=>{ac();}});
 })();

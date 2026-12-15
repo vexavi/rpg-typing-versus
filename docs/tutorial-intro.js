@@ -1,66 +1,105 @@
-/* v148.9 first-time tutorial intro: two terminal-style title cards
- * ("WELCOME, <NAME>" then "TUTORIAL"), then a fade into the tutorial battle.
- * RPG_TUTORIAL_INTRO.play(name) → Promise (resolves when the intro has finished).
- * Pure presentation: no saving, no network. Respects prefers-reduced-motion.
- */
+/* First-visit tutorial. Each card spans 46 frames of the same 30 fps timeline.
+   The two cards share a single unbroken backdrop, then uncover the live lesson. */
 (()=>{
  'use strict';
- const reduce=matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
- 
- const wait=ms=>new Promise(r=>setTimeout(r,ms));
- function backdropSvg(){
-  // Rounded "four-lobe" outline, corner ticks, faint emblem and four hatched discs.
-  const d=118,R=150;
-  return `<svg class="ti-art" viewBox="-460 -300 920 600" aria-hidden="true">
+ const beat=46000/30;
+ const cues={tiOpen:'open',tiRead:'read',tiSeal:'seal',tiClose:'close'};
+ const seats=[[0,-85,'top'],[85,0,'right'],[0,85,'bottom'],[-85,0,'left']];
+ function instrument(id){
+  // Keep the four scan boundaries separate so the fill advances toward the key
+  // from each outside edge. The fine lines stay fixed as the masks move.
+  return `<svg class="ti-art" viewBox="-640 -360 1280 720" aria-hidden="true" focusable="false">
    <defs>
-    <pattern id="tiHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(255,255,255,.08)"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(255,255,255,.55)" stroke-width="2.2"/></pattern>
+    <pattern id="${id}-scan" width="5.3" height="5.3" patternTransform="rotate(-44)" patternUnits="userSpaceOnUse">
+     <rect width="5.3" height="5.3" fill="#c5cbd0" opacity=".25"/>
+     <path d="M1.2 0v5.3" stroke="#e9edf0" stroke-width="2.4" opacity=".77"/>
+    </pattern>
+    <g id="${id}-tick" fill="#a4b1b7"><path d="M165 182h7v7zM165 172h7v7zM175 182h7v7z"/></g>
    </defs>
-   <g class="ti-lobes">
-    <g stroke="rgba(255,255,255,.22)" stroke-width="3" fill="#101114">
-     <circle cx="${-d*1.55}" cy="0" r="${R}"/><circle cx="${d*1.55}" cy="0" r="${R}"/><circle cx="0" cy="${-d}" r="${R}"/><circle cx="0" cy="${d}" r="${R}"/>
+   <g class="ti-field">
+    <g class="ti-perimeter" fill="none">
+     <path d="M-160-160a160 160 0 1 1 320 0a160 160 0 1 1 0 320a160 160 0 1 1-320 0a160 160 0 1 1 0-320z" stroke="#94a3ad" stroke-width="1.15" opacity=".23"/>
+     <g opacity=".32">
+      ${[0,90,180,270].map(a=>`<use href="#${id}-tick" transform="rotate(${a}) translate(0 -7)"/>`).join('')}
+     </g>
     </g>
-    <g fill="#101114"><circle cx="${-d*1.55}" cy="0" r="${R-1.5}"/><circle cx="${d*1.55}" cy="0" r="${R-1.5}"/><circle cx="0" cy="${-d}" r="${R-1.5}"/><circle cx="0" cy="${d}" r="${R-1.5}"/>
-     <rect x="${-d*1.55}" y="-120" width="${d*3.1}" height="240"/></g>
-   </g>
-   <g class="ti-ticks" stroke="rgba(255,255,255,.35)" stroke-width="2" fill="none">
-    ${[[-300,-205],[300,-205],[-300,205],[300,205]].map(([x,y])=>`<path d="M${x-7} ${y}h14M${x} ${y-7}v14"/><rect x="${x+(x<0?10:-18)}" y="${y+(y<0?10:-18)}" width="8" height="8"/>`).join('')}
-   </g>
-   <g class="ti-emblem" stroke="rgba(255,255,255,.16)" stroke-width="2" fill="rgba(255,255,255,.03)">
-    <path d="M-46 -62h20v-12h16v12h20v-12h16v12h20v84l-46 30-46-30z"/>
-    <path d="M0 -40l8 12h-16z M0 40l8-12h-16z" fill="rgba(255,255,255,.18)" stroke="none"/>
-    <circle r="56" fill="none"/>
-   </g>
-   <g class="ti-discs">
-    ${[[0,-74],[-74,0],[74,0],[0,74]].map(([x,y],i)=>`<circle class="ti-disc" style="--i:${i}" cx="${x}" cy="${y}" r="36" fill="url(#tiHatch)" stroke="rgba(255,255,255,.5)" stroke-width="1.5"/>`).join('')}
-    <path class="ti-hex" d="M0 -24l21 12v24l-21 12-21-12v-24z" fill="#f3f3f1"/>
+    ${seats.map(([x,y,edge])=>`<g transform="translate(${x} ${y})">
+     <circle r="42" fill="#adbaba" fill-opacity=".023" stroke="#c0cacf" stroke-opacity=".09"/>
+     <circle class="ti-cell ti-${edge}" r="42" fill="url(#${id}-scan)"/>
+    </g>`).join('')}
+    <g class="ti-crest">
+     <path d="M-60-62h30v13h13v-13h34v13h13v-13h30V39L0 64l-60-25z" stroke="#c5d4dd" stroke-opacity=".16" stroke-width="2" fill="#9cacb6" fill-opacity=".105"/>
+     <path d="M-55-40l110 76M55-40L-55 36" stroke="#040609" stroke-width="11" opacity=".46"/>
+     <path d="m-52 31 52 22 52-22" fill="none" stroke="#b3bdc9" opacity=".16"/>
+     <path d="M-30-22h60l12 22-12 22h-60l-12-22z" fill="#10161a" stroke="#95abb7" stroke-opacity=".24"/>
+     <path d="M-5-44h10l-5 8zM-5 44h10l-5-8z" stroke="#d7e1e6" fill="none" opacity=".52"/>
+     <g fill="#b5c3c8" opacity=".46">${[-1,1].map(y=>`<path d="M-19 ${y*28}h38" stroke="#adbac1" stroke-width="3" stroke-dasharray="1 3"/>`).join('')}</g>
+    </g>
+    <path class="ti-seal" d="M-16-30h32l18 30-18 30h-32L-34 0z" fill="#cfd6d8"/>
    </g>
   </svg>`;
  }
- function card(root,title,sub){
-  const el=document.createElement('div');el.className='ti-card';
-  el.innerHTML=`${backdropSvg()}<div class="ti-bar" aria-hidden="true"></div>
-   <div class="ti-label"><span class="ti-brk"></span><span class="ti-hatch"></span><b class="ti-title"></b><span class="ti-hatch"></span><span class="ti-brk"></span></div>
-   <small class="ti-sub"></small>`;
-  el.querySelector('.ti-title').textContent=title;
-  el.querySelector('.ti-sub').textContent=sub;
-  root.querySelector('.ti-stage').replaceChildren(el);
-  return el;
+ function card(id,caption){
+  return `<div class="ti-card ti-${id}">${instrument(id)}
+   <div class="ti-track">
+    <div class="ti-label"><i></i><span class="ti-title"></span><i></i></div>
+    <small class="ti-sub">${caption}</small>
+    <div class="ti-stroke ti-open"></div><div class="ti-stroke ti-close"></div>
+   </div>
+  </div>`;
  }
- async function play(name){
-  const who=String(name||'Operator').trim().slice(0,16)||'Operator';
-  const root=document.createElement('div');root.className='ti-root';root.setAttribute('role','status');
+ let active;
+ function play(name){
+  if(active)return active;
+  const who=Array.from(String(name||'').trim()).slice(0,16).join('')||'Operator';
+  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const root=document.createElement('div');
+  root.className='ti-root'+(reduce?' ti-still':'');
+  root.setAttribute('role','status');
   root.setAttribute('aria-label',`Welcome, ${who}. Tutorial.`);
-  root.innerHTML='<div class="ti-glow"></div><div class="ti-stage"></div><div class="ti-foot"><i></i>TYPING ADVENTURE · TRAINING TERMINAL</div>';
-  document.body.append(root);
-  if(reduce){
-   card(root,`WELCOME, ${who.toUpperCase()}`,'OPERATOR VERIFIED').classList.add('is-static');await wait(1600);
-   card(root,'TUTORIAL','TRAINING PROTOCOL').classList.add('is-static');await wait(1300);
-  }else{
-   card(root,`WELCOME, ${who.toUpperCase()}`,'OPERATOR VERIFIED').classList.add('is-run');await wait(2900);
-   card(root,'TUTORIAL','TRAINING PROTOCOL').classList.add('is-run');await wait(2700);
+  root.style.setProperty('--beat',beat+'ms');
+  root.innerHTML=`<div class="ti-stage" aria-hidden="true">
+   <div class="ti-light"></div>
+   ${card('welcome','VERIFIED')}${card('lesson','TRAINING')}
+   <div class="ti-foot"><i></i>TYPING ADVENTURE <span>TRN &nbsp; / &nbsp; 01</span></div>
+  </div><div class="ti-matte ti-upper"></div><div class="ti-matte ti-lower"></div>`;
+  const title=root.querySelector('.ti-welcome .ti-title');
+  const player=document.createElement('bdi');
+  player.textContent=who.toUpperCase();
+  title.append('WELCOME, ',player);
+  root.querySelector('.ti-lesson .ti-title').textContent='TUTORIAL';
+  function unlock(){try{window.RPG_SFX?.unlock?.();}catch(_){}}
+  function cue(e){
+   if(document.hidden||!Object.hasOwn(cues,e.animationName))return;
+   try{window.RPG_SFX?.tutorial?.(cues[e.animationName],!!e.target.closest('.ti-lesson'));}catch(_){}
   }
-  root.classList.add('is-out');            // fade into the tutorial battle underneath
-  await wait(reduce?200:650);root.remove();
+  active=new Promise(resolve=>{
+   let safety,next;
+   function finish(){
+    clearTimeout(safety);clearTimeout(next);
+    window.removeEventListener('pagehide',finish);
+    window.removeEventListener('keydown',unlock,true);
+    window.removeEventListener('pointerdown',unlock,true);
+    root.remove();
+    active=null;
+    resolve();
+   }
+   window.addEventListener('pagehide',finish,{once:true});
+   if(reduce){
+    next=setTimeout(()=>root.classList.add('ti-second'),1600);
+    safety=setTimeout(finish,2900);
+   }else{
+    unlock();
+    window.addEventListener('keydown',unlock,{capture:true,once:true});
+    window.addEventListener('pointerdown',unlock,{capture:true,once:true});
+    root.addEventListener('animationstart',cue);
+    root.addEventListener('animationend',e=>{if(e.target===root&&e.animationName==='tiHandoff')finish();});
+    // Also release the lesson when a browser extension suppresses animations.
+    safety=setTimeout(finish,Math.ceil(beat*2+850));
+   }
+   document.body.append(root);
+  });
+  return active;
  }
  window.RPG_TUTORIAL_INTRO={play};
 })();
