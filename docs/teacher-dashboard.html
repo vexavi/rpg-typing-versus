@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Teacher Dashboard | Typing Adventure</title>
 <link rel="stylesheet" href="teacher-nav.css?v=161"><script defer src="teacher-nav.js?v=161"></script>
-<link rel="stylesheet" href="teacher-dashboard.css?v=148.84">
+<link rel="stylesheet" href="teacher-dashboard.css?v=162">
 </head><body>
 <div id="v66Startup" class="td-startup"><div>Connecting to Firebase…<p>Checking your teacher sign-in.</p></div></div>
 <main class="td">
@@ -18,9 +18,10 @@
   <div class="td-card-head">
    <div><h2 id="studentsTitle">Students</h2><p class="td-sub" id="summary">Loading…</p></div>
    <div class="td-tools">
-    <input type="search" id="search" placeholder="Search name or ID" aria-label="Search students">
+    <input type="search" id="search" placeholder="Search name, ID or card code" aria-label="Search students">
     <select id="gradeFilter" aria-label="Filter by grade"><option value="">All grades</option><option value="1">1年生</option><option value="2">2年生</option><option value="3">3年生</option><option value="b">1B / 2B / 3B</option><option value="t">先生</option><option value="none">No grade yet</option></select>
     <select id="statusFilter" aria-label="Filter by card status"><option value="">All cards</option><option value="active">Playing</option><option value="blank">Not registered yet</option><option value="rename">New name pending</option><option value="disabled">Disabled</option></select>
+    <label class="td-check td-codes-toggle"><input type="checkbox" id="showCodes"> Show card codes</label>
     <button type="button" class="td-btn" id="refresh">Refresh</button>
    </div>
   </div>
@@ -126,12 +127,13 @@
   <section class="td-box"><h3>Give aura shards</h3><p class="td-sub">Shards only work for operators of the same rarity.</p>
    <div class="td-inline"><select id="dShardType"><option value="4">4★ shards</option><option value="5">5★ shards</option><option value="6">6★ shards</option></select><input type="number" id="dShards" min="1" max="1000" placeholder="Amount"><button type="button" class="td-btn primary" id="dShardGive">Give shards</button></div></section>
   <section class="td-box"><h3>Card</h3><p class="td-sub" id="dCardText"></p>
+   <div class="td-code" id="dCode"><div class="td-code-qr" id="dCodeQr" hidden></div><div><code id="dCodeText"></code><div class="td-inline"><button type="button" class="td-btn small" id="dCodeShow">Show code</button><button type="button" class="td-btn small" id="dCodeCopy">Copy code</button><button type="button" class="td-btn small" id="dCodeLink">Copy QR link</button></div></div></div>
    <div class="td-inline wrap"><button type="button" class="td-btn" id="dPrint">🖨 Print card</button><button type="button" class="td-btn" id="dRotate">Lost card: replace &amp; print</button><button type="button" class="td-btn" id="dToggle">Disable card</button><a class="td-btn ghost" id="dProgress" href="player-management.html">Full progress</a><button type="button" class="td-btn danger" id="dDelete">Delete account</button></div></section>
   <p class="td-msg" id="dMsg" role="status" aria-live="polite"></p>
  </div>
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="cloud-qr.js"></script><script src="card-print.js?v=161"></script>
-<script type="module" src="teacher-dashboard.js?v=161"></script>
+<script type="module" src="teacher-dashboard.js?v=162"></script>
 <script type="module" src="playtest-export.js?v=148.62"></script>
 </body></html>

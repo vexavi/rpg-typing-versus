@@ -61,7 +61,8 @@ const shownName=s=>s.name||(s.waiting?'(new name pending)':'(no name yet)');
 // ---------- students table ----------
 function render(){
  const term=$('search').value.trim().toLowerCase(),gf=$('gradeFilter').value,sf=$('statusFilter').value;
- const list=students.filter(s=>(!term||`${s.id} ${s.name} ${s.was}`.toLowerCase().includes(term))&&
+ const codeTerm=term.toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const list=students.filter(s=>(!term||`${s.id} ${s.name} ${s.was}`.toLowerCase().includes(term)||(codeTerm.length>=4&&s.code.includes(codeTerm)))&&
   (!gf||(gf==='none'?!s.grade&&s.registered:gf==='b'?s.grade.endsWith('b'):s.grade===gf))&&(!sf||statusOf(s)===sf));
  const playing=students.filter(s=>statusOf(s)==='active').length,blank=students.filter(s=>statusOf(s)==='blank').length,noGrade=students.filter(s=>!s.grade&&!s.disabled&&s.registered).length,renaming=students.filter(s=>statusOf(s)==='rename').length;
  $('summary').innerHTML=`${students.length} cards · <b>${playing}</b> playing`+(renaming?` · <a href="#" data-filter="rename">${renaming} new name pending</a>`:'')+(blank?` · <a href="#" data-filter="blank">${blank} not registered yet</a>`:'')+(noGrade?` · <a href="#" data-filter="none" class="warn">${noGrade} need a grade</a>`:'');
@@ -74,7 +75,7 @@ function render(){
    <td class="td-pick"><input type="checkbox" data-pick="${esc(s.id)}" ${picked.has(s.id)?'checked':''} ${s.disabled?'disabled':''} aria-label="Select ${esc(s.name||s.id)}"></td>
    <td><button type="button" class="td-name" data-open="${esc(s.id)}"><b>${esc(shownName(s))}</b>${s.bypass?' <span class="td-tag-bypass" title="Teacher access: can play modes marked COMING SOON">TEACHER</span>':''}<small>${esc(s.id)}</small></button></td>
    <td><select class="td-grade${s.grade||!s.registered?'':' missing'}" data-grade="${esc(s.id)}" aria-label="Grade for ${esc(s.name||s.id)}" ${s.disabled?'disabled':''}><option value="">— choose —</option>${Object.entries(GRADES).map(([v,l])=>`<option value="${v}" ${s.grade===v?'selected':''}>${l}</option>`).join('')}</select></td>
-   <td>${card}</td><td class="num">${s.hasPlayer?fmt(s.coins):'—'}</td>
+   <td>${card}${$('showCodes').checked?`<code class="td-code-cell">${esc(formatCode(s.code))}</code>`:''}</td><td class="num">${s.hasPlayer?fmt(s.coins):'—'}</td>
    <td class="num">${s.hasPlayer?`${s.s4} · ${s.s5} · ${s.s6}`:'—'}</td><td>${progress}</td>
    <td><button type="button" class="td-btn small" data-open="${esc(s.id)}">Manage</button></td></tr>`;
  }).join('')||'<tr><td colspan="8" class="td-empty">No students match. Clear the search or filters.</td></tr>';
@@ -101,7 +102,7 @@ const printSafely=list=>printStudents(list).catch(e=>toast(e.message||String(e),
 
 // ---------- side panel ----------
 function openDrawer(id){
- const s=students.find(x=>x.id===id);if(!s)return;openId=id;
+ const s=students.find(x=>x.id===id);if(!s)return;const same=openId===id&&!$('drawer').hidden;openId=id;
  $('drawer').hidden=false;document.body.classList.add('td-drawer-open');
  $('dName').textContent=shownName(s);
  $('dSub').textContent=`${s.id} · ${s.grade?GRADES[s.grade]:'no grade'} · ${({active:'playing',blank:'card not registered yet',rename:'new name pending',disabled:'card disabled'})[statusOf(s)]}`;
@@ -109,12 +110,26 @@ function openDrawer(id){
   .map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
  $('dGrade').value=s.grade||'';$('dNameInput').value=s.name||'';$('dNameBox').hidden=!s.registered&&!s.waiting;$('dPrint').disabled=s.disabled;$('dRotate').disabled=s.disabled;
  $('dToggle').textContent=s.disabled?'Enable card':'Disable card';
- $('dCardText').textContent=s.disabled?'This card is disabled: the student cannot sign in.':s.registered?`Registered as “${s.name}”. Card code ${formatCode(s.code).slice(0,4)}-••••-••••-••••.`:s.waiting?`Name reset${s.was?` (was “${s.was}”)`:''}: the game asks the student for a new name on Mode Select. Their Player ID shows on the leaderboards until then.`:'Not registered yet: the student types their name the first time they scan it.';
+ if(!same)codeShown=$('showCodes').checked;paintCode(s); // v162 stays revealed after an action on the same student
+ $('dCardText').textContent=s.disabled?'This card is disabled: the student cannot sign in.':s.registered?`Registered as “${s.name}”.`:s.waiting?`Name reset${s.was?` (was “${s.was}”)`:''}: the game asks the student for a new name on Mode Select. Their Player ID shows on the leaderboards until then.`:'Not registered yet: the student types their name the first time they scan it.';
 $('dProgress').href=`player-management.html?player=${encodeURIComponent(s.id)}`;
  for(const b of [$('dCoinGive'),$('dShardGive')])b.disabled=!s.hasPlayer;
  $('dClear').hidden=!s.registered;
  $('dBypass').checked=!!s.bypass;$('dBypass').disabled=!s.hasPlayer;
  dmsg(s.hasPlayer?'':'This card has not been used yet, so coins and shards can be given after the student registers.');
+}
+// v162 card code on screen (no printing): show the full code and its QR, copy the code or the sign-in link.
+let codeShown=false;
+const codeLink=s=>{const base=window.RPG_CARD_PRINT?.qrBase?.()||new URL('adventure.html',location.href).href;const u=new URL(base);u.searchParams.set('card',s.code);return u.toString();};
+function paintCode(s){
+ const show=codeShown;
+ $('dCodeText').textContent=show?formatCode(s.code):`${formatCode(s.code).slice(0,4)}-••••-••••-••••`;
+ $('dCodeShow').textContent=show?'Hide code':'Show code';
+ const qr=$('dCodeQr');qr.hidden=!show;qr.innerHTML=show&&window.RPGQrSvg?window.RPGQrSvg(codeLink(s)):'';
+}
+async function copyText(text,what){
+ try{await navigator.clipboard.writeText(text);}catch(_){const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();document.execCommand('copy');t.remove();}
+ dmsg(`${what} copied.`);
 }
 function closeDrawer(){$('drawer').hidden=true;openId=null;document.body.classList.remove('td-drawer-open');}
 async function act(job,ok,one=null){
@@ -241,6 +256,10 @@ $('bulkNone').addEventListener('click',()=>{picked.clear();render();});
 $('bulkPrint').addEventListener('click',()=>void printSafely(students.filter(s=>picked.has(s.id))));
 $('rows').addEventListener('change',e=>{const s=e.target.closest('[data-grade]');if(!s)return;const id=s.dataset.grade,v=s.value;if(v==='t'&&!confirmTeacher(id)){render();return;}void act(()=>setGrade(id,v),undefined,id);});
 $('dClose').addEventListener('click',closeDrawer);
+$('dCodeShow').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s)return;codeShown=!codeShown;paintCode(s);});
+$('dCodeCopy').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(s)void copyText(formatCode(s.code),`Card code for ${s.name||s.id}`);});
+$('dCodeLink').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(s)void copyText(codeLink(s),`Sign-in link for ${s.name||s.id}`);});
+$('showCodes').addEventListener('change',()=>{render();const s=students.find(x=>x.id===openId);if(s){codeShown=$('showCodes').checked;paintCode(s);}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('drawer').hidden)closeDrawer();});
 $('dGradeSave').addEventListener('click',()=>{const v=$('dGrade').value,id=openId;if(v==='t'&&!confirmTeacher(id))return;void act(()=>setGrade(id,v),undefined,id);});
 $('dCoinQuick').addEventListener('click',e=>{const b=e.target.closest('[data-coins]');if(b)$('dCoins').value=b.dataset.coins;});

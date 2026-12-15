@@ -144,3 +144,11 @@ button.tool{font:inherit;text-align:left;cursor:pointer;width:100%}button.tool:d
 .td-season-label{display:inline-flex;gap:6px;align-items:center;font-weight:600}
 .td-season-quick{display:inline-flex;gap:4px;align-items:center}
 .td-season p{margin:8px 0 0}
+
+/* v162 card codes on screen */
+.td-codes-toggle{font-weight:600;font-size:14px;white-space:nowrap}
+.td-code-cell{display:block;margin-top:4px;font:700 12px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:var(--ink);white-space:nowrap;user-select:all}
+.td-code{display:flex;align-items:center;gap:14px;margin-top:8px;flex-wrap:wrap}
+.td-code code{display:block;font:800 19px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.06em;margin-bottom:8px;user-select:all}
+.td-code-qr{width:132px;height:132px;flex:none;background:#fff;border:1px solid #d6dde7;border-radius:8px;padding:4px;box-sizing:border-box}
+.td-code-qr svg{display:block;width:100%;height:100%}
