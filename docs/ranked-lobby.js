@@ -1,4 +1,4 @@
-/* v158 Ranked screen for All Grades Challenge (Kurone's "climb" stream theme).
+/* v172 Ranked screen for All Grades Challenge (Kurone's "climb" stream theme).
  * v148.71 Ranked = GHOST DUELS: your duel rating, the class board (rating, wins–losses) and
  * FIND DUEL, which picks a classmate's ghost close to your rating (or a training ghost).
  *   RPG_RANKED.open({onPlay(ghost),onTutorial}) – rank screen
@@ -32,7 +32,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=158.5';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=172';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -50,7 +50,13 @@
  const seasonEnd=()=>Number(lastData?.endsAt)>0?Number(lastData.endsAt):null;
  const seasonClosed=()=>{const e=seasonEnd();return !!e&&Date.now()>=e;};
  // v148.91 daily limit: rated duels today (Japan date) from your ladder entry; at the cap Ranked rests until midnight
- const jstToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('/','-');
+ const jstDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'});
+ let dayNumber=-1,dayKey='';
+ function jstToday(){
+  const now=Date.now(),day=Math.floor((now+9*3600000)/86400000);
+  if(day!==dayNumber){dayNumber=day;dayKey=jstDate.format(now).replaceAll('/','-');}
+  return dayKey;
+ }
  const dayCap=()=>Number(lastData?.rules?.dailyDuels)||20;
  const duelsToday=me=>me&&me.day===jstToday()?Number(me.dayGames)||0:0;
  const resting=me=>duelsToday(me)>=dayCap();
@@ -63,13 +69,24 @@
   return seasonClosed()?'<span class="rk-bar-box rk-season-end is-over">⏹ SEASON ENDED</span>'
    :`<span class="rk-bar-box rk-season-end${e-Date.now()<86400000?' is-soon':''}" title="Ends ${esc(new Date(e).toLocaleString())}"><i aria-hidden="true">⏳</i>ENDS IN <b class="rk-season-left">${leftText(e-Date.now())}</b></span>`;
  }
+
  function seasonTimer(){
-  clearInterval(seasonTick);seasonTick=0;if(!seasonEnd()||seasonClosed())return;
-  seasonTick=setInterval(()=>{
+  clearInterval(seasonTick);seasonTick=0;
+  if(!lastData||document.hidden||seasonClosed())return;
+  const el=root.querySelector('.rk-season-left');
+  const checkDay=!!duelsToday(lastData.me);
+  if(!seasonEnd()&&!checkDay)return;
+  const paint=()=>{
    if(!root){clearInterval(seasonTick);seasonTick=0;return;}
-   if(seasonClosed()){clearInterval(seasonTick);seasonTick=0;render(lastData);return;} // just ended: close FIND DUEL
-   const b=root.querySelector('.rk-season-left');if(b)b.textContent=leftText(seasonEnd()-Date.now());
-  },1000);
+   if(seasonClosed()||(checkDay&&lastData.me?.day!==jstToday())){
+    clearInterval(seasonTick);seasonTick=0;render(lastData);return;
+   }
+   if(!el||!seasonEnd())return;
+   const ms=seasonEnd()-Date.now(),text=leftText(ms);
+   if(el.textContent!==text)el.textContent=text;
+   if(ms<86400000)el.parentElement?.classList.add('is-soon');
+  };
+  seasonTick=setInterval(paint,1000);paint();
  }
  function seasonOverWindow(){
   ensureCss();
@@ -87,32 +104,99 @@
  let meObs=null;
  // v148.96 the class board is shared and rebuilt at most every 20 min: count down to the next update, then
  // fetch it (after a few random seconds, so a whole class doesn't ask at the same moment; only one rebuilds).
+
  let lbTick=0,lbRetry=0,lbTries=0,lbFor=0;
  function boardTimer(){
-  clearInterval(lbTick);lbTick=0;
+  clearInterval(lbTick);lbTick=0;clearTimeout(lbRetry);lbRetry=0;
   const foot=root?.querySelector('.rk-lb-foot'),left=foot?.querySelector('.rk-lb-left');
   const built=Number(lastData?.builtAt)||0,every=Number(lastData?.rules?.snapshotMs)||20*60*1000;
-  if(!foot||!built||seasonClosed()){if(foot)foot.hidden=true;return;}
-  if(built!==lbFor){lbFor=built;lbTries=0;} // a newer board arrived
+  if(!foot||!built||seasonClosed()||window.RPG_V66_DISCONNECTED){if(foot)foot.hidden=true;return;}
+  if(built!==lbFor){lbFor=built;lbTries=0;}
   foot.hidden=false;
+  if(document.hidden)return;
   const paint=()=>{
-   if(!root){clearInterval(lbTick);lbTick=0;return;}
+   if(!root||document.hidden||seasonClosed()){clearInterval(lbTick);lbTick=0;return;}
    const ms=built+every-Date.now();
-   if(ms>0){const s=Math.ceil(ms/1000);left.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;foot.classList.remove('is-now');return;}
-   left.textContent=lbTries>3?'SOON':'NOW…';foot.classList.add('is-now');
-   if(!lbRetry&&lbTries<=3)lbRetry=setTimeout(refreshBoard,lbTries?45000:3000+Math.random()*12000);
+   if(ms>0){
+    const s=Math.ceil(ms/1000);
+    left.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+    foot.classList.remove('is-now');
+    return;
+   }
+   // Once overdue there is nothing left to count down. Rearm after the request settles.
+   clearInterval(lbTick);lbTick=0;
+   left.textContent=lbTries&&!ladderRequest?'SOON':'NOW…';
+   foot.classList.add('is-now');
+   if(!ladderRequest&&!lbRetry&&lbTries<=3)lbRetry=setTimeout(refreshBoard,lbTries?45000:3000+Math.random()*12000);
   };
-  paint();lbTick=setInterval(paint,1000);
+  lbTick=setInterval(paint,1000);paint();
  }
  async function refreshBoard(){
-  lbRetry=0;if(!root)return;
-  if(finding||pending||tutorialOwner||!introDone){lbRetry=setTimeout(refreshBoard,10000);return;} // never in the middle of finding a duel or the intro
-  lbTries++;await load(true);
+  lbRetry=0;
+  if(!root||document.hidden||window.RPG_V66_DISCONNECTED||seasonClosed()||ladderRequest)return;
+  if(finding||pending||tutorialOwner||!introDone){lbRetry=setTimeout(refreshBoard,10000);return;}
+  if(root.inert){lbRetry=setTimeout(refreshBoard,10000);return;}
+  lbTries++;
+  const left=root.querySelector('.rk-lb-left');if(left)left.textContent='NOW…';
+  await load(true);
+ }
+
+ let matchCancel=null,missedBoard=false,recoveryReloaded=false;
+ function matchNotice(text){
+  const card=root?.querySelector('.rk-card');
+  if(!card)return;
+  card.querySelector('.rk-link-msg')?.remove();
+  if(!text)return;
+  const msg=document.createElement('span');msg.className='rk-link-msg';
+  msg.setAttribute('role','status');msg.textContent=text;
+  msg.style.cssText='font:700 12px/1.25 system-ui;text-align:center;color:#ffe78c';
+  card.appendChild(msg);
+ }
+ function refreshMissedBoard(){
+  if(!root||!missedBoard||document.hidden||window.RPG_V66_DISCONNECTED||ladderRequest)return;
+  missedBoard=false;
+  if(recoveryReloaded)return; // a bad ladder service cannot cause a reconnect loop
+  recoveryReloaded=true;
+  render(null);void load();
+ }
+ function boardOffline(){
+  if(!root)return;
+  clearInterval(lbTick);lbTick=0;clearTimeout(lbRetry);lbRetry=0;
+  const foot=root.querySelector('.rk-lb-foot');
+  if(foot)foot.hidden=true;
+  ladderRequest?.cancel();ladderRequest=null;
+  if(lastData)matchNotice('Offline · reconnect to play');
+  else {missedBoard=true;render(null,'Offline · reconnect to load standings');}
+  if(finding)pending?.cancel();
+  resumeSearch=null;
+  matchCancel?.();
+ }
+ function boardOnline(){
+  if(!root)return;
+  matchNotice('');
+  if(lastData)boardTimer();
+  else refreshMissedBoard();
+ }
+ function lobbyVisibility(){
+  if(!root)return;
+  if(document.hidden){
+   root.classList.add('is-hidden');
+   clearInterval(seasonTick);seasonTick=0;
+   clearInterval(lbTick);lbTick=0;clearTimeout(lbRetry);lbRetry=0;
+   return;
+  }
+  root.classList.remove('is-hidden');
+  refreshMissedBoard();
+  if(!lastData)return;
+  if(seasonClosed()||renderedDay!==jstToday())render(lastData);
+  else{seasonTimer();boardTimer();}
+  resumeAfterSpeedCheck(root);
  }
  function scrollToMe(list){
   meObs?.disconnect();meObs=null;
   const go=()=>{const m=list.querySelector('.is-me');if(!m)return true;if(!list.clientHeight||list.scrollHeight<=list.clientHeight+1)return false; // hidden, or its styles not loaded yet
-   const lr=list.getBoundingClientRect(),mr=m.getBoundingClientRect();
+   const box=window.RPG_UI?.box||(el=>el.getBoundingClientRect());
+   const lr=box(list),mr=box(m);
    list.scrollTop=Math.max(0,list.scrollTop+(mr.top-lr.top)-(list.clientHeight-mr.height)/2);return true;};
   if(go()||typeof ResizeObserver!=='function')return;
   meObs=new ResizeObserver(()=>{if(go()){meObs?.disconnect();meObs=null;}});meObs.observe(list);
@@ -137,9 +221,14 @@
 
   if(!data){
    card.innerHTML=`<p class="rk-wait" role="status">${esc(msg||'Loading…')}</p>${msg?'<button type="button" class="rk-play rk-retry">TRY AGAIN</button>':''}`;
-   if(msg)card.querySelector('.rk-retry').addEventListener('click',()=>{render(null);void load();});
+   if(msg)card.querySelector('.rk-retry').addEventListener('click',()=>{ladderRequest?.cancel();ladderRequest=null;recoveryReloaded=false;
+     if(window.RPG_V66_DISCONNECTED&&window.RPG_V68_CONNECTION?.reconnect){
+      missedBoard=true;void window.RPG_V68_CONNECTION.reconnect();return;
+     }
+     render(null);void load(false,true);});
    list.innerHTML='';bar.innerHTML='';return;
   }
+  renderedDay=jstToday();
   const me=data.me||{};
   const rows=[...(data.entries||[])];
   if(data.me&&!rows.some(e=>e.id===data.me_id))rows.push({...data.me,id:data.me_id,games:0}); // not played yet this season
@@ -168,20 +257,52 @@
    <span class="rk-bar-box rk-record"><b>${fmt(wins(me))}</b> W <i aria-hidden="true">/</i> <b>${fmt(losses(me))}</b> L</span>`;
   root.querySelector('.rk-bar-pos').textContent=me.position?`#${me.position}`:'—';
   scrollToMe(list);
-  boardTimer();
+  if(!ladderRequest)boardTimer();
   seasonTimer();
  }
  // A reply belongs to the exact lobby that requested it. A reopened lobby
  // can have the same player and still be a different navigation session.
  let menu=null,menuWasInert=false,pending=null,tutorialOwner=null,stopTutorial=null;
  const live=owner=>!!owner&&root===owner&&owner.isConnected;
- async function load(fresh=false){
+
+ let ladderRequest=null,renderedDay='',resumeSearch=null;
+ function resumeAfterSpeedCheck(owner){
+  if(resumeSearch!==owner||!live(owner)||document.hidden||!introDone||owner.inert||!lastData)return;
+  resumeSearch=null;
+  if(!seasonClosed()&&!resting(lastData.me)&&tutorialDone())void findDuel();
+ }
+ async function load(fresh=false,retry=false){
   const owner=root;
+  if(!live(owner)||ladderRequest)return;
+  let timeout;
+  const request={cancel:null};
+  ladderRequest=request;
+  const ended=new Promise((resolve,reject)=>{
+   request.cancel=()=>resolve(null);
+   timeout=setTimeout(()=>{
+    if(fresh){reject(Error('Connection timed out.'));return;}
+    if(live(owner)&&ladderRequest===request){request.slow=true;render(null,'Standings are taking longer than usual.');}
+   },fresh?30000:12000);
+  });
   try{
-   const data=await call('/api/ranked/ladder',fresh?{fresh:true}:{});
-   if(!live(owner))return;
-   lastData=data;render(data);
-  }catch(e){if(live(owner))render(null,'Could not load the ladder: '+String(e?.message||e).slice(0,90));}
+   const data=await Promise.race([call('/api/ranked/ladder',fresh?{fresh:true}:retry?{retry:true}:{}),ended]);
+   if(!live(owner)||ladderRequest!==request)return;
+   if(!data||!Array.isArray(data.entries))throw Error('Standings unavailable.');
+   if(fresh&&(owner.inert||seasonClosed()||document.hidden))return;
+   lastData=data;missedBoard=false;recoveryReloaded=false;
+   render(data);
+   if(!fresh)resumeAfterSpeedCheck(owner);
+  }catch(e){
+   // Background updates must never erase a playable lobby on a spotty connection.
+   if(live(owner)&&!fresh&&!request.slow)render(null,'Could not load the ladder: '+String(e?.message||e).slice(0,90));
+  }finally{
+   clearTimeout(timeout);
+   if(ladderRequest===request){
+    ladderRequest=null;
+    if(live(owner)&&lastData)boardTimer();
+    else if(live(owner))refreshMissedBoard();
+   }
+  }
  }
  // Disable the lobby immediately, but only show the loading panel if the
  // request outlasts a short cache hit. Escape and Cancel abandon this request.
@@ -218,6 +339,10 @@
  function close(keepMusic=false){
   pending?.cancel();stopTutorial?.();tutorialOwner=null;finding=false;
   clearInterval(seasonTick);seasonTick=0;clearInterval(lbTick);lbTick=0;clearTimeout(lbRetry);lbRetry=0;
+  ladderRequest?.cancel();ladderRequest=null;resumeSearch=null;lbFor=lbTries=0;
+  document.removeEventListener('visibilitychange',lobbyVisibility);
+  removeEventListener('rpg-v66-offline',boardOffline);removeEventListener('rpg-v66-online',boardOnline);
+  matchCancel?.();matchCancel=null;missedBoard=false;recoveryReloaded=false;
   entrance?.stop();meObs?.disconnect();meObs=null;
   root?.remove();root=null;document.removeEventListener('keydown',onKey,true);
   if(menu)menu.inert=menuWasInert;menu=null;
@@ -272,23 +397,34 @@
  async function findDuel(){
   const owner=root;
   if(!live(owner)||owner.inert||pending||tutorialOwner||finding||!opts.onPlay)return;
+  if(window.RPG_V66_DISCONNECTED){matchNotice('Offline · reconnect to play');void window.RPG_V68_CONNECTION?.reconnect?.();return;}
+  matchNotice('');
   const search={};finding=search;
   const release=()=>{if(finding===search){finding=false;owner.inert=false;}};
   const check=await prepare(owner,'CHECKING SEASON',()=>call('/api/ranked/season',{}),6000);
   if(!check.ok||!live(owner)||finding!==search){release();return;}
   const s=check.value;
-  if(lastData&&s?.ok){const was=seasonClosed();lastData={...lastData,endsAt:s.endsAt??null,season:s.season??lastData.season};
+  if(!s?.ok||window.RPG_V66_DISCONNECTED){release();matchNotice('Season check failed · try again');return;}
+  if(lastData&&s?.ok){const was=seasonClosed(),endBefore=seasonEnd();lastData={...lastData,endsAt:s.endsAt??null,season:s.season??lastData.season};
    if(s.closed){release();render(lastData);seasonOverWindow();return;}
-   if(was)render(lastData);}
+   if(was||endBefore!==seasonEnd())render(lastData);}
   owner.inert=true;
   const mine=lastData?.me?.rp??1000,D=DUEL(),card=window.ADVENTURE_PLAYER?.card_code,pace=D?.myPace?.(card)||0;
   // v148.81 no typing speed yet → the speed check run first (Later = stay in the lobby)
   if(D?.mySpeed&&!D.mySpeed(card)&&opts.onCalibrate){let go=false;try{go=await calibIntro();}finally{release();}
    if(go&&live(owner)){const run=opts.onCalibrate;close(true);run();}return;}
-  const mm=mmWindow(release),t0=Date.now();let ghost=null,why='';
+  let deadline=0,finishSearch;
+  const expiry=new Promise(resolve=>{finishSearch=resolve;deadline=setTimeout(()=>resolve(null),12000);});
+  const cancel=()=>{clearTimeout(deadline);finishSearch(null);if(finding===search)matchCancel=null;release();};
+  const mm=mmWindow(cancel),t0=Date.now();matchCancel=()=>{cancel();mm.close();};
+  let ghost=null,why='';
   try{
    const done=mm.step('Looking for the classmate just above you…');
-   let r=null;try{r=await call('/api/duel/find',{last:lastOpp(),pace});}catch(err){console.warn('Duel search:',err);}
+   let r=null;try{r=await Promise.race([call('/api/duel/find',{last:lastOpp(),pace}),expiry]);}catch(err){console.warn('Duel search:',err);}
+   if(!r||r.ok===false||window.RPG_V66_DISCONNECTED){
+    if(!mm.cancelled&&live(owner))matchNotice('Match search failed · try again');
+    return;
+   }
    await wait(Math.max(0,900-(Date.now()-t0)));if(mm.cancelled||!live(owner))return;
    ghost=r?.ghost||null;why=r?.why||'';
    if(r?.closed){mm.close();release();if(lastData){lastData={...lastData,endsAt:r.endsAt??lastData.endsAt};render(lastData);}seasonOverWindow();return;}
@@ -307,7 +443,7 @@
     build(true);
    }
    await wait(350);if(mm.cancelled||!live(owner))return;
-  }finally{release();mm.close();}
+  }finally{clearTimeout(deadline);if(finding===search)matchCancel=null;release();mm.close();}
   if(!ghost||!live(owner))return;
   vsWindow(ghost,mine);
  }
@@ -331,7 +467,7 @@
   const end=()=>{removeEventListener('keydown',key,true);w.remove();owner.inert=false;};
   const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
   w.querySelector('.rk-vs-back').addEventListener('click',end);
-  w.querySelector('.rk-vs-go').addEventListener('click',()=>{if(!w.isConnected||!live(owner))return;end();remember(ghost.id);const go=opts.onPlay;close(true);go(ghost);}); // the game calls markReturn() once the duel really starts
+  w.querySelector('.rk-vs-go').addEventListener('click',()=>{if(!w.isConnected||!live(owner))return;end();if(window.RPG_V66_DISCONNECTED){matchNotice('Offline · reconnect to play');return;}remember(ghost.id);const go=opts.onPlay;close(true);go(ghost);}); // the game calls markReturn() once the duel really starts
   addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-vs-go').focus();
  }
  // v148.44 Ranked tutorial: required once (TUTORIAL replaces PLAY RANKED), always available after.
@@ -470,8 +606,11 @@
   if(menu){menuWasInert=!!menu.inert;menu.inert=true;}
   const owner=document.createElement('div');
   // v148.81 back from the speed check: go straight into matchmaking (once the ladder has loaded)
-  if(autoFind){autoFind=false;const card=window.ADVENTURE_PLAYER?.card_code;
-   if(DUEL()?.mySpeed?.(card)){const go=n=>{if(!live(owner))return;if(!lastData&&n<12)return void setTimeout(()=>go(n+1),300);void findDuel();};setTimeout(()=>go(0),500);}}
+  if(autoFind){
+   autoFind=false;
+   const card=window.ADVENTURE_PLAYER?.card_code;
+   if(DUEL()?.mySpeed?.(card))resumeSearch=owner;
+  }
   const mood=pick(MOODS),st=STICKERS[mood];
 
   root=owner;root.className='rk';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Ranked');
@@ -483,7 +622,7 @@
    <div class="rk-stage">
     <section class="rk-screen" aria-label="My rank"><div class="rk-screen-in">
      <div class="rk-camera" aria-hidden="true"><img class="rk-studio" src="${esc(media(STUDIO))}" alt="" draggable="false" onerror="this.hidden=true"></div>
-     <div class="rk-float" aria-hidden="true">${comments(2,Math.floor(Math.random()*DANMAKU.length))}</div>
+     <div class="rk-float" aria-hidden="true">${streamMarkup()}</div>
      <span class="rk-livenow" aria-hidden="true"><i></i>LIVE NOW</span>
      <div class="rk-kurone rk-mood-${mood}" aria-hidden="true">${sticker(st.file,'rk-emote')}</div>
      <p class="rk-say"><b>Kurone</b><span>${esc(justTrained?'Tutorial done. Now it counts!':pick(st.lines))}</span></p>
@@ -492,36 +631,161 @@
     <section class="rk-comments" aria-label="Leaderboard"><header><i aria-hidden="true"></i>LEADERBOARD <small>RATING</small></header><ol class="rk-list" tabindex="0" aria-label="Class standings"></ol><footer class="rk-lb-foot" hidden><span><i aria-hidden="true">⟳</i>UPDATES IN</span><b class="rk-lb-left" aria-live="off">--:--</b></footer></section>
    </div>
    <footer class="rk-bar"><span class="rk-bar-tag">RANKED</span><span class="rk-bar-stats"></span><span class="rk-bar-pos"></span></footer>`;
+  mountStream(owner);
   document.body.appendChild(root);
   owner.inert=withIntro;
   root.querySelector('.rk-close').addEventListener('click',()=>{if(live(owner)&&!owner.inert)close();});
   document.addEventListener('keydown',onKey,true);
+  document.addEventListener('visibilitychange',lobbyVisibility);
+  addEventListener('rpg-v66-offline',boardOffline);addEventListener('rpg-v66-online',boardOnline);
+  if(document.hidden)lobbyVisibility();
   window.RPG_MENU_BGM?.('ranked');
   render(null);const dataP=load();
   justTrained=false;
   if(withIntro)void tvOn(dataP).then(()=>{if(live(owner))intro(owner);}).catch(()=>{
-   if(live(owner)){entrance?.stop();owner.inert=false;introDone=true;owner.classList.add('is-live');firstVisitGuide();}
+   if(live(owner)){entrance?.stop();owner.inert=false;introDone=true;owner.classList.add('is-live');firstVisitGuide();resumeAfterSpeedCheck(owner);}
   });
  }
 
 
- // v158. One show per lobby. The slow work runs behind the loading tableau.
- const DANMAKU=['わこつ！','LET’S GOOO','GG!','初見です','がんばれー！','88888888','RANKED TIME!!','今日は勝つぞ','NICE!','ナイス！','GO GO GO!','配信きた！','GOOD LUCK','待ってました','CLIP IT!','神回の予感','WHO’S NEXT?','ファイト！'];
+ // v172. Fictional stream comments, all local. Each group of 12 has six JP lines, four EN and two reactions.
+ const DANMAKU=[
+  'わこつううう','きちゃあああ','待機勢、大勝利','開幕から草','待機所で盛り上がりすぎｗ','今北産業','初見です（古参）','コメ欄ただいま〜','通知くん仕事した','まだロビーで草','点呼しまーす ノ','コメント速すぎ定期',
+  'ﾊﾟﾁﾊﾟﾁ👏','ん？ 流れ変わったな','勝ったな、風呂入ってくる','コメ欄の団結力よ','今の見た人いる？','ここすき','ここすきニキすき','ここ無限リピ','切り抜き班ここです','神回確定演出','※ここまでロビーです','見どころしかない件',
+  '草に草生やすなｗ','大草原不可避','腹筋返してｗｗｗ','お茶吹いたｗ','声出たｗｗｗ','コメント欄も二度見','待って無理ｗｗ','その発想はなかった','解説ニキ助かる','翻訳ニキどこ？','有識者求む','語彙力ログアウト',
+  'クロネしか勝たん','クロネ、コメ読んで！','今こっち見たよな？','クロネの「圧」助かる','今日もビジュ良すぎ','推しが今日も尊い','クロネ先生そこテスト？','椅子視点もくださいｗ','猫ニキも見とる','これ無料で見ていいの？','クロネのドヤ顔たすかる','スクショタイムきた',
+  '指に何積んでるん？','小指だけ有給で草','右手と左手が初対面','手元配信はよ','指がログインしました','指増えてない？','今の人力ってマ？','打鍵音ＡＳＭＲ助かる','キーボード視点求む','エンターのクセ強っ','ｗだけ打つの速い民','手汗で水属性になった',
+  'ゴースト強すぎん？','幽霊なのに手あるんか','中の人、先生説','おばけも英検持ち？','ゴーストくんガチ勢やん','昨日の自分がラスボス','成仏ＲＴＡはじまった','除霊配信と聞いて','ラグ「俺じゃない」','変換「呼んだ？」','全角ニキおって草','誤字は仕様です（震え声）',
+  '【速報】先生巡回済み','先生、これも英語です','授業中に神回きた','今のとこ赤線な','教科書仕事してｗ','コメント欄が本編で草','先輩の圧を感じる','１年生つよすぎ案件','２年生の民おる？','３年生の本気きちゃ','隣の席から失礼します','給食ニキ、献立たすかる',
+  'スパチャです つ🍮','まばたきしたら終わる','逆転フラグ立った？','１ＨＰあれば誤差','実質ノーダメ理論','優勝でよくない？','８８８８８８８８','ナイスすぎるうう','神プレイの予感しかない','それは聞いてないｗ','対ありでした！','アンコール！ もう１戦！',
+ ];
+ const CHAT_PAIRS=[
+  ['初見です','昨日もいたぞｗ'],
+  ['初コメ失礼します','コメント１００回目おめ'],
+  ['今北。何があった？','まだ始まってないｗ'],
+  ['音入ってる？','打鍵音だけ爆音で草'],
+  ['倍速やめてｗ','これ等速です'],
+  ['手元カメラは？','速すぎて映らんらしい'],
+  ['クロネと目が合った','それ全員と合ってるぞ'],
+  ['クロネの隣、空いてる？','そこ猫の席です'],
+  ['クロネしか見えん','英単語も見てｗ'],
+  ['先生いないよね？','先生「見てます」'],
+  ['ここテストに出ますか','先生「出します」'],
+  ['先生きた！ 隠れろ！','全員静かになるの草'],
+  ['宿題終わった人ー？','急にコメ止まるやん'],
+  ['給食の時間きた？','まだ１時間目やぞｗ'],
+  ['今日の給食なに？','ここ献立表じゃないぞｗ'],
+  ['今何時？','ランクの時間です'],
+  ['代打、うちの猫','猫「ａａａａａ」'],
+  ['キーボード生きてる？','キー「もう無理です」'],
+  ['誰か小指を呼んで','小指「本日休みです」'],
+  ['通訳お願いします','訳「めっちゃ速い」'],
+  ['１位のコツ教えて','まず指を１０本用意します'],
+  ['ゴーストさん一言！','幽霊「英語こわい」'],
+  ['ラスト１戦！','そのセリフ今日８回目'],
+  ['風呂から戻った','風呂ＲＴＡ世界記録で草'],
+ ];
+ const CHAT_EN=[
+  'LET’S GOOO!','GG, everyone!','First in chat!','Chat, roll call!','Kuro Ch. is LIVE','We’re so back','Wait, I’m early?!','I saved you a seat','Good luck!','Ready when you are','Sound on!','Ranked time!',
+  'My hands are buffering','My pinky is on break','Thumbs on SPACE duty','My fingers need Wi-Fi','Left hand, wake up!','Ten fingers. One key.','My brain is loading','My hands said NOPE','I type with one paw','Keyboard ASMR','Tap tap BOOM','My fingers have zoomies',
+  'My cat hit READY','Meow means GO','Cat on the keys again','Paws off my rank!','Kurone saw that!','Kurone, blink twice','Clip it, Kurone!','Kurone fan club','CHAT, SHE WAVED!','Is that a cat buff?','My cat can spell CAT','That chair looks comfy',
+  'Who taught the ghost?!','Ghost in my class?!','BOO! Nice typing','That ghost has hands','Is my ghost awake?','Ghost vs. homework','Too fast to haunt','Who gave it coffee?','My ghost got an A','The ghost said GG','Can ghosts high-five?','Spooky fast!',
+  'Can I eat my points?','Lunch buff +10','One more rice ball','Will type for snacks','I smell curry','Save me some pudding','Is it lunch yet?','Snack break when?','I brought popcorn','Milk power!','My toast is cheering','Fueled by noodles',
+  'English class got real','Teacher in chat?!','Homework speedrun','Is this on the test?','I know that word!','Wait, silent E?!','Who spelled Wednesday?','So many letters!','B and D switched seats','Spelling bee boss','Can I phone a friend?','Today I learned FAST',
+  'Caps Lock jump scare','Backspace is my MVP','Space bar to the moon','Where is the Q key?','I meant to type that','One HP is plenty','One key at a time','Was that a speedrun?','I blinked. Replay pls','My desk is shaking','That combo though!','WASD on vacation',
+  'CLIP THAT!','Nice one!','Clean combo!','Comeback time!','Big brain play','Go team go!','OK, that was FAST','Chat, make some noise','One more round!','Breathe. Type. Win.','You’ve got this!','GG, run it back!',
+ ];
+ const CHAT_EMOTES=[
+  '(ง •̀_•́)ง','ヽ(・∀・)ﾉ','٩(ˊᗜˋ*)و','ᕦ(ò_óˇ)ᕤ','＼(＾▽＾)／','ヾ(≧▽≦*)o','ฅ(•ω•)ฅ','ヾ(｡>﹏<｡)ﾉ','( ﾟдﾟ)ﾊｯ!','Σ(ﾟДﾟ)','（　＾ω＾）','ｷﾀ━━(ﾟ∀ﾟ)━━!!',
+  '( ˘ω˘ )ｽﾔｧ','壁｜дﾟ)ﾁﾗｯ','(・_・;)','えっ(ﾟдﾟ)！？','ﾋｪｯ…(°ロ°)','あっ… ( ﾟーﾟ)','(´；ω；｀)','_(:3 」∠)_','お茶どぞ ( ・∀・)つ旦','手汗💦💦','えええええ！？','ﾎﾟｶｰﾝ( ﾟoﾟ)',
+  '８８８８８８８','👏👏👏','草ぁぁ🌱','ｗｗｗｗｗｗ','👻💨💨','猫しか勝たん🐾','にゃーん🐈','🍙🍙🍙','神すぎ✨','推せる💖','ざわ…ざわ…','尊い…🙏',
+  'GG ✨','GO GO GO 🔥','💗💗💗','NICE!! 👏','YESSS 🙌','👀❗','BRB 🍜','WOW (☆▽☆)','FIGHT!! 💪','🔥🔥🔥','POOF! 👻','LET’S GO 🚀',
+ ];
+
+ function shuffled(lines){
+  const deck=lines.slice();
+  for(let i=deck.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));
+   [deck[i],deck[j]]=[deck[j],deck[i]];
+  }
+  return deck;
+ }
+ // Shuffle without replacement, then keep the last 8 draws out of the next 8.
+ function makeDeck(lines){
+  let deck=[],recent=[];
+  return ()=>{
+   if(!deck.length){
+    const pool=shuffled(lines.filter(line=>!recent.includes(line)));
+    deck=shuffled([...pool.slice(8),...recent]).concat(pool.slice(0,8));
+    recent=[];
+   }
+   const line=deck.pop();
+   if(deck.length<8)recent.push(line);
+   return line;
+  };
+ }
+ const drawChat={ja:makeDeck(DANMAKU),en:makeDeck(CHAT_EN),emote:makeDeck(CHAT_EMOTES),pair:makeDeck(CHAT_PAIRS)};
+ // Seed in travel order so the setup passes just ahead of the reply.
+ const chatCycle=['ja','en','emote','ask','reply','en','ja','en','ja','emote','en','ja'];
+ function streamQueue(){
+  let i=0,reply;
+  return ()=>{
+   const kind=chatCycle[i++%chatCycle.length];
+   if(kind==='ask'){
+    const [text,answer]=drawChat.pair();
+    reply=answer;
+    return {kind,text};
+   }
+   return {kind,text:kind==='reply'?reply:drawChat[kind]()};
+  };
+ }
+ // Nine fixed slots on three tracks. Only change an offscreen slot at the loop boundary.
+ // Transform animations handle all motion, with no polling, measurements or per-frame JS.
+ function streamMarkup(){
+  return [0,1,2].map(row=>`<div class="rk-track">${[0,1,2].map(col=>{
+   const order=row+col*3;
+   return `<span class="rk-flight" data-order="${order}" style="--order:${order}"></span>`;
+  }).join('')}</div>`).join('');
+ }
+ function fillFlight(slot,nextChat){
+  const {kind,text}=nextChat();
+  slot.dataset.kind=kind;
+  slot.lang=kind==='en'?'en':'ja';
+  slot.textContent=text;
+  if(kind==='emote'){
+   const face=new Image();
+   face.alt='';face.draggable=false;face.decoding='async';
+   face.onerror=()=>face.remove();
+   const mood=/ﾋｪ|えっ|ﾟд|ﾟД|ﾎﾟ|💦|；|あっ|👀|👻/.test(text)?'confused':/🔥|GO|FIGHT|８|👏|ᕦ|ง/.test(text)?'hype':'excited';
+   face.src=media(STICKERS[mood].file);
+   slot.prepend(face);
+  }
+ }
+ function mountStream(owner){
+  const stream=owner.querySelector('.rk-float');
+  const nextChat=streamQueue();
+  const slots=Array.from(stream.querySelectorAll('.rk-flight')).sort((a,b)=>a.dataset.order-b.dataset.order);
+  for(const slot of slots)fillFlight(slot,nextChat);
+  stream.addEventListener('animationiteration',e=>{
+   if(e.animationName==='rk-fly'&&live(owner)&&!document.hidden&&e.target.classList.contains('rk-flight'))fillFlight(e.target,nextChat);
+  });
+ }
+ function introComments(){
+  const jp=shuffled(DANMAKU),en=shuffled(CHAT_EN),reactions=shuffled(CHAT_EMOTES);
+  return Array.from({length:10},(_,k)=>{
+   const a=jp.pop(),b=k%4===2?reactions.pop():en.pop(),dur=5.6+k%4*1.15;
+   return `<div class="rk-lane" style="--dur:${dur}s;--advance:-${(dur*((.82+k*.381)%1)).toFixed(2)}s"><span>${esc(k%2?b:a)}</span><span>${esc(k%2?a:b)}</span></div>`;
+  }).join('');
+ }
  const STUDIO='assets/ranked/kuro-studio.webp',IDLE='assets/stickers/kurone-reveal-4.webp';
  const PRELOAD=()=>[STUDIO,IDLE,...Object.values(STICKERS).map(s=>s.file),'assets/bosses/ranked-scarecrow.webp','assets/ranked/kuro-crest.webp'];
  function preload(){
+  if(window.RPG_MEDIA?.image)return Promise.all(PRELOAD().map(p=>window.RPG_MEDIA.image(p)));
   return Promise.all(PRELOAD().map(p=>new Promise(res=>{
    const i=new Image();i.decoding='async';i.onerror=()=>res();
    i.onload=()=>{if(i.decode)void i.decode().then(res,res);else res();};
    try{i.src=media(p);}catch(_){res();}
   })));
- }
- function comments(rows,seed){
-  return Array.from({length:rows},(_,k)=>{
-   const a=DANMAKU[(k*5+seed)%DANMAKU.length],b=DANMAKU[(k*5+seed+7)%DANMAKU.length];
-   const dur=(rows>3?5.6:12)+k%4*1.15;
-   return `<div class="rk-lane" style="--dur:${dur}s;--advance:-${(dur*((.82+k*.381)%1)).toFixed(2)}s"><span>${a}</span><span>${b}</span></div>`;
-  }).join('');
  }
  const meter=()=>`<span class="rk-meter" aria-hidden="true">${Array.from({length:13},(_,i)=>`<i style="--n:${i%5}"></i>`).join('')}</span>`;
  function sticker(file,cls){
@@ -531,7 +795,7 @@
   const idle=sticker(IDLE,'rki-doll');
   const bar=Array.from({length:28},(_,i)=>`<i style="--seg:${i}"></i>`).join('');
   return `<div class="rki-back"></div>
-    <div class="rki-chat" aria-hidden="true">${comments(10,3)}</div>
+    <div class="rki-chat" aria-hidden="true">${introComments()}</div>
     <span class="rki-live">LIVE</span>
     <div class="rki-tableau" aria-hidden="true"><div class="rki-trio">${idle}${idle}${idle}</div>
     <div class="rki-load"><b>NOW LOADING<span>...</span></b><div class="rki-bar">${bar}</div></div></div>
@@ -560,6 +824,7 @@
     el.remove();if(entrance===session)entrance=null;resolve();
     if(!show||!live(owner))return;
     owner.classList.remove('is-revealing');owner.inert=false;introDone=true;owner.classList.add('is-live');
+    resumeAfterSpeedCheck(owner);
     setTimeout(()=>{if(live(owner)&&!owner.inert)firstVisitGuide();},260);
    };
    const skip=e=>{

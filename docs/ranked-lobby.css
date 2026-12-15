@@ -337,10 +337,49 @@
 .rk-livenow{position:absolute;right:2.8%;top:4%;display:flex;align-items:center;gap:7px;font:950 italic 14px/1 var(--ch-font);letter-spacing:.09em;color:#fff}
 .rk-livenow i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff396e;box-shadow:0 0 10px #ff2379;animation:rk-pulse 1.25s ease-in-out infinite alternate}
 @keyframes rk-pulse{to{opacity:.48}}
-.rk-float{position:absolute;left:0;top:1.5%;width:min(74%,calc(100% - 119px));height:12%;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 17%,#000 87%,transparent);opacity:.94;pointer-events:none}
+/* Ranked chat sits inside the camera, clear of the live light and all controls. */
+.rk-float{
+ --beat:.9s;--type:clamp(14px,min(2.17cqw,3.7cqh),22px);
+ position:absolute;left:4%;top:1.5%;width:calc(94% - 126px);height:19%;max-height:116px;
+ pointer-events:none;overflow:hidden;contain:strict;display:grid;grid-template-rows:repeat(3,1fr);
+ mask-image:linear-gradient(90deg,transparent,#000 10%,#000 91%,transparent)
+}
+.rk-track{position:relative;min-height:0}
+.rk-flight{
+ position:absolute;inset:0 auto 0 0;width:47%;display:flex;justify-content:center;align-items:center;
+ white-space:nowrap;gap:.32em;font:850 var(--type)/1.12 var(--ch-font);color:#fff;
+ text-shadow:0 1px 2px #0d061b,0 0 4px #0d061b,0 2px 6px #0d061b;
+ animation:rk-fly calc(9 * var(--beat)) linear calc((var(--order) - 8.5) * var(--beat)) infinite;
+}
+.rk-flight[data-kind=en]{color:#9dfaff;letter-spacing:.01em}
+.rk-flight[data-kind=ask]{color:#ffec95}
+.rk-flight[data-kind=reply]{color:#ffaddb}
+.rk-flight[data-kind=reply]:before{content:'↳';color:#fff;font-weight:900}
+.rk-flight[data-kind=emote]{color:#ffe3fa}
+.rk-flight img{display:block;height:100%;width:1.9em;object-fit:contain}
+@keyframes rk-fly{from{transform:translate3d(212.766%,0,0)}to{transform:translate3d(-100%,0,0)}}
+.rk:not(.is-live) .rk-float,.rk[inert] .rk-float,.rk.is-hidden .rk-float{visibility:hidden}
+.rk:not(.is-live) .rk-flight,.rk[inert] .rk-flight,.rk.is-hidden .rk-flight{animation-play-state:paused}
+/* Extend the path outside the crop on compact screens. All nine slots keep their phase
+   through resizes and the season-closed state. Two comments can share the crop safely. */
+@container (max-width:740px) or (max-height:485px){
+ .rk-float{--type:clamp(11px,min(3.15cqw,3.8cqh),16px);height:16%;width:calc(95% - 116px)}
+ .rk-flight{width:86%}
+}
+.rk-screen-in:has(.rk-closed-note) .rk-float{width:55%}
+.rk-screen-in:has(.rk-closed-note) .rk-flight{width:86%}
+@media(max-width:775px),(max-height:530px){
+ .rk-float{width:min(50%,calc(94% - 104px));--type:clamp(11px,min(2.85cqw,3.8cqh),16px);height:18%}
+ .rk-flight{width:86%}
+}
+@container (max-height:385px){
+ .rk-float{width:min(51%,calc(94% - 104px));height:19%}
+}
+@container (max-width:405px){
+ .rk-float,.rk-screen-in:has(.rk-closed-note) .rk-float{left:0;width:55%;--type:clamp(9px,3.05cqw,12px)}
+}
 .rk-lane{width:100%;white-space:nowrap;display:flex;align-items:center;justify-content:space-around;gap:1em;animation:rk-cross var(--dur) linear var(--advance) infinite;font:800 clamp(11px,2.5cqh,16px)/1.3 var(--ch-font);color:#fff;text-shadow:0 1px 4px #05030c}
 .rk-lane:nth-child(2n){color:#a2f8ff}.rk-lane:nth-child(3n) span:last-child{color:#ff58b2}
-.rk-float .rk-lane{height:50%}
 @keyframes rk-cross{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
 .rk-kurone{position:absolute;left:1.5%;bottom:11%;width:31%;height:54%;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
 .rk-kurone .rk-emote{width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(2px 5px 3px #10091e99)}
@@ -412,7 +451,7 @@
 .rki.is-feed>*{display:none}
 .rki-live{position:absolute;right:4%;top:6%;transform:rotate(-6deg);font:1000 italic clamp(30px,6cqw,110px)/1 var(--ch-font);letter-spacing:-.06em;background:linear-gradient(#feffff,#bd95ff 42%,#58edff 53%,#6effe6);background-clip:text;color:transparent;filter:drop-shadow(3px 5px 0 #533ac2)}
 .rki-chat{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-around;opacity:.72}
-.rki-chat .rk-lane{font-size:clamp(14px,min(2.1cqw,3.65cqh),38px);justify-content:space-between}
+.rki-chat .rk-lane{font-size:clamp(11px,min(2.1cqw,3.65cqh),38px);justify-content:space-between}
 .rki-tableau{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:4.5cqh;padding-top:5cqh}
 .rki-trio{display:flex;justify-content:center;align-items:flex-end;gap:min(6cqw,10cqh)}
 .rki-doll{height:min(28cqh,18cqw);width:auto;max-width:none;filter:drop-shadow(0 1.2cqh 0 #06041999);animation:rk-beat .54s .35s ease-in-out infinite alternate}

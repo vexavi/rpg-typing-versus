@@ -181,6 +181,7 @@ function fitAnswerToRight(wordEl){
       try{clearTimeout(soloSyncTimer);clearTimeout(profileCloudSaveTimer);}catch(_){}
     }
     updateOfflineBadge();
+    if(!runLocalOnly&&progressPending&&!unverifiedRun())queueAdventureSync();
   }
   let activeClassYear = DEFAULT_CLASS_YEAR;
   let vocabSourceLabel = "fallback";
@@ -1340,16 +1341,22 @@ const achOverlay = document.getElementById("achOverlay");
       return null;
     }
   }
-  let soloSyncTimer = null;
+  let soloSyncTimer = null,progressPending=false,progressSaving=false,progressVersion=0;
+  let lastProgressAttempt=null,progressAttempts=0;
+  let startingBattle=null;
   const IN_RUN_STATES=new Set(['playing','paused','dialogue','countdown','stageclear','stageClearing','continuePrompt','continueHearts','squad-deploy','kurone-swap','tutorial-hold']);
   const XP_SAVE_GAP_MS=5*60*1000;
-  function queueAdventureSync(){
+  function queueAdventureSync(){scheduleAdventureSync(12000);}
+  function scheduleAdventureSync(delay){
     if(runLocalOnly||window.RPG_V66_DISCONNECTED||!navigator.onLine)return;
     const card = ADVENTURE_CONTEXT.card_code;
     if(!card || !ADVENTURE_CONTEXT.online) return;
+    progressPending=true;
+    const version=++progressVersion;
+    if(progressSaving)return;
     clearTimeout(soloSyncTimer);
     soloSyncTimer = setTimeout(async function sync(){
-      if(!profile||unverifiedRun())return;
+      if(version!==progressVersion||!profile||unverifiedRun()||ADVENTURE_CONTEXT.card_code!==card)return;
       // v158.5 Firebase saver: during a run (stage clears, achievements, XP) the progress is saved once, when the run
       // is over, instead of after every stage. Nothing is lost: it stays on this Chromebook until then.
       if(IN_RUN_STATES.has(gameState)){clearTimeout(soloSyncTimer);soloSyncTimer=setTimeout(sync,3000);return;}
@@ -1362,16 +1369,38 @@ const achOverlay = document.getElementById("achOverlay");
       };
       // v148.36: nothing changed since the last confirmed save → no Firebase write.
       const sig=JSON.stringify(payload),sigKey='rpgProgressSaved:'+card,atKey='rpgProgressSavedAt:'+card;
+      progressPending=false;
       try{if(localStorage.getItem(sigKey)===sig)return;}catch(_){}
+      progressPending=true;
       // v148.91 Firebase saver: when only XP changed, save at most every 5 minutes (a clear or an achievement still
       // saves straight away; v169: a new Normal best score waits too, it is only shown on the Teacher Dashboard). The newest XP is saved by the next save on this Chromebook.
       try{const prev=JSON.parse(localStorage.getItem(sigKey)||'null'),at=Number(localStorage.getItem(atKey))||0,wait=XP_SAVE_GAP_MS-(Date.now()-at);
         if(prev&&wait>0&&prev.normal_clear===payload.normal_clear&&prev.normal_stage1===payload.normal_stage1&&JSON.stringify(prev.achievements)===JSON.stringify(payload.achievements)){clearTimeout(soloSyncTimer);soloSyncTimer=setTimeout(sync,wait+500);return;}
       }catch(_){}
-      try{const res=await fetch("/api/adventure/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:sig});
-        if(res.ok&&!unverifiedRun()){const confirmed=await res.json();if(confirmed?.ok){try{localStorage.setItem(sigKey,sig);localStorage.setItem(atKey,String(Date.now()));}catch(_){}void window.RPG_LOCAL_PRACTICE?.confirmedProgress?.(confirmed);try{window.dispatchEvent(new CustomEvent('rpg:progress',{detail:confirmed}));}catch(_){}}}
-      }catch(_){}
-    },12000);
+      // The server merges maxima and achievement sets. Reconcile this snapshot only
+      // after a verified reconnect. Never repeat a wallet, rating, or reward operation.
+      // Bound automatic resends if the verification reads work but writes keep failing.
+      // A new snapshot gets its own budget. A later explicit save can try again.
+      if(lastProgressAttempt!==sig){lastProgressAttempt=sig;progressAttempts=0;}
+      progressAttempts++;
+      progressSaving=true;
+      try{
+        const res=await fetch("/api/adventure/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:sig});
+        const confirmed=await res.json();
+        if(res.ok&&confirmed?.ok&&ADVENTURE_CONTEXT.card_code===card){
+          try{localStorage.setItem(sigKey,sig);localStorage.setItem(atKey,String(Date.now()));}catch(_){}
+          progressAttempts=0;lastProgressAttempt=null;
+          if(version===progressVersion)progressPending=false;
+          void window.RPG_LOCAL_PRACTICE?.confirmedProgress?.(confirmed);
+          try{window.dispatchEvent(new CustomEvent('rpg:progress',{detail:confirmed}));}catch(_){}
+        }else if(!confirmed?.transient&&version===progressVersion)progressPending=false;
+      }catch(_){/* A transport failure leaves the confirmed-save signature untouched. */}
+      finally{
+        progressSaving=false;
+        if(version===progressVersion&&progressAttempts>=3)progressPending=false;
+        if(progressPending&&version!==progressVersion&&!unverifiedRun())scheduleAdventureSync(1000);
+      }
+    },delay);
   }
   // v66: never use unload beacon to submit cloud progress; authenticated callable only.
   function saveProfile(p){
@@ -1664,27 +1693,70 @@ const achOverlay = document.getElementById("achOverlay");
     if(stageRankedSnapshot()!==rankedRun.stages[stageIndex])rankedRun.invalid=true;
     if(currentMode!=='shared' && (assignedRankGrade!==rankedRun.grade || assignedVocabRevision!==rankedRun.vocabRevision))rankedRun.invalid=true;
   }
+
+  let updateConnectionTiles=null,linkBanner=null,linkTimer=0;
+  function showLinkState(state){
+    if(!ADVENTURE_CONTEXT.online||window.RPG_SIM_MODE||window.RPG_OFFLINE_SESSION)return;
+    const text={
+      offline:'Wi-Fi disconnected · waiting for a connection',
+      checking:'Reconnecting…',
+      waiting:'Still offline · select Reconnect in the menu',
+      signin:'Card verification failed · sign in again',
+      quota:'Class daily limit reached · tell your teacher',
+      connected:runLocalOnly?'Back online · this run stays unranked':'Back online'
+    }[state];
+    if(!text)return;
+    if(!linkBanner){
+      linkBanner=document.createElement('div');linkBanner.id='adventureConnectionStatus';
+      linkBanner.setAttribute('role','status');linkBanner.setAttribute('aria-live','polite');
+      linkBanner.style.cssText='position:fixed;z-index:14000;bottom:8px;left:50%;transform:translateX(-50%);max-width:calc(92 * var(--vw, 1vw));padding:6px 14px;background:#151824f5;border-left:4px solid currentColor;box-shadow:0 2px 8px #0007;font:750 13px/1.4 system-ui,sans-serif;letter-spacing:.015em;text-align:center;pointer-events:none';
+      document.body.appendChild(linkBanner);
+    }
+    clearTimeout(linkTimer);
+    linkBanner.style.color=state==='connected'?'#86ffd5':'#ffda70';
+    if(linkBanner.textContent!==text)linkBanner.textContent=text;
+    linkBanner.hidden=false;
+    if(state==='connected'||IN_RUN_STATES.has(gameState))linkTimer=setTimeout(()=>{linkBanner.hidden=true;},3000);
+  }
   function downgradeOnConnectionLoss(){
-    if(rankedRun)rankedRun.invalid=true;
-    if(gameState==='rankings'||gameState==='modeselect')showModeSelectScreen();
-    // If Wi-Fi drops during play, the run can finish as local practice only.
-    if(typeof gameState!=='undefined' && ['playing','paused','countdown'].includes(gameState) && !runLocalOnly){
+    if(startingBattle)startingBattle.interrupted=true;
+    if(rankedRun){
+      rankedRun.invalid=true;
+      if(rankedRun.mode==='shared'&&rankedRun.run_token)rankedPendingClear(rankedRun.run_token);
+    }
+    if(gameState==='rankings')showModeSelectScreen();
+    else if(gameState==='modeselect')updateConnectionTiles?.();
+    // An interrupted run never regains eligibility, even during a countdown, a
+    // deployment, a continue prompt, a stage transition or a temporary swap.
+    if((IN_RUN_STATES.has(gameState)||startingBattle)&&!runLocalOnly){
       setLocalOnlyRun(true);
+      if(currentMode==='story'&&window.RPG_CONQUEST?.run)window.RPG_CONQUEST.run.unranked=true;
       try{pushMsg('CONNECTION LOST · RUN UNRANKED · NO REWARDS',true);}catch(_){}
     }
   }
+  window.addEventListener('rpg-v66-link',e=>showLinkState(e.detail));
   window.addEventListener('rpg-v66-offline',downgradeOnConnectionLoss);
-  window.addEventListener('offline',downgradeOnConnectionLoss);
+  window.addEventListener('offline',()=>{if(!window.RPG_V66_DISCONNECTED)downgradeOnConnectionLoss();});
+  window.addEventListener('rpg-v66-online',()=>{
+    if(!ADVENTURE_CONTEXT.online||window.RPG_V66_DISCONNECTED||window.RPG_OFFLINE_SESSION)return;
+    updateConnectionTiles?.();
+    if(progressPending&&!unverifiedRun())scheduleAdventureSync(700+Math.random()*1500);
+  });
   // v148.30 Ranked: leaving abruptly (closing the tab, reloading, navigating away) ends the run
   // with the score so far. The run is kept in this browser and submitted the next time the game
   // opens (before any new run starts, because each player has one active run record).
   const RANKED_PENDING_KEY=adventureKey('rpgRankedPending');
-  function rankedPendingClear(){try{localStorage.removeItem(RANKED_PENDING_KEY);}catch(_){}}
+  function rankedPendingClear(token){
+    try{
+      const old=JSON.parse(localStorage.getItem(RANKED_PENDING_KEY)||'null');
+      if(old?.run_token===token)localStorage.removeItem(RANKED_PENDING_KEY);
+    }catch(_){}
+  }
   function rankedPendingSave(){
     const run=rankedRun;
     if(!run||run.submitted||run.mode!=='shared'||currentMode!=='shared'||!run.run_token||run.invalid||runLocalOnly)return;
     const sec=endlessEndAt||stageElapsedSec(),score=Math.max(duelRt||duelResult?1:0,getActiveScore()); // v148.71 a duel counts even with 0 points
-    if(sec<10||!Number.isInteger(score)||score<=0){rankedPendingClear();return;}
+    if(sec<10||!Number.isInteger(score)||score<=0){rankedPendingClear(run.run_token);return;}
     try{localStorage.setItem(RANKED_PENDING_KEY,JSON.stringify({v:1,card:ADVENTURE_CONTEXT.card_code,grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,
       run_token:run.run_token,ruleset:run.sharedRuleset,lead:run.lead,score,level:endlessLevelReached,sec:Math.floor(sec),at:Date.now(),duel:duelSubmitInfo()}));}catch(_){}
   }
@@ -1692,14 +1764,14 @@ const achOverlay = document.getElementById("achOverlay");
   function flushRankedPending(){
     if(rankedFlushing)return rankedFlushing;
     let p=null;try{p=JSON.parse(localStorage.getItem(RANKED_PENDING_KEY)||'null');}catch(_){p=null;}
-    if(!p||!p.run_token||!ADVENTURE_CONTEXT.online||window.RPG_V66_DISCONNECTED)return Promise.resolve(null);
+    if(!p||!p.run_token||!ADVENTURE_CONTEXT.online||window.RPG_V66_DISCONNECTED||!navigator.onLine||runLocalOnly)return Promise.resolve(null);
     if(p.card!==ADVENTURE_CONTEXT.card_code){return Promise.resolve(null);}
     rankedFlushing=(async()=>{
       try{
         const r=await fetch('/api/rankings/submit',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({card_code:p.card,mode:'shared',grade:p.grade,vocab_pool:p.vocab_pool,vocab_revision:p.vocab_revision,run_token:p.run_token,ruleset:p.ruleset,lead:p.lead||undefined,score:p.score,completed:true,duel:p.duel||undefined})});
         const d=await r.json().catch(()=>({}));
-        rankedPendingClear(); // answered (saved, or the run is no longer valid): never retry
+        rankedPendingClear(p.run_token); // a late reply cannot delete a newer run
         if(r.ok&&d.ok){pushMsg(p.duel?`LAST DUEL COUNTED · ${p.duel.won?'WIN':'LOSS'}`:`LAST RANKED RUN COUNTED · ${p.score}`,true);return d.ranked||null;}
       }catch(_){/* offline: keep it and try again later */}
       return null;
@@ -1742,7 +1814,7 @@ const achOverlay = document.getElementById("achOverlay");
       const r=await fetch('/api/rankings/submit',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:run.mode,
           grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,run_token:run.run_token,ruleset,score,completed:true,lead:run.lead||undefined,duel:duel||undefined})});
-      const data=await r.json();if(run.mode==='shared')rankedPendingClear();if(!r.ok||!data.ok)throw Error(data.error||'Ranking save failed.');
+      const data=await r.json();if(run.mode==='shared')rankedPendingClear(run.run_token);if(!r.ok||!data.ok)throw Error(data.error||'Ranking save failed.');
       if(gameState==='victory'&&run.mode!=='normal')pushMsg('RANK SAVED'); // v169 Normal scores are not saved
       if(duel&&data.ranked)duelSaveGhost(data.ranked.rp); // v148.71 your duel becomes your ghost
       return {ok:true,token:run.run_token,mode:run.mode,ranked:data.ranked||null};
@@ -3259,6 +3331,7 @@ function showModeSelectScreen(opts){
   if(!rankedSelectOpen)document.body.classList.remove('ranked-run');
   window.RPG_V66_COMPETITIVE_ACTIVE=false;window.dispatchEvent(new Event("rpg-v66-unlock-settings"));
   closeRankings();
+  updateConnectionTiles=null;
   clearTimeout(modeSelectGuideTimer);
   overlayChoices.inert=false;
   if(!normalSelectOpen&&!rankedSelectOpen&&!document.body.classList.contains('story-squad-picker-open')&&
@@ -3334,7 +3407,7 @@ function showModeSelectScreen(opts){
     if(soon){const tag=document.createElement('span');tag.className='soon-tag';tag.textContent='COMING SOON';button.appendChild(tag);}
     // v148.64: teacher access — open here, but students still see COMING SOON.
     if(!soon&&previewOnly){const tag=document.createElement('span');tag.className='preview-tag';tag.textContent='TEACHER ACCESS';tag.title='Students see COMING SOON';button.appendChild(tag);}
-    if(!disabled && typeof onClick === 'function') button.addEventListener('click', (event) => {
+    if((!disabled||(!soon&&!mystery&&lockedReason==='Needs internet')) && typeof onClick === 'function') button.addEventListener('click', (event) => {
       event.stopPropagation();
       if(!button.isConnected||button.disabled||overlay.inert||document.body.inert||gameState!=='modeselect'||
          !overlay.classList.contains('mode-select-active')||document.getElementById('storyRoot')?.hidden===false)return;
@@ -3494,13 +3567,42 @@ function showModeSelectScreen(opts){
   if(recruitTile&&!recruitTile.disabled){const intent=()=>window.RPG_RECRUIT_INTRO?.prefetch?.({music:true});
     for(const type of ['pointerenter','focus','pointerdown'])recruitTile.addEventListener(type,intent,{once:true,passive:true});}
   // v148.9: the Aura Workshop now lives inside Collection (each operator page has an Aura row).
-  addMode('Collection', {disabled:!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,
+  const collectionTile=addMode('Collection', {disabled:!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED,
     lockedReason:'Needs internet',onClick:()=>{
       leaveWithMusicFade('collection.html');
     }});
   // v148.31: the Rankings tile is retired; All Grades Challenge (Ranked) has its own leaderboard.
   // Offline only, so it never appears together with Tournament (both use slot 08).
-  if(window.RPG_V66_DISCONNECTED||!ADVENTURE_CONTEXT.online)addMode('Reconnect', {onClick:()=>location.reload()});
+
+  // Refresh only the network-dependent tiles. Rebuilding the menu here would
+  // release focus or interrupt an operator picker, reward, guide or Ranked dialog.
+  let reconnectTile=null;
+  updateConnectionTiles=()=>{
+    if(!rankedTile.isConnected||!overlay.classList.contains('mode-select-active'))return;
+    const down=!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED;
+    for(const button of [rankedTile,recruitTile,collectionTile]){
+      if(button.dataset.mystery||button.classList.contains('coming-soon'))continue;
+      if(button.disabled===down)continue;
+      const title=button.querySelector('.title')?.textContent||'';
+      button.disabled=down;
+      button.title=down?'Needs internet':'';
+      button.setAttribute('aria-label',down?`${title} — Needs internet`:title);
+      if(!down)button.querySelector('.ak-tile-lock')?.remove();
+      else if(button.dataset.akDecorated&&!button.querySelector('.ak-tile-lock')){
+        const label=document.createElement('span');label.className='ak-tile-lock';
+        label.textContent='OFFLINE';label.setAttribute('aria-hidden','true');button.appendChild(label);
+      }
+    }
+    if(down&&!reconnectTile){
+      reconnectTile=addMode('Reconnect',{onClick:()=>{
+        const link=window.RPG_V68_CONNECTION;
+        if(!ADVENTURE_CONTEXT.online||!link?.reconnect||link.requiresReload){location.reload();return;}
+        void link.reconnect();
+      }});
+    }else if(!down&&reconnectTile){reconnectTile.remove();reconnectTile=null;}
+  };
+  updateConnectionTiles();
+
   // v148.9: Tournament is hidden for now. Set SHOW_TOURNAMENT_TILE to true to show it again
   // (the tournament code itself is unchanged).
   if(!opts?.keepMusic&&!normalSelectOpen&&!rankedSelectOpen)startModeSelectTutorialGuide();
@@ -5228,7 +5330,13 @@ function showModeSelectScreen(opts){
   let backgroundStage=null;
   document.addEventListener("visibilitychange", () => {
     // v148.30 Ranked never pauses: the hidden time is simulated (see tick), not paused.
-    if(currentMode==='shared'){backgroundStage=null;if(document.hidden){rankedPendingSave();scheduleTick(true);}return;}
+    if(currentMode==='shared'){
+      backgroundStage=null;
+      if(document.hidden)rankedPendingSave();
+      cancelScheduledTick();
+      scheduleTick(false);
+      return;
+    }
     if(document.hidden){backgroundStage=gameState==='playing'&&stagePlayStartMs&&stagePauseStartMs===null?{start:stagePlayStartMs,at:performance.now()}:null;}
     else{
       if(backgroundStage&&gameState==='playing'&&stagePlayStartMs===backgroundStage.start&&stagePauseStartMs===null)stagePausedTotalMs+=Math.max(0,performance.now()-backgroundStage.at);
@@ -7110,7 +7218,7 @@ function storyIncomingDamage(key,fallback){
   // A cloud/balance fetch can finish after the player has pressed BACK.
   // Invalidate that pending launch before any stale continuation reopens battle UI.
   let pendingRunSerial=0;
-  const cancelPendingRun=()=>{pendingRunSerial++;};
+  const cancelPendingRun=()=>{pendingRunSerial++;startingBattle=null;};
   // v148.14 Loading screen. Every battle start checks which pictures and music it needs; files the
   // Chromebook does not have yet download while a random illustration is shown (loading-screen.js).
   // If the checks are quick and everything is saved, no loading screen appears.
@@ -7128,7 +7236,9 @@ function storyIncomingDamage(key,fallback){
   }
   async function startGame(){
     const loading=window.RPG_LOADING?.begin({label:battleLoadingLabel()});
-    try{return await startGameInner(loading);}finally{loading?.end();}
+    const ticket={interrupted:false};
+    startingBattle=ticket;
+    try{return await startGameInner(loading);}finally{if(startingBattle===ticket)startingBattle=null;loading?.end();}
   }
   async function startGameInner(loading){
     const thisRun=++pendingRunSerial;
@@ -7160,7 +7270,7 @@ function storyIncomingDamage(key,fallback){
       else { live=await refreshVocabFromServer(currentMode);if(!stillStarting())return; }
     }
     // A connection interrupted after successful loading is still unranked.
-    const canRank=Boolean(live&&!window.RPG_V66_DISCONNECTED&&navigator.onLine);
+    const canRank=Boolean(live&&!startingBattle?.interrupted&&!window.RPG_V66_DISCONNECTED&&navigator.onLine);
     if(!canRank){
       // A successful authoritative rejection must not be overridden by an older cache.
       if(vocabServerRejected || !supportsCache || !restoreVerifiedVocab()){
@@ -7172,7 +7282,7 @@ function storyIncomingDamage(key,fallback){
         return;
       }
       setLocalOnlyRun(true);
-    }else setLocalOnlyRun(false);
+    }else setLocalOnlyRun(!!(currentMode==='story'&&window.RPG_CONQUEST?.run?.unranked));
     if(currentMode==='story'&&storyBattleStage)storyBattleStage.words=WORDS;
     if(currentMode==='shared'?SHARED_WORDS.length===0:WORDS.length===0){
       setLocalOnlyRun(false);
@@ -7220,6 +7330,7 @@ function storyIncomingDamage(key,fallback){
     if(!stillStarting())return;
     await loading?.end();
     if(!stillStarting())return;
+    if(startingBattle?.interrupted||window.RPG_V66_DISCONNECTED||!navigator.onLine)setLocalOnlyRun(true);
     showOverlay(false);
     if(runLocalOnly)pushMsg('CACHED VOCAB · UNRANKED · NOT SAVED',true);
     await startStage(0);
@@ -7829,16 +7940,23 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   // Throttle the main loop while in menus/paused states to reduce CPU/GPU usage.
   const IDLE_TICK_MS = 120; // ~8fps
   let tickCatchUp=false;
+
+  // Only one source may advance the simulation. A queued frame survives tab hiding,
+  // so explicitly hand it off to the background timer and back on visibility changes.
+  let tickFrame=null,tickTimer=null;
+  function cancelScheduledTick(){
+    if(tickFrame!==null){cancelAnimationFrame(tickFrame);tickFrame=null;}
+    if(tickTimer!==null){clearTimeout(tickTimer);tickTimer=null;}
+  }
+  function runFrame(ts){tickFrame=null;tick(ts);}
+  function queueFrame(){tickTimer=null;tickFrame=requestAnimationFrame(runFrame);}
+  function backgroundTick(){tickTimer=null;tick(performance.now());}
   function scheduleTick(idle){
-    if(tickCatchUp)return;
-    // Hidden tab: requestAnimationFrame stops, so Ranked keeps ticking on a timer (the browser
-    // may slow it to about once a second; tick replays the gap in small steps).
+    if(tickCatchUp||tickTimer!==null||tickFrame!==null)return;
     if(document.hidden&&currentMode==='shared'&&['playing','squad-deploy'].includes(gameState)){
-      if(!scheduleTick.bg)scheduleTick.bg=setTimeout(()=>{scheduleTick.bg=0;tick(performance.now());},250);
-      return;
-    }
-    if(idle) setTimeout(() => requestAnimationFrame(tick), IDLE_TICK_MS);
-    else requestAnimationFrame(tick);
+      tickTimer=setTimeout(backgroundTick,250);
+    }else if(idle)tickTimer=setTimeout(queueFrame,IDLE_TICK_MS);
+    else queueFrame();
   }
 
   // v148.30 Ranked: a long gap (hidden tab, slow device) is replayed in 100 ms steps instead of
@@ -8264,5 +8382,5 @@ runCmd.addEventListener("click", () => {
   window.RPG_ADVENTURE_READY=true;
   if(window.RPG_SIM_MODE){try{window.parent.postMessage({source:'rpg-sim',type:'ready'},location.origin);}catch(_){}}
 
-  requestAnimationFrame(tick);
+  scheduleTick(false);
 })();

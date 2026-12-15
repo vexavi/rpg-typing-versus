@@ -19,7 +19,67 @@ const cardPattern=/^[A-HJ-NP-Z2-9]{16}$/;const grades=['1','2','3','1b','2b','3b
 const cleanCode=c=>String(c||'').toUpperCase().replace(/[^A-Z2-9]/g,'');
 const name=x=>String(x||'').trim().replace(/\s+/g,' ').slice(0,20);
 const err=x=>{throw Error(x)};
-const read=async(c,id)=>{const snap=await getDocFromServer(ref(c,id));return snap.exists()?snap.data():null};
+
+ // v173. Retry only individual server reads, never a purchase, claim or rating transaction.
+ // A small random delay keeps a classroom of reconnecting devices from retrying in lockstep.
+ const studentReads=new Set(['cardSessions','cloudCards','players','systemConfig','vocabPools','gameBalance','rankedConfig','passConfig','rankLadder','ladderSnapshots','duelGhosts','recruitmentBanners','rulesInfo']);
+ function transportFailure(e){
+  const code=String(e?.code||'').replace(/^(?:firestore|auth)\//,'');
+  if(code)return /^(?:unavailable|deadline-exceeded|network-request-failed|network-error)$/.test(code);
+  return /failed to fetch|network (?:request failed|error)|networkerror|connection (?:lost|timed out|interrupted)|client is offline|could not reach cloud firestore|internet unavailable/i.test(String(e?.message||e));
+ }
+ function netError(text='Connection timed out. Check Wi-Fi and try again.'){
+  return Object.assign(Error(text),{code:'deadline-exceeded'});
+ }
+ function readWithDeadline(job,ms,signal){
+  return new Promise((resolve,reject)=>{
+   let done=false,timer;
+   const finish=(fn,val)=>{
+    if(done)return;
+    done=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);fn(val);
+   };
+   const abort=()=>finish(reject,new DOMException('Request cancelled.','AbortError'));
+   Promise.resolve(job).then(v=>finish(resolve,v),e=>finish(reject,e));
+   if(signal?.aborted){abort();return;}
+   signal?.addEventListener('abort',abort,{once:true});
+   timer=setTimeout(()=>finish(reject,netError()),ms);
+  });
+ }
+ async function serverRead(c,id){
+  const owner=uid(),epoch=connectionEpoch;
+  const request=()=>getDocFromServer(ref(c,id));
+  if(!studentReads.has(c))return request();
+  let active=true;
+  const retry=async()=>{
+   try{return await request();}
+   catch(e){
+    if(!active||!transportFailure(e)||!navigator.onLine||document.hidden||epoch!==connectionEpoch||owner!==uid())throw e;
+    await new Promise(resolve=>setTimeout(resolve,300+Math.floor(Math.random()*600)));
+    if(!active||!navigator.onLine||epoch!==connectionEpoch||owner!==uid()||document.hidden)throw e;
+    return request();
+   }
+  };
+  try{
+   const result=await readWithDeadline(retry(),9000);
+   if(epoch!==connectionEpoch||owner!==uid())throw netError('Connection interrupted. Please try again.');
+   return result;
+  }finally{active=false;}
+ }
+ const read=async(c,id)=>{const snap=await serverRead(c,id);return snap.exists()?snap.data():null};
+ // Prevent repeated clicks or a simultaneous pending/regular submit from committing a token twice.
+ const submitting=new Map();
+ function submitOnce(body){
+  const token=body?.run_token;
+  if(!token)return rankSubmit(body);
+  const key=JSON.stringify([uid(),token]);
+  if(submitting.has(key)){
+   const previous=submitting.get(key);
+   if(previous.card!==body.card_code||previous.mode!==body.mode)throw Error('Run does not match this card.');
+   return previous.promise;
+  }
+  const active=rankSubmit(body).finally(()=>{if(submitting.get(key)?.promise===active)submitting.delete(key);});
+  submitting.set(key,{promise:active,card:body.card_code,mode:body.mode});return active;
+ }
 const teacher=async()=>{const t=await currentTeacher();if(!t)err('Authorized teacher Google sign-in required.');if(t.uid!==TEACHER_UID)err('Teacher UID does not match configured Firestore rules.');return t;};
 const poolOf=g=>g==='t'?'t':g?.endsWith('b')?'b':g;
 const codeInfo=async(code)=>{code=cleanCode(code);if(!cardPattern.test(code))err('Enter a valid Adventure Card code.');const c=await read('cloudCards',code);if(!c||c.disabled||c.deleted)err('Card not registered or disabled.');if(!/^P\d{6,}$/.test(c.publicId||''))err('Card needs a valid player ID.');return {code,card:c};};
@@ -274,8 +334,8 @@ const metaMs=c=>c==='vocabPools'?60*60000:META_MS;
 function sharedRead(c,id,fresh=false){const key=c+'/'+id,hit=metaCache.get(key),ttl=metaMs(c);
  if(!fresh&&hit&&Date.now()-hit.at<ttl)return hit.promise;
  if(!fresh&&!hit){try{const v=JSON.parse(localStorage.getItem(META_KEY(key))||sessionStorage.getItem(META_KEY(key))||'null');if(v&&Date.now()-v.at>=0&&Date.now()-v.at<ttl){const e={at:v.at,promise:Promise.resolve(v.data)};metaCache.set(key,e);return e.promise;}}catch(_){}}
- const entry={at:Date.now(),promise:read(c,id)};metaCache.set(key,entry);entry.promise.catch(()=>{if(metaCache.get(key)===entry)metaCache.delete(key);});
- entry.promise.then(data=>{if(data!=null)try{localStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(_){try{sessionStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(__){/* full: memory only */}}}).catch(()=>{});
+ const entry={at:Date.now(),pending:true,promise:read(c,id)};metaCache.set(key,entry);entry.promise.catch(()=>{if(metaCache.get(key)===entry)metaCache.delete(key);});
+ entry.promise.then(data=>{entry.pending=false;if(metaCache.get(key)===entry&&data!=null)try{localStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(_){try{sessionStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(__){/* full: memory only */}}}).catch(()=>{});
  return entry.promise;}
 // v158.5 teacher accounts: pool 't' = the three grade lists combined (one entry per English answer).
 // Each list is cached like any other, so this costs at most 3 reads an hour, for teacher accounts only.
@@ -535,7 +595,8 @@ function rankedLeadIcon(p,b,ladSnap){
 async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
  // v148.54: the grade goes on the Ranked board only once the rules that allow it are published.
  const ladderGrade=b.mode==='shared'&&(await rulesStatus())==='current';
- const ladderDay=b.mode==='shared'&&(await rulesStatus(DAY_MARK))==='current'; // v148.91 daily duel count (needs the v148-91 rules)if(!b.completed||!Number.isInteger(b.score)||b.score<=0||b.score>2000000)err('Invalid score.');
+ const ladderDay=b.mode==='shared'&&(await rulesStatus(DAY_MARK))==='current'; // v148.91 daily duel count (needs the v148-91 rules)
+ if(!b.completed||!Number.isInteger(b.score)||b.score<=0||b.score>2000000)err('Invalid score.');
  // v148.9: the run record is read once, inside the transaction. Unchanged words and
  // difficulty are enforced by the Firestore rules (vocabRevision/configRevision), so the
  // two extra pre-checks are only made if the save is refused, to explain why.
@@ -564,7 +625,7 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
   // v158.5 FIND DUEL checked the season moments ago (fresh): reuse that check for up to 5 minutes
   const season=rankedConfigCache&&Date.now()-rankedConfigCache.at<5*60000?rankedConfigCache.season:await rankedSeason(true),c=ladderCache();
   const lad=c&&c.season===season&&c.me_id===p.id&&Date.now()-c.at<RANKED.snapshotMs?c:await rankedLadder(b);
-  ladderPrep={season:lad.season,others:lad.entries.filter(e=>e.id!==p.id),entries:lad.entries,builtAt:lad.builtAt};}catch(_){ladderPrep=null;}}
+  ladderPrep={season:lad.season,others:lad.entries.filter(e=>e.id!==p.id),entries:lad.entries,builtAt:lad.builtAt};}catch(e){if(transportFailure(e)||isQuota(e))throw e;ladderPrep=null;}}
  try{await runTransaction(db,async tx=>{const none={exists:()=>false,data:()=>null};
   const [r,prior,ladSnap,ownerSnap]=await Promise.all([leanRun?Promise.resolve(local?{exists:()=>true,data:()=>local}:none):tx.get(runRef),Promise.resolve(none)/* v169 no Normal score */,b.mode==='shared'&&ladderPrep?tx.get(ref('rankLadder',p.id)):Promise.resolve(null),defendRef&&ladderPrep?tx.get(defendRef):Promise.resolve(null)]); // reads before writes
   run=r.data();defence=null;
@@ -610,6 +671,7 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
   ranked={ghostChange:defence?.change??0,season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,capped:!!ladderResult.capped,bot:!!ladderResult.bot,botCap:RANKED.botCap,opp:duel.opp,today:ladderResult.next.dayGames??null,dailyDuels:RANKED.dailyDuels,before:o.before,after:o.after,change:o.change};
   // Show this result straight away on the Ranked screen (others refresh every 10 minutes).
   const list=rankedStandings([...others,ladderResult.next],ladderPrep.season);
+  boardSaved=++boardVersion;
   keepLadder({ok:true,season:ladderPrep.season,me_id:p.id,me:list.find(e=>e.id===p.id),entries:list,builtAt:ladderPrep.builtAt||Date.now(),rules:RANKED}); // v148.96 keep the shared board's time: the update countdown stays true
  }
  return {ok:true,mode:run.mode,grade:run.grade,ranked,ruleset:`spark-${run.mode}-${run.grade}-v${run.vocabRevision}-c${run.configRevision}`};
@@ -1095,8 +1157,10 @@ async function claimBoardLease(season){
   return 'busy'; // contention: another student got the lease first
  }
 }
-async function ladderBoard(season,force=false){
- let snap=null;try{snap=await read('ladderSnapshots',`s${season}`);}catch(_){snap=null;}
+let boardVersion=0,boardSaved=0;
+async function ladderBoard(season,force=false,version=boardVersion){
+ const epoch=connectionEpoch;
+ let snap=null;try{snap=await read('ladderSnapshots',`s${season}`);}catch(e){if(transportFailure(e)||isQuota(e))throw e;snap=null;}
  const fresh=snap&&Array.isArray(snap.entries)&&snap.builtAt?.toMillis&&Date.now()-snap.builtAt.toMillis()<RANKED.snapshotMs;
  if(fresh&&!force)return {entries:snap.entries,builtAt:snap.builtAt.toMillis()};
  const stale=snap&&Array.isArray(snap.entries)&&snap.builtAt?.toMillis?{entries:snap.entries,builtAt:snap.builtAt.toMillis()}:null;
@@ -1117,21 +1181,24 @@ async function ladderBoard(season,force=false){
    const merged=new Map(base.entries.map(e=>[e.id,e]));
    for(const x of d.docs){const v=x.data();if(v?.season===season)merged.set(x.id,ladderEntry(x.id,v));else merged.delete(x.id);}
    entries=[...merged.values()].filter(Boolean).sort((a,b)=>b.rp-a.rp).slice(0,RANKED.maxEntries);
-  }catch(e){entries=null;console.info('Ranked board: full rebuild',e?.message||e);}
+  }catch(e){if(transportFailure(e)||isQuota(e))throw e;entries=null;console.info('Ranked board: full rebuild',e?.message||e);}
  }
  if(!entries){
   // Rebuild: every ladder entry of this season (single-field query, no index needed).
   const d=await getDocsFromServer(query(collection(db,'rankLadder'),where('season','==',season)));
   entries=d.docs.map(x=>ladderEntry(x.id,x.data())).sort((a,b)=>b.rp-a.rp).slice(0,RANKED.maxEntries);
  }
+ if(version<boardSaved)return {entries,builtAt:Date.now()};
+ if(epoch!==connectionEpoch)throw netError('Connection interrupted. Please try again.');
  try{await setDoc(ref('ladderSnapshots',`s${season}`),{season,entries,builtAt:serverTimestamp()});}catch(_){/* rules not published yet, or just rebuilt */}
  return {entries,builtAt:Date.now()};
 }
 async function rankedLadder(b={}){
+ const version=++boardVersion,epoch=connectionEpoch;
  const p=await currentPlayer(b,RANKED_COPY),season=await rankedSeason(!!b.fresh);
  const cached=ladderCache();
  if(!b.fresh&&cached&&cached.season===season&&cached.me_id===p.id&&Date.now()-cached.at<180000)return cached; // v148.36: 3 min (own results update it right away)
- const [board,mine]=await Promise.all([ladderBoard(season,!!b.rebuild),read('rankLadder',p.id).catch(()=>null)]);
+ const [board,mine]=await Promise.all([ladderBoard(season,!!b.rebuild,version),read('rankLadder',p.id).catch(e=>{if(transportFailure(e)||isQuota(e))throw e;return null;})]);
  const entries=board.entries.filter(e=>e.id!==p.id);
  const me=mine&&mine.season===season?ladderEntry(p.id,mine):null;
  // v148.35 after Next Season, show the carried-over RP before the first run of the season
@@ -1142,7 +1209,9 @@ async function rankedLadder(b={}){
  const away=mine&&mine.season===season&&mine.away&&Array.isArray(mine.away.log)?mine.away.log.filter(x=>x&&Number.isFinite(Number(x.d))).map(x=>({n:String(x.n||'Player').slice(0,20),d:Math.trunc(Number(x.d)),t:Math.trunc(Number(x.t))||0})):[];
  const out={ok:true,away,awayCap:rankedConfigCache?.awayCap??RANKED.awayCap,season,endsAt:rankedConfigCache?.endsAt??null,me_id:p.id,me:list.find(e=>e.id===p.id)||{id:p.id,name:p.player.username,icon_id:mine?.icon_id||'mc',season,rp:carryRp??RANKED.startRP,games:0,avg:0},
   entries:list,builtAt:board.builtAt,rules:RANKED};
- keepLadder(out);return out;
+ if(epoch!==connectionEpoch)throw netError('Connection interrupted. Please try again.');
+ if(version>boardSaved){boardSaved=version;keepLadder(out);}
+ return out;
 }
 // ---- v148.71 Ghost duels ----------------------------------------------------------------------
 // duelGhosts/{publicId}: each player's newest good duel (2 operators + when each word was typed).
@@ -1156,11 +1225,14 @@ const ghostOut=(id,d)=>d?{id,name:d.name,grade:d.grade||'',season:d.season,ratin
 const duelPace=g=>{const w=Array.isArray(g?.w)?g.w:[],ok=w.filter(v=>v&1).length;return ok>=8?ok/Math.max(20,Number(g.dur)||0):0;};
 let ghostSearch=null; // v148.87 last ghost search (2 minutes)
 async function duelFind(b={}){
+ const epoch=connectionEpoch;
  const info=await rankedSeasonInfo(true);if(info.closed)return {ok:true,ghost:null,closed:true,endsAt:info.endsAt,season:info.season,why:'closed'}; // v148.84
  const lad=await rankedLadder(b),me=lad.me||{id:lad.me_id,rp:RANKED.startRP},myRp=Number(me.rp)||RANKED.startRP;
  // v148.91 daily limit: after RANKED.dailyDuels rated duels today (Japan date), Ranked rests until midnight.
  {const today=getJstDate(),n=me.day===today?Number(me.dayGames)||0:0;if(n>=RANKED.dailyDuels)return {ok:true,ghost:null,me,rest:true,why:'rest',today:n,cap:RANKED.dailyDuels};}
- if((await rulesStatus(DUEL_MARK))!=='current')return {ok:true,ghost:null,me,rules:'old',why:'rules'};
+ const duelRules=await rulesStatus(DUEL_MARK);
+ if(duelRules==='unknown')throw netError('Could not verify duel settings. Try again.');
+ if(duelRules!=='current')return {ok:true,ghost:null,me,rules:'old',why:'rules'};
  const last=String(b.last||''),pace=Number(b.pace)>0&&Number(b.pace)<5?Number(b.pace):0;
  // v148.87 ask the ghosts directly (their rating is saved with every duel), nearest above you first.
  // The shared board is rebuilt only every 20 min, so a classmate who just passed you was missing from it,
@@ -1172,7 +1244,8 @@ async function duelFind(b={}){
   let docs,full;
   if(c&&Date.now()-c.at<120000&&c.season===season&&c.me===lad.me_id&&myRp>=c.fromRp&&(c.docs.some(d=>usable(d.g))||!c.full)){docs=c.docs.filter(d=>usable(d.g));full=c.full;}
   else{
-   const q=await getDocsFromServer(query(collection(db,'duelGhosts'),where('rating','>=',myRp),orderBy('rating'),limit(4)));
+   const q=await readWithDeadline(getDocsFromServer(query(collection(db,'duelGhosts'),where('rating','>=',myRp),orderBy('rating'),limit(4))),9000);
+   if(epoch!==connectionEpoch)throw netError('Connection interrupted. Please try again.');
    docs=q.docs.map(x=>({id:x.id,g:x.data()}));full=q.docs.length>=4;
    ghostSearch={at:Date.now(),season,me:lad.me_id,fromRp:myRp,docs,full};
   }
@@ -1188,14 +1261,14 @@ async function duelFind(b={}){
    }
    return {ok:true,ghost:null,me,why:why2};
   }
- }catch(e){/* older rules (ghost list is teacher-only): use the board below */}
+ }catch(e){if(transportFailure(e)||isQuota(e))throw e;/* older rules (ghost list is teacher-only): use the board below */}
  const above=lad.entries.filter(e=>e.id!==lad.me_id&&(Number(e.rp)||0)>=myRp).sort((x,y)=>(x.rp-y.rp)||String(x.id).localeCompare(String(y.id)));
  // the 3 nearest above you, then (a rematch beats no classmate at all) your last opponent if it is close
  const queue=[...above.filter(e=>e.id!==last).slice(0,3),...above.slice(0,6).filter(e=>e.id===last)];
  if(!queue.length)return {ok:true,ghost:null,me,why:'top'};
  let why='no-ghost';
  for(const e of queue){
-  let g=null;try{g=await read('duelGhosts',e.id);}catch(_){g=null;}
+  let g=null;try{g=await read('duelGhosts',e.id);}catch(error){if(transportFailure(error)||isQuota(error))throw error;g=null;}
   if(!(g&&Array.isArray(g.w)&&g.w.length>=20&&Array.isArray(g.ops)&&g.ops.length===2))continue;
   const gp=duelPace(g);
   if(pace&&gp&&(gp>pace*2||gp<pace*0.75)){why='pace';continue;} // v158.1 0.5× → 0.75×
@@ -1231,7 +1304,7 @@ async function rankedSeasonInfo(fresh=false){
 async function rankedSeason(fresh=false){
  if(!fresh&&rankedConfigCache&&Date.now()-rankedConfigCache.at<10*60000)return rankedConfigCache.season; // v158.3 10 min (was 60 s)
  if(fresh&&rankedConfigCache&&Date.now()-rankedConfigCache.at<15000)return rankedConfigCache.season; // v148.88 read <15 s ago (e.g. FIND DUEL right after the season check)
- let c=null;try{c=await read('rankedConfig','current');}catch(_){c=null;}
+ let c=null;try{c=await read('rankedConfig','current');}catch(e){if(transportFailure(e)||isQuota(e))throw e;c=null;}
  const season=Number.isInteger(c?.season)&&c.season>=1?c.season:(await passConfig()).season;
  rankedConfigCache={at:Date.now(),season,carry:c?.carry===true,resetAt:c?.resetAt||null,endsAt:seasonEnds(c),exists:!!c,awayCap:awayCapOf(c)};return season;
 }
@@ -1294,7 +1367,7 @@ async function passConfig(fresh=false){
  const PASS_CFG_MS=30*60000; // v158.3 30 min in localStorage (was 5 min per tab): the season settings rarely change
  if(!fresh&&passConfigCache&&Date.now()-passConfigCache.at<PASS_CFG_MS)return passConfigCache.data;
  if(!fresh&&!passConfigCache){try{const v=JSON.parse(localStorage.getItem('rpgSparkPassCfg')||'null');if(v&&Date.now()-v.at>=0&&Date.now()-v.at<PASS_CFG_MS){passConfigCache=v;return v.data;}}catch(_){}} // v148.88
- let c=null;try{c=await read('passConfig','current');}catch(_){c=null;}
+ let c=null;try{c=await read('passConfig','current');}catch(e){if(transportFailure(e)||isQuota(e))throw e;c=null;}
  // v148.19: Season 1's exclusive is Heart at pass level 15 until a teacher saves other settings.
  const data={season:Number.isInteger(c?.season)&&c.season>=1?c.season:1,limitedId:!c?PASS_DEFAULT_LIMITED:typeof c?.limitedId==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(c.limitedId)?c.limitedId:'',
   limitedTier:Number.isInteger(c?.limitedTier)&&c.limitedTier>=1?c.limitedTier:PASS.limitedTier,
@@ -1534,8 +1607,8 @@ async function rulesStatus(mark=RULES_MARK){
  try{if(localStorage.getItem('rpgRulesOk:'+mark)==='1'||sessionStorage.getItem('rpgRulesOk:'+mark)==='1')return rulesKnown[mark]='current';}catch(_){} // v148.88 no re-check on every page
  if(rulesAsking[mark])return rulesAsking[mark];
  return rulesAsking[mark]=(async()=>{
-  try{await getDocFromServer(ref('rulesInfo',mark));rulesKnown[mark]='current';try{localStorage.setItem('rpgRulesOk:'+mark,'1');}catch(_){}}
-  catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))rulesKnown[mark]='old';else return 'unknown';}
+  try{await serverRead('rulesInfo',mark);rulesKnown[mark]='current';try{localStorage.setItem('rpgRulesOk:'+mark,'1');}catch(_){}}
+  catch(e){if(isQuota(e)||transportFailure(e))throw e;if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))rulesKnown[mark]='old';else return 'unknown';}
   return rulesKnown[mark];
  })().finally(()=>{delete rulesAsking[mark];});
 }
@@ -1598,7 +1671,7 @@ async function route(path,body={}){
  if(path==='/api/cards/list')return cardsList();
  if(path==='/api/cards/set-class')return setClass(body);
  if(path==='/api/rankings/start')return rankStart(body);
- if(path==='/api/rankings/submit')return rankSubmit(body);
+ if(path==='/api/rankings/submit')return submitOnce(body);
  if(path==='/api/rankings')return ranking(body);
  if(path==='/api/ranked/ladder')return rankedLadder(body);
  if(path==='/api/ranked/admin')return rankedAdmin(body);
@@ -1614,6 +1687,154 @@ async function route(path,body={}){
 // The authoritative Firestore reads/writes below decide whether actions work.
 // Browser offline events invalidate ranked runs, without requiring another database.
 let bootReady=false, blocked=true;
+
+ // Only a previously online Adventure page can reconnect in place. Never turn an
+ // offline card, stage test or sign-in error into an authenticated session.
+ let connectionEpoch=0,bootUid='',probe=null,probeTimer=null,retryStep=0,recoveryStopped=false;
+ const probeDelays=[450,1500,3500,7500,15000,30000];
+ function activeAdventurePage(){
+  const p=window.ADVENTURE_PLAYER;
+  return !!(bootReady&&bootUid&&window.RPG_ADVENTURE_READY&&p?.online&&p.public_id&&p.card_code&&
+   !window.RPG_OFFLINE_SESSION&&!window.RPG_SIM_MODE&&document.documentElement.dataset.v66Teacher!=='required');
+ }
+ function stopProbe(){
+  clearTimeout(probeTimer);probeTimer=null;
+  probe?.cancel();probe=null;
+ }
+ function notice(state){
+  window.dispatchEvent(new CustomEvent('rpg-v66-link',{detail:state}));
+ }
+ function queueProbe(){
+  if(!blocked||!activeAdventurePage()||probe||probeTimer!==null||recoveryStopped)return;
+  if(!navigator.onLine){notice('offline');return;}
+  if(document.hidden)return;
+  if(retryStep>=probeDelays.length){notice('waiting');return;}
+  const delay=probeDelays[retryStep++];
+  probeTimer=setTimeout(()=>{probeTimer=null;void reconnect();},delay+Math.round(Math.random()*Math.min(2500,delay+500)));
+  notice('checking');
+ }
+ function handleLoss(reason){
+  if(!blocked){
+   connectionEpoch++;retryStep=0;recoveryStopped=false;
+   for(const [k,v] of metaCache)if(v.pending)metaCache.delete(k);
+   stopProbe();
+  }
+  lost(reason);
+  if(activeAdventurePage())queueProbe();
+ }
+ function networkChanged(){
+  if(!navigator.onLine){stopProbe();handleLoss('Internet connection lost.');return;}
+  if(!blocked)return;
+  if(activeAdventurePage()){
+   if(!recoveryStopped&&probeTimer===null&&!probe)retryStep=0;
+   queueProbe();
+  }else if(!window.RPG_ADVENTURE_READY)message('Internet restored. Reload to start a new online session.');
+ }
+ function reconnect(manual=false){
+  if(!blocked)return Promise.resolve(!window.RPG_OFFLINE_SESSION);
+  if(!activeAdventurePage()||recoveryStopped)return Promise.resolve(false);
+  if(probe)return probe.promise;
+  if(!navigator.onLine){notice('offline');return Promise.resolve(false);}
+  if(document.hidden&&!manual)return Promise.resolve(false);
+  clearTimeout(probeTimer);probeTimer=null;
+  if(manual)retryStep=0;
+  const epoch=connectionEpoch,player=window.ADVENTURE_PLAYER;
+  const code=player.card_code,id=player.public_id;
+  const current=()=>probe===job&&epoch===connectionEpoch&&blocked&&activeAdventurePage()&&
+   player===window.ADVENTURE_PLAYER&&code===player.card_code&&id===player.public_id;
+  const refuse=()=>{
+   recoveryStopped=true;forgetPlayer();identity=null;
+   // A reload must recheck this card. Never clear a newer student's shared identity.
+   try{
+    sessionStorage.removeItem(IDENTITY_KEY);
+    const old=JSON.parse(localStorage.getItem(IDENTITY_KEY)||'null');
+    if(old?.uid===bootUid&&old.session?.code===code)localStorage.removeItem(IDENTITY_KEY);
+   }catch(_){}
+   notice('signin');return false;
+  };
+  // Use uncached reads and compare against the page identity before updating any cache.
+  // Verification cannot relink a session to a different card or make a player write.
+  const controller=new AbortController();
+  const job={cancel:()=>controller.abort()};
+  probe=job;
+  const get=async(c,k)=>{
+   const snap=await getDocFromServer(ref(c,k));
+   return snap.exists()?snap.data():null;
+  };
+  job.promise=(async()=>{
+   try{
+    await Promise.resolve();
+    if(!current())return false;
+    if(uid()!==bootUid)return refuse();
+    const verify=async()=>{
+     const session=await get('cardSessions',bootUid);
+     if(!current()||uid()!==bootUid||session?.publicId!==id||session.code!==code)return null;
+     const [card,record]=await Promise.all([get('cloudCards',code),get('players',id)]);
+     if(!card||card.deleted||card.disabled||card.publicId!==id||!record||record.disabled)return null;
+     return {session,card,player:record,id,playerRef:ref('players',id)};
+    };
+    const account=await readWithDeadline(verify(),8500,controller.signal);
+    if(!current()||!navigator.onLine)return false;
+    if(!account||uid()!==bootUid)return refuse();
+    // A second tab can change the shared sign-in after the session read but
+    // before the two account reads finish. Do not replace its newer identity.
+    try{
+     const shared=JSON.parse(localStorage.getItem(IDENTITY_KEY)||'null');
+     if(shared?.uid===bootUid&&shared.session?.code&&
+        (shared.session.code!==code||shared.session.publicId!==id))return refuse();
+    }catch(_){}
+    const at=Date.now();
+    keepIdentity({uid:bootUid,at,session:{code,publicId:id},card:account.card});
+    playerSnapshot={uid:bootUid,at,promise:Promise.resolve(account)};
+    keepPlayerTab(playerSnapshot);
+    rankedConfigCache=null;ghostSearch=null;
+    try{sessionStorage.removeItem('rpgV66Interrupted');sessionStorage.removeItem(LADDER_CACHE_KEY);}catch(_){}
+    retryStep=0;connectionEpoch++;blocked=false;window.RPG_V66_DISCONNECTED=false;
+    window.dispatchEvent(new Event('rpg-v66-online'));
+    notice('connected');return true;
+   }catch(e){
+    if(!current())return false;
+    if(isQuota(e)){recoveryStopped=true;notice('quota');return false;}
+    if(!transportFailure(e))return refuse();
+    return false;
+   }finally{
+    if(probe===job){probe=null;if(blocked&&epoch===connectionEpoch)queueProbe();}
+   }
+  })();
+  if(probe===job)notice('checking');
+  return job.promise;
+ }
+ // Only share equivalent, read-only requests while they are outstanding.
+ // Do not coalesce checks that can change player state, or any writes.
+ const openReads=new Map();
+ let latestBoardRequest=0;
+ const shareable=new Set(['/api/vocab/load','/api/ranked/ladder','/api/ranked/season','/api/config/version','/api/recruitment/banners']);
+ function bridgeCall(path,body={}){
+  const epoch=connectionEpoch;
+  if(blocked||!navigator.onLine){
+   if(!navigator.onLine&&!blocked)handleLoss('Internet connection lost.');
+   return Promise.reject(Object.assign(Error('Waiting for an internet connection.'),{code:'unavailable'}));
+  }
+  if(activeAdventurePage()&&uid()!==bootUid){
+   handleLoss('Sign-in changed.');stopProbe();recoveryStopped=true;notice('signin');
+   return Promise.reject(Error('Sign-in changed. Please sign in again.'));
+  }
+  const key=shareable.has(path)&&!body?.rebuild?JSON.stringify([epoch,uid(),path,body]):null;
+  if(key&&openReads.has(key))return openReads.get(key);
+  const boardRequest=path==='/api/ranked/ladder'?++latestBoardRequest:0;
+  const task=call(path,body);
+  const timed=key?readWithDeadline(task,path==='/api/ranked/ladder'?24000:12000):task;
+  const response=timed.then(value=>{
+   if(key&&(epoch!==connectionEpoch||blocked))throw netError('Connection interrupted. Please try again.');
+   return value;
+  },error=>{
+   if((!boardRequest||boardRequest===latestBoardRequest)&&epoch===connectionEpoch&&!blocked&&transportFailure(error)&&activeAdventurePage()&&(!window.RPG_V66_COMPETITIVE_ACTIVE||!navigator.onLine||!readOnly(path,body)))handleLoss('Connection interrupted.');
+   throw error;
+  }).finally(()=>{if(key&&openReads.get(key)===response)openReads.delete(key);});
+  if(key)openReads.set(key,response);
+  return response;
+ }
+
 function message(s,teacherRequired=false){
  let gate=$('v66OnlineGate');
  if(!gate){gate=document.createElement('div');gate.id='v66OnlineGate';Object.assign(gate.style,{position:'fixed',inset:'0',zIndex:2147483647,background:'#131426',color:'#ffecc0',display:'grid',placeItems:'center',padding:'22px',fontFamily:'system-ui,sans-serif'});
@@ -1630,7 +1851,7 @@ function message(s,teacherRequired=false){
  $('v66Startup')?.remove();
 }
 function lost(reason){
- if(!blocked || bootReady){window.RPG_V66_DISCONNECTED=true;sessionStorage.setItem('rpgV66Interrupted','1');}
+ if(!blocked || bootReady){window.RPG_V66_DISCONNECTED=true;try{sessionStorage.setItem('rpgV66Interrupted','1');}catch(_){}}
  const shouldNotify=!blocked;
  blocked=true;
  if(shouldNotify)window.dispatchEvent(new Event('rpg-v66-offline'));
@@ -1652,7 +1873,8 @@ async function check(){
   if(needTeacher||!configCheckedRecently()){await currentConfig();markConfigChecked();}
   if(needTeacher)await teacher();
   if(!navigator.onLine||window.RPG_V66_DISCONNECTED)err('Connection interrupted during login.');
-  bootReady=true;blocked=false;$('v66OnlineGate')?.remove();$('v66Startup')?.remove();return true;
+  if(window.RPG_OFFLINE_SESSION)return false;
+  bootUid=uid();bootReady=true;blocked=false;$('v66OnlineGate')?.remove();$('v66Startup')?.remove();return true;
  }catch(e){
   // Show the actual setup/auth error instead of blaming RTDB. Teacher pages that are
   // simply signed out get a sign-in button instead of a dead-end connection error.
@@ -1669,21 +1891,29 @@ window.RPG_LOCAL_CARD_FETCH=(path,init)=>{if(!['localhost','127.0.0.1','::1','[:
 window.fetch=async(input,init)=>{
  const raw=typeof input==='string'?input:input?.url||'',url=new URL(raw,location.href);
  if(url.origin!==location.origin||!url.pathname.startsWith('/api/'))return fetchNative(input,init);
- try{if(blocked)err('Connection interrupted. Reload after reconnecting.');let b={};try{b=init?.body?JSON.parse(init.body):{};}catch{err('Invalid JSON');}
- const response=await call(url.pathname,b);return new Response(JSON.stringify(response),{status:200,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
- }catch(e){if(!navigator.onLine||/unavailable|offline|network|deadline/i.test(String(e.code||e.message||'')))lost('Connection lost. This ranked run will not count.');
- return new Response(JSON.stringify({ok:false,error:String(e.message||e),...(isQuota(e)?{quota:true}:{})}),{status:400,headers:{'Content-Type':'application/json'}});}
+ try{if(blocked)throw Object.assign(Error('Waiting for an internet connection.'),{code:'unavailable'});let b={};try{b=init?.body?JSON.parse(init.body):{};}catch{err('Invalid JSON');}
+ const signal=init?.signal||input?.signal;
+ if(signal?.aborted)throw new DOMException('Request cancelled.','AbortError');
+ const result=bridgeCall(url.pathname,b);
+ const response=signal&&readOnly(url.pathname,b)?await readWithDeadline(result,24000,signal):await result;
+ return new Response(JSON.stringify(response),{status:200,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+ }catch(e){
+  if(e?.name==='AbortError')throw e;
+  const interrupted=!navigator.onLine||transportFailure(e);
+  return new Response(JSON.stringify({ok:false,error:String(e.message||e),...(isQuota(e)?{quota:true}:{}),...(interrupted?{transient:true}:{})}),{status:interrupted?503:400,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+ }
 };
-window.addEventListener('offline',()=>lost('Internet connection lost.'));
-// Realtime Database listener resumes transport; an interrupted run requires manual reload.
-window.addEventListener('online',()=>{if(blocked&&!window.RPG_ADVENTURE_READY)message('Internet restored. Reload to start a new online session.');});
+window.addEventListener('offline',networkChanged);
+window.addEventListener('online',networkChanged);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&blocked&&activeAdventurePage()&&retryStep<probeDelays.length)queueProbe();});
+window.addEventListener('pageshow',e=>{if(e.persisted&&blocked&&activeAdventurePage())networkChanged();});
 const ready=check();
 // Practice/Story teacher settings: at most one verified fetch per scope set / 15 minutes.
 const BALANCE_KEY='rpgSparkBalance',SOLO_BALANCE_MS=30*60*1000;
 function balanceStore(){try{const v=JSON.parse(localStorage.getItem(BALANCE_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch(_){return {};}}
 function saveBalanceStore(v){try{localStorage.setItem(BALANCE_KEY,JSON.stringify(v));}catch(_){}}
-window.RPG_V68_CONNECTION={get connected(){return bootReady&&!blocked&&navigator.onLine;},get blocked(){return blocked;}};
-window.RPG_V66={ready,call,ping:()=>call('ping'),teacherToken:async()=>{await teacher();return auth.currentUser.getIdToken();},
+window.RPG_V68_CONNECTION={reconnect:()=>reconnect(true),get requiresReload(){return recoveryStopped;},get connected(){return bootReady&&!blocked&&navigator.onLine;},get blocked(){return blocked;}};
+window.RPG_V66={ready,call:bridgeCall,ping:()=>bridgeCall('ping'),teacherToken:async()=>{await teacher();return auth.currentUser.getIdToken();},
  async fetchSoloBalance(mode,stageIds=[],chapterId=null){
   if(blocked||!['practice','story'].includes(mode))return false;
   const scopes=balanceScopes(mode,stageIds,chapterId);

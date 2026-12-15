@@ -1,5 +1,5 @@
 /* Teacher-only UI; permissions enforced in online-spark.js + Firestore rules. */
-import './online-spark.js?v=170';
+import './online-spark.js?v=173';
 const $=id=>document.getElementById(id);
 const utils=window.RPG_RECRUITMENT_BANNERS;
 let banners=[],revision=0,busy=false;
