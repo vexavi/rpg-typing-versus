@@ -28,7 +28,7 @@
   <div class="td-bulk" id="bulk" hidden>
    <b id="bulkCount">0 selected</b>
    <button type="button" class="td-btn primary" id="bulkPrint">🖨 Print cards</button>
-   <label>Colour <select id="cardAccent"><option value="grade">By grade</option><option value="yellow">Yellow</option><option value="cyan">Blue</option><option value="pink">Pink</option></select></label>
+   <label>Colour <select id="cardAccent" title="Cards with a grade always use their grade colour: 1 yellow · 2 blue · 3 pink · 先生 green"><option value="grade">No grade: yellow</option><option value="cyan">No grade: blue</option><option value="pink">No grade: pink</option></select></label>
    <label class="td-check"><input type="checkbox" id="cardInk"> Ink saver</label>
    <button type="button" class="td-btn ghost" id="bulkNone">Clear selection</button>
    <button type="button" class="td-btn danger" id="bulkDelete" title="Delete the selected accounts (test cards) for good">Delete</button>
@@ -133,7 +133,7 @@
  </div>
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="cloud-qr.js"></script><script src="card-print.js?v=161"></script>
+<script src="cloud-qr.js"></script><script src="card-print.js?v=164"></script>
 <script type="module" src="teacher-dashboard.js?v=162"></script>
 <script type="module" src="playtest-export.js?v=148.62"></script>
 </body></html>
