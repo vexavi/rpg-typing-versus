@@ -31,7 +31,7 @@
   let qr='';
   try{const u=new URL(base);u.searchParams.set('card',c.code);qr=window.RPGQrSvg?window.RPGQrSvg(u.toString()):'';}catch(_){}
   const grade=GRADE_LABEL[String(c.grade||'')]||'';
-  const art=o.art||'assets/characters/mc.webp';
+  const art=o.art||(o.ink==='light'?'assets/characters/mc-card-light.webp':'assets/characters/mc-card-dark.webp'); // v165 pre-faded art
   return `<div class="ac ac--${o.ink==='light'?'light':'dark'}" style="--acc:${acc}">
    <img class="ac-art" src="${esc(art)}" alt="">
    <span class="ac-corner ac-corner--tl"></span><span class="ac-corner ac-corner--br"></span>
@@ -48,7 +48,7 @@
  }
  function ensureCss(){
   if(document.getElementById('acCss'))return;
-  const l=document.createElement('link');l.id='acCss';l.rel='stylesheet';l.href='card-print.css?v=164';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='acCss';l.rel='stylesheet';l.href='card-print.css?v=165';document.head.appendChild(l);
  }
  function area(){
   let a=document.getElementById('print-area');
@@ -61,7 +61,7 @@
  async function fontsReady(){
   if(!document.fonts?.load)return;
   const sample='TYPING ADVENTURE PLAYER ID P0123456789 1B 2B 3B';
-  const load=Promise.all(['800 17pt','800 19pt','900 12pt','800 6pt'].map(f=>document.fonts.load(`${f} "AK Display"`,sample).catch(()=>[])));
+  const load=Promise.all(['800 17pt','900 11pt'].map(f=>document.fonts.load(`${f} "AK Card"`,sample).catch(()=>[])));
   await Promise.race([load.then(()=>document.fonts.ready),new Promise(r=>setTimeout(r,6000))]);
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
  }
