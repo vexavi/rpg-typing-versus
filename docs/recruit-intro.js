@@ -1,4 +1,4 @@
-/* Featured-operator intro on the way into Recruitment (v1).
+/* Featured-operator intro on the way into Recruitment (v159).
  *
  * Flow: the page you leave plays a short main-color tile cover while it looks up the
  * featured operator (one cached banner read, the same one Recruitment would make), then
@@ -15,7 +15,7 @@
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 (function(){
  'use strict';
- const STASH='rpgRecruitIntro',BANNER_CACHE='rpgSparkBanner',SEEN='rpgRecruitIntroSeen',VERSION='3';
+ const STASH='rpgRecruitIntro',BANNER_CACHE='rpgSparkBanner',SEEN='rpgRecruitIntroSeen',VERSION='159';
  const PRESETS=[
   {id:'signal',name:'Signal Yellow',a:'#fff200',l:'#ecece8',d:'#111214'},
   {id:'stream',name:'Stream Pink',a:'#ff2e86',l:'#f3edf1',d:'#140b12'},
@@ -27,9 +27,41 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  ];
  const DEFAULT=PRESETS[0];
  const THEME_RE=/^#[0-9a-f]{6},#[0-9a-f]{6},#[0-9a-f]{6}$/;
- // Face position (% of assets/recruitment art) so the close-up lands on the face. Banner
- // operators are 6★; measured on the current art. Unknown IDs fall back to the upper middle.
- const FACE={heart:[51.0,35.0],cassian:[53.5,8.0],hound:[61.0,34.0],tavi:[50.0,22.0],lupa:[63.5,23.0],nitrate:[49.5,23.0],kurone:[53.5,21.5]};
+
+ // Optical anchors in the original (uncropped) recruitment plates. Scale is relative to
+ // the short side so a wider window shows more scenery, without squeezing the figure.
+ // [eye X %, eye Y %, card scale, close-up factor, horizontal framing %]
+ const SHOT={
+  cassian:[53.1,17.3,2.20,1.74,32], hound:[59.0,31.8,2.06,1.82,33],
+  tavi:[51.5,24.6,1.84,1.74,33], lupa:[66.0,21.3,1.86,1.75,35],
+  nitrate:[49.4,25.0,1.88,1.71,33], kurone:[54.9,22.7,1.81,1.74,33],
+  heart:[51.0,36.1,1.93,1.76,33]
+ };
+ // Graphic cut-ins. The recruitment paintings include full scenery, so a mask of
+ // their alpha channel alone would mostly show a large block. These vector outlines
+ // isolate the distinctive headgear, hair and shoulders for the opening stencil.
+ const STENCIL={
+  tavi:['703 47 201 122',`M704 204L711 177L739 148L735 134Q734 120 757 121L775 113
+   Q759 111 750 95Q765 112 776 100Q766 95 767 89Q756 82 756 78L769 79L763 76Q775 74 782 78
+   Q786 67 795 68L791 64Q801 64 810 70L813 65L814 68L821 51Q829 58 827 74L825 81Q837 71 856 80Q838 76 830 86
+   L839 92L831 94Q831 110 846 118Q834 117 827 110L830 118L848 127L854 115L858 104L851 100L860 91L866 72L870 90L874 95L868 104L866 132Q873 146 850 148L835 143L877 212Z
+   M801 72Q815 53 842 58Q817 60 811 72Z M777 80Q755 44 807 65Q761 52 781 80Z
+   M778 106Q752 135 730 109Q747 140 782 111Z M688 81L686 67L693 63Q697 55 703 61L712 65L708 68L705 83L703 96L699 97L697 102L695 97L690 96L691 86L684 79Z
+   M685 64Q708 26 727 80L754 174L748 176L721 86Q706 45 693 62Z M768 102Q765 118 743 117Q761 116 768 102Z M830 96Q833 116 849 111Q837 111 830 96Z`],
+  hound:['417 59 184 112',`M320 232L369 149L358 125L380 109L392 98L418 91Q435 75 448 68L442 76Q451 66 459 66L456 72Q467 60 475 61L471 65Q482 61 491 67L488 70L504 68L499 75Q506 75 508 78L519 69L517 83L529 76L526 88L536 91L529 94Q537 97 539 104L531 102Q541 109 535 119L531 111L533 125L528 121L522 129L520 139L536 148L558 207L570 270Z
+   M537 183L536 152L545 139L551 148L574 151L594 136L590 166L607 190L600 189L603 201L594 199L587 228L558 222L550 204L541 211L543 200L534 206Z`],
+  cassian:['85 31 169 104',`M30 200L69 133L85 110L102 99L112 93L125 90L121 86L130 88L128 84L140 85L130 81Q138 79 151 89L149 81Q140 84 138 78Q147 82 151 75L142 73Q150 74 156 67Q151 69 146 65Q155 67 161 62L157 61Q164 62 168 57Q178 59 184 53L182 60L190 57L186 63Q195 64 197 73L190 68Q196 73 194 82L189 76L188 89L178 98L184 100L196 88L197 80L201 71L205 85L214 92L208 101L218 107L231 128L222 139L258 205Z
+   M107 109Q109 95 93 94L107 91L99 85L112 88L111 82L129 87L115 86L142 94Z M155 63Q169 53 180 59Q171 55 155 63Z`],
+  kurone:['391 383 207 126',`M350 565Q360 527 387 515Q359 509 353 520Q370 498 396 506Q385 491 355 490Q390 480 402 499Q421 474 420 456L440 443L444 427L452 425L456 405L466 418Q480 401 503 403Q521 394 541 402L534 406Q553 411 535 430
+   L539 436L536 453Q553 451 565 472Q547 455 542 459Q562 466 559 493Q548 465 529 463Q545 475 539 482L547 503L563 495L561 489L567 487L577 466L596 469L590 495L584 503L578 527L559 546L555 584Z
+   M438 469Q376 449 339 524Q376 475 423 475Q352 482 361 561Q368 507 436 487Z
+   M531 447Q581 482 540 516Q567 474 533 455Z M552 421L561 385L565 396Z M558 425L578 404L582 410Z`],
+  lupa:['1079 26 193 120',`M997 214L1023 155L1043 154L1059 129L1095 117L1098 105L1111 102L1117 88L1135 80L1144 69Q1139 62 1139 50L1154 56Q1163 48 1169 40L1176 33L1181 41L1184 25L1194 48L1198 53L1211 62L1201 68L1208 93L1200 89Q1208 116 1224 104Q1259 76 1269 123Q1255 90 1222 117L1238 115L1229 124L1243 130L1224 132L1212 154L1231 227Z
+   M1191 55Q1230 21 1174 13Q1240 9 1195 61Z M1192 92Q1227 91 1245 72Q1236 98 1206 101Z M1117 92Q1102 78 1082 106Q1094 79 1117 85Z`],
+  nitrate:['61 379 196 122',`M14 586L44 539L78 503L104 489L116 472L136 461L132 450L146 437Q159 425 149 407Q159 416 153 429L161 425Q175 413 169 396Q181 405 173 437L179 442L171 451L169 466L180 474L182 481L202 482L214 491L220 505L231 510L236 609Z M126 509Q89 494 53 524Q84 490 126 509Z M165 481Q199 427 237 463Q205 434 165 481Z M158 468Q121 452 95 477Q70 509 17 474Q57 521 99 486Q125 466 156 475Z
+   M164 483Q201 435 256 493Q285 518 306 481Q288 537 250 501Q198 454 168 488Z`],
+  heart:['704 413 198 121',`M692 613L707 553L730 519L751 502L769 478L775 475Q766 474 766 469Q774 473 778 467L771 466L778 463Q742 442 783 447L792 424Q809 413 820 421L832 452L840 455L842 453L847 460L854 472L849 477L857 490L867 502L867 517L882 545L877 583L907 644Z`]
+ };
  const reduce=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -56,7 +88,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
 
  let cssReady=null;
  function ensureCss(){
-  if(document.querySelector('link[href^="recruit-intro.css"]'))return cssReady||Promise.resolve();
+  if(document.querySelector('#ri-css,link[href^="recruit-intro.css"]'))return cssReady||Promise.resolve();
   const link=document.createElement('link');link.rel='stylesheet';link.href='recruit-intro.css?v='+VERSION;
   cssReady=new Promise(r=>{link.onload=r;link.onerror=r;});document.head.appendChild(link);
   return within(cssReady,700);
@@ -90,102 +122,326 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   return new Promise(resolve=>{const img=new Image();img.decoding='async';img.onload=()=>{(img.decode?img.decode():Promise.resolve()).catch(()=>{}).then(()=>resolve(img));};img.onerror=()=>resolve(null);img.src=src;});
  }
 
- // ---------- markup
- const CHEV='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 37 34H28L20 19 12 34H3Z"/><path d="M20 24 25 34H15Z"/></svg>';
- function shuffle(n,spread){const a=[...Array(n).keys()].map(i=>[Math.random(),i]).sort((x,y)=>x[0]-y[0]);const out=Array(n);a.forEach(([,i],k)=>out[i]=Math.round(k/(n-1||1)*spread));return out;}
- function build(data,{arrive}){
+
+ // All tracks use the same CSS animation start. Times below exclude the cover
+ // (which straddles two documents) and the ready-only exit.
+ const COVER=245, CUT=4090, RELEASE=320;
+ const CREST=`<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M3 45 38 8h11L14 45zm9 11 35-37h12L24 56zm22-1 23-24v12L46 55zM5 31V20L16 9h10z"/></svg>`;
+ const GEM=`<svg viewBox="0 0 42 44" aria-hidden="true"><path d="M19 0v24L2 34V20zM23 0l17 20v14L23 24zM21 27l18 10-10 6-8-5-8 5-10-6z"/></svg>`;
+ const cells=(n,render)=>Array.from({length:n},(_,i)=>render(i)).join('');
+ function terrain(){
+  const lines=cells(17,i=>`<path d="M-140 ${90+i*10} C ${210-i*4} ${450+i*11} ${222+i*8} ${-120+i*16} 570 ${93+i*12} S 911 ${-55+i*12} 1190 ${23+i*9} M-40 ${550+i*9} C 270 ${690+i*7} 270 ${200+i*11} 580 ${390+i*5} S 865 ${205+i*14} 1090 ${440+i*12}"/>`);
+  return `<svg class="ri-map" viewBox="0 0 1000 600" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width=".76">${lines}</svg>`;
+ }
+ function stencil(id){
+  const [box,path]=STENCIL[id]||['0 0 220 130','M0 190L45 93L87 73L78 37L89 21L120 14L140 42L133 74L171 97L204 190Z'];
+  return `<svg class="ri-stencil" viewBox="${box}" aria-hidden="true">
+   <defs><clipPath id="ri-shape"><path d="${path}"/></clipPath>
+    <pattern id="ri-hatch" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(81)"><rect width="2.5" height="2.5" fill="#fff"/><rect width=".6" height="2.5" fill="var(--ri-l)"/></pattern></defs>
+   <g clip-path="url(#ri-shape)"><g transform="translate(${box.split(' ').slice(0,2).join(' ')}) rotate(-40 100 60)">
+    <rect x="-360" y="-440" width="920" height="720" class="ri-ink" fill="var(--ri-d)"/>
+    <rect x="-360" y="-440" width="920" height="720" class="ri-paper" fill="url(#ri-hatch)"/>
+   </g></g></svg>`;
+ }
+ function build(data,{arrive,coverOnly=false}){
   const t=parseTheme(data.theme),name=esc(data.name),NAME=esc(data.name.toUpperCase());
   const stars=Math.max(1,Math.min(6,data.rarity||6));
-  const chev=k=>Array.from({length:stars},(_,i)=>CHEV.replace('<svg ',`<svg style="--i:${i}" `)).join('');
-  const cover=shuffle(40,260).map(d=>`<i style="--d:${d}ms"></i>`).join('');
-  const mos=shuffle(60,430).map(d=>`<i style="--d:${d}ms"></i>`).join('');
-  const pix=shuffle(144,260).map(d=>`<i style="--d:${d}ms"></i>`).join('');
-  const barColors=['var(--ri-a)','var(--ri-l)','#fff','var(--ri-a)','color-mix(in srgb,var(--ri-l) 70%,var(--ri-d))'];
-  const bars=Array.from({length:12},(_,i)=>{const top=Math.round(Math.random()*92),h=(2+Math.random()*9).toFixed(1),w=Math.round(45+Math.random()*60),d=Math.round(Math.random()*170);
-   return `<i style="--t:${top}%;--h:${h}%;--w:${w}%;--d:${d}ms;--c:${barColors[i%barColors.length]}"></i>`;}).join('');
-  const topo='<svg class="ri-topo" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">'+
-   [8,15,23,32,42].map((r,i)=>`<path d="M${-10+i*2} ${30+r*.3} C 20 ${10+i*4}, 45 ${55-i*3}, 70 ${22+i*5} S 105 ${40-i*2}, 112 ${18+i*6}"/>`).join('')+'</svg>';
+  const row=cells(stars,i=>`<i style="--i:${i}">${GEM}</i>`);
   const el=document.createElement('div');
   el.className='ri'+(arrive?' ri-arrive':'');el.setAttribute('role','presentation');el.setAttribute('aria-hidden','true');
-  el.style.cssText=`--ri-a:${t.a};--ri-l:${t.l};--ri-d:${t.d};--ri-art:url("${String(data.art).replace(/"/g,'')}")`;
-  el.innerHTML=
-   `<div class="ri-s1"><div class="ri-bigv">${NAME}</div>${topo}<i class="ri-band"></i><i class="ri-band l"></i><div class="ri-sil"></div>`+
-    `<div class="ri-tag"><small>FEATURED RECRUITMENT // OPERATOR</small><div class="ri-chev">${chev()}</div><div class="ri-tri"><i></i><i></i><i></i><i></i></div></div></div>`+
-   `<div class="ri-s2"><i class="ri-shut"></i><i class="ri-dots t"></i><i class="ri-dots b"></i><div class="ri-load"><b></b><span>//</span><em></em></div></div>`+
-   `<div class="ri-s3"><img class="ri-face" alt=""><div class="ri-mos">${mos}</div></div>`+
-   `<div class="ri-s4"><div class="ri-ghost">OPERATOR</div><img class="ri-art" alt=""><div class="ri-big">${NAME}</div><i class="ri-accent"></i>`+
-    `<div class="ri-plate"><small>// FEATURED ${stars}★</small><div><b>${name}</b><em>//</em><u></u></div></div><div class="ri-chev2">${chev()}</div>`+
-    `<div class="ri-chip"><i></i><span>${esc(data.title)}</span></div></div>`+
-   `<div class="ri-bars">${bars}</div>`+
-   `<div class="ri-s5"><div class="ri-pix">${pix}</div><div class="ri-final"><small>FEATURED RECRUITMENT // OPERATOR</small><b data-t="${NAME}">${NAME}</b></div><i class="ri-scan"></i></div>`+
-   `<div class="ri-black"></div>`+
-   `<div class="ri-cover">${cover}<i class="ri-cslash"></i></div>`+
-   `<div class="ri-skip">CLICK TO SKIP ›</div>`;
-  // ri-band/ri-shut/etc. are <i> inside stages, so they are not caught by ".ri>div".
+  el.style.cssText=`--ri-a:${t.a};--ri-l:${t.l};--ri-d:${t.d}`;
+  const field=`<div class="ri-field">${terrain()}<div class="ri-vertical">OPERATOR</div></div>`;
+  if(!arrive){
+   // Stagger the colored blocks in a left-to-right wave. The last frame matches
+   // the first paint on recruitment.html, even if crossing pages takes a while.
+   const tiles=cells(18,i=>`<i style="--d:${(i%6)*15+((i*11)%7)*13}ms"></i>`);
+   el.innerHTML=`<div class="ri-cover">${tiles}</div>${field}`;
+   if(coverOnly)return el;
+  }else el.innerHTML=field;
+  const blades=[275,180,222,112,95,28,5,46,0,62,122,90,172,232,161,224,259,185];
+  const shutter=blades.map((d,i)=>`<i style="--d:${d}ms;flex:${[8,3,6,4,7,3,5][i%7]}"></i>`).join('');
+  const bars=cells(14,i=>`<i style="--d:${[48,3,76,34,50,88,6,93,12,46,79,2,36,67][i]}ms;--w:${64+(i*19)%52}%;--t:${(i*7.2).toFixed(1)}%"></i>`);
+  const blocks=cells(12,i=>`<i style="--d:${(i*37)%84}ms"></i>`);
+  el.insertAdjacentHTML('beforeend',`
+   <div class="ri-tease">${stencil(data.id)}
+    <div class="ri-seal"><small>RECRUITMENT &nbsp; / &nbsp; FEATURED OPERATOR</small><div class="ri-row">${row}</div><b></b></div>
+    <i class="ri-slit"></i></div>
+   <div class="ri-gate">
+    <div class="ri-stage"><div class="ri-letters">OPERATOR</div><i class="ri-ribbon"></i>
+     <b class="ri-type">${NAME}</b></div>
+    <div class="ri-frame"><img class="ri-art" alt=""></div>
+    <div class="ri-shades">${shutter}</div>
+    <div class="ri-night"><i></i><i></i>${terrain()}</div>
+    <div class="ri-sync"><i></i>${CREST}<b></b></div>
+    <div class="ri-card">
+     <i class="ri-register"></i>
+     <div class="ri-plate">
+      <div class="ri-tab">FEATURED OPERATOR</div>
+      <div class="ri-strip"><b><span>${name}</span></b><em>${CREST}</em><i></i></div>
+      <div class="ri-row">${row}</div>
+     </div>
+     <div class="ri-chip"><b>${stars}★</b><span>${esc(data.title)}</span></div>
+    </div>
+   </div>
+   <div class="ri-bars">${bars}</div>
+   <div class="ri-end">
+    <div class="ri-print"><div class="ri-frame"><img class="ri-echo" alt=""></div></div>
+    <div class="ri-lock"><small>RECRUITMENT &nbsp; / &nbsp; FEATURED OPERATOR</small><b data-label="${NAME}">${NAME}</b><i></i></div>
+   </div>
+   <div class="ri-pixels">${blocks}</div><div class="ri-scan"></div>
+   <div class="ri-skip">CLICK TO SKIP &nbsp; ›</div>`);
   return el;
  }
  function placeArt(el,img,data){
-  const vw=__uiW(),vh=__uiH();
-  const ratio=img&&img.naturalWidth?img.naturalWidth/img.naturalHeight:1;
-  const [fx,fy]=(FACE[data.id]||[50,14]).map(v=>v/100);
-  // Close-up: the face sits a little right of centre.
-  const face=el.querySelector('.ri-face');const fh=vh*2.7,fw=fh*ratio;
-  Object.assign(face.style,{height:fh+'px',width:fw+'px',left:(vw*.56-fx*fw)+'px',top:(vh*.42-fy*fh)+'px'});
-  // Card: full art on the left-centre, face kept in the upper third.
-  const art=el.querySelector('.ri-art');const ah=vh*1.12,aw=ah*ratio;
-  const top=Math.max(-vh*.22,Math.min(vh*.04,vh*.3-fy*ah));
-  Object.assign(art.style,{height:ah+'px',width:aw+'px',left:(vw*.36-aw*.5)+'px',top:top+'px'});
-  if(img){face.src=img.src;art.src=img.src;}
+  const [x,y,scale,close,anchor]=SHOT[data.id]||[50,23,1.68,1.65,34];
+  if(!img||!img.naturalWidth||!img.naturalHeight){el.classList.add('ri-no-art');return;}
+  el.style.setProperty('--fx',x+'%');el.style.setProperty('--fy',y+'%');
+  el.style.setProperty('--anchor',anchor+'%');el.style.setProperty('--size',scale);
+  el.style.setProperty('--punch',close);
+  for(const photo of el.querySelectorAll('.ri-frame img')){
+   photo.width=img.naturalWidth;photo.height=img.naturalHeight;
+   photo.src=img.src;
+  }
  }
 
- // ---------- running the intro
+ // Short, original effects. Print to one stereo buffer per section, not a chain of
+ // JS timers. Each section is locked to its own visual start, including after a slow
+ // page transition. No sample downloads, music changes or borrowed voice lines.
+ function score(part,rate=24000){
+  const n=Math.ceil(({cover:.25,main:4.1,exit:.34})[part]*rate);
+  const L=new Float32Array(n),R=new Float32Array(n);
+  let seed=4321;
+  const tau=2*Math.PI;
+  function layer(at,len,vol,f0,f1,attack,decay,pan=0,air=false){
+   const start=Math.floor(at*rate),count=Math.min(n-start,Math.floor(len*rate));
+   const dt=1/rate,step=Math.pow(f1/f0,1/Math.max(1,count)),rise=Math.max(1,attack*rate);
+   let hz=f0,phase=0,lo=0,hi=0;
+   for(let i=0;i<count;i++,hz*=step){
+    const x=i/count,w=tau*hz*dt;
+    let y;
+    if(air){
+     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+     const sample=seed/2147483648-1;
+     // Sweeping bandpass, with less top end on the longer swells.
+     const f=Math.min(.86,w*.78),q=len<.1?.64:.52;
+     lo+=f*hi;
+     hi+=f*(sample-lo-q*hi);
+     y=hi*(len<.1?.86:.74);
+    }else{
+     phase+=w;
+     y=Math.sin(phase)+.19*Math.sin(phase*2.002);
+    }
+    const e=i<rise?i/rise:Math.exp(-decay*(i-rise)/count);
+    const v=y*vol*e*Math.min(1,(count-i)/110);
+    L[start+i]+=v*(1-.47*pan);R[start+i]+=v*(1+.47*pan);
+   }
+  }
+  const rush=(a,l,v,f,g,r,p=0)=>layer(a,l,v*.8,f,g,r,5,p,true);
+  const tap=(t,p,strength=1)=>{
+   rush(t,.052,.24*strength,4900,1140,.001,p);
+   layer(t,.053,.075*strength,1030,335,.001,6,p);
+  };
+  function strike(t,gain){
+   layer(t,.095,.25*gain,258,67,.002,5);
+   layer(t+.012,.42,.3*gain,106,43,.008,5);
+   layer(t+.015,.29,.13*gain,198,96,.003,6);
+   rush(t,.25,.55*gain,2250,160,.002);
+   tap(t+.018,0,gain);
+  }
+  if(part==='cover'){
+   rush(0,.24,.20,480,1490,.11,-.38);
+   layer(.002,.119,.106,420,140,.004,5);
+   layer(.082,.106,.058,1230,1150,.003,6,.35);
+   [0,.046,.081,.145].forEach((t,i)=>tap(t,i*.4-.7,.5));
+  }else if(part==='main'){
+   // Stencil sweep and six pitched, dry registration clicks.
+   rush(0,.54,.24,2520,270,.103,.25);
+   for(let i=0;i<6;i++){
+    const t=.068+i*.034,p=(i-2.5)*.33;
+    tap(t,p,.56);
+    const hz=[784,988,1175,1318,1568,1976][i];
+    layer(t,.176,.107,hz*1.012,hz,.002,6,p);
+   }
+   strike(.269,.38);
+   layer(.278,.67,.049,1568,1567,.004,6,.36);
+   // The gate snaps shut, leaving a short pocket of quiet before the reveal.
+   rush(.604,.38,.37,430,2390,.285,-.25);
+   layer(.745,.25,.136,342,64,.032,4,-.26);
+   tap(.755,-.5);
+   strike(.917,.72);
+   tap(1.028,.42,.68);
+   layer(1.088,.105,.077,1210,1200,.004,5,.32);
+   layer(1.153,.154,.056,1810,1800,.004,6,-.22);
+   rush(1.177,.72,.45,180,1140,.419,.19);
+   layer(1.29,.42,.086,80,242,.267,6);
+   // Staggered aperture, then the brighter, wider impact of the plate.
+   strike(1.612,.78);
+   layer(1.622,.65,.174,78,46,.046,3);
+   [0,.029,.057,.119,.155,.189].forEach((d,i)=>tap(1.6+d,i*.33-.83,.57));
+   rush(1.77,.52,.367,555,1470,.29,-.45);
+   layer(1.8,.35,.052,340,708,.234,5,-.37);
+   rush(1.954,.84,.33,2960,295,.12,.48);
+   strike(2.083,1.19);
+   layer(2.106,.82,.179,136,73,.02,6);
+   rush(2.086,1.08,.36,697,124,.006,-.16);
+   rush(2.121,1.24,.19,2442,854,.016,.12);
+   layer(2.15,1.04,.067,392.5,391,.06,4,-.43);
+   layer(2.17,.98,.055,585.6,586,.034,5,.42);
+   [784,1175,1568].forEach((f,i)=>layer(2.101+i*.023,1.08,.085-i*.013,f*1.007,f,.007,6,i*.54-.5));
+   rush(2.31,.32,.178,2130,650,.137,.42);
+   tap(2.47,.5);
+   for(let i=0;i<6;i++)tap(2.489+i*.039,.15+i*.12,.36);
+   layer(2.779,.254,.151,258,112,.003,6);
+   tap(2.777,.12);
+   layer(2.79,.53,.074,1320,1318,.006,6,.21);
+   layer(2.85,.75,.049,1977,1974,.005,6,-.14);
+   // Leave the card readable before a granular sweep into the end title.
+   rush(3.245,.51,.155,900,2050,.248,-.34);
+   for(let i=0;i<12;i++)rush(3.424+i*.019,.033,.13,1200+(i*943)%3600,780,.002,(i%3-1)*.62);
+   for(let i=0;i<5;i++)layer(3.433+i*.045,.053,.047,1710-198*i,1430-170*i,.002,4,(i-2)*.3);
+   strike(3.672,.44);
+   layer(3.69,.31,.078,988,986,.005,5);
+  }else{
+   tap(0,0,.74);rush(.01,.29,.285,2300,270,.034);
+   layer(.028,.24,.138,173,67,.003,5);
+   tap(.077,.46,.45);
+  }
+  // Short cross-channel reflections and a soft ceiling for small speakers.
+  const dl=Math.floor(rate*.047),dr=Math.floor(rate*.071);
+  for(let i=0;i<n;i++){
+   const fade=Math.min(1,(n-i)/340);
+   L[i]=.78*Math.tanh(L[i]+(i>=dl?R[i-dl]*.215:0))*fade;
+   R[i]=.78*Math.tanh(R[i]+(i>=dr?L[i-dr]*.184:0))*fade;
+  }
+  return [L,R];
+ }
+ // Prime the longest effect while the cover is static, before moving any layers.
+ // One buffer per page, even during repeated plays in the banner editor.
+ let soundContext=null,effects=null;
+ function primeEffects(el){
+  if(!effects&&!el._muted&&!window.RPG_SFX?.isMuted?.()&&(window.AudioContext||window.webkitAudioContext)){
+   try{effects=score('main');}catch(_){}
+  }
+ }
+ function audioContext(){
+  if(window.RPG_SFX?.isMuted?.())return null;
+  const Type=window.AudioContext||window.webkitAudioContext;
+  if(!Type)return null;
+  try{
+   if(!soundContext||soundContext.state==='closed')soundContext=new Type({latencyHint:'interactive'});
+   if(soundContext.state==='suspended')soundContext.resume().catch(()=>{});
+   return soundContext;
+  }catch(_){return null;}
+ }
+ function cue(el,part){
+  el._silence?.();
+  if(el._muted||document.visibilityState==='hidden')return;
+  const ctx=audioContext();
+  if(!ctx)return;
+  try{
+   const channels=part==='main'&&effects?effects:score(part);
+   const clip=ctx.createBuffer(2,channels[0].length,24000);
+   channels.forEach((ch,i)=>clip.copyToChannel(ch,i));
+   const node=ctx.createBufferSource(),volume=ctx.createGain();
+   node.buffer=clip;node.connect(volume);volume.connect(ctx.destination);
+   const started=performance.now();
+   let live=true,playing=false;
+   const stop=()=>{
+    live=false;unhook();
+    if(playing){volume.gain.setTargetAtTime(0,ctx.currentTime,.006);node.stop(ctx.currentTime+.033);}
+   };
+   const start=()=>{
+    if(!live||playing||ctx.state!=='running')return;
+    const offset=(performance.now()-started)/1000;
+    if(offset>=clip.duration||document.visibilityState==='hidden'||window.RPG_SFX?.isMuted?.()){stop();return;}
+    playing=true;unhook();node.start(0,Math.max(0,offset));node.onended=()=>{playing=false;};
+   };
+   // If autoplay is restricted, join the current beat on the first gesture.
+   // Never queue the whole score to play late.
+   const resume=()=>{ctx.resume().then(start).catch(()=>{});};
+   function unhook(){
+    ctx.removeEventListener('statechange',start);
+    window.removeEventListener('pointerdown',resume,true);
+    window.removeEventListener('keydown',resume,true);
+   }
+   el._silence=stop;
+   ctx.addEventListener('statechange',start);
+   window.addEventListener('pointerdown',resume,true);
+   window.addEventListener('keydown',resume,true);
+   start();
+  }catch(_){/* Audio is optional. */}
+ }
+
  let active=null;
- function finish(el,resolve){
-  if(!el||el.__done)return;el.__done=true;
-  el.classList.add('ri-out');setTimeout(()=>{el.remove();if(active===el)active=null;resolve?.();},240);
+ function finish(el,resolve,skipped=false){
+  if(!el||el.__done)return;
+  el.__done=true;el._silence?.();
+  if(!skipped)cue(el,'exit');
+  el.classList.add(skipped?'ri-skip-out':'ri-out');
+  setTimeout(()=>{
+   el._silence?.();el.remove();if(active===el)active=null;resolve?.();
+  },skipped?150:RELEASE);
  }
  function run(el,img,data,{skippable=true,onWatched=null}={}){
   return new Promise(resolve=>{
+   if(active!==el){resolve();return;}
    placeArt(el,img,data);
-   // First viewing of this featured run: clicks and keys do nothing (the page underneath
-   // cannot be used either), and there is no skip hint. It always ends on its own.
    el.classList.toggle('ri-locked',!skippable);
+   let timer=0,away=document.visibilityState==='hidden';
+   const vis=()=>{if(document.visibilityState==='hidden'){away=true;el._silence?.();}};
    const block=e=>{e.preventDefault?.();e.stopPropagation?.();};
-   const skip=e=>{if(e.type==='keydown'&&['Shift','Control','Alt','Meta'].includes(e.key))return;if(!skippable){block(e);return;}e.preventDefault?.();cleanup();finish(el,resolve);};
-   const cleanup=()=>{el.removeEventListener('pointerdown',skip);window.removeEventListener('keydown',skip,true);};
-   el.addEventListener('pointerdown',skip);window.addEventListener('keydown',skip,true);
-   // Only counts as watched if the tab stayed in front the whole time.
-   let away=document.visibilityState==='hidden';const vis=()=>{if(document.visibilityState==='hidden')away=true;};
-   document.addEventListener('visibilitychange',vis);
-   void el.offsetWidth;el.classList.add('ri-run');
-   // v148.43: after the full intro, hold the last frame until the Recruitment page has loaded
-   // (safety limit 12 s), so the page never appears half-built.
-   const pageReady=()=>!/recruitment\.html$/.test(location.pathname)||!!window.RPG_RECRUITMENT_IS_READY;
-   const t0=performance.now();
-   const end=()=>{
-    if(el.__done)return;
-    if(!pageReady()&&performance.now()-t0<5150+12000){el.classList.add('ri-hold');setTimeout(end,80);return;}
-    cleanup();document.removeEventListener('visibilitychange',vis);if(!away)onWatched?.();finish(el,resolve);
+   const skip=e=>{
+    if(e.type==='keydown'&&['Shift','Control','Alt','Meta'].includes(e.key))return;
+    if(!skippable){block(e);return;}
+    block(e);cleanup();finish(el,resolve,true);
    };
-   setTimeout(end,5150);
+   function cleanup(){
+    clearTimeout(timer);
+    el.removeEventListener('pointerdown',skip);window.removeEventListener('keydown',skip,true);
+    document.removeEventListener('visibilitychange',vis);
+    el._cancel=null;
+   }
+   el._cancel=()=>{cleanup();el._silence?.();resolve();};
+   el.addEventListener('pointerdown',skip);window.addEventListener('keydown',skip,true);
+   document.addEventListener('visibilitychange',vis);
+   const pageReady=()=>!/recruitment\.html$/.test(location.pathname)||!!window.RPG_RECRUITMENT_IS_READY;
+   // The solid last title stays up until Recruitment has decoded the banner. The exit
+   // is triggered here, never by a CSS timer running ahead of a slow connection.
+   function end(){
+    if(el.__done)return;
+    if(!pageReady()&&performance.now()-t0<CUT+12000){el.classList.add('ri-hold');timer=setTimeout(end,80);return;}
+    cleanup();if(!away)onWatched?.();finish(el,resolve);
+   }
+   primeEffects(el);
+   el.classList.add('ri-arrive');
+   void el.offsetWidth;
+   cue(el,'main');el.classList.add('ri-run');
+   const t0=performance.now();
+   timer=setTimeout(end,CUT);
   });
  }
-
- /** Plays the full intro on this page (used by the banner editor preview). */
+ /** Replays in the banner editor, without reading or writing student state. */
  async function play(data){
-  if(active)return;await ensureCss();
-  const el=build(data,{arrive:false});active=el;document.body.appendChild(el);
-  const [img]=await Promise.all([loadArt(data.art),wait(430)]);
-  el.classList.add('ri-arrive');
-  await run(el,img,data);
+  if(active)return;
+  active=true;audioContext();
+  try{
+   const art=within(loadArt(data.art),2400,null);
+   await ensureCss();
+   const el=build(data,{arrive:false});
+   active=el;document.body.appendChild(el);
+   cue(el,'cover');
+   const [img]=await Promise.all([art,wait(COVER)]);
+   await run(el,img,data);
+  }catch(error){
+   active?._silence?.();active?.remove?.();active=null;throw error;
+  }
  }
-
  /** Called by links/buttons that open Recruitment. */
  async function go(url){
   url=url||'recruitment.html';
   if(active)return;
   const current=window.RPG_MOTION?.leave(url,{wipePage:false,onRelease:()=>{
-   active?.remove?.();active=null;
+   active?._silence?.();active?.remove?.();active=null;
   }});
   if(current===false)return;
   if(reduce()){location.assign(url);return;}
@@ -202,21 +458,29 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    if(current&&!current())return;
    let guess=early?.theme||'';
    if(!early){try{guess=JSON.parse(localStorage.getItem(BANNER_CACHE)||'null')?.data?.banners?.find?.(x=>x?.id==='featured')?.intro_theme||'';}catch(_){}}
-   const el=build({id:'',name:'',rarity:6,art:'',title:'',theme:guess},{arrive:false});
+   const el=build({id:'',name:'',rarity:6,art:'',title:'',theme:guess},{arrive:false,coverOnly:true});
    active=el;document.body.appendChild(el);
+   const coverReady=wait(COVER);
+   const muted=!!window.RPG_SFX?.isMuted?.();
+   if(early)cue(el,'cover');
    const data=early||await within(lookup,1400,null);
    if(current&&!current())return;
    if(data&&!hasSeen(player,data.run)){
     const t=parseTheme(data.theme);el.style.setProperty('--ri-a',t.a);el.style.setProperty('--ri-d',t.d);
-    try{sessionStorage.setItem(STASH,JSON.stringify({at:Date.now(),player:playerKey(),...data}));}catch(_){}
+    try{sessionStorage.setItem(STASH,JSON.stringify({at:Date.now(),player:playerKey(),muted,...data}));}catch(_){}
     await within(loadArt(data.art),900);
    }
-   await wait(120);
+   await coverReady;
   }catch(_){}
   if(!current||current())location.assign(url);
  }
 
  // The cover stays up while the next page loads; Back (bfcache) must not show it again.
+ window.addEventListener('pagehide',()=>{
+  active?._cancel?.();active?._silence?.();
+  const c=soundContext;soundContext=null;
+  if(c&&c.state!=='closed')c.close().catch(()=>{});
+ });
  window.addEventListener('pageshow',e=>{if(e.persisted){document.querySelectorAll('.ri').forEach(x=>x.remove());active=null;}});
 
  // ---------- arrival on recruitment.html
@@ -226,9 +490,14 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const player=String(data.player||playerKey()),runId=String(data.run||'');
   if(hasSeen(player,runId))return; // v148.99 only once per featured run
   const el=build(data,{arrive:true});active=el;
+  el._muted=data.muted===true;el.classList.add('ri-locked');
   (document.body||document.documentElement).appendChild(el);
   window.RPG_RECRUIT_BGM?.play?.(data.id); // featured theme starts with the intro
-  within(loadArt(data.art),1500,null).then(img=>run(el,img,data,{skippable:false,onWatched:()=>markSeen(player,runId)}));
+  const artwork=within(loadArt(data.art),2000,null);
+  setTimeout(()=>{if(el===active)primeEffects(el);},0);
+  artwork.then(img=>{
+   if(el===active)void run(el,img,data,{skippable:false,onWatched:()=>markSeen(player,runId)});
+  });
  }
  if(/recruitment\.html$/.test(location.pathname)&&!document.documentElement.dataset.v66Teacher)arrive();
 
