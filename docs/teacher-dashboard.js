@@ -5,8 +5,8 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=158.5');
-import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=158.5';
+await import('./online-spark.js?v=161');
+import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=161';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,writeBatch,query,where} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 
@@ -27,6 +27,7 @@ function studentRow(code,cardData,p){
  const c={code,...cardData},r=p?.recruitment||{};
  const grade=String(c.grade??p?.grade??'')||'';
  return {id:c.publicId,code:c.code,name:c.username||'',grade,registered:!!c.username,disabled:!!c.disabled||!!p?.disabled,hasPlayer:!!p,
+   waiting:!c.username&&!!p,was:String(p?.nameReset?.was||''), // v161 name reset: the game asks the student for a new name
    coins:count(r.coins),s4:count(r.shards),s5:count(r.shards5),s6:count(r.shards6),operators:Object.keys(r.owned||{}).length,
    xp:count(p?.adventure?.xp),best:count(p?.adventure?.best_normal),normalClear:!!p?.adventure?.normal_clear,
    conquest:Array.isArray(p?.story?.completed)?p.story.completed.length:0,passSeason:count(p?.pass?.season),passTier:count(p?.pass?.tier),passPP:count(p?.pass?.pp),tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1,bypass:p?.staffBypass===true};
@@ -54,23 +55,24 @@ async function reloadStudent(id){
  if(!card.exists()||card.data().deleted||card.data().publicId!==id)return loadStudents();
  const i=students.indexOf(s);students[i]=studentRow(s.code,card.data(),player.exists()?player.data():null);tdKeepStudents();
 }
-function statusOf(s){return s.disabled?'disabled':s.registered?'active':'blank';}
+function statusOf(s){return s.disabled?'disabled':s.registered?'active':s.waiting?'rename':'blank';}
+const shownName=s=>s.name||(s.waiting?'(new name pending)':'(no name yet)');
 
 // ---------- students table ----------
 function render(){
  const term=$('search').value.trim().toLowerCase(),gf=$('gradeFilter').value,sf=$('statusFilter').value;
- const list=students.filter(s=>(!term||`${s.id} ${s.name}`.toLowerCase().includes(term))&&
+ const list=students.filter(s=>(!term||`${s.id} ${s.name} ${s.was}`.toLowerCase().includes(term))&&
   (!gf||(gf==='none'?!s.grade&&s.registered:gf==='b'?s.grade.endsWith('b'):s.grade===gf))&&(!sf||statusOf(s)===sf));
- const playing=students.filter(s=>statusOf(s)==='active').length,blank=students.filter(s=>statusOf(s)==='blank').length,noGrade=students.filter(s=>!s.grade&&!s.disabled&&s.registered).length;
- $('summary').innerHTML=`${students.length} cards · <b>${playing}</b> playing`+(blank?` · <a href="#" data-filter="blank">${blank} not registered yet</a>`:'')+(noGrade?` · <a href="#" data-filter="none" class="warn">${noGrade} need a grade</a>`:'');
+ const playing=students.filter(s=>statusOf(s)==='active').length,blank=students.filter(s=>statusOf(s)==='blank').length,noGrade=students.filter(s=>!s.grade&&!s.disabled&&s.registered).length,renaming=students.filter(s=>statusOf(s)==='rename').length;
+ $('summary').innerHTML=`${students.length} cards · <b>${playing}</b> playing`+(renaming?` · <a href="#" data-filter="rename">${renaming} new name pending</a>`:'')+(blank?` · <a href="#" data-filter="blank">${blank} not registered yet</a>`:'')+(noGrade?` · <a href="#" data-filter="none" class="warn">${noGrade} need a grade</a>`:'');
  $('rows').innerHTML=list.map(s=>{
   const st=statusOf(s);
-  const card=st==='disabled'?'<span class="td-pill off">Disabled</span>':st==='blank'?'<span class="td-pill wait">Not registered</span>':'<span class="td-pill ok">Playing</span>';
+  const card=st==='disabled'?'<span class="td-pill off">Disabled</span>':st==='blank'?'<span class="td-pill wait">Not registered</span>':st==='rename'?'<span class="td-pill wait" title="The game asks the student for a new name on Mode Select">New name pending</span>':'<span class="td-pill ok">Playing</span>';
   const progress=!s.hasPlayer?'<span class="td-sub">—</span>':!s.tutorialDone?`<span class="td-sub">Tutorial step ${s.tutorialStep}/5</span>`:
    `${s.normalClear?'<span class="td-tag">Normal ✓</span>':'<span class="td-sub">Normal not cleared</span>'}${s.conquest?` <span class="td-tag" title="Adventure stages cleared">Adventure ${s.conquest} cleared</span>`:''}`;
   return `<tr data-id="${esc(s.id)}" class="${st}${picked.has(s.id)?' is-picked':''}">
    <td class="td-pick"><input type="checkbox" data-pick="${esc(s.id)}" ${picked.has(s.id)?'checked':''} ${s.disabled?'disabled':''} aria-label="Select ${esc(s.name||s.id)}"></td>
-   <td><button type="button" class="td-name" data-open="${esc(s.id)}"><b>${esc(s.name||'(no name yet)')}</b>${s.bypass?' <span class="td-tag-bypass" title="Teacher access: can play modes marked COMING SOON">TEACHER</span>':''}<small>${esc(s.id)}</small></button></td>
+   <td><button type="button" class="td-name" data-open="${esc(s.id)}"><b>${esc(shownName(s))}</b>${s.bypass?' <span class="td-tag-bypass" title="Teacher access: can play modes marked COMING SOON">TEACHER</span>':''}<small>${esc(s.id)}</small></button></td>
    <td><select class="td-grade${s.grade||!s.registered?'':' missing'}" data-grade="${esc(s.id)}" aria-label="Grade for ${esc(s.name||s.id)}" ${s.disabled?'disabled':''}><option value="">— choose —</option>${Object.entries(GRADES).map(([v,l])=>`<option value="${v}" ${s.grade===v?'selected':''}>${l}</option>`).join('')}</select></td>
    <td>${card}</td><td class="num">${s.hasPlayer?fmt(s.coins):'—'}</td>
    <td class="num">${s.hasPlayer?`${s.s4} · ${s.s5} · ${s.s6}`:'—'}</td><td>${progress}</td>
@@ -101,13 +103,13 @@ const printSafely=list=>printStudents(list).catch(e=>toast(e.message||String(e),
 function openDrawer(id){
  const s=students.find(x=>x.id===id);if(!s)return;openId=id;
  $('drawer').hidden=false;document.body.classList.add('td-drawer-open');
- $('dName').textContent=s.name||'(no name yet)';
- $('dSub').textContent=`${s.id} · ${s.grade?GRADES[s.grade]:'no grade'} · ${statusOf(s)==='active'?'playing':statusOf(s)==='blank'?'card not registered yet':'card disabled'}`;
+ $('dName').textContent=shownName(s);
+ $('dSub').textContent=`${s.id} · ${s.grade?GRADES[s.grade]:'no grade'} · ${({active:'playing',blank:'card not registered yet',rename:'new name pending',disabled:'card disabled'})[statusOf(s)]}`;
  $('dStats').innerHTML=[['Coins',fmt(s.coins)],['Shards 4★/5★/6★',`${s.s4} / ${s.s5} / ${s.s6}`],['Operators',s.operators],['XP',fmt(s.xp)],['Best Normal score',fmt(s.best)],['Adventure stages',s.conquest],['Battle Pass',s.passSeason?`S${s.passSeason} · tier ${s.passTier} (${fmt(s.passPP)} PP)`:'not started']]
   .map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
- $('dGrade').value=s.grade||'';$('dNameInput').value=s.name||'';$('dNameBox').hidden=!s.registered;$('dPrint').disabled=s.disabled;$('dRotate').disabled=s.disabled;
+ $('dGrade').value=s.grade||'';$('dNameInput').value=s.name||'';$('dNameBox').hidden=!s.registered&&!s.waiting;$('dPrint').disabled=s.disabled;$('dRotate').disabled=s.disabled;
  $('dToggle').textContent=s.disabled?'Enable card':'Disable card';
- $('dCardText').textContent=s.disabled?'This card is disabled: the student cannot sign in.':s.registered?`Registered as “${s.name}”. Card code ${formatCode(s.code).slice(0,4)}-••••-••••-••••.`:'Not registered yet: the student types their name the first time they scan it.';
+ $('dCardText').textContent=s.disabled?'This card is disabled: the student cannot sign in.':s.registered?`Registered as “${s.name}”. Card code ${formatCode(s.code).slice(0,4)}-••••-••••-••••.`:s.waiting?`Name reset${s.was?` (was “${s.was}”)`:''}: the game asks the student for a new name on Mode Select. Their Player ID shows on the leaderboards until then.`:'Not registered yet: the student types their name the first time they scan it.';
 $('dProgress').href=`player-management.html?player=${encodeURIComponent(s.id)}`;
  for(const b of [$('dCoinGive'),$('dShardGive')])b.disabled=!s.hasPlayer;
  $('dClear').hidden=!s.registered;
@@ -249,8 +251,8 @@ $('dShardGive').addEventListener('click',()=>{const n=Number($('dShards').value)
 $('dToggle').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s)return;
  if(!s.disabled&&!confirm(`Disable ${s.name||s.id}'s card? They will not be able to sign in until you enable it again.`))return;
  void act(async()=>{if(s.disabled){await enableCard(s.code);return 'Card enabled.';}await disableCard(s.code);return 'Card disabled.';},undefined,s.id);});
-$('dClear').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s||!confirm(`Clear the name on ${s.id}? The next time the card is scanned, the student types a new name. Their progress stays.`))return;
- void act(async()=>{await clearCard(s.code);return 'Name cleared.';},undefined,s.id);});
+$('dClear').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s||!confirm(`Reset ${s.name||s.id}'s name?\n\nTheir game asks them to type a new name on Mode Select (within about 5 minutes; never during a battle). No card scan is needed and their progress stays. Until then their Player ID (${s.id}) shows on the leaderboards.`))return;
+ void act(async()=>{const r=await clearCard(s.code);return r?.waiting?'Name reset. The game asks the student for a new name.':'Name cleared. The student types a name the next time the card is scanned.';},undefined,s.id);});
 $('dRename').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s)return;const n=cleanName($('dNameInput').value);
  if(!n){dmsg('Type a name (1–20 characters).',true);return;}if(n===s.name){dmsg('That is already their name.');return;}
  const twin=students.find(x=>x.id!==s.id&&!x.disabled&&x.name.toLowerCase()===n.toLowerCase());
@@ -442,7 +444,7 @@ $('rankedHard').addEventListener('click',async()=>{
  $('who').textContent=teacher?`Signed in as ${teacher.name||teacher.email}${teacher.name&&teacher.email?` · ${teacher.email}`:''}`:'Not signed in';
  void passDisplayLoad();void rankedLoad(false);void featuresLoad();
  try{await loadStudents(false);render();await health(false);} // v158.5 kept a few minutes in this tab (Refresh reloads)
- catch(e){$('rows').innerHTML=`<tr><td colspan="7" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
+ catch(e){$('rows').innerHTML=`<tr><td colspan="8" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
  // v148.9 backstop: quietly refresh leaderboard snapshots older than 4 hours.
  setTimeout(()=>{try{window.RPG_V66?.call?.('/api/rankings/rebuild',{}).catch(()=>{});}catch(_){}},4000);
 })();

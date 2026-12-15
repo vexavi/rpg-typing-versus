@@ -19,7 +19,6 @@
     const home=document.createElement('a');home.href='teacher-dashboard.html';home.className='teacher-hub-nav__home';
     home.textContent='← Dashboard';
     if(current==='teacher-dashboard.html')home.setAttribute('aria-current','page');
-    const label=document.createElement('span');label.className='teacher-hub-nav__label';label.textContent='Go to';
     const links=document.createElement('div');links.className='teacher-hub-nav__links';
     for(const [url,name] of items){const a=document.createElement('a');a.href=url;a.textContent=name;
       if(url===current||(url==='cloud-cards.html'&&['cloud-cards.html','rankings-admin.html','guild-grants.html','aura-admin.html','player-management.html'].includes(current)))a.setAttribute('aria-current','page');links.append(a);}

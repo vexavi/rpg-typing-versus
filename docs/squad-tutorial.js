@@ -36,7 +36,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   document.addEventListener('animationend',schedule,true);document.addEventListener('transitionend',schedule,true);
   return {show(items){targets=items;observer?.disconnect();for(const [node] of items)if(node?.isConnected)observer?.observe(node);schedule();setTimeout(schedule,320);setTimeout(schedule,700);},close(){closed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);document.removeEventListener('animationend',schedule,true);document.removeEventListener('transitionend',schedule,true);canvas.remove();}};
  }
- const labels=['first','second','final'];
+ 
  const chooseText=['Tap your 1st operator','Tap your 2nd operator','Tap your 3rd operator']; // v148.86 short + an arrow
  function createPicker({screen,mount,roster,ready,footer,slot}){
   if(completed('squadAssembly')){sync('squadAssembly');return null;}

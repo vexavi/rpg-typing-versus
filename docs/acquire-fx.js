@@ -24,7 +24,7 @@
  const reduced=()=>window.RPG_MOTION?.quality?.()==='reduced'||!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
  function ensureCss(){
   if(document.querySelector('link[data-acquire-css]'))return;
-  const l=document.createElement('link');l.rel='stylesheet';l.href='acquire-fx.css?v=3';l.dataset.acquireCss='1';document.head.appendChild(l);
+  const l=document.createElement('link');l.rel='stylesheet';l.href='acquire-fx.css?v=161';l.dataset.acquireCss='1';document.head.appendChild(l);
  }
  function merge(list,items){
   for(const it of items||[]){
@@ -58,7 +58,8 @@
  function flush(){
   const batch=pending;pending=[];firstAt=0;timer=0;
   if(!batch.length)return;
-  if(open||holds){queue.push(batch);return;}
+  // v161 rewards that arrive while a screen is open or held join the next screen (one screen, not one per reward)
+  if(open||holds){const last=queue[queue.length-1];if(last)merge(last,batch);else queue.push(batch);return;}
   show(batch);
  }
  function badge(it){

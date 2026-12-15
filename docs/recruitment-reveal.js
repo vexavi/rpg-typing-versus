@@ -41,7 +41,7 @@
   const fallback=safeArt(op.art)?` data-fallback="${esc(op.art)}"`:'';
   return `<img class="rv-lu-img rv-lu-body" style="--fx:${fx};--fy:${fy}" src="${esc(src)}"${fallback} alt="" decoding="async" draggable="false">`;
  }
- function stars(r){return Array.from({length:r},(_,i)=>`<i style="--s:${i}">★</i>`).join('');}
+ 
  function rewardTag(op){
   if(!session.real)return '<span class="rv-tag rv-tag-preview">PREVIEW</span>';
   return op.duplicate?`<span class="rv-tag rv-tag-dup">+${Math.max(0,op.shards|0)} ${op.rarity}★ SHARD${(op.shards|0)===1?'':'S'}</span>`:'<span class="rv-tag rv-tag-new">NEW</span>';

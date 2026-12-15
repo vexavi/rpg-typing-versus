@@ -217,7 +217,7 @@
   // ghost
   const capMul=(tut?D.tutorialCap/D.cap:1);
   let back=0,hard=0,softSum=0;const softQ=[];let gStreak=0,gWords=0,bucket=D.startBucket,immune=0,frozen=0,hold=0,held=0,markActive=0;
-  const drainMul=[];let anod=0,stunNote='';
+  const drainMul=[];let anod=0;
   const st={alden:false,elise:0,kadeMin:-1,vexMin:-1,liviaT:-99,mr:0,mrMin:-1,maraT:0,adren:false,adrenT:0,nitr:0,nitrT:4+R()*2,
    omerta:false,mmMin:-1,mm:0,escortT:6,kur:0,kTimer:0,kx:0,kxMin:-1,rage:false,lastSends:[],cassCd:0,hunt:null,trend:0};
   // you

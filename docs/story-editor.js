@@ -37,7 +37,7 @@ async function connectFirebase(){
  if(cloud)return cloud;
  if(!cloudTask)cloudTask=(async()=>{
   const [api,firestore,story,app]=await Promise.all([
-   import('./cloud-api.js?v=158.5'),
+   import('./cloud-api.js?v=161'),
    import('https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js'),
    import('./story-content-cloud.js'),
    import('https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js')
@@ -72,7 +72,7 @@ window.addEventListener('beforeunload',event=>{if(dirty){try{writeDraft(true);}c
 function currentChapter(){return chapters[chapterIndex]||null;}
 function currentStage(){return currentChapter()?.stages[stageIndex]||null;}
 function generateNumber(numbers){const set=new Set(numbers.map(String));for(let i=1;i<=9999;i++)if(!set.has(String(i)))return String(i);throw Error('No available IDs.');}
-function nextChapterId(){return generateNumber([...chapters.map(c=>c.id),...retiredChapters]);}
+
 function nextStageId(ch){const prefix=ch.id+'-';const used=[...ch.stages.map(s=>s.id),...retiredStages].filter(s=>s.startsWith(prefix)).map(s=>s.slice(prefix.length));return prefix+generateNumber(used);}
 function newStage(ch){const id=nextStageId(ch);return {id,title:`Stage ${id}`,description:'',type:'battle-only',battle:{template:1,bossName:'Enemy',bossHp:20},stars:{damageMax:[0,1,2,3]},unlock:{stageId:'',minStars:0},intro:[],outro:[]};}
 function currentOrder(){return chapters.flatMap(ch=>ch.stages.map(st=>st.id));}
@@ -96,11 +96,11 @@ function libraryAudio(){return Object.keys(window.RPG_ASSET_MANIFEST||{}).filter
 const inImageLibrary=p=>shippedImages().includes(p),inAudioLibrary=p=>libraryAudio().includes(p);
 const mediaName=p=>String(p||'').split('/').at(-1);
 const missingLabel=p=>`⚠ ${mediaName(p)} (not in the game files)`;
-function scenePreview(scene){return inImageLibrary(scene.image)?scene.image:'story/images/placeholder-01.svg';}
+
 function assetOptions(current=''){const options=libraryImages();if(current&&!options.includes(current))options.unshift(current);return options;}
 function imageOptionLabel(path){return inImageLibrary(path)?mediaName(path):missingLabel(path);}
 function optionMarkup(selected='',none='None'){return `<option value="">${esc(none)}</option>`+assetOptions(selected).map(path=>`<option value="${esc(path)}" ${path===selected?'selected':''}>${esc(imageOptionLabel(path))}</option>`).join('');}
-function stageArtPath(key){return currentStage()?.battle?.[key]||'';}
+
 function assetPreview(path){return inImageLibrary(path)?path:'';}
 function audioOptions(selected=''){const paths=libraryAudio();if(selected&&!paths.includes(selected))paths.unshift(selected);return paths;}
 function audioPreview(path){return inAudioLibrary(path)?path:'';}
@@ -160,22 +160,7 @@ function damageSettings(st){
  const panic=String(currentChapter()?.id)==='1'?`<div class="field"><label for="battle-panicDamage">Panic word damage</label><input id="battle-panicDamage" data-damage-panic="true" type="number" min="10" max="100" step="10" value="${esc(panicDamageValue(st)*10)}"><span class="muted">When Panic is enabled in The Rift.</span></div>`:'';
  return `<section class="section damage-settings"><div class="editheading"><h3>Damage Settings</h3></div><div class="grid">${fields}${panic}</div><div class="grid"><label><input type="checkbox" data-battle-field="cometEnabled" ${st.battle?.cometEnabled===true?'checked':''}> Enable Comet (every 4th spawn, starting with the first)</label><label><input type="checkbox" data-battle-field="shootingStarEnabled" ${st.battle?.shootingStarEnabled===true?'checked':''}> Enable Shooting Star (every 3rd spawn, 4-second countdown after landing)</label></div><div class="boss-sprite-actions"><button type="button" data-action="copy-damage">Copy damage to territory</button><button type="button" data-action="reset-damage">Reset damage defaults</button></div><p class="muted">HP and mechanics are unchanged.</p></section>`;
 }
-function mechanicMarkup(st,onlyChapter1=false){
- const rift=['sleepy','delirium','panic','disorientation','repression'],valcrest=['fortification','reinforcements','siege','encirclement','duel'],vesper=['poison','blood_pact','infiltration','death_mark','moonlit_execution'];
- const plugins=catalog().filter(m=>onlyChapter1==='vesper'?vesper.includes(m.id):onlyChapter1==='valcrest'?valcrest.includes(m.id):onlyChapter1?rift.includes(m.id):!rift.includes(m.id)&&!valcrest.includes(m.id)&&!vesper.includes(m.id));if(!plugins.length)return '<p class="muted">No additional mechanics.</p>';
- return plugins.map(m=>{
-  const settings=st.battle?.mechanics?.[m.id]||{};
-  const controls=m.fields.filter(field=>!(m.id==='panic'&&field.key==='damage')).map(field=>{
-   let inheritedValue=field.default??(field.type==='boolean'?false:field.min);for(const scope of ['mode:story',`chapter:${currentChapter()?.id}`,`stage:story:${st.id}`])if(liveBalance[scope]?.mechanics?.[m.id]?.[field.key]!==undefined)inheritedValue=liveBalance[scope].mechanics[m.id][field.key];const current=settings[field.key]??inheritedValue;
-   const attr=`data-mechanic-id="${esc(m.id)}" data-mechanic-key="${esc(field.key)}"`;
-   const input=field.type==='boolean'?`<select ${attr}><option value="true" ${current===true?'selected':''}>Enabled</option><option value="false" ${current!==true?'selected':''}>Disabled</option></select>`:`<input type="number" ${attr} min="${field.min}" max="${field.max}" step="${field.step||1}" value="${esc(current)}">`;
-   return `<div class="field"><label>${esc(field.label)}</label>${input}</div>`;
-  }).join('');
-  const on=(settings.enabled??(()=>{let v=m.fields.find(f=>f.key==='enabled')?.default;for(const scope of ['mode:story',`chapter:${currentChapter()?.id}`,`stage:story:${st.id}`])if(liveBalance[scope]?.mechanics?.[m.id]?.enabled!==undefined)v=liveBalance[scope].mechanics[m.id].enabled;return v;})())===true;
-  const hasSwitch=m.fields.some(f=>f.key==='enabled');
-  return `<div class="mechanicgroup${hasSwitch&&!on?' is-off':''}"><h4>${esc(m.label)}</h4><p class="muted">${esc(m.description||'')}</p><div class="grid">${controls}</div></div>`;
- }).join('');
-}
+
 // ---- v148.10 Stage effects: a simple "active list + add picker" instead of every setting at once.
 const EFFECT_ICON={sleepy:'😴',delirium:'🌀',panic:'🚨',disorientation:'💫',repression:'🌫️',fortification:'🛡️',reinforcements:'👥',siege:'🏰',encirclement:'↔️',duel:'⚔️',poison:'☠️',blood_pact:'🩸',infiltration:'🗡️',death_mark:'⏳',moonlit_execution:'🌙',drift_words:'🍃'};
 const EFFECT_NEEDS={delirium:'sleepy'};
@@ -258,7 +243,7 @@ function createTerritory(id){if(busy||chapters.some(c=>c.id===id)||retiredChapte
 function renderEnhancements(ch){const cfg=ensureConfig(ch),r=cfg.rewards;return `<details class="cq-settings cq-enhancements" ${activeTab==='enhancements'?'open':''}><summary>Enhancement rewards <span>${r.max} max · ${r.types.length} types</span></summary><div class="cq-config-body"><div class="grid cq-rewards-grid"><div class="field"><label>Maximum rewards per operation</label><input type="number" data-reward-max min="0" max="6" step="1" value="${r.max}"></div>${r.weights.map((n,i)=>`<div class="field"><label>${i+4}★ chance (%)</label><input type="number" min="0" max="100" step="1" data-weight="${i}" value="${n}"></div>`).join('')}</div><p class="muted" id="rarity-total">Total: ${r.weights.reduce((a,b)=>a+b,0)}% (must equal 100%)</p><div class="cq-reward-pool">${CQ.pool.map(e=>`<label><input type="checkbox" data-reward-type="${e.id}" ${r.types.includes(e.id)?'checked':''}> <span>${esc(e.name)}<small>${e.label}</small></span></label>`).join('')}</div><div class="cq-reward-amounts"><div class="cq-reward-amount-row"><strong>Reward amount</strong><b>4★</b><b>5★</b><b>6★</b></div>${CQ.pool.map(e=>`<div class="cq-reward-amount-row"><span>${esc(e.label)}${e.id==='hp'||e.id==='recovery'?'':' (%)'}</span>${(r.values[e.id]||CQ.defaultRewardValues(e.id)).map((n,i)=>`<input aria-label="${esc(e.name)} ${i+4} star amount" type="number" min="1" max="${CQ.rewardMax(e.id)}" step="1" data-amount-id="${e.id}" data-amount-tier="${i}" value="${n??''}">`).join('')}</div>`).join('')}</div><button data-action="reset-rewards" type="button">Reset enhancements</button></div></details>`;}
 function renderOperatorSettings(){const overrides=globalOperators();$('operatorFields').innerHTML=`<div class="editheading"><h2>Operator Stats · All Territories</h2><button type="button" data-action="reset-all-operators">Reset all</button></div><p class="muted">Adventure only. Starting HP includes existing HP passives (Mara and Vern). Other passive mechanics stay unchanged.</p><div class="cq-operator-grid">${Object.entries(CQ.names).map(([id,name])=>{const values={...CQ.defaultOperator(id),...overrides[id]};return `<section class="cq-operator"><div class="cq-operator-head"><img src="assets/profile-icons/${id}.webp" alt=""><strong>${esc(name)}</strong><button type="button" class="small" data-action="reset-operator" data-id="${id}">Reset</button></div><div class="cq-stat-grid">${Object.entries({hp:'HP',atk:'ATK %',def:'DEF %',crit:'CRIT %',critDmg:'CRIT DMG %'}).map(([k,label])=>`<label>${label}<input type="number" data-op="${id}" data-stat="${k}" min="${CQ.operatorRanges[k][0]}" max="${CQ.operatorRanges[k][1]}" step="1" value="${values[k]}" aria-label="${esc(name)} ${label}"></label>`).join('')}</div></section>`;}).join('')}</div>`;}
 function updateOperators(id,key,value,reset=false){const operators=clone(globalOperators());if(reset){if(id)delete operators[id];else for(const k of Object.keys(operators))delete operators[k];}else{operators[id] ||= {};operators[id][key]=value;}for(const ch of chapters)ensureConfig(ch).operators=clone(operators);markDirty();}
-function slideMarkup(st,phase){const items=st[phase];return `<section class="section"><div class="editheading"><h3>${phase==='intro'?'Before Battle / Intro':'After Battle / Outro'} · ${items.length} slides</h3><button data-action="add-slide" data-phase="${phase}" ${items.length>=50?'disabled':''}>+ Slide</button></div><div class="slides">${items.map((scene,i)=>`<div class="slide"><div><img data-scene-preview="${phase}:${i}" alt="Slide preview" src="${esc(scenePreview(scene))}"><div class="tag">Slide ${i+1}</div></div><div class="fields"><div class="field"><label>Picture</label><select data-scene-phase="${phase}" data-scene-index="${i}" data-scene-key="image" aria-label="Slide ${i+1} picture">${optionMarkup(scene.image||'','None (placeholder)')}</select></div><div class="field"><label>Caption / dialogue</label><textarea data-scene-phase="${phase}" data-scene-index="${i}" data-scene-key="caption" maxlength="300" rows="2">${esc(scene.caption)}</textarea></div><div class="slide-actions"><button class="small" data-action="slide-up" data-phase="${phase}" data-i="${i}" ${i===0?'disabled':''}>Move up</button><button class="small" data-action="slide-down" data-phase="${phase}" data-i="${i}" ${i===items.length-1?'disabled':''}>Move down</button><button class="small danger" data-action="delete-slide" data-phase="${phase}" data-i="${i}">Delete</button></div></div></div>`).join('')}</div></section>`;}
+
 function musicEditor(st){
  const cid=String(currentChapter()?.id),base=TERRITORY_BATTLE_THEME[cid]||null,five=String(st.id||'')===`${cid}-5`&&STAGE5_BATTLE_THEME[cid];
  const theme=base?(five?{...base,file:five.file,label:five.label,name:`${base.name} Stage 5`}:base):null,chapterOne=!!theme;

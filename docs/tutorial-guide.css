@@ -21,10 +21,6 @@
 @media (max-width:760px){.tutorial-coach{left:12px;right:12px;width:auto;top:auto;bottom:calc(100% - 170px)}}
 
 /* Teacher preview stand-in menu (no account). */
-.tutorial-client #tutorialModeOverlay .choiceBtn.disabled{opacity:.45;pointer-events:none}
-.tutorial-client #tutorialModeOverlay .choiceBtn.tutorial-target{outline:3px solid #fff200;outline-offset:2px}
-.tutorial-client #tutorialModeOverlay .overlayChoices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tutorial-overlay-instruction{font-weight:800}
 
 /* Guard-rail layer used on the real Mode Select and Recruitment pages. */
 .rpg-guide-veil{position:fixed;inset:0;width:calc(100 * var(--vw, 1vw));height:calc(100 * var(--vh, 1dvh));z-index:2147483645;pointer-events:none}

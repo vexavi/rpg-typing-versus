@@ -3,12 +3,10 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  'use strict';
  const $=id=>document.getElementById(id);
  const validArt=p=>typeof p==='string' && /^assets\/recruitment\/[\w-]+\.(?:webp|png|jpe?g|avif)$/.test(p);
- const fallback=[{id:'featured',tab:'FEATURED',title:'CRIMSON SIGNAL',kicker:'SPECIAL RECRUITMENT',subtitle:'FEATURED 6★ OPERATOR',description:'Duplicates become shards you can spend on aura upgrades.',featured_character_id:'tavi',art:null}];
- let banners=fallback,displayName='',catalog=[],playerState=null,playerCode='',pullBusy=false;
+ const fallback=[{id:'featured',tab:'FEATURED',title:'CRIMSON SIGNAL',kicker:'SPECIAL RECRUITMENT',subtitle:'FEATURED 6★ OPERATOR',description:'',featured_character_id:'tavi',art:null}];
+ let banners=fallback,catalog=[],playerState=null,playerCode='',pullBusy=false;
  const tutorialParam=new URLSearchParams(location.search).get('tutorial');
- const previewPage=/recruitment-preview-v84\.html$/.test(location.pathname);
- const guided=tutorialParam==='1'||tutorialParam==='demo'||previewPage;
- const tutorialDemo=tutorialParam==='demo'||previewPage;
+ const guided=tutorialParam==='1';
  // Lock secondary links before asynchronous Firebase initialization, avoiding a brief bypass.
  if(guided)document.body.classList.add('tutorial-recruitment');
  // In v86.6 the coach could end up below the page if external tutorial CSS
@@ -106,18 +104,13 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   setCost(ten,(free||guided)?'permit':'coins',(free||guided)?'1 PERMIT':'1,000 COINS');
   // v158.1 while a permit is ready, only RECRUIT ×10 (which uses it) is offered; ×1 comes back once all are used
   if(one){one.hidden=!!(free||guided);document.querySelector('.pull-buttons')?.classList.toggle('only-ten',!!(free||guided));}
-  const note=document.querySelector('.pity-note');if(note)note.textContent=guided?'YOUR FIRST RECRUITMENT · STARTER PERMIT':free?`${b.ready} PERMIT${b.ready>1?'S':''} READY · USED BEFORE COINS`:b.nextLevel?`NEXT PERMIT AT LV.${b.nextLevel} · EARN COINS IN THE BATTLE PASS`:'EARN COINS FROM BATTLE PASS TIERS';
+  const note=document.querySelector('.pity-note');if(note)note.textContent=guided?'STARTER PERMIT':free?`${b.ready} PERMIT${b.ready>1?'S':''} READY`:b.nextLevel?`NEXT PERMIT AT LV.${b.nextLevel}`:'';
  }
  async function showPull(n){
   if(pullBusy)return;
   if(n===1&&permitCount()>0)return; // v158.1 permits first
   if(guided){
    if(n!==10)return;
-   if(tutorialDemo){
-    window.RPG_RECRUITMENT_REVEAL.open(10,banners[0]?.title||'FEATURED');
-    tutorialGuide('PREVIEW ONLY · No characters are awarded.','FINISH DEMO',()=>location.assign('tutorial.html?complete=1&demo=1'));
-    return;
-   }
    if(!tutorialState||Number(tutorialState.step)!==4){tutorialGuide('Finish the lessons first.');return;}
    if(tutorialState.tutorialClaimed){await showSavedTutorialDraw();return;}
    pullBusy=true;
@@ -171,7 +164,6 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   }catch(e){modal({eyebrow:'RECRUITMENT',title:'PULL UNAVAILABLE',body:`<p>${esc(e.message||'Recruitment failed. Please retry.')}</p>`});}
   finally{pullBusy=false;}
  }
-
 
  // v148.9 guided steps on the real Recruitment page (guard rails from tutorial-guide.js).
  const G=()=>window.RPG_TUTORIAL_GUIDE;
@@ -265,12 +257,6 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   startRecruitmentSpotlight();
   document.querySelectorAll('.banner-actions button').forEach(el=>{el.disabled=true;el.setAttribute('aria-disabled','true')});
   document.querySelectorAll('[data-pull="1"]').forEach(el=>{el.disabled=true;el.setAttribute('aria-disabled','true')});
-  if(tutorialDemo){
-   tutorialGuide('Tap RECRUIT ×10 (preview only)');
-   const note=document.querySelector('.pity-note');if(note)note.textContent='TUTORIAL PREVIEW · FREE ×10';
-   setCost(document.querySelector('[data-pull="10"]'),'permit','PREVIEW ×10');
-   return;
-  }
   if(!playerCode){tutorialGuide('Scan your Adventure Card QR code before starting Recruitment.');return;}
   try{
    tutorialState=await window.RPG_V66.call('/api/tutorial/state',{card_code:playerCode});
@@ -324,7 +310,6 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    if(context.card_code){
     playerCode=context.card_code;
     const data=await cloud.call('/api/profile',{card_code:playerCode});
-    displayName=data.name||'';
     window.RPG_AURA?.setPlayer(data); // show equipped auras on operators you pull again
     playerState=await cloud.call('/api/recruitment/state',{card_code:playerCode});
     updateWallet();

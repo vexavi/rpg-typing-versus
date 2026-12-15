@@ -2,15 +2,15 @@
  * No Functions, Cloud Run, or offline queue.
  * Scores/XP are client-reported (not secure against a modified browser).
  * Never trust this bridge for paid or scarce rewards. */
-import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=158.5';
+import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=161';
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
 import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount,defend as ghostDefend,periodOf} from './ranked-core.mjs?v=10';
-import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS,DAILY,WEEKLY} from './battle-pass-core.mjs?v=1';
+import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
-import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,onSnapshot,setDoc,updateDoc as fsUpdateDoc,serverTimestamp as fsServerTimestamp,runTransaction as fsRunTransaction,deleteDoc,writeBatch,Timestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,setDoc,updateDoc as fsUpdateDoc,serverTimestamp as fsServerTimestamp,runTransaction as fsRunTransaction,deleteDoc,writeBatch,Timestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 const db=getFirestore(getApp()),auth=getAuth(getApp());
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1'; // Change together with firestore.rules if necessary.
 const $=id=>document.getElementById(id),ref=(c,id)=>doc(db,c,id),uid=()=>auth.currentUser?.uid;
@@ -136,6 +136,9 @@ async function verifyPlayer(){
  if(!c||c.disabled||c.deleted||c.publicId!==s.publicId){forgetIdentity();err('Card session expired, disabled, or missing.');}
  const p=await read('players',s.publicId);
  if(!p||p.disabled){forgetIdentity();err('Card session expired, disabled, or missing.');}
+ // v161 the teacher made a new card for this player (lost card) after this Chromebook last checked the card:
+ // check the card again, so the old card stops working here too (it used to keep working for up to 8 hours).
+ if(known&&p.cardChangedAt?.toMillis&&p.cardChangedAt.toMillis()>known.at){forgetIdentity();return verifyPlayer();}
  // v148.9: list this Chromebook on the player document so security rules can check
  // ownership without an extra billed lookup. Only written the first time (max 5 devices).
  const owners=Array.isArray(p.ownerUids)?p.ownerUids:[];
@@ -165,8 +168,19 @@ async function currentPlayer(body={},o={}){
   p=await entry.promise;
   if(cleanCode(body.card_code)!==p.session.code)err('Adventure Card does not match your session.');
  }
+ signalName(p);
  return p;
 }
+// v161 name reset: the teacher emptied the card's name (Reset name). The player keeps a stand-in name (its Player ID)
+// until the student types a new one; the game then asks on Mode Select, without a card scan.
+const needsName=p=>!!p?.player&&((!!p.card&&!p.card.username)||(typeof p.player.nameReset?.hold==='string'&&p.player.nameReset.hold===p.player.username));
+function signalName(p){
+ if(typeof window==='undefined')return;
+ const need=needsName(p);if(need===!!window.RPG_NAME_RESET_PENDING)return;
+ window.RPG_NAME_RESET_PENDING=need?{hold:String(p.player.username||''),was:String(p.player.nameReset?.was||'')}:null;
+ try{window.dispatchEvent(new CustomEvent('rpg-name-reset',{detail:{need}}));}catch(_){}
+}
+const shownName=p=>needsName(p)?String(p.player.username||p.card?.username||''):String(p.card?.username||'');
 const defaultPlayer=(card)=>({publicId:card.publicId,username:card.username,character:'mc',grade:card.grade||null,rankIconId:'icon01',rankIconUpdatedAt:0,disabled:false,
  adventure:{xp:0,best_normal:0,normal_clear:false,achievements:[]},
  cosmetics:{nickname:card.username,motto:'',theme:'signal',background:'default',featured:'mc',showcase:['mc','']},
@@ -176,10 +190,10 @@ const defaultPlayer=(card)=>({publicId:card.publicId,username:card.username,char
 // Do not save the bearer code to localStorage or trust local identity as login proof.
 async function resumeCard(){
  await ensureStudent();
- const p=await currentPlayer();
- if(!p.card.username || typeof p.card.username!=='string')err('Adventure Card registration must be completed again.');
- return {ok:true,public_id:p.id,name:p.card.username,grade:p.card.grade||null,
-  card_code:p.session.code,online:true,cloud:true,remembered:true};
+ const p=await currentPlayer(),n=shownName(p);
+ if(!n)err('Adventure Card registration must be completed again.');
+ return {ok:true,public_id:p.id,name:n,grade:p.card.grade||null,
+  card_code:p.session.code,online:true,cloud:true,remembered:true,...(needsName(p)?{name_reset:true}:{})};
 }
 async function openCard(b){
  await ensureStudent();
@@ -188,6 +202,7 @@ async function openCard(b){
  const wanted=cleanCode(b.card_code),known=cachedIdentity(uid());
  if(known&&known.session?.code===wanted&&known.card?.username&&!known.card.disabled&&known.card.publicId===known.session.publicId&&!name(b.name)){
   try{const p=await currentPlayer();if(!p.player.disabled){const c=known.card;
+   if(needsName(p))return {ok:true,public_id:c.publicId,name:shownName(p),name_reset:true,grade:c.grade||null,card_code:wanted,online:true,cloud:true}; // v161
    if(p.player.username!==c.username){try{await fsUpdateDoc(p.playerRef,{username:c.username,'cosmetics.nickname':c.username});forgetPlayer();}catch(_){}}
    return {ok:true,public_id:c.publicId,name:c.username,grade:c.grade||null,card_code:wanted,online:true,cloud:true};}}
   catch(_){/* fall through to the full check */}
@@ -226,7 +241,8 @@ async function openCard(b){
  }else if(existing.username!==c.username){
   // v148.45: the card has a new name (the teacher cleared or changed it): the profile follows,
   // so the game and the leaderboards show the new name.
-  try{await fsUpdateDoc(ref('players',c.publicId),{username:c.username,'cosmetics.nickname':c.username});forgetPlayer();}catch(_){/* older rules: kept until published */}
+  try{await fsUpdateDoc(ref('players',c.publicId),{username:c.username,'cosmetics.nickname':c.username});forgetPlayer();
+   if(existing.nameReset?.hold===existing.username)await namesOnBoards(c.publicId,c.username);}catch(_){/* older rules: kept until published */} // v161
  }else if(!shared)forgetPlayer();
  return {ok:true,public_id:c.publicId,name:c.username,grade:c.grade||null,card_code:code,online:true,cloud:true};
 }
@@ -372,6 +388,12 @@ async function setClass(b){
  const lad=await getDocFromServer(ref('rankLadder',publicId)).catch(()=>null);
  if(lad?.exists())batch.update(lad.ref,{grade:grade||null}); // v148.54 Ranked shows the grade
  await batch.commit();
+ // v161 the shared boards that list this student are rebuilt by their next viewer: the old grade's scores leave the
+ // Normal boards and the grade chip changes on the Ranked board straight away (they were kept for up to 4 / 2 hours).
+ const jobs=[];if(lad?.exists()&&lad.data().season)jobs.push(deleteDoc(ref('ladderSnapshots',`s${lad.data().season}`)));
+ const boards=await Promise.all(SNAPSHOT_BOARDS.map(([m,g])=>readSnapshot(m,g)));
+ SNAPSHOT_BOARDS.forEach(([m,g],i)=>{if((boards[i]?.entries||[]).some(e=>e?.public_id===publicId))jobs.push(deleteDoc(ref('rankSnapshots',snapshotId(m,g))));});
+ await Promise.allSettled(jobs);
  return {ok:true,grade};
 }
 async function rankIcon(b){const p=await currentPlayer(b);if(b.action==='set'){const icon=String(b.icon_id||'');if(!/^icon\d{2}$/.test(icon))err('Invalid profile icon.');await updateDoc(p.playerRef,{rankIconId:icon,rankIconUpdatedAt:Date.now()});
@@ -647,7 +669,7 @@ async function guildClaim(b){
  if(!p.player.recruitment||!Number.isInteger(p.player.recruitment.coins))err('Guild Coin wallet is missing. Ask teacher to migrate this card.');
  const correct=Number(b.correct),incorrect=Number(b.incorrect);
  if(!Number.isSafeInteger(correct)||!Number.isSafeInteger(incorrect)||correct<0||incorrect<0||correct>1000000||incorrect>1000000||!correct)err('Invalid run answer counts.');
- let claimKey='',stageId='',runToken=null,attemptId=null,preRank=null;
+ let claimKey='',stageId='',runToken=null,attemptId=null;
  if(mode==='normal'){
   runToken=String(b.run_token||'');if(!guildUUID(runToken))err('Invalid ranked token.');
   // v148.9: the submitted run is verified once, inside the transaction below.
@@ -678,7 +700,7 @@ async function guildClaim(b){
   if(!playerSnap.exists()||playerSnap.data().disabled)err('Player no longer active.');
   const d=playerSnap.data(),oldCoins=Number(d.recruitment?.coins);
   if(!Number.isSafeInteger(oldCoins)||oldCoins<0)err('Guild Coin wallet is invalid.');
-  let refKey=claimKey,amount=0,firstClear=false,duplicate=false,receipt=null;
+  let refKey=claimKey,amount=0,firstClear=false,receipt=null;
   if(mode==='story'){
    if(!hasClear(d.story,stageId)){
     const progress=await tx.get(territoryRef(p.id,territoryOf(stageId)));
@@ -777,9 +799,47 @@ async function auraChange(b){
   throw e;
  });return result;
 }
+// v161 name reset: the student types a new name in the game (Mode Select). The card gets the name first (the rules let
+// a student name a card that has no name), then the player, then their own leaderboard entries ('v161' rules).
+async function renameSelf(b){
+ const n=name(b.name);if(!n)err('Type a name (1–20 characters).');
+ forgetPlayer();const p=await currentPlayer(b);
+ if(!needsName(p))return {ok:true,name:p.card?.username||p.player.username,unchanged:true};
+ const was=String(p.player.nameReset?.was||'');
+ if(n===p.player.username||(was&&n.toLowerCase()===was.toLowerCase()))err('Choose a different name from before.');
+ const c=await read('cloudCards',p.session.code);
+ if(!c||c.disabled||c.deleted||c.publicId!==p.id)err('Card session expired, disabled, or missing.');
+ let final=n;
+ if(c.username)final=c.username; // the teacher typed a name in the meantime: that name is used
+ else{
+  const update={username:n,registeredAt:serverTimestamp()};
+  if(!c.grade){const g=String(p.player.grade||'');if(!['1','2','3'].includes(g))err('Ask your teacher to set your grade first.');update.grade=g;}
+  await fsUpdateDoc(ref('cloudCards',p.session.code),update);
+ }
+ await updateDoc(p.playerRef,{username:final,'cosmetics.nickname':final});
+ const known=cachedIdentity(uid());if(known)keepIdentity({...known,card:{...known.card,username:final}});
+ forgetPlayer();window.RPG_NAME_RESET_PENDING=null;
+ await namesOnBoards(p.id,final);
+ return {ok:true,name:final,teacher_named:final!==n};
+}
+// Leaderboards: the stand-in name is replaced now when the 'v161' rules are published (otherwise with the next result).
+async function namesOnBoards(id,final){
+ try{const modes=['normal','challenge','shared'],[l,...es]=await Promise.all([read('rankLadder',id),...modes.map(m=>read('rankEntries',`${id}_${m}`))]);
+  const jobs=[];if(l&&l.name!==final)jobs.push(fsUpdateDoc(ref('rankLadder',id),{name:final,updatedAt:serverTimestamp()}));
+  modes.forEach((m,i)=>{if(es[i]&&es[i].name!==final)jobs.push(fsUpdateDoc(ref('rankEntries',`${id}_${m}`),{name:final}));});
+  // the shared boards that list this player get the new name too (entries only; the board's time stays)
+  const season=l?.season,boards=[...(season?[ref('ladderSnapshots',`s${season}`)]:[]),...SNAPSHOT_BOARDS.map(([m,g])=>ref('rankSnapshots',snapshotId(m,g)))];
+  const snaps=await Promise.all(boards.map(r=>getDocFromServer(r).catch(()=>null)));
+  for(const sn of snaps){const e=sn?.exists()?sn.data().entries:null;if(!Array.isArray(e))continue;
+   const key=sn.ref.path.startsWith('ladderSnapshots/')?'id':'public_id';
+   if(e.some(x=>x?.[key]===id&&x.name!==final))jobs.push(fsUpdateDoc(sn.ref,{entries:e.map(x=>x?.[key]===id?{...x,name:final}:x)}));}
+  await Promise.allSettled(jobs);}catch(_){}
+ try{sessionStorage.removeItem(LADDER_CACHE_KEY);}catch(_){}forgetRankings();
+}
+// Mode Select asks every 5 minutes: a player copy older than 4 minutes is read again (at most 1 read per check).
+async function nameCheck(b){const p=await currentPlayer(b,{maxAge:4*60000});return {ok:true,name_reset:needsName(p),name:shownName(p),was:String(p.player.nameReset?.was||'')};}
 async function profile(b,verifiedPlayer=null){const p=verifiedPlayer||await currentPlayer(b),d=p.player;const owned=Object.keys(d.recruitment?.owned||{}).filter(id=>auraId(id)&&!RETIRED_OPERATORS.has(id));const safe=sanitizedCosmetics(d);
  return {ok:true,public_id:p.id,name:d.username,selected_character:safe.featured,cosmetics:safe,adventure:activeAdventure(d.adventure),tournament:d.tournament||{},collection:{owned:['mc',...owned],available:['mc',...owned]},recruitment:{coins:Math.max(0,Math.trunc(Number(d.recruitment?.coins)||0)),permits:0,pity_six:Math.max(0,Number(d.recruitment?.pity_six)||0),pity_five:Math.max(0,Number(d.recruitment?.pity_five)||0),featured_guarantee:!!d.recruitment?.featured_guarantee,status:'classroom-browser-reported',daily_claimed:d.recruitment?.lastDailyDate===getJstDate(),...shardWallet(d.recruitment),auras:d.recruitment?.auras||{},owned:Object.fromEntries(Object.entries(d.recruitment?.owned||{}).filter(([id])=>!RETIRED_OPERATORS.has(id)))},tutorial:d.tutorial||{version:1,step:5}};}
-
 
 // Share one freshly verified account snapshot only within this login request.
 // v148.63: teacher game-mode switches. Missing = open, so older setups keep every mode.
@@ -788,7 +848,7 @@ function featureFlags(data){const f=data?.features&&typeof data.features==='obje
 async function bootstrapPlayer(b){
  const player=await currentPlayer(b),details=await profile(b,player);
  // Card identity lets a same-tab return to Mode Select skip a separate card check.
- const c=player.card,card=c?{ok:true,public_id:player.id,name:typeof c.username==='string'?c.username:'',grade:c.grade||null,card_code:player.session?.code||'',online:true,cloud:true}:null;
+ const c=player.card,card=c?{ok:true,public_id:player.id,name:shownName(player),...(needsName(player)?{name_reset:true}:{}),grade:c.grade||null,card_code:player.session?.code||'',online:true,cloud:true}:null;
  let timer;
  try{
   // v148.63: the teacher's game-mode switches (Coming soon) ride along with the bootstrap.
@@ -1376,7 +1436,7 @@ async function storyProgress(b){
   delete out._stages;return out;
  },e=>{try{localStorage.removeItem(TERRITORY_KEY);}catch(_){}throw e;});
 }
-const READ_ONLY_PATHS=new Set(['ping','/api/rules/status','/api/ranked/ladder','/api/ranked/season','/api/duel/find','/api/pass/state','/api/oppass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
+const READ_ONLY_PATHS=new Set(['ping','/api/player/name-check','/api/rules/status','/api/ranked/ladder','/api/ranked/season','/api/duel/find','/api/pass/state','/api/oppass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
 const readOnly=(path,body)=>READ_ONLY_PATHS.has(path)||(path==='/api/rankings/icon'&&body?.action!=='set')||(path==='/api/adventure/progress'&&body?.action==='load');
 // v148.49 Which Firebase rules are published? rulesInfo/<version> may only be read under the
 // newest rules (the document itself never exists). 'current' | 'old' | 'unknown'.
@@ -1422,6 +1482,8 @@ async function route(path,body={}){
  if(path==='/api/adventure/progress')return adventureProgress(body);
  if(path==='/api/adventure/bootstrap')return bootstrapPlayer(body);
  if(path==='/api/profile')return profile(body);
+ if(path==='/api/player/name-check')return nameCheck(body); // v161 name reset
+ if(path==='/api/player/rename')return renameSelf(body);
  if(path==='/api/tutorial/state')return tutorialState(body);
  if(path==='/api/tutorial/progress')return tutorialProgress(body);
  if(path==='/api/tutorial/squad')return squadTutorialProgress(body);

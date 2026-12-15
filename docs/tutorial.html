@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="guild-coins.css?v=73">
 <link rel="stylesheet" href="ak-theme.css?v=8">
 <link rel="stylesheet" href="battle-fx.css?v=151">
-<link rel="stylesheet" href="tutorial-guide.css?v=8"><script src="tutorial-intro.js?v=1"></script>
+<link rel="stylesheet" href="tutorial-guide.css?v=161"><script src="tutorial-intro.js?v=161"></script>
 <link rel="preload" as="image" href="assets/bosses/tutorial-bg.webp">
 <link rel="preload" as="image" href="assets/bosses/tutorial.webp">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ak-roboto-var.woff2" crossorigin>
@@ -57,12 +57,7 @@
       <button class="tutorial-coach-btn" type="button" id="coachNext" hidden>NEXT ▸</button>
       <button class="tutorial-coach-btn" type="button" id="retryTutorialSave" hidden>RETRY SAVING</button>
     </section>
-    <div class="overlay" id="tutorialModeOverlay" aria-hidden="true">
-      <div class="overlayBox modeSelectMenu" role="dialog" aria-modal="true" aria-label="Mode Select">
-        <h2>MODE SELECT</h2><p class="tutorial-overlay-instruction">LESSON 5 — Open Recruitment.</p><div class="overlayChoices show" id="tutorialModeChoices"></div>
-      </div>
-    </div>
-    <div class="overlay" id="tutorialFinishOverlay" aria-hidden="true"><div class="overlayBox" role="dialog" aria-modal="true"><h2>TUTORIAL COMPLETE!</h2><p>You are ready to play.</p><button type="button" class="choiceBtn tutorial-finish-btn" id="finishBtn"><span class="title">START ADVENTURE ▶</span></button></div></div>
+    <div class="overlay" id="tutorialFinishOverlay" aria-hidden="true"><div class="overlayBox" role="dialog" aria-modal="true"><h2>TUTORIAL COMPLETE!</h2><button type="button" class="choiceBtn tutorial-finish-btn" id="finishBtn"><span class="title">START ADVENTURE ▶</span></button></div></div>
   </div>
 
   <div class="uiRow">
@@ -99,5 +94,5 @@
   </div>
 </div>
 <canvas id="tutorialSpotlight" hidden aria-hidden="true"></canvas>
-<script type="module">await import('./online-spark.js?v=158.5');await import('./tutorial.js?v=148.86');</script>
+<script type="module">await import('./online-spark.js?v=161');await import('./tutorial.js?v=161');</script>
 </body></html>

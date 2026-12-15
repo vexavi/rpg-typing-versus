@@ -14,10 +14,9 @@
 .teacher-hub-nav__home:hover {background:#f7dd75!important;}
 .teacher-hub-nav__links {display:flex;align-items:center;gap:3px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#7386a2 transparent;flex:1;}
 .teacher-hub-nav__links a[aria-current="page"] {background:#3b5374;color:#fff;border-color:#617b9b;}
-.teacher-hub-nav__label {color:#b2c2d9;white-space:nowrap;letter-spacing:.07em;font-size:11px;text-transform:uppercase;font-weight:800;}
 body.teacher-nav-ready { scroll-padding-top:80px; }
 body.teacher-nav-ready > main { min-width:0; }
-@media(max-width:700px){.teacher-hub-nav__inner{flex-wrap:wrap;padding:8px;gap:5px}.teacher-hub-nav__home{padding:7px 10px!important}.teacher-hub-nav__label{display:none}.teacher-hub-nav__links{width:100%;flex-basis:100%;}.teacher-hub-nav a{min-height:34px;padding:6px 9px;font-size:12px;}}
+@media(max-width:700px){.teacher-hub-nav__inner{flex-wrap:wrap;padding:8px;gap:5px}.teacher-hub-nav__home{padding:7px 10px!important}.teacher-hub-nav__links{width:100%;flex-basis:100%;}.teacher-hub-nav a{min-height:34px;padding:6px 9px;font-size:12px;}}
 /* The old shard test page centers its body with CSS grid. The shared navigation must stay at the top. */
 body.teacher-nav-ready.teacher-nav-aura {display:block!important;} 
 body.teacher-nav-ready.teacher-nav-aura main {margin:30px auto 50px;}

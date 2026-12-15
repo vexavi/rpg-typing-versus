@@ -126,7 +126,7 @@
   const net=fresh.reduce((a,x)=>a+x.d,0),sgn=v=>v>0?'+'+fmt(v):v<0?'−'+fmt(-v):'±0';
   const el=document.createElement('div');el.className='rk-away '+(net>0?'is-up':net<0?'is-down':'');el.setAttribute('role','status');
   el.innerHTML=`<b>WHILE YOU WERE AWAY</b><ul>${fresh.slice(-5).map(x=>`<li class="${x.d>0?'is-up':'is-down'}"><span class="rk-away-t">${x.d>0?`Your ghost beat <b>${esc(x.n)}</b>`:`<b>${esc(x.n)}</b> beat your ghost`}</span><span class="rk-away-v">${sgn(x.d)}</span></li>`).join('')}</ul>
-   <p>Rating ${sgn(net)}${data.awayCap>0?` <small>(at most ±${fmt(data.awayCap)} per 20-minute board update)</small>`:''}</p><button type="button" class="rk-away-ok" aria-label="OK">OK</button>`;
+   <p>Rating ${sgn(net)}</p><button type="button" class="rk-away-ok" aria-label="OK">OK</button>`;
   el.querySelector('.rk-away-ok').addEventListener('click',()=>el.remove());
   card.prepend(el);
   try{localStorage.setItem(awaySeenKey(data.me_id),String(Math.max(...fresh.map(x=>x.t))));}catch(_){}
@@ -152,7 +152,7 @@
    ${duelsToday(me)?`<span class="rk-day-line${resting(me)?' is-full':''}">Ranked duels today: <b>${fmt(Math.min(duelsToday(me),dayCap()))} / ${fmt(dayCap())}</b></span>`:''}
    ${needTutorial?'<button type="button" class="rk-play rk-tut-main">TUTORIAL <span aria-hidden="true">▶</span></button>'
      :seasonClosed()?`<button type="button" class="rk-play rk-find is-closed">SEASON ENDED</button><span class="rk-closed-note">Season ${fmt(data.season)} is over. Wait for Season ${fmt((data.season||1)+1)}!</span><button type="button" class="rk-tut">TUTORIAL</button>`
-     :resting(me)?`<button type="button" class="rk-play rk-find is-closed is-rest">BACK TOMORROW</button><span class="rk-closed-note">You played ${fmt(dayCap())} ranked duels today. Ranked opens again at midnight. Adventure is still open!</span><button type="button" class="rk-tut">TUTORIAL</button>`
+     :resting(me)?`<button type="button" class="rk-play rk-find is-closed is-rest">BACK TOMORROW</button><span class="rk-closed-note">You played ${fmt(dayCap())} ranked duels today. Ranked opens again at midnight.</span><button type="button" class="rk-tut">TUTORIAL</button>`
      :'<button type="button" class="rk-play rk-find">FIND DUEL <span aria-hidden="true">▶</span></button><button type="button" class="rk-tut">TUTORIAL</button>'}`;
   card.querySelector('.rk-play').addEventListener('click',needTutorial?startTutorial:resting(me)?()=>{}:()=>void findDuel());
   card.querySelector('.rk-tut')?.addEventListener('click',startTutorial);
@@ -610,7 +610,9 @@
   if(o.tutorial)w.querySelector('.rk-res-win').insertAdjacentHTML('beforeend',`<img class="rk-gi-chibi rk-res-chibi" src="${esc(CHIBI())}" alt="" aria-hidden="true" decoding="async" draggable="false">`);
   document.body.appendChild(w);
   const btn=w.querySelector('.rk-continue'),box=w.querySelector('.rk-res-rank');
-  const done=()=>{w.remove();o.onDone?.();};
+  // v161 Battle Pass points / coins from this duel wait until the result is closed (they used to cover it)
+  const release=window.RPG_ACQUIRE?.hold?.()||(()=>{});
+  const done=()=>{w.remove();o.onDone?.();release();};
   btn.addEventListener('click',done);
   Promise.resolve(promise).then(r=>{
    if(o.tutorial){box.innerHTML=tutorialResult(won);return;}
@@ -625,9 +627,9 @@
    box.innerHTML=`<p class="rk-res-rp is-${up?'up':'down'}">${sign}${Math.abs(r.delta)} <span>RATING ${fmt(r.rp)}</span></p>
     <p class="rk-res-change is-${r.change==='up'||r.change==='first'?'up':r.change==='down'?'down':'held'}">${esc(moved)}</p>
     <p class="rk-res-line rk-res-wl">${fmt(r.wins)}–${fmt(r.losses)} this season</p>
-    ${r.capped?`<p class="rk-res-line rk-res-note">Training ghosts can't take you above ${fmt(r.botCap||1150)}. Beat a classmate's ghost to climb higher!</p>`:r.bot?'<p class="rk-res-line rk-res-note">Training ghost: rating counted half.</p>':''}
+    ${r.capped?`<p class="rk-res-line rk-res-note">Training ghosts can't take you above ${fmt(r.botCap||1150)}.</p>`:r.bot?'<p class="rk-res-line rk-res-note">Training ghost: rating counted half.</p>':''}
     ${r.ghostChange?`<p class="rk-res-line rk-res-ghost">${esc(d?.name||'Their')}'s rating ${r.ghostChange>0?'+':'−'}${fmt(Math.abs(r.ghostChange))} <span>(their ghost ${r.ghostChange>0?'won':'lost'})</span></p>`:''}
-    ${r.today?`<p class="rk-res-line rk-res-day">${r.today>=(r.dailyDuels||20)?`That was ranked duel ${fmt(r.dailyDuels||20)} of ${fmt(r.dailyDuels||20)} today. Ranked rests until midnight. Adventure is still open!`:`Ranked duels today: ${fmt(r.today)} / ${fmt(r.dailyDuels||20)}`}</p>`:''}
+    ${r.today?`<p class="rk-res-line rk-res-day">${r.today>=(r.dailyDuels||20)?`That was ranked duel ${fmt(r.dailyDuels||20)} of ${fmt(r.dailyDuels||20)} today. Ranked rests until midnight.`:`Ranked duels today: ${fmt(r.today)} / ${fmt(r.dailyDuels||20)}`}</p>`:''}
     <p class="rk-res-line">${sticker(STICKERS[RESULT_MOOD[kind]].file,'rk-res-kurone rk-reaction')}<span><b>Kurone:</b> ${esc(pick(KURONE[kind]))}</span></p>`;
   }).catch(()=>{box.innerHTML='<p class="rk-res-change is-held">RATING NOT SAVED</p>';}).finally(()=>{btn.disabled=false;btn.focus();});
  }

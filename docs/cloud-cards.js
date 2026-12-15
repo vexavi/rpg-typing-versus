@@ -1,5 +1,5 @@
-await import('./online-spark.js?v=158.5');
-import {googleTeacher,currentTeacher,teacherSignOut,listCards,createCards,importCards,disableCard,enableCard,clearCard,revokeCard,rotateCard,normalizeCode,formatCode,errorMessage} from './cloud-api.js?v=158.5';
+await import('./online-spark.js?v=161');
+import {googleTeacher,currentTeacher,teacherSignOut,listCards,createCards,importCards,disableCard,enableCard,clearCard,revokeCard,rotateCard,formatCode,errorMessage} from './cloud-api.js?v=161';
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1';
 const $=s=>document.getElementById(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let teacher=null,records=[],busy=false;
@@ -77,7 +77,7 @@ $('list').addEventListener('click',e=>{const btn=e.target.closest('[data-act]');
    // v148.82 the new card is ticked, ready for Print selected
    document.querySelectorAll('.chosen').forEach(x=>{x.checked=x.value===newCode;});updatePrintLabel();
    message('New card for '+card.publicId+' is ticked: press “Print selected”. The old card no longer works.');return;}
-  if(action==='reset'){if(!confirm('Clear the username for '+card.publicId+'?'))return;await clearCard(code)}
+  if(action==='reset'){if(!confirm('Reset the name for '+card.publicId+'? Their game asks them to type a new name on Mode Select (no card scan needed).'))return;await clearCard(code)}
   if(action==='disable')await disableCard(code);
   if(action==='enable')await enableCard(code);
   if(action==='revoke'){if(!confirm('Revoke '+card.publicId+' and erase its registered name? The record remains disabled to prevent accidental ID reuse.'))return;await revokeCard(code)}

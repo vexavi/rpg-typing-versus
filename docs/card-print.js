@@ -64,6 +64,7 @@
  }
  async function print(cards,o={}){
   if(!cards.length)throw Error('Choose at least one card to print.');
+  if(typeof window.RPGQrSvg!=='function')throw Error('The QR code maker did not load. Reload the page and try again.'); // v161 never print cards without a QR
   const base=o.base||qrBase();
   try{const u=new URL(base);if(u.protocol!=='https:'&&!['localhost','127.0.0.1','game.test'].includes(u.hostname))throw 0;}
   catch(_){throw Error('Set the QR link (game address) on the Player cards page before printing.');}

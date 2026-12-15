@@ -69,7 +69,7 @@ async function save(code,identity,progress){
 async function updateConfirmedProgress(code,payload){
  const key=await keyFor(code);if(!key)return false;
  const record=safeRead(key);if(!record||record.v!==1)return false;
- const p=record.progress||{};
+ 
  const val=k=>Math.max(0,Math.trunc(Number(payload?.[k])||0));
  record.progress={xp:val('xp'),achievements:Array.isArray(payload?.achievements)?payload.achievements.filter(x=>typeof x==='string'&&!['extra_clear','master_clear'].includes(x)).slice(0,100):[],
    best_normal:val('best_normal'),

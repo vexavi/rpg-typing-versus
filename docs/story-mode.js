@@ -10,7 +10,7 @@ const STAR_STORAGE='rpg_story_best_stars_v1__'+scope;
 const validId=id=>/^[1-9]\d{0,3}-[1-9]\d{0,3}$/.test(String(id||''));
 const safeAudio=s=>/^story\/audio\/[a-zA-Z0-9][\w.-]*\.(?:mp3|m4a|webm|opus|ogg|wav)$/i.test(String(s||''));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const clampStars=n=>Math.max(0,Math.min(4,Math.trunc(Number(n)||0)));
+
 const starsForDamage=(damage,stageId=null)=>{
  const st=chapters?.flatMap(ch=>ch.stages).find(s=>s.id===stageId);
  const limits=st?.stars?.damageMax||[0,1,2,3];
@@ -69,7 +69,7 @@ function normalizeManifest(raw){
 async function loadManifest(refresh=false){
  if(chapters&&!refresh)return chapters;
  // Do not silently revert to stale static chapters if a Firestore read fails.
- const {loadEffectiveStory}=await import('./story-content-cloud.js?v=158.5');
+ const {loadEffectiveStory}=await import('./story-content-cloud.js?v=161');
  const {manifest}=await loadEffectiveStory();
  chapters=normalizeManifest(manifest);
  retiredTerritoryIds=new Set((manifest.retiredChapterIds||[]).map(String));
@@ -485,10 +485,7 @@ function showConquestReward(run,step){
  });
 }
 function cancelConquestOverlay(){if(conquestOverlayFinish)conquestOverlayFinish();}
-function conquestBannerResult(run,done,captured,animate){
- const atlas=window.RPG_CONQUEST_MAP;
- return `<div class="cq-result-banner">${atlas.banner(run.chapter,{total:run.encounters.length,cleared:done,segmented:true,captured,animate})}</div>`;
-}
+
 // v148.85 Heat + reward of this territory, shown before the run (cached 60 s for the run start)
 async function paintHeat(tid,el){
  const R=window.RPG_TERRITORY_RAMP;if(!el||!R||!window.RPG_V66?.call||window.RPG_V66_DISCONNECTED||!navigator.onLine)return;

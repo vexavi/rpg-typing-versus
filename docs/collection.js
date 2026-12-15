@@ -14,7 +14,6 @@
  const FACE={heart:[51.0,35.0],alden:[45.2,10.7],anodyne:[46.7,9.0],aveline:[59.8,10.2],cassian:[59.4,19.9],crossbow:[51.2,10.7],elise:[48.5,12.2],hexaxe:[51.7,10.0],hound:[65.2,33.7],isolde:[50.6,14.3],kade:[49.4,10.0],livia:[44.2,14.7],lupa:[79.2,20.0],mira:[51.7,10.2],nitrate:[40.8,19.7],nora:[48.1,12.4],seraphine:[57.3,9.9],shield:[38.5,12.2],tavi:[52.5,21.3],vern:[39.8,15.9],vex:[56.2,9.7],kurone:[55.0,22.8]};
  const NAMES=['NONE','WHITE','AZURE','VIOLET','GOLD'];
  let player=null,code='',catalog=[],filter='all',ownedOnly=false,current=-1,lastFocus=null,openId='',working=false,armed=-1,armTimer=0,hover=null;
- const JP=['なし','白光','蒼光','紫光','金光'];
 
  const owned=id=>Math.max(0,Math.trunc(Number(player?.recruitment?.owned?.[id])||0));
  const auraOf=id=>{const a=player?.recruitment?.auras?.[id]||{};const e=Number(a.equipped),l=Number(a.level);return {equipped:Number.isInteger(e)&&e>=0&&e<=4?e:0,level:Number.isInteger(l)&&l>=0&&l<=4?l:0};};
@@ -51,7 +50,7 @@
  function openDetail(id){
   const items=viewable(),i=items.findIndex(c=>c.id===id);if(i<0)return;
   if($('detail').hidden)lastFocus=document.activeElement;
-  current=i;const c=items[i],n=owned(c.id),a=auraOf(c.id);
+  current=i;const c=items[i],n=owned(c.id);
   if(openId!==c.id){armed=-1;hover=null;clearTimeout(armTimer);delete $('dImg').dataset.auraForce;$('dAuraMsg').textContent='';$('dAuraMsg').dataset.kind='';}
   openId=c.id;
   const rule=window.RPG_OPERATOR_PASSIVES?.RULES?.[c.id];
@@ -78,13 +77,13 @@
   window.RPG_AURA?.refresh?.();
   // v148.9: 5★/6★ operators have a "Who Am I?" lesson.
   $('dWho').hidden=c.rarity<5;
-  if(guideStep==='pick'){guideChar=c.id;guideLock(700);setTimeout(guideBack,450);} // v148.86 the tour skips auras
+  if(guideStep==='pick'){guideLock(700);setTimeout(guideBack,450);} // v148.86 the tour skips auras
   else if(guideStep==='pick56'&&c.rarity>=5){guideStep='who';guideLock(700);setTimeout(guideWho,450);}
  }
 
  // ---- First-visit guide (runs once, right after the first-time tutorial) ------------
  const G=()=>window.RPG_TUTORIAL_GUIDE,KG='GUIDE · COLLECTION';
- let guideStep='',guideChar='',freeAura=false;
+ let guideStep='';
  // v148.55: between guide steps (panel opening/closing) nothing else can be pressed.
  let guideLockUntil=0;const guideLock=ms=>{guideLockUntil=Date.now()+ms;};
  for(const t of ['pointerdown','click','keydown'])document.addEventListener(t,e=>{if(Date.now()<guideLockUntil&&!G()?.active?.()){e.preventDefault();e.stopImmediatePropagation();}},true);
@@ -117,28 +116,7 @@
   G().show({target:()=>[...$('grid').querySelectorAll('.cl-card:not(.is-locked)')],park:true,kicker:KG,title:'Open a character',
    text:'Tap one!'});
  }
- function guideAura(){
-  G().show({target:'#dAuras',allowTarget:false,kicker:KG,title:'Auras',
-   text:'AURA = a glow. Costs ◆ shards.',
-   button:{label:'NEXT ▸',onClick:guideFree}});
- }
- function guideFree(){
-  const c=catOf(guideChar);
-  const canGift=c&&c.rarity===4&&auraOf(c.id).level===0&&player?.recruitment?.tutorialAuraFree!==true;
-  if(!canGift){guideBack();return;}
-  freeAura=true;renderAura(c);
-  G().show({target:()=>$('dAuras').querySelector('[data-tier="1"]'),kicker:KG,title:'A free gift!',
-   text:'A FREE gift for you! Tap WHITE.'});
- }
- function guideEquipped(){
-  G().show({target:'#dArt',allowTarget:false,kicker:KG,title:'Aura unlocked!',
-   text:'It glows! Tap NONE to turn it off.',
-   button:{label:'NEXT ▸',onClick:guideBack}});
- }
- function guideFreeFailed(){
-  G().show({kicker:KG,title:'Gift not saved',text:'The gift did not save. Please tell your teacher.',
-   button:{label:'NEXT ▸',onClick:guideBack}});
- }
+ 
  function guideBack(){
   guideStep='back';
   G().show({target:'#detail [data-close]',kicker:KG,title:'Go back',text:'Tap ‹'});
@@ -178,32 +156,28 @@
   $('dBank').innerHTML=`<i class="cl-gem r${r}" aria-hidden="true"></i>${have} <small>${r}★ SHARD${have===1?'':'S'}</small>`;
   $('dAuras').innerHTML=NAMES.map((nm,i)=>{
    const st=tierState(i,a),cost=core?core.cost(r,i):0;
-   const gift=freeAura&&c.id===guideChar&&st==='next'&&i===1;
-   const sub=gift?'FREE':st==='equipped'?'✓ ON':st==='owned'?'EQUIP':st==='next'?(armed===i?'CONFIRM':`<i class="cl-gem r${r}" aria-hidden="true"></i>${cost}`):'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+   const sub=st==='equipped'?'✓ ON':st==='owned'?'EQUIP':st==='next'?(armed===i?'CONFIRM':`<i class="cl-gem r${r}" aria-hidden="true"></i>${cost}`):'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
    const label=`${i?nm.charAt(0)+nm.slice(1).toLowerCase()+' aura':'No aura'}: ${st==='equipped'?'equipped':st==='owned'?'tap to equip':st==='next'?`unlock for ${cost} ${r}-star shard${cost===1?'':'s'}`:'locked'}`;
-   return `<button type="button" class="cl-aura is-${st}${armed===i?' is-armed':''}${st==='next'&&have<cost&&!gift?' is-short':''}" data-tier="${i}" style="--aura:${core?.colors?.[i]||'#999'}" aria-pressed="${st==='equipped'}" aria-label="${esc(label)}"${working?' disabled':''}>
+   return `<button type="button" class="cl-aura is-${st}${armed===i?' is-armed':''}${st==='next'&&have<cost?' is-short':''}" data-tier="${i}" style="--aura:${core?.colors?.[i]||'#999'}" aria-pressed="${st==='equipped'}" aria-label="${esc(label)}"${working?' disabled':''}>
     <span class="cl-orb t${i}" aria-hidden="true"></span><b>${i?nm:'NONE'}</b><small>${sub}</small></button>`;
   }).join('');
  }
- async function saveAura(action,target,free=false){
+ async function saveAura(action,target){
   const c=catOf(openId);if(!c)return;
   working=true;renderAura(c);auraMsg('Saving…');
   try{
-   const r=await cloud.call('/api/aura/change',{card_code:code,character_id:c.id,action,target,...(free?{free:true}:{})});
-   if(free){freeAura=false;player.recruitment.tutorialAuraFree=true;}
+   const r=await cloud.call('/api/aura/change',{card_code:code,character_id:c.id,action,target});
    for(const f of ['shards','shards5','shards6'])if(Number.isFinite(Number(r[f])))player.recruitment[f]=Number(r[f]);
    player.recruitment.auras=r.auras;window.RPG_AURA?.setPlayer?.(player);
    auraMsg(action==='upgrade'?`${NAMES[r.level]} aura unlocked and equipped.`:`${r.equipped?NAMES[r.equipped]+' aura':'No aura'} equipped.`,'ok');
    const art=$('dArt');art.classList.remove('is-flash');void art.offsetWidth;art.classList.add('is-flash');
   }catch(e){
    auraMsg('Could not save · '+(e?.message||'Try again.'),'error');
-   if(free){freeAura=false;setTimeout(guideFreeFailed,60);}
    try{player=await cloud.call('/api/profile',{card_code:code});window.RPG_AURA?.setPlayer?.(player);}catch{}
   }finally{
    working=false;armed=-1;hover=null;clearTimeout(armTimer);showAura(null);render();
    if(!$('detail').hidden){renderAura(c);$('dCopies').textContent=`RECRUITED ×${owned(c.id)}`;}
    $('dAuras').querySelector(`[data-tier="${target}"]`)?.focus({preventScroll:true});
-   if(free&&player.recruitment.tutorialAuraFree===true)setTimeout(guideEquipped,250);
   }
  }
  function auraTap(i){
@@ -212,7 +186,6 @@
   if(st==='equipped'){auraMsg(i?`${NAMES[i]} aura is already equipped.`:'No aura is equipped.');return;}
   if(st==='owned'){void saveAura('equip',i);return;}
   if(st==='locked'){armed=-1;auraMsg(`Unlock ${NAMES[a.level+1]} first · auras unlock in order.`);renderAura(c);return;}
-  if(freeAura&&c.id===guideChar&&i===1&&st==='next'){void saveAura('upgrade',1,true);return;} // guide gift: one tap
   const cost=core.cost(r,i),have=core.balance(player.recruitment,r);
   if(have<cost){auraMsg(`Need ${cost-have} more ${r}★ shard${cost-have===1?'':'s'} · get them from duplicate ${r}★ recruits.`,'error');return;}
   if(armed!==i){ // first tap arms the purchase for 4 seconds

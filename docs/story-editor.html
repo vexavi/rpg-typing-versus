@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Adventure Editor — Typing Adventure</title>
-<link rel="stylesheet" href="teacher-nav.css?v=148.9"><script defer src="teacher-nav.js?v=149.0"></script>
+<link rel="stylesheet" href="teacher-nav.css?v=161"><script defer src="teacher-nav.js?v=161"></script>
 <link rel="stylesheet" href="story-editor.css?v=148.12">
 <script src="asset-manifest.js?v=135.0"></script><script defer src="game-mechanics.js?v=147.0"></script><script defer src="custom-mechanics.js?v=148.60"></script>
 </head><body><main>
@@ -18,7 +18,7 @@
 window.RPG_STORY_EDITOR_BOOT={loaded:false};
 // A classic-script loader can report a module import failure rather than leaving
 // the page permanently stuck on "Loading territories".
-import('./story-editor.js?v=158.5').catch(error=>{
+import('./story-editor.js?v=161').catch(error=>{
  const notice=document.getElementById('status');
  notice.className='error';
  notice.textContent='Adventure Editor script failed to start: '+String(error?.message||error).slice(0,240)+'. Check the uploaded docs/ files and refresh.';

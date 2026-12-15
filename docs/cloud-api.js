@@ -111,7 +111,38 @@ async function clearCardDevices(code){try{const c=await getDoc(doc(db,'cloudCard
 async function markPlayer(code,disabled){try{const c=await getDoc(doc(db,'cloudCards',normalizeCode(code)));const id=c.exists()&&c.data().publicId;if(id)await updateDoc(doc(db,'players',id),{disabled});}catch(_){/* no player yet */}}
 export async function disableCard(code){await updateDoc(doc(db,'cloudCards',normalizeCode(code)),{disabled:true});await clearCardDevices(code);await markPlayer(code,true);}
 export async function enableCard(code){await updateDoc(doc(db,'cloudCards',normalizeCode(code)),{disabled:false});await markPlayer(code,false);}
-export async function clearCard(code){return updateDoc(doc(db,'cloudCards',normalizeCode(code)),{username:null,registeredAt:null,character:'mc'})}
+// v161 Reset name: the card's name is emptied and the student's game asks for a new name on Mode Select (no card
+// scan). Until then the Player ID stands in for the name in the game and on the leaderboards, so the old name is gone
+// everywhere straight away. nameReset.hold = the stand-in, nameReset.was = the old name (the student must pick another).
+const BOARD_MODES=['normal','challenge','shared'];
+async function boardDocs(id){
+ const [l,...entries]=await Promise.all([getDoc(doc(db,'rankLadder',id)),...BOARD_MODES.map(m=>getDoc(doc(db,'rankEntries',`${id}_${m}`)).catch(()=>null))]);
+ return {ladder:l.exists()?l:null,entries:entries.filter(e=>e?.exists())};
+}
+// The shared boards that show this player are rebuilt by their next viewer, so a new name shows there straight away
+// (the Ranked board normally only re-reads entries with new results, and Normal boards are kept for up to 4 hours).
+const SCORE_BOARDS=['normal_1','normal_2','normal_3','normal_all','shared_all'];
+async function refreshBoards(id,ladder){
+ const jobs=[];
+ if(ladder?.data()?.season)jobs.push(deleteDoc(doc(db,'ladderSnapshots','s'+ladder.data().season)));
+ const boards=await Promise.all(SCORE_BOARDS.map(b=>getDoc(doc(db,'rankSnapshots',b)).catch(()=>null)));
+ for(const b of boards)if(b?.exists()&&(b.data().entries||[]).some(e=>e?.public_id===id))jobs.push(deleteDoc(b.ref));
+ await Promise.allSettled(jobs);
+}
+export async function clearCard(code){
+ const ref=doc(db,'cloudCards',normalizeCode(code)),snap=await getDoc(ref);
+ if(!snap.exists()||snap.data().deleted)throw Error('Card not found.');
+ const id=snap.data().publicId,hold=id,batch=writeBatch(db);
+ batch.update(ref,{username:null,registeredAt:null});
+ const [p,boards]=await Promise.all([getDoc(doc(db,'players',id)),boardDocs(id)]);
+ if(p.exists()){const d=p.data(),was=d.nameReset?.hold===d.username?String(d.nameReset?.was||''):String(d.username||snap.data().username||'');
+  batch.update(p.ref,{username:hold,'cosmetics.nickname':hold,nameReset:{hold,was}});}
+ if(boards.ladder)batch.update(boards.ladder.ref,{name:hold});
+ for(const e of boards.entries)batch.update(e.ref,{name:hold});
+ await batch.commit();
+ await refreshBoards(id,boards.ladder);
+ return {waiting:p.exists()};
+}
 // v148.45: the teacher names (or renames) a card. The name also changes on the student's
 // profile and on the leaderboards, so everywhere shows the same name straight away.
 export const cleanName=x=>String(x||'').trim().replace(/\s+/g,' ').slice(0,20);
@@ -121,12 +152,12 @@ export async function renameCard(code,newName){
  if(!snap.exists()||snap.data().deleted)throw Error('Card not found.');
  const id=snap.data().publicId,batch=writeBatch(db);
  batch.update(ref,{username:n,...(snap.data().registeredAt?{}:{registeredAt:serverTimestamp()})});
- const [p,l]=await Promise.all([getDoc(doc(db,'players',id)),getDoc(doc(db,'rankLadder',id))]);
+ const [p,boards]=await Promise.all([getDoc(doc(db,'players',id)),boardDocs(id)]);
  if(p.exists())batch.update(p.ref,{username:n,'cosmetics.nickname':n});
- if(l.exists())batch.update(l.ref,{name:n});
- const entries=await Promise.all(['normal','challenge','shared'].map(m=>getDoc(doc(db,'rankEntries',`${id}_${m}`)).catch(()=>null)));
- for(const e of entries)if(e?.exists())batch.update(e.ref,{name:n});
+ if(boards.ladder)batch.update(boards.ladder.ref,{name:n});
+ for(const e of boards.entries)batch.update(e.ref,{name:n});
  await batch.commit();
+ await refreshBoards(id,boards.ladder); // v161
  return n;
 }
 export async function revokeCard(code){await clearCardDevices(code);return updateDoc(doc(db,'cloudCards',normalizeCode(code)),{username:null,registeredAt:null,disabled:true,deleted:true})}
@@ -141,7 +172,9 @@ export async function rotateCard(code){
   tx.set(dest,{...oldsnap.data(),rotatedAt:serverTimestamp()});tx.delete(source);
  });
  // v148.82 a lost card: Chromebooks still signed in with it are signed out too (like Disable)
- if(publicId){try{await updateDoc(doc(db,'players',publicId),{ownerUids:[]});}catch(_){/* no player yet */}}
+ // v161 cardChangedAt: a Chromebook that remembers the old card checks the card again at its next player check
+ // (within about 5 minutes), so the old card stops working there too.
+ if(publicId){try{await updateDoc(doc(db,'players',publicId),{ownerUids:[],cardChangedAt:serverTimestamp()});}catch(_){/* no player yet */}}
  return fresh;
 }
 export function errorMessage(e){

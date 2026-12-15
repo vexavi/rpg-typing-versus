@@ -4,7 +4,7 @@
 (()=>{
  'use strict';
  const $=id=>document.getElementById(id), Q=()=>window.RPG_MOTION?.quality?.()||'full';
- const clamp=x=>Math.max(0,Math.min(1,x)),tau=2*Math.PI;
+ const tau=2*Math.PI;
  const styles={
   rift:{color:'#95e8ff',secondary:'#9188ff',kind:'mist'},
   valcrest:{color:'#ffcc65',secondary:'#cbdef0',kind:'metal'},

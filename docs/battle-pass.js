@@ -12,7 +12,7 @@
  let state=null,stateAt=0,loading=null,panel=null;
  const online=()=>!!(window.RPG_V68_CONNECTION?.connected&&!window.RPG_V66_DISCONNECTED&&window.ADVENTURE_PLAYER?.card_code&&window.RPG_V66?.call);
  const call=(path,body={})=>window.RPG_V66.call(path,{card_code:window.ADVENTURE_PLAYER.card_code,...body});
- function ensureCss(){if(document.getElementById('bp-css'))return;const l=document.createElement('link');l.id='bp-css';l.rel='stylesheet';l.href='battle-pass.css?v=5';document.head.appendChild(l);}
+ function ensureCss(){if(document.getElementById('bp-css'))return;const l=document.createElement('link');l.id='bp-css';l.rel='stylesheet';l.href='battle-pass.css?v=161';document.head.appendChild(l);}
  // v158.1 a request that never answers no longer blocks loading for good (12 s timeout), and a failure waits
  // 3 s, 6 s, 12 s … (max 1 min) before the next try instead of retrying (and reading Firebase) every second.
  let failN=0,failAt=0;
@@ -120,7 +120,7 @@
    </aside>
   </div>
   <div class="bp-foot">
-   <p>Every level: <b>${fmt(r.tierCoins)} Guild Coins</b> (a 10-pull). Levels never run out.</p>
+   <p>Every level: <b>${fmt(r.tierCoins)} Guild Coins</b></p>
    <p><span>TODAY</span> <b>${fmt(p.dayPP)} PP</b></p><p><span>THIS WEEK</span> <b>${fmt(p.weekPP)} / ${fmt(r.weekCap)} PP</b></p>
    ${b.ready>0?`<a class="bp-beginner" href="recruitment.html"><img src="${media('assets/acquire/permit.webp')}" alt="" aria-hidden="true">${b.ready} RECRUITMENT PERMIT${b.ready>1?'S':''} READY · FREE ×10 ›</a>`:b.nextLevel?`<p class="bp-beginner-next">Next Recruitment Permit (free ×10) at Lv.${b.nextLevel}</p>`:''}
   </div>`;
@@ -150,8 +150,7 @@
   const cur=lists[missionTab]||lists.daily;
   const rows=[...cur.rows].sort((a,b)=>(a.done?1:0)-(b.done?1:0));
   return `<div class="bp-mis">
-   <nav class="bp-mnav" aria-label="Mission lists">${Object.entries(lists).map(([k,v])=>`<button type="button" class="${k===missionTab?'is-on':''}" data-mtab="${k}" aria-pressed="${k===missionTab}"><b>${v.name}</b><small>${v.sub}</small></button>`).join('')}
-    <p class="bp-mnote">Normal Mode, All Grades Challenge and Adventure stages count. Practice does not.</p></nav>
+   <nav class="bp-mnav" aria-label="Mission lists">${Object.entries(lists).map(([k,v])=>`<button type="button" class="${k===missionTab?'is-on':''}" data-mtab="${k}" aria-pressed="${k===missionTab}"><b>${v.name}</b><small>${v.sub}</small></button>`).join('')}</nav>
    <section class="bp-mlist"><h3>${missionTab==='weekly'?`Week of ${esc(state.pass.week||'')}`:missionTab==='daily'?'Today':'Every run'}</h3><ul>${rows.map(missionRow).join('')}</ul></section>
   </div>`;
  }
@@ -165,7 +164,7 @@
     box.querySelector('.bp-retry')?.addEventListener('click',()=>{box.innerHTML='<p class="bp-empty">Loading your Battle Pass…</p>';void load(true);});
     return;}
    box.innerHTML=`<p class="bp-empty">${online()?'Loading your Battle Pass…':'Connect to the internet to see your Battle Pass.'}</p>`;return;}
-  const p=state.pass,r=state.rules,pr=progress(),left=seasonLeft(state.config);
+  const r=state.rules,pr=progress(),left=seasonLeft(state.config);
   const scroller=box.querySelector('.bp-cols'),keep=scroller?scroller.scrollLeft:null;
   box.innerHTML=`<header class="bp-level">
     <div class="bp-emblem"><span class="bp-emblem-mark" aria-hidden="true">S${fmt(state.config.season)}</span><span><b>Season ${fmt(state.config.season)}</b><small>Battle Pass</small></span></div>
@@ -183,7 +182,7 @@
  }
  // v148.38: the exclusive operator gets the same single-pull reveal as Recruitment (it is not
  // a pull: no coins, no pity). The reveal files are loaded only when needed.
- const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2','recruitment-reveal-sc.css?v=5'],js:'recruitment-reveal.js?v=165'};
+ const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2','recruitment-reveal-sc.css?v=5'],js:'recruitment-reveal.js?v=161'};
  let revealLoad=null;
  function loadReveal(){
   if(window.RPG_RECRUITMENT_REVEAL)return Promise.resolve(true);

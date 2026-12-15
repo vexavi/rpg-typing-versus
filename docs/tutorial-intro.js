@@ -6,7 +6,7 @@
 (()=>{
  'use strict';
  const reduce=matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
- const NS='http://www.w3.org/2000/svg';
+ 
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  function backdropSvg(){
   // Rounded "four-lobe" outline, corner ticks, faint emblem and four hatched discs.

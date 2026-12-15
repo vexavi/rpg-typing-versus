@@ -10,9 +10,8 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
 // A preview must never change the live student's sessionStorage card credentials.
-const demo=query.has('demo')||/tutorial-preview\.html$/.test(location.pathname);
-const replay=query.has('replay')||demo;
-const context=demo?(window.RPG_TUTORIAL_DEMO_CONTEXT||{}):(()=>{try{return JSON.parse(sessionStorage.getItem('rpgAdventureContext')||'{}')}catch{return {}}})();
+const replay=query.has('replay');
+const context=(()=>{try{return JSON.parse(sessionStorage.getItem('rpgAdventureContext')||'{}')}catch{return {}}})();
 const cloud=window.RPG_V66;
 const code=context.card_code;
 const TOTAL=4;
@@ -125,7 +124,6 @@ function startSpotlight(){
 // ---- battle helpers ---------------------------------------------------------------
 function stop(){if(frameId!==null){cancelAnimationFrame(frameId);frameId=null;}}
 function routeMenu(){
- if(demo){location.replace('tutorial-preview.html?demo=1');return;}
  // Lesson 5 happens on the REAL Mode Select; the engine adds the guard rails.
  sessionStorage.setItem('rpgReturnToAdventureModeSelect','1');
  location.replace('adventure.html?card='+encodeURIComponent(code||''));
@@ -179,10 +177,8 @@ function lesson(i){
  $('lessonTitle').textContent=titles[i]||'';
  log('');status('');clearWord();updateBars();updateProgress();
  if(i>=5){
-  // The live tutorial continues on the real Mode Select. Only the teacher preview
-  // (no player account) keeps a stand-in menu.
-  if(!demo){routeMenu();return;}
-  showDemoModeSelect();return;
+  // The tutorial continues on the real Mode Select.
+  routeMenu();return;
  }
  ({1:lesson1,3:fallingLesson,4:fallingLesson})[i]();
 }
@@ -274,23 +270,6 @@ $('answerForm').addEventListener('submit',e=>{
 // Keep typing focused on the answer box, like the real battle.
 document.addEventListener('pointerdown',e=>{if(stage<=4&&!busy&&!e.target.closest('button')&&!input().disabled)setTimeout(()=>input().focus({preventScroll:true}),0);});
 
-// Teacher preview only: a stand-in for the real Mode Select (no account to open it with).
-function showDemoModeSelect(){
- stopSpotlight();$('trainingCoach').hidden=true;
- const choices=$('tutorialModeChoices');choices.replaceChildren();
- for(const title of ['Normal Mode','Practice','???','???','Recruitment','Collection','Rankings']){
-  const button=document.createElement('button');
-  button.type='button';
-  button.className='choiceBtn student-mode-card'+(title==='Recruitment'?' tutorial-target':' disabled');
-  button.disabled=title!=='Recruitment';
-  const label=document.createElement('span');label.className='title';label.textContent=title;
-  button.appendChild(label);
-  if(title==='Recruitment')button.addEventListener('click',()=>location.assign('recruitment-preview-v84.html?tutorial=demo'));
-  choices.appendChild(button);
- }
- $('tutorialModeOverlay').classList.add('show');$('tutorialModeOverlay').setAttribute('aria-hidden','false');
- choices.querySelector('.tutorial-target')?.focus({preventScroll:true});
-}
 function completed(){
  stop();stopSpotlight();$('tutorialFinishOverlay').classList.add('show');$('tutorialFinishOverlay').setAttribute('aria-hidden','false');
  $('stepCounter').textContent='COMPLETE';clearWord();input().disabled=true;
@@ -308,7 +287,7 @@ async function start(){
   const data=await cloud.call('/api/tutorial/state',{card_code:code});
   fillPlayer();
   $('loading').hidden=true;$('tutorialApp').hidden=false;
-  if(query.has('complete')&&(data.complete||demo)){completed();return;}
+  if(query.has('complete')&&data.complete){completed();return;}
   if(data.complete&&!replay){routeMenu();return;}
   // Lessons 1–4 done: continue on the real Mode Select (it resumes Recruitment too).
   if(!replay&&data.step>=4){routeMenu();return;}

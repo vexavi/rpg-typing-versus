@@ -122,7 +122,6 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   return new Promise(resolve=>{const img=new Image();img.decoding='async';img.onload=()=>{(img.decode?img.decode():Promise.resolve()).catch(()=>{}).then(()=>resolve(img));};img.onerror=()=>resolve(null);img.src=src;});
  }
 
-
  // All tracks use the same CSS animation start. Times below exclude the cover
  // (which straddles two documents) and the ready-only exit.
  const COVER=245, CUT=4090, RELEASE=320;

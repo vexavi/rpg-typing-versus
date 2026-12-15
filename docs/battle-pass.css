@@ -106,7 +106,6 @@
 .bp-mnav button.is-on{background:#ffe23a;border-bottom-color:#ffe23a}
 .bp-mnav button.is-on b,.bp-mnav button.is-on small{color:#18191c}
 .bp-mnav button:focus-visible{outline:2px solid #18191c;outline-offset:-2px}
-.bp-mnote{margin:auto 4px 2px;font-size:12px;line-height:1.35;color:#6d7076}
 .bp-mlist{min-height:0;overflow:auto;padding:12px 16px 16px}
 .bp-mlist h3{display:inline-block;margin:0 0 10px;padding:6px 26px;border:1px solid #c9cacd;border-radius:16px;background:#fafafa;font:600 14px/1 var(--ak-display,inherit);color:#3a3c41}
 .bp-mlist ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -131,7 +130,7 @@
  .bp-level{height:auto;flex-direction:column}.bp-emblem{width:auto;height:50px}.bp-levelbar{border-radius:0;padding:10px 14px}
  .bp-main{grid-template-columns:1fr}.bp-ex{flex-direction:row}.bp-ex-art{flex:0 0 120px;height:160px}
  .bp-track-label{flex-basis:84px}.bp-track-label img{width:56px}.bp-track-label b{font-size:12px}.bp-mile{display:none}
- .bp-mis{grid-template-columns:1fr}.bp-mnav{flex-direction:row;overflow-x:auto}.bp-mnote{display:none}
+ .bp-mis{grid-template-columns:1fr}.bp-mnav{flex-direction:row;overflow-x:auto}
  .bp-mrow{grid-template-columns:96px minmax(0,1fr) 56px;gap:10px}.bp-mstate{display:none}
 }
 

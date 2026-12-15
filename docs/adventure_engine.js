@@ -7,7 +7,6 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const ADVENTURE_SCOPE = String(ADVENTURE_CONTEXT.public_id || "guest").replace(/[^A-Z0-9_-]/gi, "").slice(0,32);
   const adventureKey = (k) => `${k}__${ADVENTURE_SCOPE}`;
 
-
   const clamp = (v,a,b)=> Math.max(a, Math.min(b,v));
   function escapeHtml(s){
     return String(s)
@@ -247,22 +246,6 @@ function fitAnswerToRight(wordEl){
       return words.length ? words : [];
     }catch(_){
       return [];
-    }
-  }
-
-  function saveCachedWordsForClassYear(value, words){
-    try{
-      const cleanWords = uniqueWordsByAnswer(words);
-      if(!cleanWords.length) return false;
-      localStorage.setItem(getVocabCacheKey(value), JSON.stringify({
-        v: 1,
-        classYear: cleanClassYear(value),
-        words: cleanWords,
-        updatedAt: Date.now()
-      }));
-      return true;
-    }catch(_){
-      return false;
     }
   }
 
@@ -653,8 +636,6 @@ function saveNormalCleared(){
   try{ localStorage.setItem(LS_KEY_NORMAL_CLEARED, "1"); queueAdventureSync(); }catch(_){}
 }
 
-
-
   // ---- Memory wipe cheat (persistent data reset) ----
 function wipeGameMemory(){
   // Remove only this game's stored keys (do not touch other sites' data).
@@ -717,14 +698,10 @@ function saveHighScore(mode, val){
   }catch(_){ /* ignore */ }
 }
 
-
-
-
 const STAGES_NORMAL = STAGES;
 // Clean base: disable all Normal / Challenge special gameplay mechanics.
 // Stage balance still comes from HTML/Google Sheets StageConfig.
 const SPECIAL_STAGE_MECHANICS_ENABLED = false;
-
 
 // Practice mode: Stage 1 baseline at 85% speed, boss invulnerable, infinite continues.
 // Drop-in assets you can add later (same folder as index.html):
@@ -761,7 +738,6 @@ const STAGES_PRACTICE = [
     };
   })()
 ];
-
 
 // Challenge mode: single-stage survival run.
 // Drop-in assets you can add later (same folder as index.html):
@@ -849,7 +825,6 @@ applyClassYearToVocab(activeClassYear);
 rememberStageBaseConfigs();
 applyCachedStageConfigToStageLists();
 
-
 let storySelectedStage = null;
 let storyBattleStage = null;
 let currentMode = "normal"; // normal / practice / challenge / story / shared
@@ -876,7 +851,6 @@ function setMode(mode){
   document.body.classList.toggle('story-squad-layout',currentMode==='story'&&/^[12]-/.test(String(storySelectedStage?.id||'')));
   updateUI();
 }
-
 
   const BASE_PLAYER_MAX_HP = 10;
   const CHEAT_SKIP_STAGE5 = "657810";
@@ -931,19 +905,17 @@ const overlayHint = document.getElementById("overlayHint");
   const profileCancelBtn = document.getElementById("profileCancelBtn");
   const profileHint = document.getElementById("profileHint");
 
-  const profileCloudIdInput = null; // classroom version: Username is the cloud key
+   // classroom version: Username is the cloud key
   const profileCloudPinInput = document.getElementById("profileCloudPinInput");
-  const profileCloudNewBtn = null;
+  
   const profileCloudLoadBtn = document.getElementById("profileCloudLoadBtn");
   const profileCloudSaveBtn = document.getElementById("profileCloudSaveBtn");
   const profileCloudStatus = document.getElementById("profileCloudStatus");
 
-
   const profileCoinsValue = document.getElementById("profileCoinsValue");
 const achOverlay = document.getElementById("achOverlay");
-  const achTitle = document.getElementById("achTitle");
-  const achDesc = document.getElementById("achDesc");
-  const achList = document.getElementById("achList");
+  
+  
   const achCloseBtn = document.getElementById("achCloseBtn");
 
 // ---- Profile / Level / Achievements (local, persistent; wiped by memorywipe1) ----
@@ -1107,7 +1079,6 @@ const achOverlay = document.getElementById("achOverlay");
     if(data.normalCleared === true) localStorage.setItem(LS_KEY_NORMAL_CLEARED, "1");
     else if(data.normalCleared === false) localStorage.removeItem(LS_KEY_NORMAL_CLEARED);
 
-
     if(Number.isFinite(Number(data.hiScoreNormal))) saveHighScore("normal", Number(data.hiScoreNormal));
     if(Number.isFinite(Number(data.hiScoreChallenge))) hiScoreChallenge = Math.max(hiScoreChallenge || 0, Number(data.hiScoreChallenge));
 
@@ -1209,10 +1180,7 @@ const achOverlay = document.getElementById("achOverlay");
       }, CLOUD_SYNC_DEBOUNCE_MS);
     }catch(_){/* ignore */}
   }
-  function scheduleCloudProfileSave(reason="checkpoint"){
-    // Backward-safe alias, but keep calls limited to checkpoint moments only.
-    requestCloudCheckpointSave(reason);
-  }
+  
   async function saveProfileToCloud(manual=false, reason="manual"){
     if(profileCloudBusy) return;
     if(manual && !syncProfileFromModalInputsForCloud()) return;
@@ -1325,8 +1293,6 @@ const achOverlay = document.getElementById("achOverlay");
   };
 
   // XP needed to go from this level to the next.
-  const xpToNextLevel = (level) => XP_BASE + (Math.max(1, Math.trunc(Number(level) || 1)) - 1);
-
 
   function createDefaultProfile(){
     return {
@@ -1519,12 +1485,7 @@ const achOverlay = document.getElementById("achOverlay");
   function getCoins(){
     return Math.max(0, Math.trunc(Number(profile && profile.coins) || 0));
   }
-  function setCoins(v){
-    if(!profile) return;
-    profile.coins = Math.max(0, Math.trunc(Number(v) || 0));
-    profile.updatedAt = Date.now();
-    saveProfile(profile);
-  }
+  
   function addCoins(v){
     if(unverifiedRun())return;
     if(!profile) return;
@@ -1602,14 +1563,10 @@ const achOverlay = document.getElementById("achOverlay");
   }
 
   // --- Challenge achievement checks ---
-  function isChallengeMode(){
-    return currentMode === "challenge";
-  }
 
   function checkChallengeAchievementsAfterStageClear(){
     return;
   }
-
 
   function syncCoreAchievementsFromFlags(){
     // If the player already had clears saved from older builds, auto-grant these.
@@ -1651,7 +1608,6 @@ const achOverlay = document.getElementById("achOverlay");
   function profileReady(){
     return !!(profile && String(profile.name || "").trim().length > 0 && profile.iconId);
   }
-
 
   // ---- v64 competitive runs (isolated from old v63 browser highs) ----
   let rankedRun = null;
@@ -1975,7 +1931,6 @@ const achOverlay = document.getElementById("achOverlay");
     introProfileCard.setAttribute("aria-hidden", "false");
   }
 
-
   function renderProfileHeader(){
     // Only update if needed (avoid extra DOM churn)
     if(!playerLabel) return;
@@ -2190,31 +2145,6 @@ const achOverlay = document.getElementById("achOverlay");
     }
   }
 
-function openProfileModal(required=false, onDone=null){
-    if(!profile) profile = createDefaultProfile();
-
-    profileOverlayRequired = !!required;
-    profileOverlayOnDone = (typeof onDone === "function") ? onDone : null;
-    profileCreateStep = required ? "account" : "full";
-
-    if(profileNameInput){
-      profileNameInput.value = String(profile.name || "");
-    }
-
-    selectedIconId = profile.iconId || "icon01";
-    renderCloudProfileControls();
-    setCloudStatus(cloudSyncEnabled()
-      ? (profile.cloudId
-          ? `Cloud ready. Class: ${getClassYearLabel(profile.classYear)}. Vocab: ${WORDS.length} words (${vocabSourceLabel}).`
-          : "Enter a Username + Password.")
-      : "Cloud sync not set up yet. Paste the Apps Script Web App URL in the HTML first.", !cloudSyncEnabled());
-
-    try{ if(profileCoinsValue) profileCoinsValue.textContent = fmtCoins(getCoins()); }catch(_){/* ignore */}
-    renderIconGrid();
-    setProfileCreateStep(profileCreateStep);
-    setOverlayShow(profileOverlay, true);
-  }
-
   function closeProfileModal(){
     setOverlayShow(profileOverlay, false);
     profileOverlayRequired = false;
@@ -2267,47 +2197,7 @@ const iconDef = PROFILE_ICON_PRESETS.find(x=>x.id===iconId) || PROFILE_ICON_PRES
     if(cb) cb();
     return true;
   }
-
-  function openAchievementsModal(){
-    syncCoreAchievementsFromFlags();
-    if(achTitle) achTitle.textContent = "ACHIEVEMENTS";
-    if(achDesc) achDesc.textContent = "";
-
-    if(achList){
-      achList.innerHTML = "";
-      if(!ACHIEVEMENT_DEFS.length){
-        const d = document.createElement("div");
-        d.className = "muted";
-        d.textContent = "No achievements yet.";
-        achList.appendChild(d);
-      }else{
-        for(const a of ACHIEVEMENT_DEFS){
-          const unlocked = profileHas(a.id);
-          const row = document.createElement("div");
-          row.className = "achRow" + (unlocked ? "" : " locked");
-
-          const ic = document.createElement("div");
-          ic.className = "achIcon";
-          ic.textContent = unlocked ? (a.icon || "★") : "？";
-
-          const body = document.createElement("div");
-          const t = document.createElement("div");
-          t.className = "achTitle";
-          t.textContent = unlocked ? a.title : "???";
-          const d = document.createElement("div");
-          d.className = "achDesc";
-          d.textContent = unlocked ? a.desc : `LOCKED — ${a.desc}`;
-          body.appendChild(t);
-          body.appendChild(d);
-
-          row.appendChild(ic);
-          row.appendChild(body);
-          achList.appendChild(row);
-        }
-      }
-    }
-    setOverlayShow(achOverlay, true);
-  }
+  
   function closeAchievementsModal(){
     setOverlayShow(achOverlay, false);
   }
@@ -2388,7 +2278,6 @@ const iconDef = PROFILE_ICON_PRESETS.find(x=>x.id===iconId) || PROFILE_ICON_PRES
   const bossFill = document.getElementById("bossFill");
   const bossHpText = document.getElementById("bossHpText");
 
-
   const playerFill = document.getElementById("playerFill");
   const playerBonusFill = document.getElementById("playerBonusFill");
   const playerMeter = document.getElementById("playerMeter");
@@ -2401,13 +2290,11 @@ const iconDef = PROFILE_ICON_PRESETS.find(x=>x.id===iconId) || PROFILE_ICON_PRES
   const bestScoreText = document.getElementById("bestScoreText");
   const scorePenaltyText = document.getElementById("scorePenaltyText");
 
-
   const msgBox = document.getElementById("msgBox");
   const answerForm = document.getElementById("answerForm");
   const answerInput = document.getElementById("answerInput");
   // v148.81 the first keystroke of each word starts the duel typing-speed clock
   answerInput?.addEventListener('input',()=>{if(duelMeter&&answerInput.value)duelMeter.key(performance.now());},{passive:true});
-
 
   const startCmd = document.getElementById("startCmd");
   const pauseCmd = document.getElementById("pauseCmd");
@@ -2475,14 +2362,6 @@ const iconDef = PROFILE_ICON_PRESETS.find(x=>x.id===iconId) || PROFILE_ICON_PRES
     stage5Timer.classList.toggle("show", !!show);
   }
 
-  function formatTime(sec){
-    const s = Math.max(0, Math.ceil(sec));
-    const m = Math.floor(s / 60);
-    const ss = String(s % 60).padStart(2, "0");
-    return `${m}:${ss}`;
-  }
-    let stage5TimerLastText = "";
-
   function updateStage5Timer(){
     // Stage 5 no longer uses a BGM-remaining timer.
     showStage5Timer(false);
@@ -2504,9 +2383,6 @@ const iconDef = PROFILE_ICON_PRESETS.find(x=>x.id===iconId) || PROFILE_ICON_PRES
     bossBubble.classList.remove("show");
     bossBubble.textContent = "";
   }
-
-
-  
 
 // v148.22: `let` so a track change can hand the old element to a fade-out and continue on a fresh one.
 let bgm = new Audio();
@@ -2566,7 +2442,6 @@ let bgm = new Audio();
     if(Math.abs(next-sleepyBgmGain)<0.001)return;
     sleepyBgmGain=next;syncBgmVolume();
   }
-  let audioUnlocked = false;
 
   let savedBgmState = null;
   function saveBgmState(){
@@ -2699,7 +2574,6 @@ let bgm = new Audio();
     }
   }
 
-
 function setBgm(src, loop=true, autoplay=true){
     const asset = window.RPG_MEDIA?.classify(src);
     if(!src || (asset && !asset.present)){ bgm.loop = !!loop; stopBgm(); return; }
@@ -2778,11 +2652,9 @@ function setBgm(src, loop=true, autoplay=true){
 
   // ---- Intro start screen (pre-menu) ----
   // Replace these drop-in filenames anytime you want by overwriting the files in the same folder.
-  const INTRO_BG_LOCKED = "";
-  const INTRO_BG_UNLOCKED = "";
+  
   const INTRO_BGM_LOCKED = "";
   const INTRO_BGM_UNLOCKED = "";
-  const INTRO_FAKE_LOAD_MS = 400;
 
   const introOverlay = document.getElementById("introOverlay");
   const introBg = document.getElementById("introBg");
@@ -2811,7 +2683,7 @@ function setBgm(src, loop=true, autoplay=true){
   let introRevealRAF = null;
   let introPulseTimer = null;
   let introPulseCleanupTimer = null;
-  let introBaseOpacity = 1; // eased 0..1
+   // eased 0..1
 
   function stopIntroBgGlitch(){
     introRevealActive = false;
@@ -2824,53 +2696,7 @@ function setBgm(src, loop=true, autoplay=true){
     introBg.style.removeProperty("--gSkew");
     introBg.style.removeProperty("--gShiftX");
   }
-
-  function setIntroBgHidden(hidden){
-    introBg.classList.toggle("introHidden", !!hidden);
-    if(hidden){
-      introBaseOpacity = 0;
-      introBg.style.opacity = "0";
-    }else{
-      introBaseOpacity = 1;
-      introBg.style.opacity = "1";
-    }
-  }
-
-  function startUnlockedIntroBgReveal(){
-    // Smooth reveal for unlocked/master intro background (no glitch).
-    stopIntroBgGlitch();
-    introRevealActive = true;
-
-    introBg.classList.remove("introHidden");
-    introBg.classList.remove("introGlitching", "introGlitchPulse");
-
-    const start = performance.now();
-    const dur = INTRO_FAKE_LOAD_MS;
-
-    const step = () => {
-      if(!introRevealActive) return;
-      const p = clamp((performance.now() - start) / dur, 0, 1);
-      // ease-in so it starts "invisible"
-      const eased = Math.pow(p, 1.18);
-      introBaseOpacity = eased;
-      introBg.style.opacity = String(clamp(eased, 0, 1));
-
-      if(p < 1){
-        introRevealRAF = requestAnimationFrame(step);
-      }else{
-        introRevealRAF = null;
-      }
-    };
-    introRevealRAF = requestAnimationFrame(step);
-  }
-
-  function finishUnlockedIntroBgReveal(){
-    // Called when fake loading finishes (~5s)
-    stopIntroBgGlitch();
-    introBg.classList.remove("introHidden");
-    introBg.style.opacity = "1";
-  }
-
+  
 
   // v148.17 Title screen states: "loading" (picture + player data) -> "ready" (GAME START).
   const introStatusText = document.getElementById("introStatusText");
@@ -2994,8 +2820,6 @@ function setBgm(src, loop=true, autoplay=true){
     }
   });
 
-
-
   // Like a gacha title screen: tap/click anywhere (except Switch Player / the player card) or
   // press Enter / Space to start once the screen is ready.
   introOverlay.addEventListener("click", (e) => {
@@ -3047,11 +2871,6 @@ function setBgm(src, loop=true, autoplay=true){
     const a = arr[sfxPool.playerIdx % arr.length];
     sfxPool.playerIdx++;
     try{ a.currentTime = 0; a.play().catch(()=>{}); }catch(_){}
-  }
-  function unlockAudioOnce(){
-    if(audioUnlocked) return;
-    audioUnlocked = true;
-    // No auto-audio warmup here: intro BGM must only start when the user presses LOAD.
   }
 
 async function launchStoryStage(stage){
@@ -3140,6 +2959,9 @@ async function completeConquestEncounter(reveal){
     return launchStoryStage(step.next);
   }
   let saved=false,coins=0,heatNote='';
+  // v161 coins and pass points of the territory wait for its result screen (they used to show before it)
+  const releaseRewards=window.RPG_ACQUIRE?.hold?.()||(()=>{});
+  try{
   if(!run.unranked){
     const closePending=window.RPG_ADVENTURE_FX?.pendingReport?.(reveal,()=>core.run===run&&gameState==='stageclear');
     try{
@@ -3163,6 +2985,7 @@ async function completeConquestEncounter(reveal){
   window.RPG_BALANCE?.setStoryScale?.(null);
   if(!await reveal||core.run!==run||gameState!=='stageclear')return;
   await window.RPG_STORY.showConquestResult(run,{saved,coins,heatNote});
+  }finally{releaseRewards();}
   if(core.run!==run)return;
   // v148.9: back to the territory's Stage Select with an "all stages cleared" animation.
   resetGame(false);window.RPG_STORY.openStageSelect(String(run.chapter.id),{anim:'complete'});
@@ -3189,6 +3012,8 @@ async function completeStoryStage(stage,damage=null){
     try{result=await window.RPG_STORY.markCompleted(stage.id,{isBattle:damage!==null,damageTaken:damage??0});}catch(e){console.warn(e)}
   }
   // Only battle clears pay. Dialogue-only Story stages never pay Guild Coins.
+  const releaseRewards=window.RPG_ACQUIRE?.hold?.()||(()=>{}); // v161 rewards wait for the result screen
+  try{
   if(result && !result.offline && damage!==null && !DEV_CHEATS_ENABLED && !window.RPG_V66_DISCONNECTED && guildStoryAttemptId){
     try{
       const award=await window.RPG_GUILD.claim({mode:'story',stageId:stage.id,attemptId:guildStoryAttemptId,firstClear:result.firstClear,correct:guildCorrectThisRun,incorrect:mistakes});
@@ -3197,6 +3022,7 @@ async function completeStoryStage(stage,damage=null){
     void window.RPG_PASS?.afterRun?.({mode:'story',stageId:stage.id,attemptId:guildStoryAttemptId,correct:guildCorrectThisRun,incorrect:mistakes});
   }
   try{ await window.RPG_STORY.showResult(stage.id,result,damage??0); }catch(e){console.warn(e)}
+  }finally{releaseRewards();}
   const completedId=stage.id;
   storySelectedStage=null;storyBattleStage=null;
   // Resolve the next node before rebuilding the menu. A reset while we
@@ -3425,6 +3251,7 @@ function showModeSelectScreen(opts){
   gameState = "modeselect";
   setInputsEnabled(false);
   document.body.classList.remove("story-squad-layout");
+  queueMicrotask(()=>window.RPG_NAME_RESET?.onModeSelect?.()); // v161 teacher name reset: asked here, never in battle
 
   showOverlay(true);
   overlay.classList.remove("defeat-active");
@@ -3671,7 +3498,6 @@ function showModeSelectScreen(opts){
 }
 // ---- Game state ----
 
-
   // ---- Async UI flow cancellation ----
   // Prevents countdown/dialogue/etc. from resuming after Reset/Run.
   let uiFlowToken = 0;
@@ -3872,9 +3698,7 @@ function showModeSelectScreen(opts){
       * scorePenaltyMultiplier() * scoreModeMultiplier() * passiveRiskMultiplier(word)));
   }
 
-
   let wordsOnField = [];
-  
 
   let restackDirty = false;
   function showDebugStagePicker(){
@@ -3962,28 +3786,6 @@ function showModeSelectScreen(opts){
     addBtn(`N${i+1}`, "normal", i);
   }
 }
-
-async function debugJumpTo(mode, idx){
-  cleanupContinueListeners();
-  setMode(mode);
-  resetAllRunScoring();
-
-  // Reset run state (similar to startGame)
-  resetField();
-  hideBossBubble();
-  showStage5Timer(false);
-
-  stageIndex = clamp(idx, 0, Math.max(0, STAGES.length - 1));
-  mistakes = 0;
-  continuesLeft = (currentMode === "practice") ? Infinity : MAX_CONTINUES;
-  playerMaxHp = BASE_PLAYER_MAX_HP;
-  playerHp = playerMaxHp;
-
-  resumeStageClock();
-  showOverlay(false);
-  await startStage(idx);
-}
-
 
   // v114 — Chapters 1 and 2 only. The three existing lives are three operators.
   // This is isolated from the normal/practice/tournament battle rules.
@@ -4798,10 +4600,14 @@ async function debugJumpTo(mode, idx){
   // Heart never adds damage or score: escorted words give nothing, returned words must be typed.
   const HEART_RULE=()=>window.RPG_OPERATOR_PASSIVES?.RULES?.heart||null;
   let heartOmertaSpent=false,heartOmertaUntil=0,heartGuards=0,heartNextEscortAt=0,heartEscorts=[];
-  let heartStatusEl=null,heartStatusText='',heartStatusAt=0;
+  let heartStatusEl=null,heartStatusText='';
   const heartActive=()=>operatorPassive?.rule?.id==='heart';
   function heartNeutral(t=stageElapsedSec()){return heartOmertaUntil>0&&t<heartOmertaUntil;}
   window.RPG_HEART_NEUTRAL=()=>gameState==='playing'&&heartNeutral();
+  // v161 name reset (name-reset.js): only on Mode Select, and the new name shows straight away.
+  window.RPG_MODE_SELECT_IDLE=()=>gameState==='modeselect';
+  window.RPG_NAME_CHANGED=n=>{ADVENTURE_CONTEXT.name=n;if(profile){profile.name=String(n).slice(0,16);saveProfile(profile);}renderProfileHeader();renderIntroProfileCard();
+    const hero=document.querySelector('.operator-showcase .operator-hero-name');if(hero&&getShowcaseOperator()==='mc')hero.textContent=n;};
   window.RPG_HEART_DEBUG=()=>({active:heartActive(),spent:heartOmertaSpent,neutral:heartNeutral(),left:Math.max(0,heartOmertaUntil-stageElapsedSec()),guards:heartGuards,away:heartEscorts.length,next:heartNextEscortAt,t:stageElapsedSec()});
   // Words carrying any stage / enemy / Challenge effect.
   function heartSpecial(w){
@@ -5405,26 +5211,18 @@ async function debugJumpTo(mode, idx){
   const OVERFLOW_SPAWN_LAST_RANKED_LEVEL = 14; // v148.67: ranked levels 1–14 stop spawning during overflow
   let overflowSpawnGraceUntilMs = 0;
 
-
   let stagePlayStartMs = 0;
   let stagePausedTotalMs = 0;
   let stagePauseStartMs = null;
 
   let spawnAccMs = 0;
-  let autoSpawnEnabled = true;
 
   let spawnCountThisStage = 0;
   let midFightBubbleShown = false;
 
 // Normal Stage 3 mechanics removed.
-let stage5Phase = 1;
-  let stage5EndedHandled = false;
-  let stage5Phase2At = null;
-  let stage5Phase3At = null;
 
   // Stage 5 (Normal) Phase 3 ramp: on each boss hit, slightly increase spawn rate + fall speed.
-  let s5p3SpawnMs = null;
-  let s5p3FallSpeed = null;
   let bossNormalSrc = "";
 
   function setInputsEnabled(enabled){
@@ -5521,7 +5319,6 @@ function updateUI(){
     if(profileCmd)profileCmd.disabled=accountBlocked;
     if(achievementsCmd&&achievementsCmd.disabled!==!!accountBlocked)achievementsCmd.disabled=!!accountBlocked;
 
-
     // Practice Mode: hide the confusing "Start（モード選択）" command (it doesn't work during play anyway)
     if(startCmd){
       startCmd.style.display = (currentMode === "practice") ? "none" : "";
@@ -5537,7 +5334,6 @@ function updateUI(){
       uiCache.bossName = bossName;
       bossNameEl.textContent = bossName;
     }
-
 
     const conquest=currentMode==='story'&&window.RPG_CONQUEST?.run;
     const showHp=operatorUnits;
@@ -5765,7 +5561,6 @@ function laneResized(){
     if(el.__z!==z){el.__z=z;el.style.zIndex = String(z);}
   }
 
-
   function restackLanded(){
     const h = laneHeight();
     const landed = landedWords().sort((a,b)=> b.y - a.y);
@@ -5850,12 +5645,6 @@ function laneResized(){
     if(currentMode==='normal')return gradedWordForSpawn(valid);
     const w = valid[Math.floor(Math.random() * valid.length)];
     return w ? { prompt: w.prompt, answer: w.answer } : null;
-  }
-
-
-  function makeUnreadableAnswer(original){
-    // Keep it unreadable, but compact so long JP prompts don\'t get squeezed.
-    return "■".repeat(3);
   }
 
 
@@ -5979,28 +5768,19 @@ function challengeHandleCometLanding(w){
 }
 
 // ---- Normal Stage 4 mechanics removed for clean base ----
-function isNormalStage4(){ return false; }
-function stage4InitCycleTimer(){ /* Stage 4 mechanic removed. */ }
-function stage4IsFrozen(){ return false; }
-function stage4ClearFreezeTimeouts(){ /* Stage 4 mechanic removed. */ }
-function stage4UpdateFreeze(_dtReal){ /* Stage 4 mechanic removed. */ }
-function stage4UpdateCycle(_dt){ /* Stage 4 mechanic removed. */ }
-function showStage4Timer(_show){ /* Stage 4 mechanic removed. */ }
+
+
 function updateStage4Timer(){ /* Stage 4 mechanic removed. */ }
 
   // ---- Normal Stage 5 mechanics removed for clean base ----
 function isNormalStage5(){ return false; }
-function stage5HighlightFrequency(){ return 0; }
-function stage5FrostWindowSec(){ return 0; }
-function stage5BossVariantForPhase(_phase){ return 1; }
-function stage5ArmFrost(_w, _elapsed){ /* Stage 5 mechanic removed. */ }
-function stage5MakePermafrost(_w){ /* Stage 5 mechanic removed. */ }
+
+
 function stage5UpdateFrost(){ /* Stage 5 mechanic removed. */ }
-function stage5ClearNonPermafrostWords(){ /* Stage 5 mechanic removed. */ }
+
 function stage5IsFrozenInput(_norm){ return false; }
 
 function ex1IsFrozenInput(_norm){ return false; }
-
 
   // ---- Optional Conquest shooting star countdown damage ----
   function shootingStarActive(){return storyHazardEnabled('shootingStarEnabled');}
@@ -6012,7 +5792,7 @@ function ex1IsFrozenInput(_norm){ return false; }
   function ex1ShootingStarWindowSec(){
     return 4;
   }
-  function ex1RandomFallMult(){ return 1; }
+  
   function ex1SetShootingStarGlow(wordObj, progress){
     if(!wordObj || !wordObj.el) return;
     const p = clamp(Number(progress) || 0, 0, 1);
@@ -6077,9 +5857,6 @@ function ex1IsFrozenInput(_norm){ return false; }
     }
   }
 
-
-
-
   function ex5CreateSunSpotAt(y){
     try{
       const spot = document.createElement("div");
@@ -6094,7 +5871,6 @@ function ex1IsFrozenInput(_norm){ return false; }
   function ex5ClearSunSpots(){
     try{ wordLane.querySelectorAll(".sunSpot").forEach(el => el.remove()); }catch(_){/* ignore */}
   }
-
 
   function spawnOneWord(opts = {}){
     if(gameState !== "playing") return null;
@@ -6121,7 +5897,7 @@ function ex1IsFrozenInput(_norm){ return false; }
     const ex1Highlighted = (!heartQuiet && !operatorHexSummoned && state === "falling" && ex1Freq > 0 && (spawnCountThisStage % ex1Freq === 0) && (currentMode!=='story'||(countSpawn&&!willBeChallengeComet)));
 
     // Old EX1 variable-speed/ghost phase mechanics are removed.
-    const ex1FallMult = 1;
+    
     const ex1FallSpeedOverride = null;
     const ex1Ghost = false;
     const ex1FrostTarget = ex1Highlighted;
@@ -6259,7 +6035,6 @@ if(state === "landed"){
     wordsOnField.splice(idx,1);
     restackDirty = true; // defer restack to next frame for performance
   }
-
   
   async function setBossVariant(stage, phase){
     let normal = stage.bossFile || "";
@@ -6339,15 +6114,8 @@ if(state === "landed"){
     return Math.max(0, (base - pausedSoFar) / 1000);
   }
 
-  function stage5DurationSec(){ return null; }
-
   function stage5ResetPhase3Ramp(){
-    s5p3SpawnMs = null;
-    s5p3FallSpeed = null;
   }
-
-  function stage5InitPhase3Ramp(){ /* Stage 5 mechanic removed. */ }
-  function stage5Phase3RampOnBossHit(){ /* Stage 5 mechanic removed. */ }
 
   function stage5CurrentFallSpeed(_elapsed){
     const s = STAGES[stageIndex] || STAGES[4];
@@ -6358,10 +6126,8 @@ if(state === "landed"){
     const s = STAGES[stageIndex] || STAGES[4];
     return window.RPG_BALANCE?.get('spawnEveryMs',s ? s.spawnEveryMs : 3000) ?? (s ? s.spawnEveryMs : 3000);
   }
-
-  async function stage5SetPhase(_targetPhase){ /* Stage 5 mechanic removed. */ }
+  
   function handleStage5PhaseTriggers(){ /* Stage 5 mechanic removed. */ }
-  async function stage5WinByBgmEnd(){ /* Stage 5 mechanic removed. */ }
 
   onBgm("ended", () => {
     if(gameState !== "playing") return;
@@ -6555,7 +6321,6 @@ if(state === "landed"){
     }
   }
 
-
   function pauseStageClock(){
     if(stagePauseStartMs == null) stagePauseStartMs = nowMs();
   }
@@ -6671,7 +6436,6 @@ if(state === "landed"){
     pushMsg("▶ RESUME", true);
     updateUI();
   }
-
   
   // --- Resume countdown (3s) ---
   let resumeCountdownTimer = null;
@@ -6682,7 +6446,6 @@ if(state === "landed"){
     }
     try{ countdownText.textContent = ""; }catch(_){/* ignore */}
   }
-
 
   function startResumeCountdown(fromGesture=false){
     if(gameState !== "paused") return;
@@ -7029,7 +6792,7 @@ function storyIncomingDamage(key,fallback){
     };
     window.addEventListener("keydown",gameOverKeyHandler);
   }
-  function hardLoseToReset(){ returnFromDefeatToModes(); }
+  
   function onPlayerDeath(){
     window.RPG_CH1_SPECIAL?.suspend(); // Never obscure Continue / Game Over.
     setSleepyBgmGain(1);
@@ -7209,7 +6972,6 @@ function storyIncomingDamage(key,fallback){
     hideBossBubble();
 
     spawnAccMs = 0;
-    autoSpawnEnabled = true;
     spawnCountThisStage = 0;
     midFightBubbleShown = false;
     showStage5Timer(false);
@@ -7222,10 +6984,6 @@ function storyIncomingDamage(key,fallback){
     stagePauseStartMs = null;
 
     if(idx === 4){
-      stage5Phase = 1;
-    stage5EndedHandled = false;
-    stage5Phase2At = null;
-    stage5Phase3At = null;
     stage5ResetPhase3Ramp();
       stage5ResetPhase3Ramp();
       showStage5Timer(false);
@@ -7462,7 +7220,6 @@ setMode("normal");
 
     midFightBubbleShown = false;
 
-
     playerMaxHp = BASE_PLAYER_MAX_HP;
     playerHp = playerMaxHp;
     mistakes = 0;
@@ -7477,11 +7234,6 @@ setMode("normal");
     stagePlayStartMs = 0;
     stagePausedTotalMs = 0;
     stagePauseStartMs = null;
-
-    stage5Phase = 1;
-    stage5EndedHandled = false;
-    stage5Phase2At = null;
-    stage5Phase3At = null;
 
     if(!isMenuTrack(currentBgm))stopBgm();
     try{ setStageArt(STAGES[0],{idle:true}); }catch(_){/* ignore */}
@@ -7502,8 +7254,6 @@ setMode("normal");
 
     // Clear message log (optional)
     try{ msgBox.innerHTML = ""; }catch(_){/* ignore */}
-    
-    
 
     // Force-show the intro overlay even if it has already been shown once.
     showIntroStartScreen(true);
@@ -7513,7 +7263,6 @@ setMode("normal");
       if(noteText) introNote.textContent = noteText;
     }catch(_){/* ignore */}
   }
-
 
   function resetGame(reopenStoryMap = false){
     if(gameState!=='modeselect'&&gameState!=='idle'&&!window.RPG_SIM_MODE)window.RPG_MOTION?.back();
@@ -7555,7 +7304,6 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       spawnCountThisStage = 0;
       midFightBubbleShown = false;
 
-
       playerMaxHp = BASE_PLAYER_MAX_HP;
       playerHp = playerMaxHp;
       mistakes = 0;
@@ -7571,11 +7319,6 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       stagePausedTotalMs = 0;
       stagePauseStartMs = null;
 
-      stage5Phase = 1;
-      stage5EndedHandled = false;
-      stage5Phase2At = null;
-      stage5Phase3At = null;
-
       if(!isMenuTrack(currentBgm))stopBgm(); // v148.20: menu music carries on into Mode Select
       setStageArt(STAGES[0],{idle:true});
 
@@ -7587,8 +7330,6 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       hardResetCore();
 
       msgBox.innerHTML = "";
-      
-      
 
       showModeSelectScreen();
     }
@@ -7631,12 +7372,10 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       }
       try{ window.RPG_REWARDS?.stageClear(); }catch(_){}
 
-
       if(!await showStageClearScreen(clearedStage)) return;
       try{ requestCloudCheckpointSave("stage-clear"); }catch(_){/* ignore */}
 
       try{ checkChallengeAchievementsAfterStageClear(); }catch(_){/* ignore */}
-
 
       if(isFinal){
         onVictory();
@@ -8012,7 +7751,6 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       return;
     }
 
-
     // Cheat: wipe all saved memory (unlock + hi-scores + debug flags)
     if(DEV_CHEATS_ENABLED && rawLower === CHEAT_MEMORY_WIPE){
       wipeGameMemory();
@@ -8036,7 +7774,6 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       cheatSkipToStage5();
       return;
     }
-    const norm = normalizeAnswer(raw);
 
     const ok = findMatchAndClear(raw);
     // v148.81 duel typing speed: Enter ends the word (waiting = more words were already there)
@@ -8095,8 +7832,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       }
     }
     lastTs = ts;
-
-    const dtReal = dt;
+    
 if(gameState === "continuePrompt"){
       updateContinueCountdownText();
       updateUIThrottled();
@@ -8334,7 +8070,6 @@ if(gameState === "paused"){
       ex1UpdatePermafrost();
       if(gameState!=='playing'){scheduleTick(true);return;}
 
-
       if(needsRestack) restackLanded();
 
       const wasOverflowing = overflow;
@@ -8377,7 +8112,6 @@ if(gameState === "paused"){
     showModeSelectScreen();
 
   });
-
 
 pauseCmd && pauseCmd.addEventListener("click", (e) => {
   // A click is a real user gesture: make resuming audio reliable on Safari/iPad.

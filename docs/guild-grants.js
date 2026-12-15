@@ -1,6 +1,6 @@
 /* v76 Teacher-only Guild Coin grants, atomic and audit-logged.
  * No automatic polling. Every manual grant creates a distinct immutable receipt. */
-import {googleTeacher,currentTeacher,errorMessage} from './cloud-api.js?v=158.5';
+import {googleTeacher,currentTeacher,errorMessage} from './cloud-api.js?v=161';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,collection,query,orderBy,limit,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 const $=id=>document.getElementById(id),db=getFirestore(getApp());
