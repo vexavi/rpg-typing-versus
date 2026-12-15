@@ -114,19 +114,16 @@ export async function enableCard(code){await updateDoc(doc(db,'cloudCards',norma
 // v161 Reset name: the card's name is emptied and the student's game asks for a new name on Mode Select (no card
 // scan). Until then the Player ID stands in for the name in the game and on the leaderboards, so the old name is gone
 // everywhere straight away. nameReset.hold = the stand-in, nameReset.was = the old name (the student must pick another).
-const BOARD_MODES=['normal','challenge','shared'];
+// v169 only the Ranked (All Grades Challenge) board: Normal Mode scores are no longer kept (3 reads fewer per rename)
 async function boardDocs(id){
- const [l,...entries]=await Promise.all([getDoc(doc(db,'rankLadder',id)),...BOARD_MODES.map(m=>getDoc(doc(db,'rankEntries',`${id}_${m}`)).catch(()=>null))]);
- return {ladder:l.exists()?l:null,entries:entries.filter(e=>e?.exists())};
+ const l=await getDoc(doc(db,'rankLadder',id));
+ return {ladder:l.exists()?l:null,entries:[]};
 }
 // The shared boards that show this player are rebuilt by their next viewer, so a new name shows there straight away
 // (the Ranked board normally only re-reads entries with new results, and Normal boards are kept for up to 4 hours).
-const SCORE_BOARDS=['normal_1','normal_2','normal_3','normal_all','shared_all'];
-async function refreshBoards(id,ladder){
+async function refreshBoards(id,ladder){ // v169 the old Normal Mode boards are no longer read (5 reads fewer)
  const jobs=[];
  if(ladder?.data()?.season)jobs.push(deleteDoc(doc(db,'ladderSnapshots','s'+ladder.data().season)));
- const boards=await Promise.all(SCORE_BOARDS.map(b=>getDoc(doc(db,'rankSnapshots',b)).catch(()=>null)));
- for(const b of boards)if(b?.exists()&&(b.data().entries||[]).some(e=>e?.public_id===id))jobs.push(deleteDoc(b.ref));
  await Promise.allSettled(jobs);
 }
 export async function clearCard(code){

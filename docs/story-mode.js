@@ -69,7 +69,7 @@ function normalizeManifest(raw){
 async function loadManifest(refresh=false){
  if(chapters&&!refresh)return chapters;
  // Do not silently revert to stale static chapters if a Firestore read fails.
- const {loadEffectiveStory}=await import('./story-content-cloud.js?v=161');
+ const {loadEffectiveStory}=await import('./story-content-cloud.js?v=170');
  const {manifest}=await loadEffectiveStory();
  chapters=normalizeManifest(manifest);
  retiredTerritoryIds=new Set((manifest.retiredChapterIds||[]).map(String));

@@ -5,8 +5,8 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=161');
-import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=161';
+await import('./online-spark.js?v=170');
+import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=170';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,writeBatch,query,where} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 
@@ -464,6 +464,6 @@ $('rankedHard').addEventListener('click',async()=>{
  void passDisplayLoad();void rankedLoad(false);void featuresLoad();
  try{await loadStudents(false);render();await health(false);} // v158.5 kept a few minutes in this tab (Refresh reloads)
  catch(e){$('rows').innerHTML=`<tr><td colspan="8" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
- // v148.9 backstop: quietly refresh leaderboard snapshots older than 4 hours.
- setTimeout(()=>{try{window.RPG_V66?.call?.('/api/rankings/rebuild',{}).catch(()=>{});}catch(_){}},4000);
+ // v169 the Normal Mode leaderboards are gone, so their snapshots are no longer refreshed here
+ // (was 5 reads on every dashboard open and a rebuild of each board every 4 hours).
 })();

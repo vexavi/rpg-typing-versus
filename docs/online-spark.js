@@ -2,7 +2,7 @@
  * No Functions, Cloud Run, or offline queue.
  * Scores/XP are client-reported (not secure against a modified browser).
  * Never trust this bridge for paid or scarce rewards. */
-import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=161';
+import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=170';
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
@@ -47,7 +47,7 @@ let playerSnapshot=null,identity=null;
 const PLAYER_TAB_KEY='rpgSparkPlayer';
 const reviveTs=v=>Array.isArray(v)?v.map(reviveTs):v&&typeof v==='object'?(Object.keys(v).length===2&&typeof v.seconds==='number'&&typeof v.nanoseconds==='number'?Timestamp.fromMillis(v.seconds*1000+Math.round(v.nanoseconds/1e6)):Object.fromEntries(Object.entries(v).map(([k,x])=>[k,reviveTs(x)]))):v;
 function keepPlayerTab(entry){entry.promise.then(p=>{if(playerSnapshot!==entry||!p||p.player?.disabled)return;try{sessionStorage.setItem(PLAYER_TAB_KEY,JSON.stringify({uid:entry.uid,at:entry.at,session:p.session,card:p.card,id:p.id,player:p.player}));}catch(_){}}).catch(()=>{});}
-function tabPlayer(owner){try{const v=JSON.parse(sessionStorage.getItem(PLAYER_TAB_KEY)||'null');if(!v||v.uid!==owner||!(Date.now()-v.at>=0&&Date.now()-v.at<PLAYER_SNAPSHOT_MS)||!v.id||!v.session)return null;
+function tabPlayer(owner,maxAge=PLAYER_SNAPSHOT_MS){try{const v=JSON.parse(sessionStorage.getItem(PLAYER_TAB_KEY)||'null');if(!v||v.uid!==owner||!(Date.now()-v.at>=0&&Date.now()-v.at<maxAge)||!v.id||!v.session)return null;
  return {uid:owner,at:v.at,promise:Promise.resolve({session:v.session,card:v.card,player:reviveTs(v.player),id:v.id,playerRef:ref('players',v.id)})};}catch(_){return null;}}
 const forgetPlayer=()=>{playerSnapshot=null;try{sessionStorage.removeItem(PLAYER_TAB_KEY);}catch(_){}};
 // v148.9 quota saver: after a successful save, apply the same changes to the cached
@@ -119,6 +119,18 @@ async function runTransaction(database,fn,options){
  else for(const [path,list] of writes){const base=reads.has(path)?reads.get(path):undefined;await rememberSavedPlayer(path,base===null?undefined:base,list);}
  return result;
 }
+// v169 is this tab's player copy still for the card this Chromebook is signed in with? (another tab may have scanned a
+// different card: the sign-in is shared by every tab through localStorage)
+async function sameCardEverywhere(){
+ const owner=uid();if(!owner)return false;
+ if(!playerSnapshot){const t=tabPlayer(owner,RANKED_COPY.maxAge);if(t)playerSnapshot=t;}
+ if(!playerSnapshot||playerSnapshot.uid!==owner)return false;
+ let shared=null;try{shared=JSON.parse(localStorage.getItem(IDENTITY_KEY)||'null');}catch(_){}
+ const mine=await playerSnapshot.promise.catch(()=>null);
+ const same=!!(shared&&mine&&shared.uid===owner&&shared.session?.publicId===mine.id&&shared.session?.code===mine.session?.code);
+ if(!same)identity=null; // the next check reads the shared sign-in again
+ return same;
+}
 const forgetIdentity=()=>{identity=null;try{sessionStorage.removeItem(IDENTITY_KEY);localStorage.removeItem(IDENTITY_KEY);}catch(_){}};
 const keepIdentity=v=>{identity=v;try{localStorage.setItem(IDENTITY_KEY,JSON.stringify(v));}catch(_){}};
 function cachedIdentity(owner){
@@ -150,7 +162,9 @@ async function verifyPlayer(){
 async function currentPlayer(body={},o={}){
  if(!uid())err('Firebase sign-in required.');
  const owner=uid();
- if(!playerSnapshot&&!(o.maxAge<PLAYER_SNAPSHOT_MS)){const t=tabPlayer(owner);if(t)playerSnapshot=t;} // v158.5
+ // v169 a request that accepts an older copy (Ranked, rewards, paid pulls: 10 minutes) can also take it from the
+ // previous page of this tab (was: only up to 5 minutes)
+ if(!playerSnapshot&&!(o.maxAge<PLAYER_SNAPSHOT_MS)){const t=tabPlayer(owner,Math.max(PLAYER_SNAPSHOT_MS,o.maxAge||0));if(t)playerSnapshot=t;} // v158.5
  if(!playerSnapshot||playerSnapshot.uid!==owner||Date.now()-playerSnapshot.at>(o.maxAge||PLAYER_SNAPSHOT_MS)){
   const entry={uid:owner,at:Date.now(),promise:verifyPlayer()};playerSnapshot=entry;keepPlayerTab(entry);
   entry.promise.catch(()=>{if(playerSnapshot===entry)playerSnapshot=null;});
@@ -391,8 +405,6 @@ async function setClass(b){
  // v161 the shared boards that list this student are rebuilt by their next viewer: the old grade's scores leave the
  // Normal boards and the grade chip changes on the Ranked board straight away (they were kept for up to 4 / 2 hours).
  const jobs=[];if(lad?.exists()&&lad.data().season)jobs.push(deleteDoc(ref('ladderSnapshots',`s${lad.data().season}`)));
- const boards=await Promise.all(SNAPSHOT_BOARDS.map(([m,g])=>readSnapshot(m,g)));
- SNAPSHOT_BOARDS.forEach(([m,g],i)=>{if((boards[i]?.entries||[]).some(e=>e?.public_id===publicId))jobs.push(deleteDoc(ref('rankSnapshots',snapshotId(m,g))));});
  await Promise.allSettled(jobs);
  return {ok:true,grade};
 }
@@ -479,6 +491,7 @@ async function saveSnapshot(mode,grade,board){
 // Teacher Dashboard backstop: refresh any board whose snapshot is missing or older than 4 h.
 const SNAPSHOT_BOARDS=[['normal','1'],['normal','2'],['normal','3'],['normal','all'],['shared','all']];
 async function rebuildRankings(b={}){
+ // v169 no longer called by the Teacher Dashboard (the Normal Mode boards are not shown or kept)
  await teacher();let rebuilt=0;
  for(const [mode,grade] of SNAPSHOT_BOARDS){
   const s=await readSnapshot(mode,grade);if(!b.force&&snapshotFresh(s))continue;
@@ -534,6 +547,16 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
  const duel=b.mode==='shared'&&b.duel&&typeof b.duel==='object'?{won:b.duel.won===true,bot:b.duel.bot===true,opp:Number.isFinite(Number(b.duel.opp))?Math.max(0,Math.min(5000,Math.trunc(Number(b.duel.opp)))):null,
   ghost:b.duel.bot!==true&&/^P\d{6,}$/.test(String(b.duel.ghost||''))&&b.duel.ghost!==p.id?String(b.duel.ghost):null}:null;
  const leanRun=await lean(),local=leanRun?localRun(b.run_token):null;
+ // v169 Normal Mode scores are not kept in Firebase any more (no one could see the Normal leaderboards): the run is
+ // checked on this Chromebook only, with no read and no write (was 1 read every run + 1 write for a new best).
+ if(leanRun&&b.mode==='normal'){
+  const r=local;
+  if(!r||r.mode!=='normal'||r.publicId!==p.id||r.status!=='active'||r.token!==b.run_token)err('Run missing or already completed.');
+  if(b.grade!==r.grade||b.vocab_pool!==r.pool||b.vocab_revision!==r.vocabRevision)err('Run config mismatch.');
+  if(!runStartMs(r)||Date.now()-runStartMs(r)<15000)err('Run completed too quickly.');
+  currentRun=null;keepRun({...r,status:'submitted',score:b.score,finishedMs:Date.now()}); // the coins / Battle Pass claims check this copy
+  return {ok:true,score:b.score,mode:'normal',local:true};
+ }
  // v158.4 ghost defence: the ghost's owner gains what you lose and loses what you gain (capped per day)
  const defendRef=leanRun&&duel?.ghost?ref('rankLadder',duel.ghost):null;let defence=null;
  if(b.mode==='shared'&&duel){try{
@@ -543,7 +566,7 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
   const lad=c&&c.season===season&&c.me_id===p.id&&Date.now()-c.at<RANKED.snapshotMs?c:await rankedLadder(b);
   ladderPrep={season:lad.season,others:lad.entries.filter(e=>e.id!==p.id),entries:lad.entries,builtAt:lad.builtAt};}catch(_){ladderPrep=null;}}
  try{await runTransaction(db,async tx=>{const none={exists:()=>false,data:()=>null};
-  const [r,prior,ladSnap,ownerSnap]=await Promise.all([leanRun?Promise.resolve(local?{exists:()=>true,data:()=>local}:none):tx.get(runRef),b.mode==='shared'?Promise.resolve(none):tx.get(scoreRef),b.mode==='shared'&&ladderPrep?tx.get(ref('rankLadder',p.id)):Promise.resolve(null),defendRef&&ladderPrep?tx.get(defendRef):Promise.resolve(null)]); // reads before writes
+  const [r,prior,ladSnap,ownerSnap]=await Promise.all([leanRun?Promise.resolve(local?{exists:()=>true,data:()=>local}:none):tx.get(runRef),Promise.resolve(none)/* v169 no Normal score */,b.mode==='shared'&&ladderPrep?tx.get(ref('rankLadder',p.id)):Promise.resolve(null),defendRef&&ladderPrep?tx.get(defendRef):Promise.resolve(null)]); // reads before writes
   run=r.data();defence=null;
   if(!r.exists()||!run||!['normal','challenge','shared'].includes(run.mode)||run.mode!==b.mode||run.status!=='active'||run.token!==b.run_token)err('Run missing or already completed.');
   if(b.grade!==run.grade||b.vocab_pool!==run.pool||b.vocab_revision!==run.vocabRevision)err('Run config mismatch.');
@@ -569,7 +592,7 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
     if(d){tx.update(defendRef,{rp:d.rp,away:d.away,updatedAt:serverTimestamp()});defence={id:duel.ghost,change:d.applied,entry:ladderEntry(duel.ghost,{...o,rp:d.rp})};}
    }
   }
-  if(run.mode!=='shared'&&(!old||old.vocabRevision!==fields.vocabRevision||old.configRevision!==fields.configRevision||old.grade!==fields.grade||b.score>old.score))tx.set(scoreRef,fields); // v148.36: Ranked keeps its best on the ladder
+  void old;void fields;void scoreRef; // v169 Normal Mode scores are no longer saved (rankEntries)
  });}catch(e){
   if(run&&/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||''))){forgetMeta();
    const [c,v]=await Promise.all([currentConfig(run.mode),vocabPool(run.pool)]); // fresh: forgetMeta() above
@@ -605,12 +628,13 @@ const TR=()=>globalThis.RPG_TERRITORY_RAMP||err('Adventure rewards did not load.
 const validTerritory=id=>/^[1-9][0-9]{0,3}$/.test(String(id||''));
 async function territoryHard(b={}){
  const p=await currentPlayer(b),tid=String(b.territory||'');if(!validTerritory(tid))err('Invalid territory.');
- // v148.88 the player record we already have is current: this device writes Heat and then forgets it
+ // v148.88 the player record we already have is current: this device writes Heat (v169: and keeps the copy up to date)
  const st=TR().state(p.player?.adventure?.hard?.[tid]);
  if(b.action==='fail'){
   const next=TR().afterFail(st);
-  try{await fsUpdateDoc(p.playerRef,{[`adventure.hard.${tid}`]:next});}catch(e){console.warn('Heat not saved:',e);}
-  forgetPlayer();return {ok:true,territory:tid,...next,scale:TR().scaleFor(next.level)};
+  // v169 the player copy is kept up to date (was forgotten: the next request read the player again)
+  try{await updateDoc(p.playerRef,{[`adventure.hard.${tid}`]:next});}catch(e){console.warn('Heat not saved:',e);forgetPlayer();}
+  return {ok:true,territory:tid,...next,scale:TR().scaleFor(next.level)};
  }
  let firstDone=st.clears>0;if(!firstDone)try{firstDone=!!(await read('guildClaims',`${p.id}__territory-first-${tid}`));}catch(_){firstDone=false;} // v148.88 cleared before = first reward taken
  return {ok:true,territory:tid,...st,firstDone,coins:TR().coinsFor(st,firstDone),paidToday:TR().paidToday(st),scale:TR().scaleFor(st.level)};
@@ -641,11 +665,67 @@ async function territoryClaim(p,b){
   return {ok:true,awarded:amount,coins:oldCoins+amount,duplicate:false,firstClear};
  });
  // Heat goes up after the coins are safe (a separate write: the wallet rules allow only wallet fields there)
- if(nextHeat){try{await fsUpdateDoc(p.playerRef,{[`adventure.hard.${tid}`]:nextHeat});}catch(e){console.warn('Heat not saved:',e);}forgetPlayer();}
+ // v169 the player copy is kept up to date (was forgotten: the next request read the player again)
+ if(nextHeat){try{await updateDoc(p.playerRef,{[`adventure.hard.${tid}`]:nextHeat});}catch(e){console.warn('Heat not saved:',e);forgetPlayer();}}
  return {...result,heat:nextHeat?nextHeat.level:null,paidToday:nextHeat?nextHeat.paid:null,provisional:true,spendingEnabled:false};
 }
+// v169 Firebase saver: rewards for the same play used to be saved one player transaction each (Normal Mode: Guild
+// Coins, then Battle Pass points; an Adventure territory: Battle Pass points for every stage). Rewards asked for within
+// 200 ms of each other now share ONE transaction: one player read and one write in total. Each reward is still checked
+// on its own (its key in recruitment.rewardKeys, so nothing pays twice) and the rules see the same kind of update.
+const REWARD_BATCH_MS=200,REWARD_BATCH_COINS=4000; // the rules allow at most +4,000 coins in one save
+let rewardBatch=null;
+function rewardTx(p,step){ // step(player data so far) → {update,out} (a save) or {out} (nothing to save); may throw
+ return new Promise((resolve,reject)=>{
+  if(rewardBatch&&rewardBatch.p.id!==p.id){const old=rewardBatch;rewardBatch=null;clearTimeout(old.timer);void flushRewards(old);}
+  if(!rewardBatch){const b={p,steps:[]};b.timer=setTimeout(()=>{if(rewardBatch===b)rewardBatch=null;void flushRewards(b);},REWARD_BATCH_MS);rewardBatch=b;}
+  rewardBatch.steps.push({step,resolve,reject});
+ });
+}
+async function flushRewards(b){
+ let todo=b.steps;
+ while(todo.length){
+  let done=[],later=[],finalCoins=null,finalPass=null;
+  try{
+   await runTransaction(db,async tx=>{
+    done=[];later=[];finalCoins=null;finalPass=null;
+    const snap=await tx.get(b.p.playerRef);
+    if(!snap.exists()||snap.data().disabled)err('Player no longer active.');
+    const start=snap.data(),coins0=Number(start.recruitment?.coins)||0,update={};
+    let d=start,sealed=false,saves=0;
+    for(const s of todo){
+     if(sealed){later.push(s);continue;}
+     let r;try{r=s.step(d);}catch(e){done.push({s,error:e});continue;}
+     if(!r?.update){done.push({s,out:r?.out});continue;}
+     const next=applyPlayerWrite(d,{type:'update',data:r.update});
+     if(next===undefined||next===null){ // not a plain update: save it alone
+      if(saves){later.push(s);sealed=true;continue;}
+      Object.assign(update,r.update);done.push({s,out:r.out,saved:true});saves++;sealed=true;continue;
+     }
+     if(saves&&Number(next.recruitment?.coins)-coins0>REWARD_BATCH_COINS){later.push(s);sealed=true;continue;}
+     d=next;Object.assign(update,r.update);done.push({s,out:r.out,saved:true});saves++;
+    }
+    if(saves){tx.update(b.p.playerRef,update);const c=Number(d.recruitment?.coins);if(Number.isSafeInteger(c))finalCoins=c;if(update.pass)finalPass=d.pass;}
+   });
+  }catch(e){for(const s of todo)s.reject(e);return;}
+  for(const x of done){
+   if(x.error){x.s.reject(x.error);continue;}
+   // every reward of this save reports the wallet and the Battle Pass as they are now (the last one's totals),
+   // so the screens end up right whichever answer they handle last
+   let out=x.out;
+   if(out&&finalCoins!=null&&'coins' in out)out={...out,coins:finalCoins};
+   if(out&&finalPass&&out.missions)out={...out,pass:finalPass,missions:missionProgress(finalPass)};
+   x.s.resolve(out);
+  }
+  todo=later;
+ }
+}
 async function guildClaim(b){
- const p=await currentPlayer(b),mode=String(b.mode||'');
+ // v169 Firebase saver: Normal / Adventure coins only need who you are here (every one of these claims re-reads the
+ // player inside its own transaction), so a player copy up to 10 minutes old is used, as Ranked and the Battle Pass
+ // claim already do. A run longer than 5 minutes no longer reads the player again first. Who Am I? keeps the
+ // 5-minute copy: it checks the operator you own before its transaction.
+ const p=await currentPlayer(b,String(b.mode||'')==='whoami'?{}:RANKED_COPY),mode=String(b.mode||'');
  if(!['normal','story','territory'].includes(mode)&&mode!=='whoami')err('This mode does not earn Guild Coins.');
  if(mode==='territory')return territoryClaim(p,b); // v148.85
  if(mode==='whoami'){
@@ -683,15 +763,13 @@ async function guildClaim(b){
   const rk='coin:'+claimKey,lr=localRun(runToken);
   if(!(lr&&lr.status==='submitted'&&lr.mode===mode&&lr.publicId===p.id))err('Complete and submit the full ranked run before claiming Guild Coins.');
   const amount=10+(correct*10>=9*(correct+incorrect)?5:0);
-  const out=await runTransaction(db,async tx=>{
-   const snap=await tx.get(p.playerRef);
-   if(!snap.exists()||snap.data().disabled)err('Player no longer active.');
-   const d=snap.data(),oldCoins=Number(d.recruitment?.coins);
+  const out=await rewardTx(p,d=>{ // v169 shares a save with this run's Battle Pass points
+   const oldCoins=Number(d.recruitment?.coins);
    if(!Number.isSafeInteger(oldCoins)||oldCoins<0)err('Guild Coin wallet is invalid.');
-   if(rewardKeys(d).includes(rk))return {ok:true,awarded:0,coins:oldCoins,duplicate:true,firstClear:false};
+   if(rewardKeys(d).includes(rk))return {out:{ok:true,awarded:0,coins:oldCoins,duplicate:true,firstClear:false}};
    if(oldCoins+amount>GUILD_MAX_BALANCE)err('Guild Coin storage limit reached.');
-   tx.update(p.playerRef,{'recruitment.coins':oldCoins+amount,'recruitment.rewardKeys':withKey(d,rk)});
-   return {ok:true,awarded:amount,coins:oldCoins+amount,duplicate:false,firstClear:false};
+   return {update:{'recruitment.coins':oldCoins+amount,'recruitment.rewardKeys':withKey(d,rk)},
+    out:{ok:true,awarded:amount,coins:oldCoins+amount,duplicate:false,firstClear:false}};
   });
   return {...out,provisional:true,spendingEnabled:false};
  }
@@ -824,11 +902,12 @@ async function renameSelf(b){
 }
 // Leaderboards: the stand-in name is replaced now when the 'v161' rules are published (otherwise with the next result).
 async function namesOnBoards(id,final){
- try{const modes=['normal','challenge','shared'],[l,...es]=await Promise.all([read('rankLadder',id),...modes.map(m=>read('rankEntries',`${id}_${m}`))]);
+ // v169 only the Ranked (All Grades Challenge) board: the old Normal Mode score boards are no longer shown or kept
+ // (was 3 score-record reads and 5 old board reads on every rename)
+ try{const l=await read('rankLadder',id);
   const jobs=[];if(l&&l.name!==final)jobs.push(fsUpdateDoc(ref('rankLadder',id),{name:final,updatedAt:serverTimestamp()}));
-  modes.forEach((m,i)=>{if(es[i]&&es[i].name!==final)jobs.push(fsUpdateDoc(ref('rankEntries',`${id}_${m}`),{name:final}));});
-  // the shared boards that list this player get the new name too (entries only; the board's time stays)
-  const season=l?.season,boards=[...(season?[ref('ladderSnapshots',`s${season}`)]:[]),...SNAPSHOT_BOARDS.map(([m,g])=>ref('rankSnapshots',snapshotId(m,g)))];
+  // the shared board that lists this player gets the new name too (entries only; the board's time stays)
+  const season=l?.season,boards=season?[ref('ladderSnapshots',`s${season}`)]:[];
   const snaps=await Promise.all(boards.map(r=>getDocFromServer(r).catch(()=>null)));
   for(const sn of snaps){const e=sn?.exists()?sn.data().entries:null;if(!Array.isArray(e))continue;
    const key=sn.ref.path.startsWith('ladderSnapshots/')?'id':'public_id';
@@ -901,10 +980,14 @@ async function recruitmentPull(b={}){
  // v148.49: a card scanned in another tab must not make the pull's receipt fail the rules. v158.3: the remembered
  // card is shared by every tab (localStorage) and replaced the moment another card is scanned, so only the
  // player is re-read here (2 reads fewer per pull).
- forgetPlayer();
- const p=await currentPlayer(b);
- const count=Number(b.count);if(![1,10].includes(count))err('Use single or ten pulls.');
+ // v169 Firebase saver: a paid pull only needs who you are before its transaction (which re-reads the player), so it
+ // keeps this Chromebook's player copy (up to 10 minutes, like Ranked) unless another tab has signed in with a
+ // different card since. Free pulls still read the player first (was: every pull did, one extra read per pull).
  const mode=String(b.mode||'paid');if(!['paid','tutorial','beginner'].includes(mode))err('Unknown recruitment mode.');
+ const paid=mode==='paid';
+ if(!paid||!await sameCardEverywhere())forgetPlayer();
+ const p=await currentPlayer(b,paid?RANKED_COPY:{});
+ const count=Number(b.count);if(![1,10].includes(count))err('Use single or ten pulls.');
  if(mode!=='paid'&&count!==10)err('Only ten-pulls are free.');
  const roster=await rosterCatalog();
  // Limited (Battle Pass) operators are never in the recruitment pool.
@@ -1243,15 +1326,13 @@ async function passClaim(b={}){
  if(await lean5()){ // v158.5 no receipt record and no re-read of the territory: one player read, one player write
   const rk='pass:'+key,lr=mode==='story'?null:localRun(runToken);
   if(mode!=='story'&&!(lr&&lr.status==='submitted'&&lr.mode===mode&&lr.publicId===p.id))err('Finish and submit the run before claiming Battle Pass points.');
-  return runTransaction(db,async tx=>{
-   const snap=await tx.get(p.playerRef);
-   if(!snap.exists()||snap.data().disabled)err('Player no longer active.');
-   const d=snap.data(),oldCoins=Number(d.recruitment?.coins);
+  return rewardTx(p,d=>{ // v169 shares a save with the run's Guild Coins / the territory's other stages
+   const oldCoins=Number(d.recruitment?.coins);
    if(!Number.isSafeInteger(oldCoins)||oldCoins<0)err('Guild Coin wallet is invalid.');
-   if(rewardKeys(d).includes(rk))return {ok:true,duplicate:true,gained:0,tiers:0,coins:oldCoins,pass:passCurrent(d.pass,cfg.season,date)};
+   if(rewardKeys(d).includes(rk))return {out:{ok:true,duplicate:true,gained:0,tiers:0,coins:oldCoins,pass:passCurrent(d.pass,cfg.season,date)}};
    const r=applyRun(d.pass,{season:cfg.season,date,correct,incorrect});
-   tx.update(p.playerRef,{pass:r.pass,'recruitment.coins':oldCoins+r.coins,'recruitment.rewardKeys':withKey(d,rk)});
-   return {ok:true,duplicate:false,gained:r.gained,tiers:r.tiers,coinsAwarded:r.coins,coins:oldCoins+r.coins,parts:r.parts,pass:r.pass,missions:missionProgress(r.pass)};
+   return {update:{pass:r.pass,'recruitment.coins':oldCoins+r.coins,'recruitment.rewardKeys':withKey(d,rk)},
+    out:{ok:true,duplicate:false,gained:r.gained,tiers:r.tiers,coinsAwarded:r.coins,coins:oldCoins+r.coins,parts:r.parts,pass:r.pass,missions:missionProgress(r.pass)}};
   });
  }
  return runTransaction(db,async tx=>{
@@ -1324,7 +1405,9 @@ function opPassEntry(player,id){
 }
 const opPassUnlocked=player=>!!(player?.adventure?.normal_stage1||player?.adventure?.normal_clear);
 async function opPassState(b={}){
- const p=await currentPlayer(b,b.fresh?{maxAge:1}:{}),id=await opPassFeatured(),date=getJstDate();
+ // v169 Firebase saver: "fresh" (opening the pass) accepts a player copy up to 1 minute old (was: always read again,
+ // one extra read every day right after GAME START). The claim itself re-reads the player in its transaction.
+ const p=await currentPlayer(b,b.fresh?{maxAge:60*1000}:{}),id=await opPassFeatured(),date=getJstDate();
  if(!id)return {ok:true,operator:null};
  const e=opPassEntry(p.player,id),rules=await rulesStatus(OPPASS_MARK);
  // v148.102 a log-in reward: no battle needed, one day per JST day. v148.103 only after Normal Mode Stage 1 is cleared once.
@@ -1411,7 +1494,9 @@ function territoryCache(playerId){
 }
 function saveTerritories(playerId,list,at=Date.now()){try{localStorage.setItem(TERRITORY_KEY,JSON.stringify({playerId,uid:uid(),at,list}));}catch(_){}}
 async function storyProgress(b){
- const p=await currentPlayer(b);
+ // v169 a save only needs who you are first (its transaction re-reads the player): it accepts the 10-minute copy, so a
+ // long territory run no longer reads the player again before saving. Loading still uses the 5-minute copy.
+ const p=await currentPlayer(b,b.action==='save'?RANKED_COPY:{});
  if(!b.action||b.action==='load'){
   let cached=territoryCache(p.id);
   if(!cached){
@@ -1442,13 +1527,17 @@ const readOnly=(path,body)=>READ_ONLY_PATHS.has(path)||(path==='/api/rankings/ic
 // newest rules (the document itself never exists). 'current' | 'old' | 'unknown'.
 const RULES_MARK='v148-54';const rulesKnown={};
 // v148.71: one check per marker (v148-54 = Ranked grades, v148-71 = ghost duels).
+const rulesAsking={}; // v169 requests at the same moment share one check (a territory's rewards asked 4 times at once)
 async function rulesStatus(mark=RULES_MARK){
  if(rulesKnown[mark])return rulesKnown[mark];
  // v158.3 once published, rules are never taken back: remembered on this Chromebook for good (was once per tab)
  try{if(localStorage.getItem('rpgRulesOk:'+mark)==='1'||sessionStorage.getItem('rpgRulesOk:'+mark)==='1')return rulesKnown[mark]='current';}catch(_){} // v148.88 no re-check on every page
- try{await getDocFromServer(ref('rulesInfo',mark));rulesKnown[mark]='current';try{localStorage.setItem('rpgRulesOk:'+mark,'1');}catch(_){}}
- catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))rulesKnown[mark]='old';else return 'unknown';}
- return rulesKnown[mark];
+ if(rulesAsking[mark])return rulesAsking[mark];
+ return rulesAsking[mark]=(async()=>{
+  try{await getDocFromServer(ref('rulesInfo',mark));rulesKnown[mark]='current';try{localStorage.setItem('rpgRulesOk:'+mark,'1');}catch(_){}}
+  catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))rulesKnown[mark]='old';else return 'unknown';}
+  return rulesKnown[mark];
+ })().finally(()=>{delete rulesAsking[mark];});
 }
 // v148.90 one clear message whenever the class Firebase hits its free daily limit (any page, any save).
 // Free quota resets at midnight Pacific time = 5 pm Japan time in winter, 4 pm in summer.

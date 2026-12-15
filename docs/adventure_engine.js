@@ -1363,10 +1363,10 @@ const achOverlay = document.getElementById("achOverlay");
       // v148.36: nothing changed since the last confirmed save → no Firebase write.
       const sig=JSON.stringify(payload),sigKey='rpgProgressSaved:'+card,atKey='rpgProgressSavedAt:'+card;
       try{if(localStorage.getItem(sigKey)===sig)return;}catch(_){}
-      // v148.91 Firebase saver: when only XP changed, save at most every 5 minutes (a clear, a new best or an
-      // achievement still saves straight away). The newest XP is saved by the next save on this Chromebook.
+      // v148.91 Firebase saver: when only XP changed, save at most every 5 minutes (a clear or an achievement still
+      // saves straight away; v169: a new Normal best score waits too, it is only shown on the Teacher Dashboard). The newest XP is saved by the next save on this Chromebook.
       try{const prev=JSON.parse(localStorage.getItem(sigKey)||'null'),at=Number(localStorage.getItem(atKey))||0,wait=XP_SAVE_GAP_MS-(Date.now()-at);
-        if(prev&&wait>0&&prev.best_normal===payload.best_normal&&prev.normal_clear===payload.normal_clear&&prev.normal_stage1===payload.normal_stage1&&JSON.stringify(prev.achievements)===JSON.stringify(payload.achievements)){clearTimeout(soloSyncTimer);soloSyncTimer=setTimeout(sync,wait+500);return;}
+        if(prev&&wait>0&&prev.normal_clear===payload.normal_clear&&prev.normal_stage1===payload.normal_stage1&&JSON.stringify(prev.achievements)===JSON.stringify(payload.achievements)){clearTimeout(soloSyncTimer);soloSyncTimer=setTimeout(sync,wait+500);return;}
       }catch(_){}
       try{const res=await fetch("/api/adventure/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:sig});
         if(res.ok&&!unverifiedRun()){const confirmed=await res.json();if(confirmed?.ok){try{localStorage.setItem(sigKey,sig);localStorage.setItem(atKey,String(Date.now()));}catch(_){}void window.RPG_LOCAL_PRACTICE?.confirmedProgress?.(confirmed);try{window.dispatchEvent(new CustomEvent('rpg:progress',{detail:confirmed}));}catch(_){}}}
@@ -1743,13 +1743,13 @@ const achOverlay = document.getElementById("achOverlay");
         body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:run.mode,
           grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,run_token:run.run_token,ruleset,score,completed:true,lead:run.lead||undefined,duel:duel||undefined})});
       const data=await r.json();if(run.mode==='shared')rankedPendingClear();if(!r.ok||!data.ok)throw Error(data.error||'Ranking save failed.');
-      if(gameState==='victory')pushMsg('RANK SAVED');
+      if(gameState==='victory'&&run.mode!=='normal')pushMsg('RANK SAVED'); // v169 Normal scores are not saved
       if(duel&&data.ranked)duelSaveGhost(data.ranked.rp); // v148.71 your duel becomes your ghost
       return {ok:true,token:run.run_token,mode:run.mode,ranked:data.ranked||null};
     }catch(e){
       // v148.90 the class Firebase hit its free daily limit: say so on the result screen
       if(/free Firebase limit/.test(String(e.message||'')))return {ok:false,quota:true,error:String(e.message)};
-      if(gameState==='victory')pushMsg('RANK NOT SAVED — '+String(e.message||'').slice(0,70),true);}
+      if(gameState==='victory')pushMsg((run.mode==='normal'?'RUN NOT VERIFIED — ':'RANK NOT SAVED — ')+String(e.message||'').slice(0,70),true);}
   }
 
   // ---- Grade-specific and shared challenge rankings ----
@@ -2983,10 +2983,9 @@ async function completeConquestEncounter(reveal){
           coins+=Number(reward.awarded)||0;
           if(reward.heat!=null)heatNote=`NEXT: HEAT ${reward.heat}${reward.firstClear?'':` · FULL REWARD ${Math.min(5,reward.paidToday||0)}/5 TODAY`}`;}
         catch(e){console.warn('Territory Guild Coins:',e);}
-        for(const rec of run.records){
-          if(core.run!==run)return;
-          try{await window.RPG_PASS?.afterRun?.({mode:'story',stageId:rec.stageId,attemptId:rec.attemptId,correct:rec.correct,incorrect:rec.incorrect,quiet:true});}catch(e){console.warn('Conquest pass points:',e);}
-        }
+        // v169 every stage's Battle Pass points are asked for at once: they share one save (was one save per stage)
+        if(core.run!==run)return;
+        await Promise.all(run.records.map(rec=>Promise.resolve().then(()=>window.RPG_PASS?.afterRun?.({mode:'story',stageId:rec.stageId,attemptId:rec.attemptId,correct:rec.correct,incorrect:rec.incorrect,quiet:true})).catch(e=>console.warn('Conquest pass points:',e))));
       }
     }catch(e){console.warn('Conquest progress:',e);}finally{closePending?.();}
   }
@@ -7678,10 +7677,12 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   const guildMode=currentMode,guildCorrect=guildCorrectThisRun,guildMisses=mistakes;
   const guildSync=guildEligible ? (async()=>{
     const ranked=await submitRankedCompletion();
-    if(!ranked?.ok || window.RPG_V66_DISCONNECTED)return {awarded:0,error:ranked?.quota?'NOT SAVED · CLASS DAILY LIMIT REACHED':'RANK NOT VERIFIED'};
-    try{return await window.RPG_GUILD.claim({mode:guildMode,runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses});}
+    if(!ranked?.ok || window.RPG_V66_DISCONNECTED)return {awarded:0,error:ranked?.quota?'NOT SAVED · CLASS DAILY LIMIT REACHED':'RUN NOT VERIFIED'};
+    // v169 Guild Coins and Battle Pass points (v148.16) are asked for together: they share one save
+    const coins=Promise.resolve().then(()=>window.RPG_GUILD.claim({mode:guildMode,runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses}));
+    void Promise.resolve().then(()=>window.RPG_PASS?.afterRun?.({mode:guildMode,runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses})).catch(e=>console.warn('Battle Pass claim:',e));
+    try{return await coins;}
     catch(e){console.warn('Guild Coin claim:',e);return {awarded:0,error:'COINS NOT SAVED'};}
-    finally{void window.RPG_PASS?.afterRun?.({mode:guildMode,runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses});} // v148.16 Battle Pass
   })() : (async()=>{
     const ranked=await submitRankedCompletion();
     // v148.16: All Grades Challenge clears also earn Battle Pass points.
