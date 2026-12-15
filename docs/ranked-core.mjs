@@ -43,7 +43,8 @@ export function applyDuel(prev,score,season,duel={},opts={}){
  const base=carried?{rp:softRP(prev.rp),games:0,avg:0,best:0}:fresh?{rp:RANKED.startRP,games:0,avg:0,best:0}:prev;
  const wins0=int(base.avg)>int(base.games)?0:int(base.avg); // v148.72: an entry from the old score ladder (avg = average score) starts at 0 wins
  const won=!!duel.won,opp=Number.isFinite(Number(duel.opp))?clamp(int(duel.opp),0,5000):int(base.rp);
- const {delta,capped}=duelDelta(base.rp,opp,won,!!duel.bot);
+ let {delta,capped}=duelDelta(base.rp,opp,won,!!duel.bot);
+ if(opts.halfGain&&delta>0)delta=Math.max(1,Math.round(delta/2)); // v158.5 teacher accounts (先生): gains count half, losses in full
  score=Math.max(0,int(score));
  return {season:int(season),rp:Math.max(0,int(base.rp)+delta),games:int(base.games)+1,avg:wins0+(won?1:0),
   best:Math.max(int(base.best),score),lastScore:score,delta,won,capped,bot:!!duel.bot};
@@ -59,8 +60,8 @@ export const periodOf=ms=>'p'+Math.floor(int(ms)/RANKED.snapshotMs);
 /**
  *  prev = the owner's ladder entry; change = minus the challenger's rating change. Returns the owner's new fields
  *  {rp, away, applied} or null when nothing changes (other season, cap reached, cap 0). */
-export function defend(prev,change,season,period,cap,by,at){
- change=int(change);cap=clamp(int(cap),-1,RANKED.awayCapMax);
+export function defend(prev,change,season,period,cap,by,at,opts={}){
+ change=int(change);if(opts.halfGain&&change>0)change=Math.max(1,Math.round(change/2)); // v158.5 a teacher's ghost: gains halfcap=clamp(int(cap),-1,RANKED.awayCapMax);
  if(!prev||int(prev.season)!==int(season)||!change||cap<0)return null;
  const old=prev.away&&typeof prev.away==='object'?prev.away:{};
  const net=old.per===period?int(old.net):0;

@@ -2,11 +2,11 @@
  * No Functions, Cloud Run, or offline queue.
  * Scores/XP are client-reported (not secure against a modified browser).
  * Never trust this bridge for paid or scarce rewards. */
-import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=148.82';
+import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=158.5';
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
-import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount,defend as ghostDefend,periodOf} from './ranked-core.mjs?v=9';
+import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount,defend as ghostDefend,periodOf} from './ranked-core.mjs?v=10';
 import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS,DAILY,WEEKLY} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
@@ -14,13 +14,14 @@ import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,whe
 const db=getFirestore(getApp()),auth=getAuth(getApp());
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1'; // Change together with firestore.rules if necessary.
 const $=id=>document.getElementById(id),ref=(c,id)=>doc(db,c,id),uid=()=>auth.currentUser?.uid;
-const cardPattern=/^[A-HJ-NP-Z2-9]{16}$/;const grades=['1','2','3','1b','2b','3b'];const pools=['1','2','3','b','all'];
+// v158.5 't' = 先生 (teacher account): set only on the Teacher Dashboard; words = 1年生 + 2年生 + 3年生 combined.
+const cardPattern=/^[A-HJ-NP-Z2-9]{16}$/;const grades=['1','2','3','1b','2b','3b','t'];const pools=['1','2','3','b','all'];
 const cleanCode=c=>String(c||'').toUpperCase().replace(/[^A-Z2-9]/g,'');
 const name=x=>String(x||'').trim().replace(/\s+/g,' ').slice(0,20);
 const err=x=>{throw Error(x)};
 const read=async(c,id)=>{const snap=await getDocFromServer(ref(c,id));return snap.exists()?snap.data():null};
 const teacher=async()=>{const t=await currentTeacher();if(!t)err('Authorized teacher Google sign-in required.');if(t.uid!==TEACHER_UID)err('Teacher UID does not match configured Firestore rules.');return t;};
-const poolOf=g=>g?.endsWith('b')?'b':g;
+const poolOf=g=>g==='t'?'t':g?.endsWith('b')?'b':g;
 const codeInfo=async(code)=>{code=cleanCode(code);if(!cardPattern.test(code))err('Enter a valid Adventure Card code.');const c=await read('cloudCards',code);if(!c||c.disabled||c.deleted)err('Card not registered or disabled.');if(!/^P\d{6,}$/.test(c.publicId||''))err('Card needs a valid player ID.');return {code,card:c};};
 // One verified account snapshot (cardSessions -> cloudCards + players) is shared by
 // read-only requests on the same page for a few seconds. Every request that writes
@@ -41,7 +42,14 @@ const RANKED_COPY={maxAge:10*60*1000};
 // re-check the card (cardSessions + cloudCards). Signing in with another card replaces it straight away.
 const IDENTITY_MS=8*60*60*1000,IDENTITY_KEY='rpgSparkIdentity';
 let playerSnapshot=null,identity=null;
-const forgetPlayer=()=>{playerSnapshot=null;};
+// v158.5 the player copy also survives a page change in this tab (Mode Select -> Recruitment -> back) for the same
+// 5 minutes, so the next page does not read the player again. Firestore Timestamps are revived as Timestamps.
+const PLAYER_TAB_KEY='rpgSparkPlayer';
+const reviveTs=v=>Array.isArray(v)?v.map(reviveTs):v&&typeof v==='object'?(Object.keys(v).length===2&&typeof v.seconds==='number'&&typeof v.nanoseconds==='number'?Timestamp.fromMillis(v.seconds*1000+Math.round(v.nanoseconds/1e6)):Object.fromEntries(Object.entries(v).map(([k,x])=>[k,reviveTs(x)]))):v;
+function keepPlayerTab(entry){entry.promise.then(p=>{if(playerSnapshot!==entry||!p||p.player?.disabled)return;try{sessionStorage.setItem(PLAYER_TAB_KEY,JSON.stringify({uid:entry.uid,at:entry.at,session:p.session,card:p.card,id:p.id,player:p.player}));}catch(_){}}).catch(()=>{});}
+function tabPlayer(owner){try{const v=JSON.parse(sessionStorage.getItem(PLAYER_TAB_KEY)||'null');if(!v||v.uid!==owner||!(Date.now()-v.at>=0&&Date.now()-v.at<PLAYER_SNAPSHOT_MS)||!v.id||!v.session)return null;
+ return {uid:owner,at:v.at,promise:Promise.resolve({session:v.session,card:v.card,player:reviveTs(v.player),id:v.id,playerRef:ref('players',v.id)})};}catch(_){return null;}}
+const forgetPlayer=()=>{playerSnapshot=null;try{sessionStorage.removeItem(PLAYER_TAB_KEY);}catch(_){}};
 // v148.9 quota saver: after a successful save, apply the same changes to the cached
 // player instead of downloading it again. Anything that cannot be reproduced exactly
 // on the Chromebook (unknown special values, field-path argument forms) falls back to
@@ -87,7 +95,7 @@ async function rememberSavedPlayer(path,base,writes){
  if(data.disabled){forgetPlayer();return;}
  const owner=uid(),known=snap||(identity&&identity.uid===owner&&identity.session?.publicId===path.split('/')[1]?{session:identity.session,card:identity.card,id:identity.session.publicId,playerRef:ref('players',identity.session.publicId)}:null);
  if(!known){forgetPlayer();return;}
- playerSnapshot={uid:owner,at:Date.now(),promise:Promise.resolve({...known,player:data})};
+ playerSnapshot={uid:owner,at:Date.now(),promise:Promise.resolve({...known,player:data})};keepPlayerTab(playerSnapshot);
 }
 async function updateDoc(r,...args){
  const out=await fsUpdateDoc(r,...args);
@@ -139,8 +147,9 @@ async function verifyPlayer(){
 async function currentPlayer(body={},o={}){
  if(!uid())err('Firebase sign-in required.');
  const owner=uid();
+ if(!playerSnapshot&&!(o.maxAge<PLAYER_SNAPSHOT_MS)){const t=tabPlayer(owner);if(t)playerSnapshot=t;} // v158.5
  if(!playerSnapshot||playerSnapshot.uid!==owner||Date.now()-playerSnapshot.at>(o.maxAge||PLAYER_SNAPSHOT_MS)){
-  const entry={uid:owner,at:Date.now(),promise:verifyPlayer()};playerSnapshot=entry;
+  const entry={uid:owner,at:Date.now(),promise:verifyPlayer()};playerSnapshot=entry;keepPlayerTab(entry);
   entry.promise.catch(()=>{if(playerSnapshot===entry)playerSnapshot=null;});
  }
  let p=await playerSnapshot.promise;
@@ -151,7 +160,7 @@ async function currentPlayer(body={},o={}){
   const {code,card:c}=await codeInfo(body.card_code);
   if(!c.username)err('Adventure Card registration must be completed again.');
   await setDoc(ref('cardSessions',owner),{code,publicId:c.publicId,linkedAt:serverTimestamp()});forgetIdentity();
-  const entry={uid:owner,at:Date.now(),promise:verifyPlayer()};playerSnapshot=entry;
+  const entry={uid:owner,at:Date.now(),promise:verifyPlayer()};playerSnapshot=entry;keepPlayerTab(entry);
   entry.promise.catch(()=>{if(playerSnapshot===entry)playerSnapshot=null;});
   p=await entry.promise;
   if(cleanCode(body.card_code)!==p.session.code)err('Adventure Card does not match your session.');
@@ -238,11 +247,21 @@ function sharedRead(c,id,fresh=false){const key=c+'/'+id,hit=metaCache.get(key),
  const entry={at:Date.now(),promise:read(c,id)};metaCache.set(key,entry);entry.promise.catch(()=>{if(metaCache.get(key)===entry)metaCache.delete(key);});
  entry.promise.then(data=>{if(data!=null)try{localStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(_){try{sessionStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(__){/* full: memory only */}}}).catch(()=>{});
  return entry.promise;}
+// v158.5 teacher accounts: pool 't' = the three grade lists combined (one entry per English answer).
+// Each list is cached like any other, so this costs at most 3 reads an hour, for teacher accounts only.
+async function vocabPool(pool,fresh=false){
+ if(pool!=='t')return sharedRead('vocabPools',pool,fresh);
+ const parts=await Promise.all(['1','2','3'].map(x=>sharedRead('vocabPools',x,fresh)));
+ const seen=new Set(),words=[];let id=0;
+ for(const d of parts)for(const w of (Array.isArray(d?.words)?d.words:[])){const k=String(w?.answer||'').toLowerCase();if(!k||seen.has(k))continue;seen.add(k);words.push({...w,id:++id});}
+ if(!parts.some(Boolean))return null;
+ return {revision:parts.reduce((a,d)=>a+(Number(d?.revision)||1),0),words};
+}
 const forgetMeta=()=>{metaCache.clear();try{for(const st of [sessionStorage,localStorage])for(const k of Object.keys(st))if(k.startsWith('rpgSparkMeta:'))st.removeItem(k);}catch(_){}};
 async function currentConfig(mode,fresh=false){const data=await sharedRead('systemConfig','current',fresh);if(!data)err('Firebase setup incomplete. Teacher: open Firebase setup on the Teacher Dashboard.');return modeRevision(data,mode);}
 async function vocab(b,verifiedPlayer=null){const p=verifiedPlayer||await currentPlayer(b);const shared=b.mode==='shared';const g=shared?'all':p.player.grade;if(!g)err('Teacher must assign your class before playing.');
- const pool=shared?'all':poolOf(g),data=await sharedRead('vocabPools',pool);if(!data||!Array.isArray(data.words))err('Vocabulary pool not installed. Teacher: run Spark setup.');
- return {ok:true,pool,grade:shared?'all':g[0],rank_grade:g,revision:Number(data.revision)||1,group:pool==='b'?'b':'standard',words:data.words.filter(x=>x.active!==false),ruleset:shared?`v65-shared-r${data.revision}-fixed-120s`:null};
+ const pool=shared?'all':poolOf(g),data=await vocabPool(pool);if(!data||!Array.isArray(data.words))err('Vocabulary pool not installed. Teacher: run Spark setup.');
+ return {ok:true,pool,grade:shared?'all':g==='t'?'3':g[0],rank_grade:g,revision:Number(data.revision)||1,group:pool==='b'?'b':'standard',words:data.words.filter(x=>x.active!==false),ruleset:shared?`v65-shared-r${data.revision}-fixed-120s`:null};
 }
 const wordCheck=w=>{const prompt=String(w?.prompt||'').trim().slice(0,160),answer=String(w?.answer||'').trim().replace(/\s+/g,' ').slice(0,80);
  if(!prompt||!/[A-Za-z]/.test(answer))err('Enter a Japanese prompt and an English answer.');return {prompt,answer,active:w.active!==false};};
@@ -366,6 +385,12 @@ let currentRun=null;
 // run reads (and the rules no longer look up the card, player, word list and settings for every save).
 const LEAN_MARK='v158-4',RUNS_KEY='rpgSparkRuns';
 const lean=async()=>(await rulesStatus(LEAN_MARK))==='current';
+// v158.5 ('v158-5' rules): Battle Pass points and Normal Mode Guild Coins are saved without a separate receipt
+// record. The player keeps its last 30 reward keys (recruitment.rewardKeys), so a run still pays only once.
+const LEAN5_MARK='v158-5',REWARD_KEYS=30;
+const lean5=async()=>(await rulesStatus(LEAN5_MARK))==='current';
+const rewardKeys=d=>Array.isArray(d?.recruitment?.rewardKeys)?d.recruitment.rewardKeys.filter(k=>typeof k==='string'):[];
+const withKey=(d,k)=>[...rewardKeys(d).filter(x=>x!==k),k].slice(-REWARD_KEYS);
 function localRuns(){try{const v=JSON.parse(localStorage.getItem(RUNS_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch(_){return {};}}
 function keepRun(r){try{const all=localRuns();all[r.token]=r;const keys=Object.keys(all).sort((a,b)=>(all[a].startedMs||0)-(all[b].startedMs||0));while(keys.length>8)delete all[keys.shift()];localStorage.setItem(RUNS_KEY,JSON.stringify(all));}catch(_){}}
 const localRun=token=>{const r=localRuns()[String(token||'')];return r&&r.uid===uid()?r:null;};
@@ -375,13 +400,13 @@ async function rankStart(b){const p=await currentPlayer(b,RANKED_COPY),mode=b.mo
  const pool=mode==='shared'?'all':poolOf(grade);
  let record=null;
  if(await lean()){ // v158.4 kept on this Chromebook: no Firestore write
-  const [v,configVersion]=await Promise.all([sharedRead('vocabPools',pool),currentConfig(mode)]);if(!v)err('Vocabulary is missing.');
+  const [v,configVersion]=await Promise.all([vocabPool(pool),currentConfig(mode)]);if(!v)err('Vocabulary is missing.');
   record={uid:uid(),publicId:p.id,mode,grade,pool,vocabRevision:Number(v.revision)||1,configRevision:configVersion,token:crypto.randomUUID(),status:'active',startedMs:Date.now()};
   keepRun(record);
  }
  for(let attempt=0;attempt<2&&!record;attempt++){
   const fresh=attempt>0;
-  const [v,configVersion]=await Promise.all([sharedRead('vocabPools',pool,fresh),currentConfig(mode,fresh)]);if(!v)err('Vocabulary is missing.');
+  const [v,configVersion]=await Promise.all([vocabPool(pool,fresh),currentConfig(mode,fresh)]);if(!v)err('Vocabulary is missing.');
   const next={uid:uid(),publicId:p.id,mode,grade,pool,vocabRevision:Number(v.revision)||1,configRevision:configVersion,token:crypto.randomUUID(),status:'active',startedAt:serverTimestamp()};
   try{await setDoc(ref('sparkRuns',uid()),next);record=next;}
   catch(e){if(fresh||!/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))throw e;forgetMeta();}
@@ -419,7 +444,7 @@ async function readSnapshot(mode,grade){try{return await read('rankSnapshots',sn
 function snapshotJitter(){try{let j=Number(localStorage.getItem('rpgSnapJitter'));if(!(j>=0&&j<=3600000)){j=Math.floor(Math.random()*3600000);localStorage.setItem('rpgSnapJitter',String(j));}return j;}catch(_){return 0;}}
 const snapshotFresh=s=>s&&Array.isArray(s.entries)&&s.builtAt&&typeof s.builtAt.toMillis==='function'&&Date.now()-s.builtAt.toMillis()<SNAPSHOT_MS+snapshotJitter();
 async function liveBoard(mode,grade,limitCount=20){
- const pool=grade==='all'?'all':poolOf(grade),[v,c]=await Promise.all([sharedRead('vocabPools',pool),currentConfig(mode)]);if(!v)err('Vocabulary pool missing.');
+ const pool=grade==='all'?'all':poolOf(grade),[v,c]=await Promise.all([vocabPool(pool),currentConfig(mode)]);if(!v)err('Vocabulary pool missing.');
  const revision=Number(v.revision)||1;
  const d=await getDocsFromServer(rankQuery(mode,grade,revision,c,limitCount));
  const rows=d.docs.map(s=>{const x=s.data();return {public_id:x.public_id,name:x.name,icon_id:x.icon_id,score:x.score};});
@@ -444,7 +469,7 @@ async function rankingFresh(b,p,mode,grade){
  let rows,revision,c;
  const snap=Math.min(20,Number(b.limit)||20)===20&&!b.live?await readSnapshot(mode,grade):null;
  let same=false;
- if(snapshotFresh(snap)){try{const [v,cc]=await Promise.all([sharedRead('vocabPools',grade==='all'?'all':poolOf(grade)),currentConfig(mode)]);same=(Number(v?.revision)||1)===Number(snap.vocabRevision)&&cc===snap.configRevision;}catch(_){}}
+ if(snapshotFresh(snap)){try{const [v,cc]=await Promise.all([vocabPool(grade==='all'?'all':poolOf(grade)),currentConfig(mode)]);same=(Number(v?.revision)||1)===Number(snap.vocabRevision)&&cc===snap.configRevision;}catch(_){}}
  if(same){rows=snap.entries.slice(0,20);revision=Number(snap.vocabRevision)||1;c=snap.configRevision;}
  else{
   const board=await liveBoard(mode,grade,Math.min(20,Number(b.limit)||20));
@@ -491,7 +516,8 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
  const defendRef=leanRun&&duel?.ghost?ref('rankLadder',duel.ghost):null;let defence=null;
  if(b.mode==='shared'&&duel){try{
   // v148.36: read only the season fresh (a teacher may have reset); reuse the Ranked menu's board.
-  const season=await rankedSeason(true),c=ladderCache();
+  // v158.5 FIND DUEL checked the season moments ago (fresh): reuse that check for up to 5 minutes
+  const season=rankedConfigCache&&Date.now()-rankedConfigCache.at<5*60000?rankedConfigCache.season:await rankedSeason(true),c=ladderCache();
   const lad=c&&c.season===season&&c.me_id===p.id&&Date.now()-c.at<RANKED.snapshotMs?c:await rankedLadder(b);
   ladderPrep={season:lad.season,others:lad.entries.filter(e=>e.id!==p.id),entries:lad.entries,builtAt:lad.builtAt};}catch(_){ladderPrep=null;}}
  try{await runTransaction(db,async tx=>{const none={exists:()=>false,data:()=>null};
@@ -510,21 +536,21 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
    const prev=ladSnap?.exists?.()?ladSnap.data():null;
    // v158.4 against a classmate's ghost, the rating at stake is its owner's rating right now (read in this transaction)
    const ownerNow=ownerSnap?.exists?.()&&Number(ownerSnap.data().season)===Number(ladderPrep.season)?Math.trunc(Number(ownerSnap.data().rp)):null;
-   const next=applyDuel(prev,b.score,ladderPrep.season,Number.isFinite(ownerNow)?{...duel,opp:ownerNow}:duel,{carry:!!rankedConfigCache?.carry}); // v148.35 Next Season carry-over
+   const next=applyDuel(prev,b.score,ladderPrep.season,Number.isFinite(ownerNow)?{...duel,opp:ownerNow}:duel,{carry:!!rankedConfigCache?.carry,halfGain:p.player.grade==='t'}); // v148.35 Next Season carry-over
    ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap),...(ladderDay?{day:getJstDate(),dayGames:dayCount(prev,getJstDate())}:{})}),delta:next.delta,won:next.won,capped:next.capped,bot:next.bot};
    // v158.4 keep the ghost-defence log (only this season's)
    const keepAway=leanRun&&prev?.away&&prev.season===next.season?{away:prev.away}:{};
    tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,...(ladderGrade?{grade:p.player.grade||null}:{}),icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,...(ladderDay?{day:getJstDate(),dayGames:dayCount(prev,getJstDate())}:{}),...keepAway,updatedAt:serverTimestamp()});
    if(ownerSnap?.exists?.()&&!next.bot){
     const o=ownerSnap.data(),cap=rankedConfigCache?.awayCap??RANKED.awayCap;
-    const d=ghostDefend(o,-next.delta,ladderPrep.season,periodOf(Date.now()),cap,p.player.username,Date.now()); // cap per 20-minute board period
+    const d=ghostDefend(o,-next.delta,ladderPrep.season,periodOf(Date.now()),cap,p.player.username,Date.now(),{halfGain:o.grade==='t'}); // cap per 20-minute board period; a teacher's ghost gains half
     if(d){tx.update(defendRef,{rp:d.rp,away:d.away,updatedAt:serverTimestamp()});defence={id:duel.ghost,change:d.applied,entry:ladderEntry(duel.ghost,{...o,rp:d.rp})};}
    }
   }
   if(run.mode!=='shared'&&(!old||old.vocabRevision!==fields.vocabRevision||old.configRevision!==fields.configRevision||old.grade!==fields.grade||b.score>old.score))tx.set(scoreRef,fields); // v148.36: Ranked keeps its best on the ladder
  });}catch(e){
   if(run&&/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||''))){forgetMeta();
-   const [c,v]=await Promise.all([currentConfig(run.mode),sharedRead('vocabPools',run.pool)]); // fresh: forgetMeta() above
+   const [c,v]=await Promise.all([currentConfig(run.mode),vocabPool(run.pool)]); // fresh: forgetMeta() above
    if(c!==run.configRevision||v?.revision!==run.vocabRevision)err('Difficulty or vocabulary changed. Run not ranked.');}
   throw e;}
  {const prev=myBest(),same=prev&&prev.public_id===p.id&&prev.mode===run.mode&&prev.grade===run.grade&&prev.vocabRevision===run.vocabRevision&&prev.configRevision===run.configRevision;
@@ -631,6 +657,22 @@ async function guildClaim(b){
   if(!validStageId(stageId)||!guildUUID(attemptId))err('Invalid Story stage or attempt.');
  }
  const firstKey=mode==='story'?`story-first-${stageId}`:null;
+ if(mode==='normal'&&await lean5()){ // v158.5 Normal Mode coins without a receipt record (one player read, one write)
+  const rk='coin:'+claimKey,lr=localRun(runToken);
+  if(!(lr&&lr.status==='submitted'&&lr.mode===mode&&lr.publicId===p.id))err('Complete and submit the full ranked run before claiming Guild Coins.');
+  const amount=10+(correct*10>=9*(correct+incorrect)?5:0);
+  const out=await runTransaction(db,async tx=>{
+   const snap=await tx.get(p.playerRef);
+   if(!snap.exists()||snap.data().disabled)err('Player no longer active.');
+   const d=snap.data(),oldCoins=Number(d.recruitment?.coins);
+   if(!Number.isSafeInteger(oldCoins)||oldCoins<0)err('Guild Coin wallet is invalid.');
+   if(rewardKeys(d).includes(rk))return {ok:true,awarded:0,coins:oldCoins,duplicate:true,firstClear:false};
+   if(oldCoins+amount>GUILD_MAX_BALANCE)err('Guild Coin storage limit reached.');
+   tx.update(p.playerRef,{'recruitment.coins':oldCoins+amount,'recruitment.rewardKeys':withKey(d,rk)});
+   return {ok:true,awarded:amount,coins:oldCoins+amount,duplicate:false,firstClear:false};
+  });
+  return {...out,provisional:true,spendingEnabled:false};
+ }
  let result=await runTransaction(db,async tx=>{
   const playerSnap=await tx.get(p.playerRef);
   if(!playerSnap.exists()||playerSnap.data().disabled)err('Player no longer active.');
@@ -1138,6 +1180,20 @@ async function passClaim(b={}){
  if(mode==='story'){stageId=String(b.stage_id||'');const attempt=String(b.attempt_id||'');if(!validStageId(stageId)||!guildUUID(attempt))err('Invalid Adventure stage or attempt.');key=`story-${stageId}-${attempt}`;}
  else{runToken=String(b.run_token||'');if(!guildUUID(runToken))err('Invalid run token.');key=`run-${runToken}`;}
  const cfg=await passConfig(),date=getJstDate(),receiptId=`${p.id}__${key}`,receiptRef=ref('passClaims',receiptId);
+ if(await lean5()){ // v158.5 no receipt record and no re-read of the territory: one player read, one player write
+  const rk='pass:'+key,lr=mode==='story'?null:localRun(runToken);
+  if(mode!=='story'&&!(lr&&lr.status==='submitted'&&lr.mode===mode&&lr.publicId===p.id))err('Finish and submit the run before claiming Battle Pass points.');
+  return runTransaction(db,async tx=>{
+   const snap=await tx.get(p.playerRef);
+   if(!snap.exists()||snap.data().disabled)err('Player no longer active.');
+   const d=snap.data(),oldCoins=Number(d.recruitment?.coins);
+   if(!Number.isSafeInteger(oldCoins)||oldCoins<0)err('Guild Coin wallet is invalid.');
+   if(rewardKeys(d).includes(rk))return {ok:true,duplicate:true,gained:0,tiers:0,coins:oldCoins,pass:passCurrent(d.pass,cfg.season,date)};
+   const r=applyRun(d.pass,{season:cfg.season,date,correct,incorrect});
+   tx.update(p.playerRef,{pass:r.pass,'recruitment.coins':oldCoins+r.coins,'recruitment.rewardKeys':withKey(d,rk)});
+   return {ok:true,duplicate:false,gained:r.gained,tiers:r.tiers,coinsAwarded:r.coins,coins:oldCoins+r.coins,parts:r.parts,pass:r.pass,missions:missionProgress(r.pass)};
+  });
+ }
  return runTransaction(db,async tx=>{
   const [snap,prior]=await Promise.all([tx.get(p.playerRef),tx.get(receiptRef)]);
   if(!snap.exists()||snap.data().disabled)err('Player no longer active.');
@@ -1472,7 +1528,6 @@ window.addEventListener('offline',()=>lost('Internet connection lost.'));
 window.addEventListener('online',()=>{if(blocked&&!window.RPG_ADVENTURE_READY)message('Internet restored. Reload to start a new online session.');});
 const ready=check();
 // Practice/Story teacher settings: at most one verified fetch per scope set / 15 minutes.
-const soloBalanceSyncs=new Map();
 const BALANCE_KEY='rpgSparkBalance',SOLO_BALANCE_MS=30*60*1000;
 function balanceStore(){try{const v=JSON.parse(localStorage.getItem(BALANCE_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch(_){return {};}}
 function saveBalanceStore(v){try{localStorage.setItem(BALANCE_KEY,JSON.stringify(v));}catch(_){}}
@@ -1481,17 +1536,17 @@ window.RPG_V66={ready,call,ping:()=>call('ping'),teacherToken:async()=>{await te
  async fetchSoloBalance(mode,stageIds=[],chapterId=null){
   if(blocked||!['practice','story'].includes(mode))return false;
   const scopes=balanceScopes(mode,stageIds,chapterId);
-  const key=scopes.join('|');
-  if(Date.now()-(soloBalanceSyncs.get(key)||0)<15*60*1000)return true;
-  // v148.9: unranked settings are kept on this Chromebook for 30 minutes (across pages).
-  const saved=balanceStore().solo?.[key];
-  if(saved&&Date.now()-saved.at>=0&&Date.now()-saved.at<SOLO_BALANCE_MS){scopes.forEach((scope,i)=>window.RPG_BALANCE?.apply(scope,saved.configs[i]||{},'server'));soloBalanceSyncs.set(key,saved.at);return true;}
+  // v158.5 each setting (Adventure / chapter / stage) is kept on its own for 30 minutes, so the next stage of the
+  // same territory only downloads its own stage setting (was: all three again for every stage).
+  const store=balanceStore(),kept=store.soloScopes&&typeof store.soloScopes==='object'?store.soloScopes:{},now=Date.now();
+  const fresh=x=>x&&now-x.at>=0&&now-x.at<SOLO_BALANCE_MS;
+  const need=scopes.filter(scope=>!fresh(kept[scope]));
   // Failure is not fatal: the runtime uses locally cached/built-in values for unranked play.
-  const configs=await Promise.all(scopes.map(scope=>read('gameBalance',scope)));
-  for(let i=0;i<scopes.length;i++)window.RPG_BALANCE?.apply(scopes[i],configs[i]||{},'server');
-  soloBalanceSyncs.set(key,Date.now());
-  const store=balanceStore();store.solo={...(store.solo||{}),[key]:{at:Date.now(),configs:configs.map(c=>c||{})}};
-  for(const k of Object.keys(store.solo))if(Date.now()-store.solo[k].at>SOLO_BALANCE_MS)delete store.solo[k];saveBalanceStore(store);
+  const got=need.length?await Promise.all(need.map(scope=>read('gameBalance',scope))):[];
+  need.forEach((scope,i)=>{kept[scope]={at:now,config:got[i]||{}};});
+  for(const scope of scopes)window.RPG_BALANCE?.apply(scope,kept[scope]?.config||{},'server');
+  for(const k of Object.keys(kept))if(!fresh(kept[k]))delete kept[k];
+  store.soloScopes=kept;delete store.solo;saveBalanceStore(store);
   return true;
  },
  // v148.9: ranked difficulty only changes when the teacher publishes, which always bumps

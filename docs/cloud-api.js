@@ -106,8 +106,11 @@ export async function importCards(rows){
 }
 // v148.9: disabling or revoking a card also removes every Chromebook from it (ownerUids).
 async function clearCardDevices(code){try{const c=await getDoc(doc(db,'cloudCards',normalizeCode(code)));const id=c.exists()&&c.data().publicId;if(id)await updateDoc(doc(db,'players',id),{ownerUids:[]});}catch(_){/* no player yet */}}
-export async function disableCard(code){await updateDoc(doc(db,'cloudCards',normalizeCode(code)),{disabled:true});await clearCardDevices(code);}
-export async function enableCard(code){return updateDoc(doc(db,'cloudCards',normalizeCode(code)),{disabled:false})}
+// v158.5 the player record is marked too: the game re-reads it at least every 5 minutes, so a disabled card stops
+// within minutes even on a Chromebook that remembers the card (up to 8 hours).
+async function markPlayer(code,disabled){try{const c=await getDoc(doc(db,'cloudCards',normalizeCode(code)));const id=c.exists()&&c.data().publicId;if(id)await updateDoc(doc(db,'players',id),{disabled});}catch(_){/* no player yet */}}
+export async function disableCard(code){await updateDoc(doc(db,'cloudCards',normalizeCode(code)),{disabled:true});await clearCardDevices(code);await markPlayer(code,true);}
+export async function enableCard(code){await updateDoc(doc(db,'cloudCards',normalizeCode(code)),{disabled:false});await markPlayer(code,false);}
 export async function clearCard(code){return updateDoc(doc(db,'cloudCards',normalizeCode(code)),{username:null,registeredAt:null,character:'mc'})}
 // v148.45: the teacher names (or renames) a card. The name also changes on the student's
 // profile and on the leaderboards, so everywhere shows the same name straight away.

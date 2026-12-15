@@ -129,11 +129,12 @@ function fitAnswerToRight(wordEl){
     try{
       const data=verifiedSessionVocab||JSON.parse(localStorage.getItem(OFFLINE_VOCAB_KEY)||'null');
       if(!data || data.v!==3 || data.publicId!==ADVENTURE_SCOPE ||
-        !['1','2','3','b'].includes(data.pool) ||
-        !/^[123]b?$/.test(String(data.rankGrade||'')) ||
+        !['1','2','3','b','t'].includes(data.pool) ||
+        !/^([123]b?|t)$/.test(String(data.rankGrade||'')) ||
         !['1','2','3'].includes(String(data.grade||'')) ||
         (data.pool==='b')!==String(data.rankGrade).endsWith('b') ||
-        String(data.rankGrade)[0]!==String(data.grade) ||
+        (data.pool==='t')!==(String(data.rankGrade)==='t') || // v158.5 teacher account (先生): all grades combined
+        (String(data.rankGrade)!=='t'&&String(data.rankGrade)[0]!==String(data.grade)) ||
         !Number.isInteger(data.revision) || data.revision<1 ||
         !Number.isFinite(data.updatedAt) || data.updatedAt>Date.now()+60_000 ||
         !Array.isArray(data.words) || data.words.length>1000)return null;
@@ -196,6 +197,7 @@ function fitAnswerToRight(wordEl){
 
   function getClassYearLabel(value){
     const y = cleanClassYear(value);
+    if(assignedRankGrade === 't')return '先生'; // v158.5 teacher account
     if(assignedRankGrade === y+'b')return y.toUpperCase()+'B';
     if(y === "1") return "1st Year";
     if(y === "2") return "2nd Year";
@@ -1372,6 +1374,7 @@ const achOverlay = document.getElementById("achOverlay");
     }
   }
   let soloSyncTimer = null;
+  const IN_RUN_STATES=new Set(['playing','paused','dialogue','countdown','stageclear','stageClearing','continuePrompt','continueHearts','squad-deploy','kurone-swap','tutorial-hold']);
   const XP_SAVE_GAP_MS=5*60*1000;
   function queueAdventureSync(){
     if(runLocalOnly||window.RPG_V66_DISCONNECTED||!navigator.onLine)return;
@@ -1380,6 +1383,9 @@ const achOverlay = document.getElementById("achOverlay");
     clearTimeout(soloSyncTimer);
     soloSyncTimer = setTimeout(async function sync(){
       if(!profile||unverifiedRun())return;
+      // v158.5 Firebase saver: during a run (stage clears, achievements, XP) the progress is saved once, when the run
+      // is over, instead of after every stage. Nothing is lost: it stays on this Chromebook until then.
+      if(IN_RUN_STATES.has(gameState)){clearTimeout(soloSyncTimer);soloSyncTimer=setTimeout(sync,3000);return;}
       const payload = {
         card_code:card,action:"save",xp:Math.max(0,Math.floor(Number(profile.xp)||0)),
         achievements:profile.achievements||[],
@@ -1796,7 +1802,9 @@ const achOverlay = document.getElementById("achOverlay");
   // Only the three standard grades and shared challenge are shown as student filters.
   // The B-class vocabulary and separate rank records remain intact on the server.
   const PUBLIC_RANKING_GRADES=['1','2','3','all'];
-  const visibleRankingGrade=grade=>PUBLIC_RANKING_GRADES.includes(grade)?grade:/^[123]b$/.test(grade)?'all':'1';
+  // v158.5 a teacher account (先生) also sees its own 先生 board
+  const rankingGradeList=()=>assignedRankGrade==='t'?['1','2','3','t','all']:PUBLIC_RANKING_GRADES;
+  const visibleRankingGrade=grade=>rankingGradeList().includes(grade)?grade:/^[123]b$/.test(grade)?'all':'1';
   let rankingGrade=visibleRankingGrade(assignedRankGrade||cleanClassYear(profile?.classYear));
   let lastStandardRankingGrade=/^[123]/.test(assignedRankGrade||'')?String(assignedRankGrade).charAt(0):'1';
   const rankingScore=n=>Math.max(0,Math.trunc(Number(n)||0)).toLocaleString();
@@ -1833,7 +1841,7 @@ const achOverlay = document.getElementById("achOverlay");
     overlayChoices.innerHTML=`<div class="ranking-tabs">
        <button class="ranking-tab${rankingMode==='normal'?' active':''}" aria-pressed="${rankingMode==='normal'}" data-mode="normal" type="button">NORMAL</button>
       </div>
-      <div class="ranking-grades">${PUBLIC_RANKING_GRADES.map(y=>`<button type="button" class="ranking-grade${rankingGrade===y?' active':''}" aria-pressed="${rankingGrade===y}" data-grade="${y}">${y==='all'?'ALL GRADES':y+'年生'}</button>`).join('')}</div>
+      <div class="ranking-grades">${rankingGradeList().map(y=>`<button type="button" class="ranking-grade${rankingGrade===y?' active':''}" aria-pressed="${rankingGrade===y}" data-grade="${y}">${y==='all'?'ALL GRADES':y==='t'?'先生':y+'年生'}</button>`).join('')}</div>
       <div class="ranking-meta">${description}${data?.ruleset?' · RULESET '+escapeHtml(data.ruleset.slice(-8)):''}</div>
       <div class="ranking-list">${top}${empty}</div>${own}${notice}
       ${rankingGrade==='all'?'<button class="ranking-action primary" type="button" data-play-shared>PLAY SHARED CHALLENGE</button>':''}

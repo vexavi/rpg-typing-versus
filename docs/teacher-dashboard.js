@@ -5,15 +5,15 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=158.4');
-import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=148.82';
+await import('./online-spark.js?v=158.5');
+import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=158.5';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
-import {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+import {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,writeBatch,query,where} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 
 const $=id=>document.getElementById(id),db=getFirestore(getApp());
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString('en-US');
-const GRADES={'1':'1年生','2':'2年生','3':'3年生','1b':'1B','2b':'2B','3b':'3B'};
+const GRADES={'1':'1年生','2':'2年生','3':'3年生','1b':'1B','2b':'2B','3b':'3B','t':'先生'}; // v158.5 't' = teacher account
 const SHARD_FIELDS={4:'shards',5:'shards5',6:'shards6'};
 let teacher=null,students=[],openId=null,busy=false;
 const picked=new Set(); // v148.45 students ticked for printing
@@ -31,19 +31,28 @@ function studentRow(code,cardData,p){
    xp:count(p?.adventure?.xp),best:count(p?.adventure?.best_normal),normalClear:!!p?.adventure?.normal_clear,
    conquest:Array.isArray(p?.story?.completed)?p.story.completed.length:0,passSeason:count(p?.pass?.season),passTier:count(p?.pass?.tier),passPP:count(p?.pass?.pp),tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1,bypass:p?.staffBypass===true};
 }
-async function loadStudents(){
+// v158.5 Firebase saver: the class list (about 2 reads per student), the setup check and the Ranked table are kept for a
+// few minutes in this tab, so reopening the dashboard does not download them again. Refresh always reloads them.
+const TD_KEY=k=>'rpgTd:'+k;
+function tdGet(k,ms){try{const v=JSON.parse(sessionStorage.getItem(TD_KEY(k))||'null');return v&&Date.now()-v.at>=0&&Date.now()-v.at<ms?v.v:null;}catch(_){return null;}}
+function tdSet(k,v){try{sessionStorage.setItem(TD_KEY(k),JSON.stringify({at:Date.now(),v}));}catch(_){}}
+const tdKeepStudents=()=>tdSet('students',students);
+async function loadStudents(force=true){
+ if(!force){const c=tdGet('students',5*60000);if(Array.isArray(c)){students=c;return;}}
  const [cards,players]=await Promise.all([getDocsFromServer(collection(db,'cloudCards')),getDocsFromServer(collection(db,'players'))]);
  const byId=new Map(players.docs.map(s=>[s.id,s.data()]));
  students=cards.docs.map(s=>({code:s.id,data:s.data()})).filter(({data:c})=>!c.deleted&&/^P\d{6,}$/.test(c.publicId||'')).map(({code,data})=>studentRow(code,data,byId.get(data.publicId)||null))
   .sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1)));
+ tdKeepStudents();
 }
 // v158.3 Firebase saver: after a change to one student, re-read only that student's card and player (2 reads)
 // instead of every card and every player in the class (about 2 reads per student).
 async function reloadStudent(id){
+ if(id==='__none__')return; // v158.5 already removed from the list (deleted)
  const s=students.find(x=>x.id===id);if(!s)return loadStudents();
  const [card,player]=await Promise.all([getDocFromServer(doc(db,'cloudCards',s.code)),getDocFromServer(doc(db,'players',id))]);
  if(!card.exists()||card.data().deleted||card.data().publicId!==id)return loadStudents();
- const i=students.indexOf(s);students[i]=studentRow(s.code,card.data(),player.exists()?player.data():null);
+ const i=students.indexOf(s);students[i]=studentRow(s.code,card.data(),player.exists()?player.data():null);tdKeepStudents();
 }
 function statusOf(s){return s.disabled?'disabled':s.registered?'active':'blank';}
 
@@ -74,7 +83,7 @@ let shown=[];
 function syncBulk(){
  for(const id of [...picked])if(!students.some(s=>s.id===id&&!s.disabled))picked.delete(id);
  $('bulk').hidden=!picked.size;$('bulkCount').textContent=`${picked.size} selected`;
- $('bulkPrint').textContent=`🖨 Print ${picked.size} card${picked.size===1?'':'s'}`;
+ $('bulkPrint').textContent=`🖨 Print ${picked.size} card${picked.size===1?'':'s'}`;$('bulkDelete').textContent=`Delete ${picked.size}`;
  const pickable=shown.filter(s=>!s.disabled);
  $('pickAll').checked=!!pickable.length&&pickable.every(s=>picked.has(s.id));
  $('pickAll').indeterminate=!$('pickAll').checked&&pickable.some(s=>picked.has(s.id));
@@ -113,9 +122,45 @@ async function act(job,ok,one=null){
  finally{busy=false;document.body.classList.remove('td-busy');}
 }
 
+// v158.5 teacher accounts (先生): only set here. Words = 1年生 + 2年生 + 3年生 combined; Ranked gains count half.
+function confirmTeacher(id){const s=students.find(x=>x.id===id);return confirm(`Make ${s?.name||id} a teacher account (先生)?\n\n• Shows 先生 instead of a grade.\n• Words: 1年生 + 2年生 + 3年生 combined.\n• Ranked: rating gains count half, losses count in full.`);}
 async function setGrade(id,grade){
  const r=await window.RPG_V66.call('/api/cards/set-class',{id:Number(id.slice(1)),class:grade||null});
  return r.unchanged?'Grade unchanged.':`Grade saved${grade?` (${GRADES[grade]})`:''}. Old ranking scores were cleared.`;
+}
+// ---------- v158.5 delete accounts (test cards) ----------
+// Removes the card and everything saved for it: player, Adventure progress, Ranked entry, ghost, leaderboard scores,
+// reward / pull / coin-grant records, and its line on the shared Ranked board. The Player ID is never reused.
+async function deleteAccounts(list){
+ let receiptsKept=0;
+ const season=Number(rankedData?.season)||1;
+ for(const s of list){
+  const id=s.id,refs=[doc(db,'cloudCards',s.code),doc(db,'players',id),doc(db,'players',id,'seen','passIntro'),doc(db,'rankLadder',id),doc(db,'duelGhosts',id)];
+  const many=async q=>{try{return (await getDocsFromServer(q)).docs.map(d=>d.ref);}catch(_){return [];}};
+  refs.push(...await many(collection(db,'players',id,'conquestProgress')));
+  refs.push(...await many(query(collection(db,'rankEntries'),where('public_id','==',id))));
+  // reward and pull records (deletable once the v158.5 rules are published)
+  const records=[...await many(query(collection(db,'guildClaims'),where('publicId','==',id))),...await many(query(collection(db,'passClaims'),where('publicId','==',id))),
+   ...await many(query(collection(db,'recruitmentDraws'),where('publicId','==',id))),...await many(query(collection(db,'guildCoinGrants'),where('playerId','==',id)))];
+  for(let i=0;i<records.length;i+=400){const b=writeBatch(db);records.slice(i,i+400).forEach(r=>b.delete(r));try{await b.commit();}catch(_){receiptsKept+=Math.min(400,records.length-i);}}
+  // the card goes last, so a failure part-way leaves a card the teacher can delete again
+  const main=refs.filter(r=>r.path!==`cloudCards/${s.code}`);
+  for(let i=0;i<main.length;i+=400){const b=writeBatch(db);main.slice(i,i+400).forEach(r=>b.delete(r));await b.commit();}
+  const b=writeBatch(db);b.delete(doc(db,'cloudCards',s.code));await b.commit();
+ }
+ // take them off the shared Ranked board straight away
+ try{const ids=new Set(list.map(s=>s.id)),r=doc(db,'ladderSnapshots','s'+season),snap=await getDocFromServer(r);
+  if(snap.exists()&&(snap.data().entries||[]).some(e=>ids.has(e.id))){const b=writeBatch(db);b.set(r,{season,entries:(snap.data().entries||[]).filter(e=>!ids.has(e.id)),builtAt:serverTimestamp()});await b.commit();}}catch(_){}
+ for(const s of list){picked.delete(s.id);const i=students.findIndex(x=>x.id===s.id);if(i>=0)students.splice(i,1);}
+ tdKeepStudents();
+ const n=list.length;
+ return `Deleted ${n} account${n===1?'':'s'}.`+(receiptsKept?` (${receiptsKept} old reward records stay until the newest Firebase rules are published; they are not shown anywhere.)`:'');
+}
+function confirmDelete(list){
+ if(!list.length)return false;
+ const names=list.slice(0,6).map(s=>`• ${s.name||'(no name)'} (${s.id})`).join('\n')+(list.length>6?`\n…and ${list.length-6} more`:'');
+ const t=prompt(`Delete ${list.length} account${list.length===1?'':'s'} for good?\n\n${names}\n\nThe card stops working and its progress, coins, operators and Ranked results are removed. This cannot be undone.\n\nType DELETE to confirm.`);
+ return String(t||'').trim().toUpperCase()==='DELETE';
 }
 async function giveCoins(id,amount,reason){
  if(!Number.isInteger(amount)||amount<1||amount>1000000)throw Error('Enter a whole number of coins between 1 and 1,000,000.');
@@ -146,7 +191,15 @@ async function giveShards(id,rarity,amount){
 }
 
 // ---------- setup check ----------
-async function health(){
+function paintHealth(h){
+ const items=[...h.items];
+ $('metaWords').textContent=h.metaWords;$('metaStory').textContent=h.metaStory;$('metaBanner').textContent=h.metaBanner;
+ const noGrade=students.filter(s=>!s.grade&&!s.disabled&&s.registered).length;
+ if(noGrade)items.push({warn:true,text:`${noGrade} student${noGrade===1?' has':'s have'} no grade (they get the 1年生 list)`,filter:'none',link:'Show them'});
+ $('health').innerHTML=HEALTH_HTML(items);
+}
+async function health(force=true){
+ if(!force){const c=tdGet('health',10*60000);if(c){paintHealth(c);return;}}
  const items=[];
  const read=async(c,id)=>{try{const s=await getDocFromServer(doc(db,c,id));return s.exists()?s.data():null;}catch{return undefined;}};
  const pools=await Promise.all(['1','2','3','b','all'].map(p=>read('vocabPools',p)));
@@ -155,27 +208,26 @@ async function health(){
  items.push(missing.length?{bad:true,text:`Word lists missing: ${missing.join(', ')}`,href:'setup-spark.html',link:'Run Firebase setup'}:{text:`Word lists ready (${words.slice(0,3).join(' / ')} words for grades 1–3)`});
  const thin=words.slice(0,4).some((n,i)=>pools[i]&&n<20);
  if(!missing.length&&thin)items.push({warn:true,text:'A word list has fewer than 20 active words',href:'vocabulary-admin.html',link:'Open word lists'});
- $('metaWords').textContent=missing.length?'Some lists missing':`${words[0]} · ${words[1]} · ${words[2]} · B ${words[3]} · All ${words[4]} active words`;
+ const metaWords=missing.length?'Some lists missing':`${words[0]} · ${words[1]} · ${words[2]} · B ${words[3]} · All ${words[4]} active words`;
  // v148.49: are the newest Firestore rules published? (rulesInfo/<mark> is readable only under them)
  let rules='unknown';
- try{await getDocFromServer(doc(db,'rulesInfo','v158-4'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
- items.unshift(rules==='current'?{text:'Firebase rules up to date (v158.4)'}:rules==='old'?{bad:true,text:'Firebase rules are OUT OF DATE: ghosts do not win or lose points for their owners, every ranked run costs about three times as many Firebase reads, operator pass rewards may not be claimable, the Ranked season timer cannot be saved, ghost duels may only use training ghosts, the Ranked board rebuilds more often, the 20-duels-a-day limit is off, and pulls, rename and Ranked can fail. Publish FIRESTORE_RULES_V148_35_COMPLETE.txt from the newest zip (Firebase console → Firestore → Rules → paste → Publish)'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
+ try{await getDocFromServer(doc(db,'rulesInfo','v158-5'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
+ items.unshift(rules==='current'?{text:'Firebase rules up to date (v158.5)'}:rules==='old'?{bad:true,text:'Firebase rules are OUT OF DATE: teacher accounts (先生) and Delete account do not fully work, ghosts may not win or lose points for their owners, every ranked run costs about three times as many Firebase reads, operator pass rewards may not be claimable, the Ranked season timer cannot be saved, ghost duels may only use training ghosts, the Ranked board rebuilds more often, the 20-duels-a-day limit is off, and pulls, rename and Ranked can fail. Publish FIRESTORE_RULES_V148_35_COMPLETE.txt from the newest zip (Firebase console → Firestore → Rules → paste → Publish)'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
  const config=await read('systemConfig','current');
  items.push(config?{text:'Game settings ready'}:{bad:true,text:'Game settings not set up',href:'setup-spark.html',link:'Run Firebase setup'});
  const story=await read('storyContent','published');
  items.push(story?{text:'Adventure published'}:{warn:true,text:'Adventure uses the built-in stages (nothing published yet)',href:'story-editor.html',link:'Open Adventure Editor'});
- $('metaStory').textContent=story?'Published':'Built-in stages (not published)';
+ const metaStory=story?'Published':'Built-in stages (not published)';
  const banner=await read('recruitmentConfig','banners');
  const featured=banner?.banners?.[0]?.featured_character_id;
- $('metaBanner').textContent=featured?`Featured: ${featured.charAt(0).toUpperCase()+featured.slice(1)}`:'Using default banner';
- const noGrade=students.filter(s=>!s.grade&&!s.disabled&&s.registered).length;
- if(noGrade)items.push({warn:true,text:`${noGrade} student${noGrade===1?' has':'s have'} no grade (they get the 1年生 list)`,filter:'none',link:'Show them'});
- $('health').innerHTML=items.map(i=>`<span class="td-chip ${i.bad?'bad':i.warn?'warn':'ok'}">${i.bad?'✕':i.warn?'!':'✓'} ${esc(i.text)}${i.link?` ${i.href?`<a href="${i.href}">${esc(i.link)} ›</a>`:`<a href="#" data-filter="${i.filter}">${esc(i.link)} ›</a>`}`:''}</span>`).join('');
+ const metaBanner=featured?`Featured: ${featured.charAt(0).toUpperCase()+featured.slice(1)}`:'Using default banner';
+ const h={items,metaWords,metaStory,metaBanner};tdSet('health',h);paintHealth(h);
 }
+const HEALTH_HTML=items=>items.map(i=>`<span class="td-chip ${i.bad?'bad':i.warn?'warn':'ok'}">${i.bad?'✕':i.warn?'!':'✓'} ${esc(i.text)}${i.link?` ${i.href?`<a href="${i.href}">${esc(i.link)} ›</a>`:`<a href="#" data-filter="${i.filter}">${esc(i.link)} ›</a>`}`:''}</span>`).join('');
 
 // ---------- events ----------
 for(const id of ['search','gradeFilter','statusFilter'])$(id).addEventListener('input',render);
-$('refresh').addEventListener('click',()=>void act(async()=>{await health();return 'Refreshed.';},'Refreshed.'));
+$('refresh').addEventListener('click',()=>void act(async()=>{await health(true);void rankedLoad(true);return 'Refreshed.';},'Refreshed.'));
 document.addEventListener('click',e=>{
  const f=e.target.closest('[data-filter]');
  if(f){e.preventDefault();const v=f.dataset.filter;if(v==='none'){$('gradeFilter').value='none';$('statusFilter').value='';}else{$('statusFilter').value=v;$('gradeFilter').value='';}render();$('studentsTitle').scrollIntoView({behavior:'smooth'});}
@@ -185,10 +237,10 @@ $('rows').addEventListener('change',e=>{const p=e.target.closest('[data-pick]');
 $('pickAll').addEventListener('change',e=>{for(const s of shown)if(!s.disabled)e.target.checked?picked.add(s.id):picked.delete(s.id);render();});
 $('bulkNone').addEventListener('click',()=>{picked.clear();render();});
 $('bulkPrint').addEventListener('click',()=>void printSafely(students.filter(s=>picked.has(s.id))));
-$('rows').addEventListener('change',e=>{const s=e.target.closest('[data-grade]');if(!s)return;const id=s.dataset.grade,v=s.value;void act(()=>setGrade(id,v),undefined,id);});
+$('rows').addEventListener('change',e=>{const s=e.target.closest('[data-grade]');if(!s)return;const id=s.dataset.grade,v=s.value;if(v==='t'&&!confirmTeacher(id)){render();return;}void act(()=>setGrade(id,v),undefined,id);});
 $('dClose').addEventListener('click',closeDrawer);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('drawer').hidden)closeDrawer();});
-$('dGradeSave').addEventListener('click',()=>{const v=$('dGrade').value,id=openId;void act(()=>setGrade(id,v),undefined,id);});
+$('dGradeSave').addEventListener('click',()=>{const v=$('dGrade').value,id=openId;if(v==='t'&&!confirmTeacher(id))return;void act(()=>setGrade(id,v),undefined,id);});
 $('dCoinQuick').addEventListener('click',e=>{const b=e.target.closest('[data-coins]');if(b)$('dCoins').value=b.dataset.coins;});
 $('dCoinGive').addEventListener('click',()=>{const n=Number($('dCoins').value),s=students.find(x=>x.id===openId);
  if(!confirm(`Give ${fmt(n)} Guild Coins to ${s?.name||openId}?`))return;const id=openId;void act(async()=>{const t=await giveCoins(id,n,$('dCoinNote').value);$('dCoins').value='';$('dCoinNote').value='';return t;},undefined,id);});
@@ -206,6 +258,10 @@ $('dRename').addEventListener('click',()=>{const s=students.find(x=>x.id===openI
  void act(async()=>{await renameCard(s.code,n);return `Name saved: ${n}.`;},undefined,s.id);});
 $('dNameInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('dRename').click();}});
 $('dPrint').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(s)void printSafely([s]);});
+$('dDelete').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s||!confirmDelete([s]))return;
+ void act(async()=>{const t=await deleteAccounts([s]);closeDrawer();return t;},undefined,'__none__');});
+$('bulkDelete').addEventListener('click',()=>{const list=students.filter(s=>picked.has(s.id));if(!confirmDelete(list))return;
+ void act(async()=>deleteAccounts(list),undefined,'__none__');});
 $('dRotate').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s||!confirm(`Lost card? This makes a new QR code for ${s.name||s.id} and prints it. The old card stops working. Their progress stays.`))return;
  void act(async()=>{await rotateCard(s.code);return 'New card made. The old card no longer works.';}).then(ok=>{const fresh=ok&&students.find(x=>x.id===s.id);if(fresh)void printSafely([fresh]);});});
 $('newCards').addEventListener('submit',e=>{e.preventDefault();const n=Number($('newCount').value);if(!confirm(`Create ${n} new blank cards?`))return;
@@ -282,12 +338,13 @@ let rankedData=null;
 // v148.71 ghost duels: rating board, wins–losses (the ladder's avg field stores wins)
 const wlOf=e=>{const g=e.games||0,w=Math.min(g,e.wins??e.avg??0);return {w,l:g-w,pct:g?Math.round(w/g*100):0};};
 const whenText=ms=>{if(!ms)return '—';const d=new Date(ms);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});};
-async function rankedLoad(){
+async function rankedLoad(force=true){
  const info=$('rankedInfo'),rows=$('rankedRows');info.textContent='Loading…';
  try{
+  const cached=!force&&tdGet('ranked',5*60000);
   // v148.54: send each student's grade so older ladder entries get their grade for the board
   const grades=students.length?Object.fromEntries(students.filter(x=>x.registered).map(x=>[x.id,x.grade||null])):undefined;
-  rankedData=await window.RPG_V66.call('/api/ranked/admin',{action:'list',grades});seasonSet(rankedData.endsAt??null);capShow(rankedData.awayCap,rankedData.lean);
+  rankedData=cached||await window.RPG_V66.call('/api/ranked/admin',{action:'list',grades});if(!cached)tdSet('ranked',rankedData);seasonSet(rankedData.endsAt??null);capShow(rankedData.awayCap,rankedData.lean);
   const list=rankedData.entries||[],duels=list.reduce((a,e)=>a+(e.games||0),0);
   info.textContent=`Season ${rankedData.season} · ${list.length} player${list.length===1?'':'s'} · ${fmt(duels)} duel${duels===1?'':'s'}`+(rankedData.resetAt?` · reset ${whenText(rankedData.resetAt)}`:'');
   rows.innerHTML=list.length?list.map(e=>{const r=wlOf(e);return `<tr><td>${e.position??'—'}</td><td><strong>${esc(e.name||'Player')}</strong><br><small class="td-sub">${esc(e.id)}</small></td>
@@ -296,7 +353,7 @@ async function rankedLoad(){
   $('rankedCsv').disabled=!list.length;
  }catch(e){info.textContent=errorMessage(e);rows.innerHTML=`<tr><td colspan="9" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
 }
-$('rankedRefresh').addEventListener('click',()=>void rankedLoad());
+$('rankedRefresh').addEventListener('click',()=>void rankedLoad(true));
 // ---------- v158.4 ghost defence cap ----------
 const capText=n=>n<0?'Off: ghosts never change their owner\'s rating.':n>0?`A ghost can win or lose up to ${n} rating points for its owner between two board updates (every 20 minutes), then the limit starts again. Over a day the rating settles where the ghost wins about half its duels; the student climbs back by playing.`:'No limit: when a classmate beats a ghost, its owner loses what the classmate gained (and gains when the ghost wins).';
 function capShow(n,lean){const el=$('awayCap');if(!el)return;if(Number.isInteger(n)){if(![...el.options].some(o=>o.value===String(n)))el.add(new Option(`Up to ±${n} per board update`,String(n)));el.value=String(n);}
@@ -305,7 +362,7 @@ $('awayCapSave')?.addEventListener('click',async()=>{
  const n=Math.trunc(Number($('awayCap').value)),st=$('rankedStatus');
  if(!Number.isInteger(n)||n<-1||n>500){st.textContent='Choose a ghost-points setting.';$('awayCap').focus();return;}
  $('awayCapSave').disabled=true;st.textContent='Saving…';
- try{const r=await window.RPG_V66.call('/api/ranked/admin',{action:'cap',awayCap:n});capShow(r.awayCap,rankedData?.lean);st.textContent='Saved. '+capText(n)+' Students get it within about 10 minutes.';}
+ try{const r=await window.RPG_V66.call('/api/ranked/admin',{action:'cap',awayCap:n});capShow(r.awayCap,rankedData?.lean);if(rankedData){rankedData={...rankedData,awayCap:r.awayCap};tdSet('ranked',rankedData);}st.textContent='Saved. '+capText(n)+' Students get it within about 10 minutes.';}
  catch(e){st.textContent=/permission|insufficient|rules/i.test(String(e?.message||e))?'Could not save: publish the newest Firestore rules first (see the checklist at the top).':errorMessage(e);}
  finally{$('awayCapSave').disabled=false;}
 });
@@ -329,7 +386,7 @@ function seasonSet(ms){
 async function seasonSave(ms,what){
  const st=$('rankedStatus');st.textContent='Saving the season timer…';
  document.querySelectorAll('#seasonBox button').forEach(b=>b.disabled=true);
- try{const r=await window.RPG_V66.call('/api/ranked/admin',{action:'timer',endsAt:ms});seasonSet(r.endsAt??null);
+ try{const r=await window.RPG_V66.call('/api/ranked/admin',{action:'timer',endsAt:ms});seasonSet(r.endsAt??null);if(rankedData){rankedData={...rankedData,endsAt:r.endsAt??null};tdSet('ranked',rankedData);}
   st.textContent=what+' Students see it within about 3 minutes (FIND DUEL checks right away).';}
  catch(e){st.textContent=/permission|insufficient|rules/i.test(String(e?.message||e))?'Could not save: publish the newest Firestore rules first (see the checklist at the top).':errorMessage(e);}
  finally{document.querySelectorAll('#seasonBox button').forEach(b=>b.disabled=false);seasonShow();}
@@ -383,8 +440,8 @@ $('rankedHard').addEventListener('click',async()=>{
  if(!await window.RPG_V66?.ready)return; // online-spark shows the sign-in screen
  teacher=await currentTeacher();
  $('who').textContent=teacher?`Signed in as ${teacher.name||teacher.email}${teacher.name&&teacher.email?` · ${teacher.email}`:''}`:'Not signed in';
- void passDisplayLoad();void rankedLoad();void featuresLoad();
- try{await loadStudents();render();await health();}
+ void passDisplayLoad();void rankedLoad(false);void featuresLoad();
+ try{await loadStudents(false);render();await health(false);} // v158.5 kept a few minutes in this tab (Refresh reloads)
  catch(e){$('rows').innerHTML=`<tr><td colspan="7" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
  // v148.9 backstop: quietly refresh leaderboard snapshots older than 4 hours.
  setTimeout(()=>{try{window.RPG_V66?.call?.('/api/rankings/rebuild',{}).catch(()=>{});}catch(_){}},4000);

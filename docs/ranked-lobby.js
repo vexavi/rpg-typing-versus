@@ -32,12 +32,12 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=158.4b';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=158.5';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
  // v148.54 grade beside each player (B groups show their year too)
- const gradeChip=g=>{const n=String(g||'')[0];return ['1','2','3'].includes(n)?`<span class="rk-grade" data-g="${n}">${n}年生</span>`:'';};
+ const gradeChip=g=>{const n=String(g||'')[0];return n==='t'?'<span class="rk-grade" data-g="t">先生</span>':['1','2','3'].includes(n)?`<span class="rk-grade" data-g="${n}">${n}年生</span>`:'';}; // v158.5 teacher accounts: 先生
  function rowHtml(e,meId){
   const mine=e.id===meId;
   const tag=`<span class="rk-pill rk-wl" title="wins–losses">${esc(e.games?wl(e):'NEW')}</span>`;

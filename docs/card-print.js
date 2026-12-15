@@ -9,7 +9,7 @@
  'use strict';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmtCode=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/(.{4})(?=.)/g,'$1-');
- const GRADE_LABEL={'1':'1年生','2':'2年生','3':'3年生','1b':'1B','2b':'2B','3b':'3B'};
+ const GRADE_LABEL={'1':'1年生','2':'2年生','3':'3年生','1b':'1B','2b':'2B','3b':'3B','t':'先生'};
  // Accent colours from the game: yellow (Mode Select), cyan (Practice), pink (Ranked).
  const ACCENTS={yellow:'#ffd21f',cyan:'#35c8ff',pink:'#ff3d9a',green:'#4be08a'};
  const BY_GRADE={'1':'yellow','2':'cyan','3':'pink'};
