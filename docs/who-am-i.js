@@ -2,13 +2,12 @@
    operator's passive does. It is a scripted simulation on the real battle screen
    (same look as Normal Mode); nothing here affects real runs. Finishing it the first
    time earns Guild Coins once per operator (mode 'whoami' in /api/guild/claim).
-   Open: who-am-i.html?op=<id>[&from=guide]
+   Open: who-am-i.html?op=<id>
 */
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 const opId=String(params.get('op')||'').toLowerCase();
-const fromGuide=params.get('from')==='guide';
 const context=(()=>{try{return JSON.parse(sessionStorage.getItem('rpgAdventureContext')||'{}')}catch{return {}}})();
 const cloud=window.RPG_V66;
 const RULES=window.RPG_OPERATOR_PASSIVES?.RULES||{};
@@ -706,8 +705,7 @@ function wrathMarks(on){clearInterval(wrathTimer);wrathMarks.full=false;if(!on)r
 
 // ---- page flow ----------------------------------------------------------------------
 function backToCollection(){
- if(fromGuide){try{sessionStorage.setItem('rpgCollectionGuideResume','after-whoami');}catch(_){}}
- const url='collection.html'+(fromGuide?'':`?op=${encodeURIComponent(opId)}`);
+ const url=`collection.html?op=${encodeURIComponent(opId)}`;
  window.RPG_MOTION?.leave(url);location.href=url;
 }
 $('waiExit').addEventListener('click',backToCollection);

@@ -3094,8 +3094,9 @@ async function startNormalWithOperatorSelect(){
   }finally{normalSelectOpen=false;if(guided&&!picked)g.clear();}
   if(!picked?.[0])return; // BACK: stay on Mode Select
   selectOperator(picked[0]);
+  // v166 the Normal Mode guide ends here (the Pause & Mode Select guide was removed).
+  if(guided){g.clear();g.done(tutorialPlayerId(),'pause',ADVENTURE_CONTEXT?.card_code);}
   setMode('normal');showOverlay(false);startGame();
-  runPauseGuide();
 }
 // v148.42 Practice: the same one-operator select screen as Normal Mode.
 let practiceSelectOpen=false;
@@ -3171,29 +3172,6 @@ function startRankedCalibration(){
   setMode('shared');storySquad.ids=['mc','mc'];showOverlay(false);startGame();
 }
 function tutorialPlayerId(){return String(window.ADVENTURE_PLAYER?.public_id||ADVENTURE_CONTEXT?.public_id||'');}
-// First Normal Mode run after the tutorial: Pause → Resume → Pause → Mode Select.
-let pauseGuideTimer=0,pauseGuideOn=false; // v148.55 MODE SELECT waits until the guide asks for it
-function runPauseGuide(){
-  const g=window.RPG_TUTORIAL_GUIDE,id=tutorialPlayerId();
-  if(!g||!g.pending(id).includes('pause'))return;
-  pauseGuideOn=true;
-  const K='GUIDE · PAUSE & RETURN';let step=0;const started=Date.now();
-  clearInterval(pauseGuideTimer);
-  pauseGuideTimer=setInterval(()=>{
-    if(step===0&&gameState==='playing'){step=1;
-      g.show({target:'#pauseCmd',allowKeys:['Escape'],kicker:K,title:'Pause',text:'Tap PAUSE'});}
-    else if(step===1&&gameState==='paused'){step=2;
-      g.show({target:()=>overlayChoices.querySelector('[data-act="resume"]'),allowKeys:['Escape'],kicker:K,title:'Resume',text:'Tap RESUME'});}
-    else if(step===2&&gameState==='playing'){step=3;
-      g.show({target:'#pauseCmd',allowKeys:['Escape'],kicker:K,title:'Pause again',text:'Tap PAUSE again'});}
-    else if(step===3&&gameState==='paused'){step=4;pauseGuideOn=false;
-      g.done(id,'pause',ADVENTURE_CONTEXT?.card_code);
-      g.show({target:'#runCmd',kicker:K,title:'Leave',text:'Tap MODE SELECT'});}
-    else if(step===4&&gameState==='modeselect'){clearInterval(pauseGuideTimer);}
-    // Run ended another way (lost/won) or took too long: stop; the guide returns next Normal run.
-    if(Date.now()-started>900000||(step<4&&['gameover','victory','stageclear'].includes(gameState))){clearInterval(pauseGuideTimer);pauseGuideOn=false;g.clear();}
-  },150);
-}
 function startModeSelectTutorialGuide(){
   const guide=window.RPG_TUTORIAL_GUIDE;
   if(tutorialLesson4Pending()){
@@ -3206,15 +3184,10 @@ function startModeSelectTutorialGuide(){
       text:'Tap here: 10 free characters!'}));
     return;
   }
-  // Follow-up guides after the first-time tutorial (this device only, once each).
-  const pending=guide?.pending?.(tutorialPlayerId())||[];
-  // v158.1 Collection comes right after Recruitment (Lesson 04), then the Normal Mode guide.
-  if(guide&&pending.includes('collection')){
-    whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Collection'),kicker:'GUIDE · COLLECTION',
-      title:'Collection',
-      text:'Tap COLLECTION'}));
-    return;
-  }
+  // Follow-up guide after the first-time tutorial (this device only, once): Normal Mode.
+  // v166 the Collection tour and the Pause & Mode Select guide were removed ('pause' = the Normal Mode guide).
+  let pending=guide?.pending?.(tutorialPlayerId())||[];
+  if(guide&&pending.includes('collection')){pending=pending.filter(k=>k!=='collection');guide.setPending(tutorialPlayerId(),pending);}
   if(guide&&pending.includes('pause')){
     whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Normal Mode'),kicker:'GUIDE · NORMAL MODE',
       title:'Normal Mode',
@@ -8137,7 +8110,6 @@ window.addEventListener("keydown", (e) => {
 runCmd.addEventListener("click", () => {
     // v148.54: the 15-second Ranked tutorial cannot be skipped by leaving (it would count as done).
     if(rankedTutorialActive&&['playing','tutorial-hold','squad-deploy'].includes(gameState)){pushMsg('Finish the tutorial duel first!',true);return;}
-    if(pauseGuideOn&&['playing','paused','squad-deploy','dialogue','countdown'].includes(gameState)){pushMsg('Follow the guide first: try PAUSE!',true);return;}
     // v148.26 Endless: leaving a ranked run ends it with the current score (no dodging a loss).
     // v148.30: no pause in Ranked, so Mode Select ends the run right away with the score so far.
     // v148.72 duel: ask first (a mis-tap would be a loss); the duel keeps running behind the question.

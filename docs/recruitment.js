@@ -199,8 +199,8 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  }
  function guideExit(){
   const g=G();if(!g){location.replace('adventure.html');return;}
-  // Next: short guides for Pause/Return (first Normal run) and Collection.
-  try{const id=JSON.parse(sessionStorage.getItem('rpgAdventureContext')||'{}').public_id;if(id)g.setPending(id,['pause','collection']);}catch(_){}
+  // Next: the short Normal Mode guide on Mode Select (v166: no Collection tour, no Pause guide).
+  try{const id=JSON.parse(sessionStorage.getItem('rpgAdventureContext')||'{}').public_id;if(id)g.setPending(id,['pause']);sessionStorage.setItem('rpgTutorialJustDone','1');}catch(_){}
   document.body.classList.add('tutorial-exit'); // reveal the × that the tutorial hid
   g.show({target:'a.close[data-return-modes]',kicker:KICK,title:'Back to Mode Select',
    text:'Great! Tap ×'});

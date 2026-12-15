@@ -151,7 +151,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   return {clear,update:(o)=>{if(o.text!=null)p.textContent=o.text;place();}};
  }
  addEventListener('resize',()=>{if(cur)place();},{passive:true});
- // After the first-time tutorial, short follow-up guides (pause/return, collection) run once.
+ // After the first-time tutorial, a short follow-up guide (Normal Mode) runs once.
  const PKEY=id=>'rpgGuidesPending:'+String(id||'');
  function pending(id){try{const v=JSON.parse(localStorage.getItem(PKEY(id))||'[]');return Array.isArray(v)?v:[];}catch(_){return [];}}
  function setPending(id,list){try{if(list.length)localStorage.setItem(PKEY(id),JSON.stringify(list));else localStorage.removeItem(PKEY(id));}catch(_){}}

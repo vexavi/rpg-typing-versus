@@ -77,69 +77,6 @@
   window.RPG_AURA?.refresh?.();
   // v148.9: 5★/6★ operators have a "Who Am I?" lesson.
   $('dWho').hidden=c.rarity<5;
-  if(guideStep==='pick'){guideLock(700);setTimeout(guideBack,450);} // v148.86 the tour skips auras
-  else if(guideStep==='pick56'&&c.rarity>=5){guideStep='who';guideLock(700);setTimeout(guideWho,450);}
- }
-
- // ---- First-visit guide (runs once, right after the first-time tutorial) ------------
- const G=()=>window.RPG_TUTORIAL_GUIDE,KG='GUIDE · COLLECTION';
- let guideStep='';
- // v148.55: between guide steps (panel opening/closing) nothing else can be pressed.
- let guideLockUntil=0;const guideLock=ms=>{guideLockUntil=Date.now()+ms;};
- for(const t of ['pointerdown','click','keydown'])document.addEventListener(t,e=>{if(Date.now()<guideLockUntil&&!G()?.active?.()){e.preventDefault();e.stopImmediatePropagation();}},true);
- const pid=()=>String(player?.public_id||'');
- function startGuide(){
-  const g=G();if(!g||!pid()||!g.pending(pid()).includes('collection')||player?.tutorial?.collectionGuide===true)return;
-  // Coming back from the guided "Who Am I?": finish the tour.
-  let resume='';try{resume=sessionStorage.getItem('rpgCollectionGuideResume')||'';sessionStorage.removeItem('rpgCollectionGuideResume');}catch(_){}
-  if(resume==='after-whoami'){guideExit();return;}
-  filter='all';ownedOnly=false;$('ownedOnly').checked=false;render();
-  guideStep='owned';
-  // v158.1 look-only steps: the highlighted card cannot be tapped (it opened the character and broke the tour); NEXT goes on
-  g.show({target:()=>$('grid').querySelector('.cl-card:not(.is-locked)'),allowTarget:false,kicker:KG,title:'Your characters',
-   text:'These are yours!',
-   button:{label:'NEXT ▸',onClick:guideLocked}});
- }
- function guideLocked(){
-  const locked=$('grid').querySelector('.cl-card.is-locked');
-  if(!locked){guidePick();return;}
-  locked.scrollIntoView({block:'nearest'});
-  G().show({target:()=>$('grid').querySelector('.cl-card.is-locked'),allowTarget:false,kicker:KG,title:'Not recruited yet',
-   text:'🔒 = not yours yet.',
-   button:{label:'NEXT ▸',onClick:guidePick}});
- }
- function guidePick(){
-  guideStep='pick';
-  // Show only the operators they can pick: owned 4★ (or any owned one if they have no 4★).
-  const has4=catalog.some(c=>c.rarity===4&&owned(c.id)>0);
-  filter=has4?'4':'all';ownedOnly=true;$('ownedOnly').checked=true;render();window.scrollTo({top:0});
-  G().show({target:()=>[...$('grid').querySelectorAll('.cl-card:not(.is-locked)')],park:true,kicker:KG,title:'Open a character',
-   text:'Tap one!'});
- }
- 
- function guideBack(){
-  guideStep='back';
-  G().show({target:'#detail [data-close]',kicker:KG,title:'Go back',text:'Tap ‹'});
- }
- function guidePick56(){
-  const has=catalog.some(c=>c.rarity>=5&&owned(c.id)>0);
-  if(!has){guideExit();return;}
-  guideStep='pick56';filter='all';ownedOnly=true;$('ownedOnly').checked=true;render();window.scrollTo({top:0});
-  G().show({target:()=>[...$('grid').querySelectorAll('.cl-card.r5:not(.is-locked),.cl-card.r6:not(.is-locked)')],park:true,kicker:KG,title:'Your best characters',
-   text:'Tap a 5★ or 6★!'});
- }
- function guideWho(){
-  try{$('dWho').scrollIntoView({block:'nearest'});}catch(_){} // v148.51: always on screen for the guide
-  // v148.55: the tour only shows WHO AM I?; it is played later (the box cannot be tapped here).
-  G().show({target:'#dWho',allowTarget:false,kicker:KG,title:'Who am I?',
-   text:'Play it later: 🪙 +100!',
-   button:{label:'LATER ▸',onClick:()=>{guideStep='back2';G().show({target:'#detail [data-close]',kicker:KG,title:'Go back',text:'Tap ‹'});}}});
- }
- function guideExit(){
-  guideStep='exit';filter='all';ownedOnly=false;$('ownedOnly').checked=false;render();
-  G().done(pid(),'collection',code);
-  try{sessionStorage.setItem('rpgTutorialJustDone','1');}catch(_){}
-  G().show({target:'.cl-close',kicker:KG,title:'All done!',text:'Tap ✕ to go back to Mode Select'});
  }
 
  // ---- Aura row (former Aura Workshop) -------------------------------------------
@@ -198,8 +135,8 @@
  function closeDetail(){
   const d=$('detail');if(d.hidden)return;
   armed=-1;hover=null;clearTimeout(armTimer);showAura(null);
-  d.classList.add('is-leaving');if(['back','back2'].includes(guideStep))guideLock(450);
-  setTimeout(()=>{d.hidden=true;d.classList.remove('is-leaving');document.body.classList.remove('cl-open');lastFocus?.focus?.({preventScroll:true});if(guideStep==='back')guidePick56();else if(guideStep==='back2')guideExit();},180);
+  d.classList.add('is-leaving');
+  setTimeout(()=>{d.hidden=true;d.classList.remove('is-leaving');document.body.classList.remove('cl-open');lastFocus?.focus?.({preventScroll:true});},180);
  }
  function step(n){const items=viewable();if(items.length<2)return;openDetail(items[(current+n+items.length)%items.length].id);}
 
@@ -219,7 +156,7 @@
  // Hovering an aura previews it on the art without saving.
  $('dAuras').addEventListener('pointerover',e=>{const b=e.target.closest('[data-tier]');if(!b||armed>=0)return;const i=Number(b.dataset.tier);if(hover!==i){hover=i;showAura(i);}});
  $('dAuras').addEventListener('pointerleave',()=>{if(hover===null||armed>=0)return;hover=null;showAura(null);});
- $('dWho').addEventListener('click',()=>{if(!openId)return;{const u=`who-am-i.html?op=${encodeURIComponent(openId)}${guideStep==='who'?'&from=guide':''}`;if(!window.RPG_MUSIC_LEAVE?.(u))location.href=u;}});
+ $('dWho').addEventListener('click',()=>{if(!openId)return;{const u=`who-am-i.html?op=${encodeURIComponent(openId)}`;if(!window.RPG_MUSIC_LEAVE?.(u))location.href=u;}});
  $('dImg').addEventListener('error',e=>{const img=e.currentTarget;if(img.dataset.fallback&&!img.dataset.used){img.dataset.used='1';img.src=img.dataset.fallback;}});
  document.addEventListener('keydown',e=>{
   if($('detail').hidden)return;
@@ -241,8 +178,7 @@
   code=String(context.card_code||'').toUpperCase().replace(/[^A-Z2-9]/g,'');
   if(!/^[A-HJ-NP-Z2-9]{16}$/.test(code)){notice('Open Adventure with your card first.');return;}
   try{player=await cloud.call('/api/profile',{card_code:code});window.RPG_AURA?.setPlayer?.(player);render();
-   const want=new URLSearchParams(location.search).get('op');if(safeId(want)&&owned(want)>0)openDetail(want);
-   else setTimeout(startGuide,500);}
+   const want=new URLSearchParams(location.search).get('op');if(safeId(want)&&owned(want)>0)openDetail(want);}
   catch(e){notice(e?.message||'Could not load your operators.');}
  }
  void initialize();
