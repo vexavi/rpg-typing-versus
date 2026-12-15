@@ -209,7 +209,40 @@
   if(id==='cassian'){tap(146,.24,.19);ring(.045,587,.094,.47);ring(.052,1177,.047,.36)}
   if(id==='kurone'){ring(0,988,.085,.14);ring(.072,1480,.074,.19)}
  }
- window.RPG_SFX=Object.freeze({operatorPass,launch149,contact149,click,back,locked,item,confirm,star,whoosh,
+
+ // Short Adventure transients, sharing the UI mixer and mute state.
+ function adventure(kind,i=0){
+  if(!ac())return;
+  const t=now();
+  const ping=(offset,freq,gain,decay,to)=>tone(t+offset,{freq,gain,decay,to,attack:.003});
+  const air=(offset,freq,to,gain,attack,decay,q=.9)=>hiss(t+offset,{freq,to,gain,attack,decay,q});
+  if(kind==='arm'){
+   air(0,450,2800,.117,.08,.19);ping(.115,188,.18,.32,66);
+  }else if(kind==='scan'){
+   air(0,6700,2550,.16,.003,.075);air(.04,430,2650,.145,.20,.47,1.6);
+   ping(.012,1770,.077,.128,722);ping(.06,139,.18,.48,47);
+   for(let n=0;n<6;n++)ping(.11+n*.031,820+n*151,.027,.055);
+  }else if(kind==='link'){
+   ping(0,86,.23,.52,40);ping(.03,523,.075,.34);ping(.07,1046,.052,.5);
+   air(0,3200,380,.16,.012,.51);
+  }else if(kind==='pulse'){
+   air(0,3450,2480,.065,.001,.052,1.4);
+   ping(.004,semi(880,3-i),.074,.124);
+  }else if(kind==='lock'){
+   air(0,260,3760,.14,.16,.16);air(.2,2700,440,.17,.008,.24);
+   ping(.185,183,.28,.36,46);ping(.208,660,.075,.25);ping(.24,1320,.046,.31);
+  }else if(kind==='report'){
+   ping(0,146,.27,.48,45);air(0,590,1890,.15,.04,.36);
+   ping(.085,392,.08,.51);ping(.108,587,.075,.59);
+   air(.22,770,5300,.078,.15,.45,2.2);ping(.35,1175,.045,.66);
+  }else if(kind==='tile'){
+   const f=semi(784,[0,4,7][i%3]);
+   air(0,4800,2200,.082,.003,.077);
+   ping(.004,f,.073,.205);ping(.01,f*2.003,.027,.32);
+   if(i===2)ping(.081,1568,.047,.59);
+  }
+ }
+ window.RPG_SFX=Object.freeze({adventure,operatorPass,launch149,contact149,click,back,locked,item,confirm,star,whoosh,
   powerUp,slideIn,slideOut,panelOpen,boot,pageLeave,tick,go,deploy,fanfare,defeat,crtOn,staticHiss,channel,burst,windowOpen,
   setMuted:v=>{muted=!!v;},isMuted:()=>muted,unlock:()=>{ac();}});
 })();

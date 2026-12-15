@@ -1,40 +1,166 @@
-/* v148.9 Adventure battle start countdown ("Level X", bars converge 5 → 0).
- * RPG_ADVENTURE_FX.countdown({level, territory, emblem, seconds, alive}) → Promise<boolean>
- * alive() is polled; when it returns false the countdown is cancelled (resolves false).
- * Presentation only — the engine still owns game state.
- */
+
+/* Adventure presentation. The engine owns the run, input and battle clock. */
 (()=>{
  'use strict';
- const reduce=matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
- const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- // Six slanted blades around the centre (an aperture), drawn once.
- const blades=Array.from({length:6},(_,i)=>`<path transform="rotate(${i*60})" d="M14 -70 L70 -70 L36 -10 L-6 -34 Z"/>`).join('');
- function countdown({level=1,territory='',emblem='',seconds=5,alive=()=>true,note=''}={}){
+ const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||window.RPG_MOTION?.quality?.()==='reduced';
+ const cue=(name,i=0)=>{try{if(!document.hidden)window.RPG_SFX?.adventure?.(name,i);}catch(_){}};
+ const text=(node,selector,value)=>{node.querySelector(selector).textContent=String(value??'');};
+ const number=n=>String(Math.max(1,Math.trunc(Number(n)||1))).padStart(2,'0');
+ const aperture=`<svg class="av-iris" viewBox="-110 -110 220 220" aria-hidden="true">
+  ${Array.from({length:6},(_,i)=>`<g transform="rotate(${i*60})"><path d="M-66 -39 L-40 -84 H36 L15 -48 H-25 L-42 -19Z"/><path d="M-40 -84 H36 L15 -48Z"/></g>`).join('')}
+ </svg>`;
+ const wings=[-1,1].map(d=>`<div class="av-wing" style="--dir:${d}">
+  <i class="av-orbit"></i><i class="av-inner"></i>
+  <div class="av-rail"><i class="av-stroke"></i><i class="av-head"><b>0%</b></i></div>
+ </div>`).join('');
+ let veil=null,playing=null,waiting=null;
+ // Cover the change from squad / stage select to decoded battle art. The
+ // existing loader, with real network progress, can still draw over this.
+ function prepare(label){
+  if(veil)return;
+  const el=veil=document.createElement('div');
+  el.className='av-prep';
+  el.setAttribute('role','status');
+  el.innerHTML=aperture+'<div><b></b><i></i></div>';
+  text(el,'b',label||'Adventure');
+  document.body.append(el);
+  cue('arm');
+ }
+ function uncover(immediate=false){
+  const el=veil;
+  if(!el)return;
+  veil=null;
+  if(immediate||reduced()){el.remove();return;}
+  el.classList.add('av-away');
+  setTimeout(()=>el.remove(),325);
+ }
+ // Stay responsive during slow final saves without obscuring the last attack.
+ function pendingReport(reveal,alive){
+  waiting?.();
+  let closed=false,timer=null,badge=null;
+  function close(){
+   closed=true;clearTimeout(timer);badge?.remove();
+   if(waiting===close)waiting=null;
+  }
+  waiting=close;
+  Promise.resolve(reveal).then(ok=>{
+   if(!ok||closed)return;
+   timer=setTimeout(()=>{
+    if(closed||!alive())return;
+    badge=document.createElement('div');
+    badge.className='av-saving';
+    badge.setAttribute('role','status');
+    badge.textContent='Preparing results';
+    document.body.append(badge);
+   },470);
+  },close);
+  return close;
+ }
+ function cancel(){uncover(true);playing?.(false);waiting?.();}
+ function countdown({level=1,territory='',emblem='',seconds=4,alive=()=>true,note=''}={}){
+  cancel();
+  window.RPG_MOTION?.dismiss?.();
   return new Promise(resolve=>{
-   const root=document.createElement('div');root.className='afx-cd';root.setAttribute('role','status');
-   root.setAttribute('aria-label',`Level ${level}. Battle starts in ${seconds}`);
-   root.innerHTML=`<div class="afx-glow"></div><div class="afx-ring afx-ring-l"></div><div class="afx-ring afx-ring-r"></div>
-    <svg class="afx-aperture" viewBox="-80 -80 160 160" aria-hidden="true"><g>${blades}${reduce?'':'<animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="9s" repeatCount="indefinite"/>'}</g></svg>
-    <div class="afx-track"><i class="afx-cap afx-cap-l"></i><i class="afx-cap afx-cap-r"></i>
-     <b class="afx-bar afx-bar-l"></b><b class="afx-bar afx-bar-r"></b>
-     <span class="afx-num afx-num-l">${seconds}</span><span class="afx-num afx-num-r">${seconds}</span></div>
-    <div class="afx-center">${emblem?`<img class="afx-emblem" src="${esc(emblem)}" alt="">`:''}<h2>Level ${esc(level)}</h2><div class="afx-dots"></div></div>
-    <p class="afx-sub">${esc(territory?territory+' · ':'')}Battle Commencing</p>${note?`<p class="afx-heat">${esc(note)}</p>`:''}`; // v148.85 Heat
+   const duration=Math.max(1,Math.min(12,Number(seconds)||4))*1000;
+   const still=reduced(),root=document.createElement('div');
+   root.className='av-start'+(still?' av-still':'');
+   root.setAttribute('role','status');
+   root.setAttribute('aria-label',`${territory} · Level ${level}. Battle starts in ${seconds} seconds. ${note}`);
+   root.innerHTML=`<div class="av-vault" aria-hidden="true">
+    <div class="av-optics">${aperture}${wings}
+     <div class="av-title"><i class="av-mark"></i><strong></strong></div>
+     <div class="av-clock"><b></b><i></i></div>
+     <div class="av-caption"><span></span><small></small></div>
+    </div></div><i class="av-join"></i>`;
+   if(emblem){
+    const img=document.createElement('img');
+    img.alt='';img.onerror=()=>img.remove();
+    img.src=window.RPG_MEDIA?.url?.(emblem)||emblem;
+    root.querySelector('.av-mark').append(img);
+   }
+   text(root,'strong',`Level ${number(level)}`);
+   text(root,'.av-caption span',(territory?territory+'   /   ':'')+'Battle Commencing');
+   text(root,'small',note.replace(/^🔥\s*/u,''));
+   const strokes=root.querySelectorAll('.av-stroke'),heads=root.querySelectorAll('.av-head');
+   const digits=root.querySelectorAll('.av-head b'),clock=root.querySelector('.av-clock b');
+   const vault=root.querySelector('.av-vault'),join=root.querySelector('.av-join');
+   let last=null,elapsed=0,previous=-1,second=-1,phase=0,raf=0,done=false;
+   function finish(ok){
+    if(done)return;
+    done=true;
+    cancelAnimationFrame(raf);clearInterval(watch);
+    document.removeEventListener('visibilitychange',visibility);
+    root.remove();
+    if(playing===finish)playing=null;
+    resolve(ok);
+   }
+   function valid(){try{return !!alive();}catch(_){return false;}}
+   function visibility(){last=null;}
+   function frame(now){
+    if(!valid())return finish(false);
+    if(!document.hidden){
+     if(last!==null)elapsed+=Math.max(0,now-last);
+     last=now;
+     const progress=Math.min(1,Math.max(0,(elapsed/duration-.108)/.799));
+     const pct=Math.floor(progress*100),left=Math.max(1,Math.ceil((duration-elapsed)/1000));
+     if(phase===0){cue('scan');phase=1;}
+     if(phase===1&&progress>0){cue('link');phase=2;}
+     if(second!==left){
+      clock.textContent=String(left).padStart(2,'0');
+      if(second!==-1&&elapsed<duration*.91)cue('pulse',left);
+      second=left;
+     }
+     if(previous!==pct){
+      for(const n of digits)n.textContent=pct+'%';
+      digits[1].style.opacity=!still&&pct>94?'0':'1';
+      previous=pct;
+     }
+     for(let i=0;i<2;i++){
+      strokes[i].style.transform=`scaleX(${progress})`;
+      if(!still)heads[i].style.transform=`translateX(${(progress*100).toFixed(3)}%)`;
+     }
+     if(phase===2&&progress===1){
+      root.classList.add('av-locked');phase=3;cue('lock');
+     }
+     if(elapsed>=duration*.958){
+      const t=Math.min(1,Math.max(0,(elapsed/duration-.958)/.062));
+      vault.style.opacity=String(1-t*t);
+      if(!still){
+       join.style.opacity=String(Math.sin(t*Math.PI));
+       join.style.transform=`scaleX(${1-t*t})`;
+      }
+     }
+     if(elapsed>=duration*1.02){
+      const out=Math.min(1,(elapsed-duration*1.02)/(still?100:260));
+      root.style.opacity=String(1-out*out*(3-2*out));
+      if(out>=1)return finish(valid());
+     }
+    }
+    raf=requestAnimationFrame(frame);
+   }
+   const watch=setInterval(()=>{if(!valid())finish(false);},100);
+   document.addEventListener('visibilitychange',visibility);
+   playing=finish;
    document.body.append(root);
-   const nums=root.querySelectorAll('.afx-num');
-   let left=seconds,done=false;
-   const total=(seconds+0.0)*1000;
-   requestAnimationFrame(()=>{root.classList.add('is-on');root.style.setProperty('--dur',total+'ms');requestAnimationFrame(()=>root.classList.add('is-run'));});
-   const finish=ok=>{if(done)return;done=true;clearInterval(tick);clearInterval(watch);
-    if(!ok){root.remove();resolve(false);return;}
-    root.classList.add('is-meet');                       // bars meet in the middle
-    setTimeout(()=>root.classList.add('is-out'),reduce?50:380);
-    setTimeout(()=>{root.remove();resolve(true);},reduce?120:820);};
-   window.RPG_SFX?.tick?.(); // v148.43 a tick per number, GO when the bars meet
-   const tick=setInterval(()=>{left--;if(left>0)window.RPG_SFX?.tick?.();else window.RPG_SFX?.go?.();nums.forEach(n=>{n.textContent=String(Math.max(0,left));n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');});
-    if(left<=0)finish(true);},1000);
-   const watch=setInterval(()=>{try{if(!alive())finish(false);}catch(_){finish(false);}},120);
+   raf=requestAnimationFrame(frame);
   });
  }
- window.RPG_ADVENTURE_FX={countdown};
+ function closeReport(button,proceed){
+  if(button.disabled)return;
+  const summary=button.closest?.('.ae-summary');
+  if(!summary||reduced()||document.hidden){proceed();return;}
+  button.disabled=true;
+  summary.classList.add('av-close');
+  setTimeout(()=>{if(button.isConnected)proceed();},175);
+ }
+ function report(node){
+  if(!node)return;
+  cue('report');
+  const tiles=node.querySelectorAll('.ae-op');
+  tiles.forEach((tile,i)=>setTimeout(()=>{
+   if(!tile.isConnected||!node.isConnected)return;
+   cue('tile',i);
+  },525+i*92));
+ }
+ window.RPG_ADVENTURE_FX=Object.freeze({prepare,uncover,cancel,countdown,report,closeReport,pendingReport});
 })();

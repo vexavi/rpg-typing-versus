@@ -864,6 +864,7 @@ function setMode(mode){
 
   currentMode = ["normal","practice","story","shared"].includes(mode) ? mode : "normal"; // retired: challenge
   document.body.classList.toggle('ranked-run',currentMode==='shared'); // v148.27 pink Ranked theme
+  document.body.classList.toggle('av-battle',currentMode==='story');
   STAGES = currentMode === "story" ? (storyBattleStage ? [storyBattleStage] : [STAGES_NORMAL[0]])
     : currentMode === "practice" ? STAGES_PRACTICE
     : currentMode === "challenge" ? STAGES_CHALLENGE
@@ -3140,6 +3141,7 @@ async function completeConquestEncounter(reveal){
   }
   let saved=false,coins=0,heatNote='';
   if(!run.unranked){
+    const closePending=window.RPG_ADVENTURE_FX?.pendingReport?.(reveal,()=>core.run===run&&gameState==='stageclear');
     try{
       const result=await window.RPG_STORY.markConquestCompleted(run);
       saved=!!result?.ok;
@@ -3155,7 +3157,7 @@ async function completeConquestEncounter(reveal){
           try{await window.RPG_PASS?.afterRun?.({mode:'story',stageId:rec.stageId,attemptId:rec.attemptId,correct:rec.correct,incorrect:rec.incorrect,quiet:true});}catch(e){console.warn('Conquest pass points:',e);}
         }
       }
-    }catch(e){console.warn('Conquest progress:',e);}
+    }catch(e){console.warn('Conquest progress:',e);}finally{closePending?.();}
   }
   if(core.run!==run)return;
   window.RPG_BALANCE?.setStoryScale?.(null);
@@ -4091,6 +4093,7 @@ async function debugJumpTo(mode, idx){
       const previousInert=!!overlay.inert;
       overlay.inert=true;
       selectMount.replaceChildren();
+      selectScreen.classList.toggle('av-assembly',SLOTS===3);
       selectScreen.hidden=false;
       window.RPG_MOTION?.wipe('enter');
       globalThis.RPG_SFX?.slideIn?.(); // v148.43
@@ -4291,7 +4294,8 @@ async function debugJumpTo(mode, idx){
       const finish=async result=>{
         if(done)return;
         done=true;
-        if(result)window.RPG_MOTION?.wipe('deploy',storyOperatorName(result[0]),SLOTS===1?'OPERATOR LOCKED':'SQUAD READY');
+        if(result&&SLOTS===3&&window.RPG_ADVENTURE_FX?.prepare)window.RPG_ADVENTURE_FX.prepare(storyOperatorName(result[0]));
+        else if(result)window.RPG_MOTION?.wipe('deploy',storyOperatorName(result[0]),SLOTS===1?'OPERATOR LOCKED':'SQUAD READY');
         else window.RPG_MOTION?.back();
         if(result)guide?.finish();else guide?.close();
         window.removeEventListener('keydown',keys);
@@ -6995,6 +6999,11 @@ function storyIncomingDamage(key,fallback){
     pauseStageClock();
     setBgm(AUDIO.deathBgm, true);
     prepareDefeatScreen("GAME OVER");
+    if(currentMode==='story'&&window.RPG_CONQUEST?.run){
+      const run=window.RPG_CONQUEST.run;
+      overlayTitle.textContent='Operation Failed';
+      overlayDesc.textContent='Stage '+String(run.position+1).padStart(2,'0')+'   /   Squad knocked out. Restart from Stage 01.';
+    }
     overlayChoices.innerHTML = (currentMode==='shared'||storySquad.enabled?'':heartRow(MAX_CONTINUES,true)) +
       `<button type="button" class="choiceBtn defeat-okay">OK</button>`;
     if(storySquad.enabled){
@@ -7005,6 +7014,7 @@ function storyIncomingDamage(key,fallback){
         const label=document.createElement('span');label.textContent=storyOperatorName(id);
         cell.append(face,label);fallen.appendChild(cell);
       }
+      if(currentMode==='story'&&window.RPG_CONQUEST?.run)overlayChoices.querySelector('.defeat-okay').textContent='Stage Select';
       overlayChoices.prepend(fallen);
     }
     overlayChoices.querySelector('.defeat-okay').addEventListener('click',(e)=>{
@@ -7047,6 +7057,12 @@ function storyIncomingDamage(key,fallback){
 
       showOverlay(true);
       setOverlayText(stage.bossName, stage.bossDialogue || "……", "▶ Enter または クリックで進む");
+      if(currentMode==='story'){
+        const run=window.RPG_CONQUEST?.run;
+        const area=window.RPG_CONQUEST_MAP?.byId?.(run?.chapter?.id)?.name||run?.chapter?.title||'Adventure';
+        overlayTitle.dataset.operation=area+'   /   '+stage.stageName;
+        overlayHint.textContent='Enter  または  クリックで開始';
+      }else delete overlayTitle.dataset.operation;
       countdownText.textContent = "";
 
       let done = false;
@@ -7082,13 +7098,13 @@ function storyIncomingDamage(key,fallback){
     gameState = "countdown";
     setInputsEnabled(false);
 
-    // v148.9 Adventure: "Level X" countdown from 5 with bars converging to the middle.
+    // Adventure hands input back only after the synchronized reveal has cleared.
     const conquestRun=currentMode==='story'?window.RPG_CONQUEST?.run:null;
     if(conquestRun&&window.RPG_ADVENTURE_FX){
       showOverlay(false);
       const id=String(conquestRun.chapter?.id||'');
-      const ok=await window.RPG_ADVENTURE_FX.countdown({level:conquestRun.position+1,seconds:5,
-        territory:window.RPG_CONQUEST_MAP?.name?.(id)||'',
+      const ok=await window.RPG_ADVENTURE_FX.countdown({level:conquestRun.position+1,seconds:4,
+        territory:window.RPG_CONQUEST_MAP?.byId?.(id)?.name||conquestRun.chapter?.title||'Adventure',
         emblem:{'1':'assets/emblems/rift.webp','2':'assets/emblems/valcrest.webp','3':'assets/emblems/vesper.webp'}[id]||'',
         note:conquestRun.hard?.level?`🔥 ${window.RPG_TERRITORY_RAMP?.describe?.(conquestRun.hard.level)||''}`:'', // v148.85 Heat on every stage start
         alive:()=>isUiFlow(token)&&gameState==='countdown'});
@@ -7235,6 +7251,11 @@ function storyIncomingDamage(key,fallback){
       if(!isUiFlow(flow)) return;
     }
     await setStageArt(stage);
+    if(currentMode==='story'&&isUiFlow(flow)){
+      // A prefetched URL can still be waiting on the visible image element.
+      const waitForImage=img=>img?.hasAttribute('src')&&img.decode?img.decode().catch(()=>{}):null;
+      await Promise.race([Promise.all([waitForImage(bgImg),waitForImage(bossImg)]),sleep(600)]);
+    }
     window.RPG_PERF?.track(`Stage ${idx+1} art`,performance.now()-stageLoadStart);
     if(!isUiFlow(flow)) return;
 
@@ -7244,7 +7265,8 @@ function storyIncomingDamage(key,fallback){
 
     if(currentMode!=='shared'){
       window.RPG_IMPACT?.scene({boss:stage.bossName,chapter:currentMode==='story'?(window.RPG_CONQUEST?.run?.chapter?.id||String(storySelectedStage?.id||'').split('-')[0]):''});
-      window.RPG_MOTION?.stage(stage.stageName,stage.bossName);
+      if(currentMode==='story')window.RPG_ADVENTURE_FX?.uncover?.();
+      else window.RPG_MOTION?.stage(stage.stageName,stage.bossName);
     }
     const okDialogue = await showBossDialogue(stage, flow);
     if(!okDialogue || !isUiFlow(flow)) return;
@@ -7418,6 +7440,7 @@ function storyIncomingDamage(key,fallback){
   // Used by the memory wipe cheat and can be safely called from anywhere.
   function hardResetCoreToIdle(){
     cancelPendingRun();
+    window.RPG_ADVENTURE_FX?.cancel?.();
     stopStorySquad();
     stopDefeatUI();
     cleanupPauseListeners();
@@ -7495,6 +7518,7 @@ setMode("normal");
   function resetGame(reopenStoryMap = false){
     if(gameState!=='modeselect'&&gameState!=='idle'&&!window.RPG_SIM_MODE)window.RPG_MOTION?.back();
     cancelPendingRun();
+    window.RPG_ADVENTURE_FX?.cancel?.();
     rankedCalibActive=false; // v148.81 leaving the speed check: nothing saved, back to Ranked
     if(rankedTutorialActive&&gameState!=='victory'){rankedTutorialActive=false;if(tutorialHolding){tutorialHolding=false;window.RPG_TUTORIAL_GUIDE?.clear?.();}} // v148.44
     heartOmertaUntil=0;heartEscorts=[];wordLane?.classList?.remove('operator-heart-omerta');heartStatusEl?.remove();heartStatusEl=null;heartStatusText='';

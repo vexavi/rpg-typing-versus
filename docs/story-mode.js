@@ -297,7 +297,7 @@ let stageSelectTimers=[];
 function clearStageTimers(){stageSelectTimers.forEach(clearTimeout);stageSelectTimers=[];}
 function later(fn,ms){stageSelectTimers.push(setTimeout(fn,ms));}
 function openStageSelect(territoryId,opts={}){
- if(opts.anim==='open')window.RPG_MOTION?.wipe('enter');
+ if(opts.anim==='open')window.RPG_SFX?.slideIn?.();
  globalThis.RPG_MENU_BGM?.('adventure'); // v148.20 Adventure menu music (bgm-slots.js)
  clearStageTimers();
  const atlas=window.RPG_CONQUEST_MAP,core=window.RPG_CONQUEST;
@@ -312,6 +312,7 @@ function openStageSelect(territoryId,opts={}){
  const startable=complete||opts.anim==='fail'?0:doneRun;   // the only stage that can be played now
  const name=atlas.byId(id)?.name||ch.title,color=ch.conquest?.banner?.color||atlas.byId(id)?.color||'#9fb3c8';
  const art=atlas.artPath(ch),emblem=EMBLEMS[id];
+ const backdrop=st=>safeImage(st?.battle?.battleBackground)||({'1':'story/images/bg-rift.webp','2':'story/images/bg-valcrest.webp','3':'story/images/bg-vesper.webp'}[id])||art;
  let selected=Math.min(battles.length-1,opts.select??(complete?battles.length-1:shownDone));
  const status=()=>run?`OPERATION IN PROGRESS · ${doneRun} / ${battles.length}`:complete?'TERRITORY CAPTURED':captured?'CAPTURED · REPLAY FROM STAGE 01':'NOT STARTED';
  // Teacher-named stages show their name; default "Stage 1-1" titles show "Level N".
@@ -324,9 +325,9 @@ function openStageSelect(territoryId,opts={}){
    <span class="ss-tag">${state==='cleared'?'✓ CLEARED':state==='current'?'CURRENT GOAL':'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'}</span></button></li>`;
  };
  show(`<div class="ss-root ${opts.anim?'ss-anim-'+esc(opts.anim):''}" style="--territory:${esc(color)}">
-  <div class="ss-bg" style="${art?`background-image:url('${esc(media(art))}')`:''}"></div>
-  <header class="ss-head"><span class="ss-term">// ADVENTURE TERMINAL</span>
-   <div class="ss-title">${emblem?`<img class="ss-emblem" src="${esc(media(emblem))}" alt="">`:''}<div><small>CURRENT TERRITORY STATUS</small><h1>${esc(name)}</h1></div></div>
+  <div class="ss-bg" aria-hidden="true" style="${art?`background-image:url('${esc(media(art))}')`:''}"></div>
+  <header class="ss-head"><span class="ss-term">ADVENTURE　/　STAGES</span>
+   <div class="ss-title">${emblem?`<img class="ss-emblem" src="${esc(media(emblem))}" alt="">`:''}<div><small>TERRITORY</small><h1>${esc(name)}</h1></div></div>
    <span class="ss-status" id="ss-status">${esc(status())}</span>
    <button type="button" class="ss-close" id="ss-close" aria-label="${run?'Retreat from the operation':'Back to Hall of Banners'}">✕</button></header>
   <aside class="ss-left"><div class="ss-left-head"><span>STAGES</span><b id="ss-count">${shownDone} / ${battles.length}</b></div>
@@ -335,12 +336,17 @@ function openStageSelect(territoryId,opts={}){
   <main class="ss-mid"><div class="ss-boss-wrap"><img class="ss-boss" id="ss-boss" alt="" decoding="async"></div>
    <div class="ss-boss-meta"><small id="ss-boss-stage">STAGE 01</small><h2 id="ss-boss-name">—</h2><span id="ss-boss-hp"></span></div>
    <button type="button" class="ss-go" id="ss-go"><span>GO TO BATTLE</span><i>››</i></button></main>
-  <div class="ss-flash" aria-hidden="true"></div><div class="ss-banner" id="ss-banner" hidden></div></div>`);
+  <div class="ss-banner" id="ss-banner" role="status" hidden></div></div>`);
  view='stage';
  const root=box.querySelector('.ss-root');
  function paintMiddle(){
   const st=battles[selected];if(!st)return;
   const el=box.querySelector(`.ss-stage[data-i="${selected}"]`),locked=el?.classList.contains('is-locked');
+  const bg=box.querySelector('.ss-bg'),path=backdrop(locked?battles[startable]:st);
+  if(bg?.dataset&&path&&bg.dataset.scene!==path){
+   bg.dataset.scene=path;
+   bg.style.backgroundImage='url("'+media(path)+'")';
+  }
   const img=box.querySelector('#ss-boss');img.classList.toggle('is-locked',!!locked);
   img.onerror=()=>{img.onerror=null;img.src=BOSS_PLACEHOLDER;};
   img.src=media(bossArt(st));img.classList.remove('is-in');void img.offsetWidth;img.classList.add('is-in');
@@ -356,7 +362,7 @@ function openStageSelect(territoryId,opts={}){
  box.querySelector('#ss-go').onclick=()=>{
   if(box.querySelector('#ss-go').disabled)return;
   clearStageTimers();
-  if(mid){mid.go();return;}
+  if(mid){window.RPG_ADVENTURE_FX?.prepare?.(name);mid.go();return;}
   hide();startFn?.(ch);           // new run: Squad Assembly → Stage 01
  };
  box.querySelector('#ss-close').onclick=()=>{
@@ -410,21 +416,57 @@ function squadStatus(run){
   return {id,i,ko,hp,max,active:i===run.index&&!ko,name:id==='mc'?String(identity.name||'Operator'):String(rules[id]?.name||id.replace(/_/g,' '))};
  });
 }
-function endScreenHtml(run,level,note=''){
+
+function endScreenHtml(run,level,note='',step={}){
  const core=window.RPG_CONQUEST,total=run.encounters.length,done=run.records.length;
- const ops=squadStatus(run).map(o=>{
+ const territory=window.RPG_CONQUEST_MAP?.byId(run.chapter.id)?.name||run.chapter.title||'Adventure';
+ const ops=squadStatus(run);
+ const survivors=ops.filter(o=>!o.ko).length;
+ const record=run.records[done-1]||{};
+ const awarded=step.reward;
+ const rewards=[awarded?`${awarded.rarity}★ ${awarded.name} · ${awarded.label} ${awarded.display}`:'',step.healed?`Recovered ${step.healed} HP`:''].filter(Boolean);
+ const status=rewards.length?rewards.join('   /   '):done<total?`Next   /   Stage ${stageNo(done)}`:'All stages cleared';
+ const tiles=ops.map(o=>{
   const art=o.id==='mc'?'assets/characters/mc.webp':`assets/deployment/${o.id}.webp`;
-  return `<div class="ae-op${o.ko?' is-ko':''}" style="--i:${o.i}"><div class="ae-face"><img src="${esc(media(art))}" alt="" data-face="${esc(o.id)}" onerror="this.onerror=null;this.src='assets/profile-icons/${esc(o.id)}.webp'">${o.ko?'<i>K.O.</i>':o.active?'<i>ACTIVE</i>':''}<b>${esc(o.name)}</b></div>
-   <div class="ae-hp"><span><em data-w="${o.max?Math.round(100*o.hp/o.max):0}"></em></span>${esc(core.displayed(o.hp))}</div></div>`;}).join('');
+  return `<div class="ae-op${o.ko?' is-ko':o.active?' is-active':''}" style="--i:${o.i}">
+   <div class="ae-face"><img src="${esc(media(art))}" alt="" data-face="${esc(o.id)}" onerror="this.onerror=null;this.src='assets/profile-icons/${esc(o.id)}.webp'"><b>${esc(o.name)}</b>
+   ${o.ko?'<i>K.O.</i>':o.active?'<i>ACTIVE</i>':''}</div>
+   <div class="ae-hp"><span><em style="width:${o.max?Math.round(100*o.hp/o.max):0}%"></em></span>${esc(core.displayed(o.hp))} HP</div>
+  </div>`;
+ }).join('');
+ const ratio=total?Math.min(100,100*done/total):0;
  return `<div class="ae-end" role="dialog" aria-label="Level ${level} completed">
-  <div class="ae-head"><i class="ae-hatch"></i><div class="ae-plate"><small>Level ${level}</small><h2>Completed</h2></div><i class="ae-hatch"></i><div class="ae-rule"></div></div>
-  <div class="ae-label">Squad Status</div>
-  <div class="ae-squad">${ops}</div>
-  ${note?`<p class="ae-note">${note}</p>`:''}
-  <div class="ae-progress" aria-label="Stages cleared"><i style="width:${total?100*done/total:0}%"></i></div>
-  <button type="button" class="ae-ok" id="ae-ok"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/><path d="M14 8l-4 4 4 4"/></svg><span>Stage Select</span></button></div>`;
+  <div class="ae-grain" aria-hidden="true"></div>
+  <section class="ae-summary">
+   <header class="ae-head"><i></i><div class="ae-plate"><small>Level ${stageNo(level-1)}　/　${esc(territory)}</small><h2>${done===total?'Operation Complete':'Battle Successful'}</h2></div><i></i></header>
+   <div class="ae-label">Squad Status　${survivors} / ${ops.length}</div>
+   <div class="ae-squad">${tiles}</div>
+   <div class="ae-details">
+    <div>${esc(record.correct||0)} correct　 /　${esc(record.incorrect||0)} misses</div>
+    <strong>${esc(status)}</strong>
+    ${note?`<p class="ae-note">${note}</p>`:''}
+   </div>
+   <footer>
+    <div class="ae-count">STAGES CLEARED <b>${done} / ${total}</b></div>
+    <div class="ae-progress" aria-label="Stages cleared"><i style="width:${ratio}%"></i></div>
+    <button type="button" class="ae-ok" id="ae-ok"><kbd>↵</kbd><span>Stage Select</span><i>›</i></button>
+   </footer>
+  </section>
+ </div>`;
 }
-function fillHpBars(){setTimeout(()=>box.querySelectorAll('.ae-hp em').forEach(e=>{e.style.width=(e.dataset.w||0)+'%';}),650);}
+function reportAction(action){
+ const btn=box.querySelector('#ae-ok');
+ btn.onclick=()=>{
+  const fx=window.RPG_ADVENTURE_FX;
+  if(fx?.closeReport)fx.closeReport(btn,action);
+  else action();
+ };
+ btn.focus();
+}
+function playReport(){
+ const node=box.querySelector('.ae-end');
+ window.RPG_ADVENTURE_FX?.report?.(node);
+}
 // Clearing a stage mid-run → the complete screen → Stage Select (next stage unlocks).
 // Resolves 'next' (GO TO BATTLE) or 'retreat'.
 // v148.52: a result screen waits for an ITEMS ACQUIRED screen that is already open.
@@ -437,9 +479,8 @@ function showConquestReward(run,step){
    const cancel=()=>finish('next');conquestOverlayFinish=cancel;
    void acquireClosed().then(()=>{
     if(conquestOverlayFinish!==cancel)return;
-    show(endScreenHtml(run,done));fillHpBars();
-    box.querySelector('#ae-ok').onclick=()=>{release();openStageSelect(String(run.chapter.id),{anim:'unlock',intermission:{run,go:()=>finish('next'),retreat:()=>finish('retreat')}});};
-    box.querySelector('#ae-ok').focus();
+    show(endScreenHtml(run,done,"",step));playReport();
+    reportAction(()=>{release();openStageSelect(String(run.chapter.id),{anim:'unlock',intermission:{run,go:()=>finish('next'),retreat:()=>finish('retreat')}});});
    });
  });
 }
@@ -468,8 +509,8 @@ function showConquestResult(run,result){
    const finish=()=>{if(conquestOverlayFinish!==finish)return;conquestOverlayFinish=null;hide();resolve();release();};conquestOverlayFinish=finish;
    void acquireClosed().then(()=>{
     if(conquestOverlayFinish!==finish)return;
-    show(endScreenHtml(run,total,esc(note)));fillHpBars();
-    box.querySelector('#ae-ok').onclick=finish;box.querySelector('#ae-ok').focus();
+    show(endScreenHtml(run,total,esc(note)));playReport();
+    reportAction(finish);
    });
  });
 }
