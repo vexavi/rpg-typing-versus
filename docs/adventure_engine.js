@@ -2622,7 +2622,15 @@ function setBgm(src, loop=true, autoplay=true){
   }
   window.RPG_MENU_BGM=playMenuBgm;
   // Back from Recruitment / Collection (page restored from the browser cache): resume the menu music.
-  window.addEventListener('pageshow',e=>{if(e.persisted&&gameState==='modeselect')playMenuBgm('modeSelect');});
+  window.addEventListener('pageshow',e=>{
+    if(!e.persisted||gameState!=='modeselect')return;
+    if(Number(ADVENTURE_CONTEXT.tutorial?.version)===0){
+      // An old menu restored by Back can predate the ten-pull.
+      try{sessionStorage.setItem('rpgReturnToAdventureModeSelect','1');}catch(_){}
+      location.reload();return;
+    }
+    playMenuBgm('modeSelect');
+  });
   // Recruitment brings its own music: stop the menu track first.
   window.RPG_MENU_BGM_STOP=()=>{if(isMenuTrack(currentBgm))stopBgm();};
   // v148.23: leaving for another page (Collection, Tutorial, Who Am I?…) fades the music out first.
@@ -2812,7 +2820,8 @@ function setBgm(src, loop=true, autoplay=true){
       window.RPG_MOTION?.wipe('enter');
       if(Number(window.ADVENTURE_PLAYER?.tutorial?.version)===0&&Number(window.ADVENTURE_PLAYER?.tutorial?.step||1)<4){
         // First-time accounts complete Lessons 1–3 on the tutorial battle screen.
-        // Lesson 4 (step 4) happens right here on the real Mode Select, with guard rails.
+        // Keep the pre-rendered menu out of reach until navigation commits.
+        overlay.inert=true;
         leaveWithMusicFade('tutorial.html');
         return;
       }
@@ -3056,14 +3065,24 @@ function modeSelectVisible(){
     !document.body.classList.contains('story-squad-picker-open')&&
     !document.getElementById('introOverlay')?.classList.contains('show')&&!document.getElementById('adventureGate');
 }
-// Show the guide only once Mode Select is really on screen (not behind the title screen).
+// Guard the buttons during the handoff, including slow sign-in and level rewards.
+// The menu is also built *behind* the title and the picker. Never steal focus there.
 function whenModeSelectVisible(run){
-  clearInterval(modeSelectGuideTimer);
-  const started=Date.now();
-  modeSelectGuideTimer=setInterval(()=>{
-    if(modeSelectVisible()){clearInterval(modeSelectGuideTimer);setTimeout(()=>{if(modeSelectVisible())run();},250);}
-    else if(Date.now()-started>600000)clearInterval(modeSelectGuideTimer);
-  },200);
+  const owner=modeTile('Recruitment');
+  overlayChoices.inert=true;
+  function check(){
+    if(!owner?.isConnected||gameState!=='modeselect'||!overlay.classList.contains('mode-select-active')){
+      overlayChoices.inert=false;
+      return;
+    }
+    if(!modeSelectVisible()||document.querySelector('#nr-modal,.acq,.opp-overlay')||window.RPG_ACQUIRE?.isOpen?.()){
+      modeSelectGuideTimer=setTimeout(check,80);
+      return;
+    }
+    overlayChoices.inert=false;
+    run();
+  }
+  modeSelectGuideTimer=setTimeout(check,0);
 }
 // v148.9: Normal Mode starts with Operator Select (the Squad Assembly screen with one slot),
 // so students practise the same picker they later use for Adventure squads.
@@ -3091,11 +3110,17 @@ async function startNormalWithOperatorSelect(){
         g.show({target:()=>ready,kicker:K,title:'Ready',text:'Tap READY',
           clearOnTarget:true});
       }});
-  }finally{normalSelectOpen=false;if(guided&&!picked)g.clear();}
+  }finally{
+    normalSelectOpen=false;
+    if(guided&&!picked){
+      g.clear();
+      if(modeSelectVisible())startModeSelectTutorialGuide();
+    }
+  }
   if(!picked?.[0])return; // BACK: stay on Mode Select
   selectOperator(picked[0]);
-  // v166 the Normal Mode guide ends here (the Pause & Mode Select guide was removed).
-  if(guided){g.clear();g.done(tutorialPlayerId(),'pause',ADVENTURE_CONTEXT?.card_code);}
+  // Unlock controls now. Only count a start once Stage 1 accepts input.
+  if(guided)g.clear();
   setMode('normal');showOverlay(false);startGame();
 }
 // v148.42 Practice: the same one-operator select screen as Normal Mode.
@@ -3172,40 +3197,75 @@ function startRankedCalibration(){
   setMode('shared');storySquad.ids=['mc','mc'];showOverlay(false);startGame();
 }
 function tutorialPlayerId(){return String(window.ADVENTURE_PLAYER?.public_id||ADVENTURE_CONTEXT?.public_id||'');}
+function finishNormalGuide(){
+  const g=window.RPG_TUTORIAL_GUIDE,id=tutorialPlayerId();
+  if(!g||!id||!g.pending(id).includes('pause'))return;
+  g.done(id,'pause',ADVENTURE_CONTEXT?.card_code);
+  g.setPending(id,['complete']);
+}
 function startModeSelectTutorialGuide(){
-  const guide=window.RPG_TUTORIAL_GUIDE;
+  const guide=window.RPG_TUTORIAL_GUIDE,id=tutorialPlayerId();
   if(tutorialLesson4Pending()){
-    if(!guide){ // guard rails unavailable: keep only Recruitment usable
-      setTimeout(()=>document.querySelectorAll('#overlayChoices .student-mode-card').forEach(b=>{if(b!==modeTile('Recruitment'))b.disabled=true;}),0);
+    const recruit=modeTile('Recruitment');
+    if(!recruit||recruit.disabled){
+      // Never trap a disconnected player on a disabled tile.
+      whenModeSelectVisible(()=>guide?.show({kicker:'TUTORIAL · LESSON 04 / 04',
+        title:'Recruitment needs internet',text:'Reconnect, then tap RELOAD.',
+        button:{label:'RELOAD',onClick:()=>location.reload()}}));
       return;
     }
-    whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Recruitment'),kicker:'TUTORIAL · LESSON 04 / 04',
-      title:'Recruitment',
-      text:'Tap here: 10 free characters!'}));
+    if(!guide){
+      document.querySelectorAll('#overlayChoices .student-mode-card').forEach(b=>{if(b!==recruit)b.disabled=true;});
+      return;
+    }
+    whenModeSelectVisible(()=>guide.show({target:recruit,kicker:'TUTORIAL · LESSON 04 / 04',
+      title:'Recruitment',text:'Tap here for 10 free recruits!',
+      clearOnTarget:false}));
     return;
   }
-  // Follow-up guide after the first-time tutorial (this device only, once): Normal Mode.
-  // v166 the Collection tour and the Pause & Mode Select guide were removed ('pause' = the Normal Mode guide).
-  let pending=guide?.pending?.(tutorialPlayerId())||[];
-  if(guide&&pending.includes('collection')){pending=pending.filter(k=>k!=='collection');guide.setPending(tutorialPlayerId(),pending);}
-  if(guide&&pending.includes('pause')){
-    whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Normal Mode'),kicker:'GUIDE · NORMAL MODE',
-      title:'Normal Mode',
-      text:'Tap NORMAL MODE'}));
-    return;
+  if(!guide||!id||Number(ADVENTURE_CONTEXT.tutorial?.version)===0)return;
+  let pending=guide.pending(id);
+  if(pending.includes('collection')){pending=pending.filter(k=>k!=='collection');guide.setPending(id,pending);}
+  // If the last save committed but its response was lost, the verified profile
+  // authorizes continuing. A marker never advances an incomplete account.
+  try{
+    const key='rpgFinishingRecruitment:'+id;
+    if(sessionStorage.getItem(key)==='1'){
+      if(!ADVENTURE_CONTEXT.tutorial?.pauseGuide&&!pending.includes('complete')){
+        pending=['pause'];guide.setPending(id,pending);
+      }
+      sessionStorage.removeItem(key);
+    }
+    // Retire the old tab-wide flag. Other students on this device must not see it.
+    sessionStorage.removeItem('rpgTutorialJustDone');
+  }catch(_){}
+  if(pending.includes('pause')){
+    const normal=modeTile('Normal Mode');
+    if(normal&&!normal.disabled){
+      whenModeSelectVisible(()=>guide.show({target:normal,kicker:'GUIDE · NORMAL MODE',
+        title:'Normal Mode',text:'Tap NORMAL MODE',clearOnTarget:false}));
+    }
+    return; // Teacher closed Normal Mode. Leave other available modes usable.
   }
-  let done=false;try{done=sessionStorage.getItem('rpgTutorialJustDone')==='1';sessionStorage.removeItem('rpgTutorialJustDone');}catch(_){}
-  if(done&&guide){
-    whenModeSelectVisible(()=>guide.show({target:()=>modeTile('Normal Mode'),kicker:'TUTORIAL COMPLETE',
-      title:'You are ready!',
-      text:'Win NORMAL MODE to open more modes!',
-      button:{label:'GOT IT',onClick:()=>guide.clear()}}));
+  if(pending.includes('complete')){
+    whenModeSelectVisible(()=>{
+      guide.setPending(id,guide.pending(id).filter(k=>k!=='complete'));
+      guide.show({kicker:'TUTORIAL COMPLETE',title:'You are ready!',
+        text:normalCleared||!featureOpen('normal')?'Choose your next mode!':'Win NORMAL MODE to open more modes!',
+        button:{label:'GOT IT',onClick:()=>guide.clear()}});
+    });
   }
 }
 function showModeSelectScreen(opts){
   if(!rankedSelectOpen)document.body.classList.remove('ranked-run');
   window.RPG_V66_COMPETITIVE_ACTIVE=false;window.dispatchEvent(new Event("rpg-v66-unlock-settings"));
   closeRankings();
+  clearTimeout(modeSelectGuideTimer);
+  overlayChoices.inert=false;
+  if(!normalSelectOpen&&!rankedSelectOpen&&!document.body.classList.contains('story-squad-picker-open')&&
+     document.querySelector('.rpg-guide-coach .rpg-guide-kicker')?.textContent?.match(/^(?:TUTORIAL · LESSON|GUIDE · NORMAL MODE|TUTORIAL COMPLETE)/)){
+    window.RPG_TUTORIAL_GUIDE?.clear();
+  }
   void flushRankedPending(); // v148.30: a ranked run left by closing the tab counts now
 
   // No Profile screen. The Adventure Card supplies the name; local game
@@ -3444,7 +3504,7 @@ function showModeSelectScreen(opts){
   if(window.RPG_V66_DISCONNECTED||!ADVENTURE_CONTEXT.online)addMode('Reconnect', {onClick:()=>location.reload()});
   // v148.9: Tournament is hidden for now. Set SHOW_TOURNAMENT_TILE to true to show it again
   // (the tournament code itself is unchanged).
-  startModeSelectTutorialGuide();
+  if(!opts?.keepMusic&&!normalSelectOpen&&!rankedSelectOpen)startModeSelectTutorialGuide();
   // v148.44: once Ranked unlocks, point at it one time (per device) until the Ranked tutorial is done.
   // Mode Select is also built behind the title screen, so wait until it is really on screen.
   if(!rankedTile.disabled&&!rankedTutorialDone()){const waitShown=setInterval(()=>{
@@ -4578,7 +4638,7 @@ function showModeSelectScreen(opts){
   function heartNeutral(t=stageElapsedSec()){return heartOmertaUntil>0&&t<heartOmertaUntil;}
   window.RPG_HEART_NEUTRAL=()=>gameState==='playing'&&heartNeutral();
   // v161 name reset (name-reset.js): only on Mode Select, and the new name shows straight away.
-  window.RPG_MODE_SELECT_IDLE=()=>gameState==='modeselect';
+  window.RPG_MODE_SELECT_IDLE=()=>gameState==='modeselect'&&modeSelectVisible()&&!window.RPG_TUTORIAL_GUIDE?.active();
   window.RPG_NAME_CHANGED=n=>{ADVENTURE_CONTEXT.name=n;if(profile){profile.name=String(n).slice(0,16);saveProfile(profile);}renderProfileHeader();renderIntroProfileCard();
     const hero=document.querySelector('.operator-showcase .operator-hero-name');if(hero&&getShowcaseOperator()==='mc')hero.textContent=n;};
   window.RPG_HEART_DEBUG=()=>({active:heartActive(),spent:heartOmertaSpent,neutral:heartNeutral(),left:Math.max(0,heartOmertaUntil-stageElapsedSec()),guards:heartGuards,away:heartEscorts.length,next:heartNextEscortAt,t:stageElapsedSec()});
@@ -7012,6 +7072,7 @@ function storyIncomingDamage(key,fallback){
     baseHitDamage=currentMode === 'shared' ? stage.hitDamage : (window.RPG_BALANCE?.get('hitDamage',stage.hitDamage) ?? stage.hitDamage);
     gameState = "playing";
     setInputsEnabled(true);
+    if(currentMode==='normal'&&idx===0)finishNormalGuide();
     // Download/decode only the NEXT stage's art in idle time. The current stage stays responsive.
     window.RPG_MEDIA?.next(STAGES[stageIndex+1]);
     recordRankedStage();

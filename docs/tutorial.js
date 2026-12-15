@@ -305,6 +305,16 @@ async function start(){
    catch(error){console.warn('Tutorial intro skipped',error);}
    finally{app.inert=false;$('coachNext').focus({preventScroll:true});}
   }
- }catch(e){$('loading').textContent=e?.message||String(e);}
+ }catch(e){
+  const loading=$('loading');
+  loading.hidden=false;
+  loading.style.alignContent='center';loading.style.gap='16px';
+  loading.textContent=String(e?.message||e);
+  const retry=document.createElement('button');
+  retry.type='button';retry.className='tutorial-coach-btn';retry.textContent=code?'RETRY':'SIGN IN';
+  retry.onclick=()=>code?location.reload():location.replace('adventure.html');
+  loading.append(retry);retry.focus({preventScroll:true});
+ }
 }
+window.addEventListener('pageshow',e=>{if(e.persisted&&!replay)location.reload();});
 void start();
