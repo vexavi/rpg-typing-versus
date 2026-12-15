@@ -10,7 +10,7 @@ gate.setAttribute('role','region');
 gate.setAttribute('aria-label','Adventure Card sign in');
 gate.innerHTML=`
   <div class="ag-background" aria-hidden="true"></div>
-  <img class="ag-mc" src="assets/characters/mc.webp?v=c2e8b1f629ab" alt="" aria-hidden="true" />
+  <img class="ag-mc" src="assets/characters/mc.webp?v=392074f86325" alt="" aria-hidden="true" />
   <div class="ag-line" aria-hidden="true"></div>
   <div class="ag-brand"><span>TYPING</span><strong>ADVENTURE</strong></div>
   <main class="ag-card">

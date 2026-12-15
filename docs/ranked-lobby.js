@@ -507,7 +507,7 @@
 
  // v158. One show per lobby. The slow work runs behind the loading tableau.
  const DANMAKU=['わこつ！','LET’S GOOO','GG!','初見です','がんばれー！','88888888','RANKED TIME!!','今日は勝つぞ','NICE!','ナイス！','GO GO GO!','配信きた！','GOOD LUCK','待ってました','CLIP IT!','神回の予感','WHO’S NEXT?','ファイト！'];
- const STUDIO='assets/ranked/kuro-studio.jpg',IDLE='assets/stickers/kurone-reveal-4.webp';
+ const STUDIO='assets/ranked/kuro-studio.webp',IDLE='assets/stickers/kurone-reveal-4.webp';
  const PRELOAD=()=>[STUDIO,IDLE,...Object.values(STICKERS).map(s=>s.file),'assets/bosses/ranked-scarecrow.webp','assets/ranked/kuro-crest.webp'];
  function preload(){
   return Promise.all(PRELOAD().map(p=>new Promise(res=>{
