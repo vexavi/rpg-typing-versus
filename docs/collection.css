@@ -22,11 +22,12 @@ body.cl-open{overflow:hidden}
 
 /* ---------- top bar ---------- */
 .cl-top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:22px}
-.cl-nav{display:flex;gap:6px;flex-wrap:wrap}
-.cl-nav a{padding:9px 14px 8px;background:var(--white);border:1px solid var(--line-2);color:var(--ink);text-decoration:none;font:800 12px/1 var(--display);letter-spacing:.14em;clip-path:var(--cut)}
-.cl-nav a:hover{background:#fff}
-.cl-nav a.current{background:var(--yellow);border-color:var(--ink)}
-.cl-nav a.cl-back{background:var(--black);color:#fff;border-color:var(--black)}
+/* v160.2 the page links are gone: RECRUITED on the left, a large ✕ (back to Mode Select) on the right */
+.cl-close{display:grid;place-items:center;width:58px;height:58px;flex:none;background:var(--black);color:#fff;text-decoration:none;clip-path:var(--cut);transition:background .15s,transform .15s}
+.cl-close svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+.cl-close:hover{background:#2b2d33;transform:scale(1.04)}
+.cl-close:active{transform:scale(.96)}
+.cl-close:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
 .cl-title small{display:block;font:700 10px/1 var(--display);letter-spacing:.3em;color:var(--dim)}
 .cl-title h1{margin:2px 0 0;font:italic 900 clamp(26px,calc(3 * var(--vw, 1vw)),40px)/1 var(--display);font-stretch:80%;letter-spacing:.01em}
 .cl-count{display:flex;align-items:center;gap:12px;background:var(--black);color:#fff;padding:10px 16px;clip-path:var(--cut)}
@@ -134,7 +135,7 @@ body.cl-open{overflow:hidden}
 .cl-d-nav span{min-width:76px;padding:0 10px;height:44px;display:grid;place-items:center;background:#1d1e21e6;color:#fff;font:800 13px/1 var(--display);letter-spacing:.14em}
 
 @media (max-width:900px){
- .cl-top{grid-template-columns:1fr auto}.cl-nav{grid-column:1/-1}
+ .cl-top{grid-template-columns:auto 1fr auto;gap:12px}.cl-close{width:50px;height:50px}
  .cl-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
  .cl-card-name{font-size:12px}
  .cl-d-art{left:calc(3 * var(--vw, 1vw));width:calc(94 * var(--vw, 1vw));top:62px;bottom:calc(calc(30 * var(--vh, 1vh)) + 150px)}

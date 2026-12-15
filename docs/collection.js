@@ -161,7 +161,7 @@
   guideStep='exit';filter='all';ownedOnly=false;$('ownedOnly').checked=false;render();
   G().done(pid(),'collection',code);
   try{sessionStorage.setItem('rpgTutorialJustDone','1');}catch(_){}
-  G().show({target:'.cl-back',kicker:KG,title:'All done!',text:'Tap ‹ MODE SELECT'});
+  G().show({target:'.cl-close',kicker:KG,title:'All done!',text:'Tap ✕ to go back to Mode Select'});
  }
 
  // ---- Aura row (former Aura Workshop) -------------------------------------------
