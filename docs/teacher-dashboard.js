@@ -5,7 +5,7 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=158.1');
+await import('./online-spark.js?v=158.4');
 import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=148.82';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
@@ -23,17 +23,27 @@ function dmsg(text,bad=false){$('dMsg').textContent=text;$('dMsg').className='td
 const count=v=>Math.max(0,Math.trunc(Number(v)||0));
 
 // ---------- data ----------
-async function loadStudents(){
- const [cards,players]=await Promise.all([getDocsFromServer(collection(db,'cloudCards')),getDocsFromServer(collection(db,'players'))]);
- const byId=new Map(players.docs.map(s=>[s.id,s.data()]));
- students=cards.docs.map(s=>({code:s.id,...s.data()})).filter(c=>!c.deleted&&/^P\d{6,}$/.test(c.publicId||'')).map(c=>{
-  const p=byId.get(c.publicId)||null,r=p?.recruitment||{};
-  const grade=String(c.grade??p?.grade??'')||'';
-  return {id:c.publicId,code:c.code,name:c.username||'',grade,registered:!!c.username,disabled:!!c.disabled||!!p?.disabled,hasPlayer:!!p,
+function studentRow(code,cardData,p){
+ const c={code,...cardData},r=p?.recruitment||{};
+ const grade=String(c.grade??p?.grade??'')||'';
+ return {id:c.publicId,code:c.code,name:c.username||'',grade,registered:!!c.username,disabled:!!c.disabled||!!p?.disabled,hasPlayer:!!p,
    coins:count(r.coins),s4:count(r.shards),s5:count(r.shards5),s6:count(r.shards6),operators:Object.keys(r.owned||{}).length,
    xp:count(p?.adventure?.xp),best:count(p?.adventure?.best_normal),normalClear:!!p?.adventure?.normal_clear,
    conquest:Array.isArray(p?.story?.completed)?p.story.completed.length:0,passSeason:count(p?.pass?.season),passTier:count(p?.pass?.tier),passPP:count(p?.pass?.pp),tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1,bypass:p?.staffBypass===true};
- }).sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1)));
+}
+async function loadStudents(){
+ const [cards,players]=await Promise.all([getDocsFromServer(collection(db,'cloudCards')),getDocsFromServer(collection(db,'players'))]);
+ const byId=new Map(players.docs.map(s=>[s.id,s.data()]));
+ students=cards.docs.map(s=>({code:s.id,data:s.data()})).filter(({data:c})=>!c.deleted&&/^P\d{6,}$/.test(c.publicId||'')).map(({code,data})=>studentRow(code,data,byId.get(data.publicId)||null))
+  .sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1)));
+}
+// v158.3 Firebase saver: after a change to one student, re-read only that student's card and player (2 reads)
+// instead of every card and every player in the class (about 2 reads per student).
+async function reloadStudent(id){
+ const s=students.find(x=>x.id===id);if(!s)return loadStudents();
+ const [card,player]=await Promise.all([getDocFromServer(doc(db,'cloudCards',s.code)),getDocFromServer(doc(db,'players',id))]);
+ if(!card.exists()||card.data().deleted||card.data().publicId!==id)return loadStudents();
+ const i=students.indexOf(s);students[i]=studentRow(s.code,card.data(),player.exists()?player.data():null);
 }
 function statusOf(s){return s.disabled?'disabled':s.registered?'active':'blank';}
 
@@ -96,9 +106,9 @@ $('dProgress').href=`player-management.html?player=${encodeURIComponent(s.id)}`;
  dmsg(s.hasPlayer?'':'This card has not been used yet, so coins and shards can be given after the student registers.');
 }
 function closeDrawer(){$('drawer').hidden=true;openId=null;document.body.classList.remove('td-drawer-open');}
-async function act(job,ok){
+async function act(job,ok,one=null){
  if(busy)return false;busy=true;document.body.classList.add('td-busy');dmsg('Saving…');
- try{const text=await job();await loadStudents();render();if(openId)openDrawer(openId);dmsg(text||ok);toast(text||ok);return true;}
+ try{const text=await job();await (one?reloadStudent(one):loadStudents());render();if(openId)openDrawer(openId);dmsg(text||ok);toast(text||ok);return true;}
  catch(e){const m=errorMessage(e);dmsg(m,true);toast(m,true);return false;}
  finally{busy=false;document.body.classList.remove('td-busy');}
 }
@@ -148,8 +158,8 @@ async function health(){
  $('metaWords').textContent=missing.length?'Some lists missing':`${words[0]} · ${words[1]} · ${words[2]} · B ${words[3]} · All ${words[4]} active words`;
  // v148.49: are the newest Firestore rules published? (rulesInfo/<mark> is readable only under them)
  let rules='unknown';
- try{await getDocFromServer(doc(db,'rulesInfo','v148-100'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
- items.unshift(rules==='current'?{text:'Firebase rules up to date (v148.100)'}:rules==='old'?{bad:true,text:'Firebase rules are OUT OF DATE: operator pass rewards cannot be claimed, the Ranked season timer cannot be saved, ghost duels may only use training ghosts, the Ranked board rebuilds more often, the 20-duels-a-day limit is off, and pulls, rename and Ranked can fail. Publish FIRESTORE_RULES_V148_35_COMPLETE.txt from the newest zip (Firebase console → Firestore → Rules → paste → Publish)'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
+ try{await getDocFromServer(doc(db,'rulesInfo','v158-4'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
+ items.unshift(rules==='current'?{text:'Firebase rules up to date (v158.4)'}:rules==='old'?{bad:true,text:'Firebase rules are OUT OF DATE: ghosts do not win or lose points for their owners, every ranked run costs about three times as many Firebase reads, operator pass rewards may not be claimable, the Ranked season timer cannot be saved, ghost duels may only use training ghosts, the Ranked board rebuilds more often, the 20-duels-a-day limit is off, and pulls, rename and Ranked can fail. Publish FIRESTORE_RULES_V148_35_COMPLETE.txt from the newest zip (Firebase console → Firestore → Rules → paste → Publish)'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
  const config=await read('systemConfig','current');
  items.push(config?{text:'Game settings ready'}:{bad:true,text:'Game settings not set up',href:'setup-spark.html',link:'Run Firebase setup'});
  const story=await read('storyContent','published');
@@ -175,25 +185,25 @@ $('rows').addEventListener('change',e=>{const p=e.target.closest('[data-pick]');
 $('pickAll').addEventListener('change',e=>{for(const s of shown)if(!s.disabled)e.target.checked?picked.add(s.id):picked.delete(s.id);render();});
 $('bulkNone').addEventListener('click',()=>{picked.clear();render();});
 $('bulkPrint').addEventListener('click',()=>void printSafely(students.filter(s=>picked.has(s.id))));
-$('rows').addEventListener('change',e=>{const s=e.target.closest('[data-grade]');if(!s)return;const id=s.dataset.grade,v=s.value;void act(()=>setGrade(id,v));});
+$('rows').addEventListener('change',e=>{const s=e.target.closest('[data-grade]');if(!s)return;const id=s.dataset.grade,v=s.value;void act(()=>setGrade(id,v),undefined,id);});
 $('dClose').addEventListener('click',closeDrawer);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('drawer').hidden)closeDrawer();});
-$('dGradeSave').addEventListener('click',()=>{const v=$('dGrade').value;void act(()=>setGrade(openId,v));});
+$('dGradeSave').addEventListener('click',()=>{const v=$('dGrade').value,id=openId;void act(()=>setGrade(id,v),undefined,id);});
 $('dCoinQuick').addEventListener('click',e=>{const b=e.target.closest('[data-coins]');if(b)$('dCoins').value=b.dataset.coins;});
 $('dCoinGive').addEventListener('click',()=>{const n=Number($('dCoins').value),s=students.find(x=>x.id===openId);
- if(!confirm(`Give ${fmt(n)} Guild Coins to ${s?.name||openId}?`))return;void act(async()=>{const t=await giveCoins(openId,n,$('dCoinNote').value);$('dCoins').value='';$('dCoinNote').value='';return t;});});
+ if(!confirm(`Give ${fmt(n)} Guild Coins to ${s?.name||openId}?`))return;const id=openId;void act(async()=>{const t=await giveCoins(id,n,$('dCoinNote').value);$('dCoins').value='';$('dCoinNote').value='';return t;},undefined,id);});
 $('dShardGive').addEventListener('click',()=>{const n=Number($('dShards').value),r=Number($('dShardType').value),s=students.find(x=>x.id===openId);
- if(!confirm(`Give ${n} ${r}★ shards to ${s?.name||openId}?`))return;void act(async()=>{const t=await giveShards(openId,r,n);$('dShards').value='';return t;});});
+ if(!confirm(`Give ${n} ${r}★ shards to ${s?.name||openId}?`))return;const id=openId;void act(async()=>{const t=await giveShards(id,r,n);$('dShards').value='';return t;},undefined,id);});
 $('dToggle').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s)return;
  if(!s.disabled&&!confirm(`Disable ${s.name||s.id}'s card? They will not be able to sign in until you enable it again.`))return;
- void act(async()=>{if(s.disabled){await enableCard(s.code);return 'Card enabled.';}await disableCard(s.code);return 'Card disabled.';});});
+ void act(async()=>{if(s.disabled){await enableCard(s.code);return 'Card enabled.';}await disableCard(s.code);return 'Card disabled.';},undefined,s.id);});
 $('dClear').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s||!confirm(`Clear the name on ${s.id}? The next time the card is scanned, the student types a new name. Their progress stays.`))return;
- void act(async()=>{await clearCard(s.code);return 'Name cleared.';});});
+ void act(async()=>{await clearCard(s.code);return 'Name cleared.';},undefined,s.id);});
 $('dRename').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s)return;const n=cleanName($('dNameInput').value);
  if(!n){dmsg('Type a name (1–20 characters).',true);return;}if(n===s.name){dmsg('That is already their name.');return;}
  const twin=students.find(x=>x.id!==s.id&&!x.disabled&&x.name.toLowerCase()===n.toLowerCase());
  if(twin&&!confirm(`${twin.id} is already called “${twin.name}”. Use this name anyway?`))return;
- void act(async()=>{await renameCard(s.code,n);return `Name saved: ${n}.`;});});
+ void act(async()=>{await renameCard(s.code,n);return `Name saved: ${n}.`;},undefined,s.id);});
 $('dNameInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('dRename').click();}});
 $('dPrint').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(s)void printSafely([s]);});
 $('dRotate').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s||!confirm(`Lost card? This makes a new QR code for ${s.name||s.id} and prints it. The old card stops working. Their progress stays.`))return;
@@ -212,7 +222,7 @@ $('dBypass').addEventListener('change',()=>{
   await runTransaction(db,async tx=>{const ref=doc(db,'players',id);const snap=await tx.get(ref);if(!snap.exists())throw Error('This student has not registered yet.');tx.update(ref,{staffBypass:on});});
   s.bypass=on;render();
   return on?`${s.name||id} now has teacher access: every mode is open on this card (next time it opens the game).`:`${s.name||id} is back to normal access.`;
- });
+ },undefined,id);
 });
 
 // ---------- v148.63 Game modes: closed modes show COMING SOON in the game ----------
@@ -277,7 +287,7 @@ async function rankedLoad(){
  try{
   // v148.54: send each student's grade so older ladder entries get their grade for the board
   const grades=students.length?Object.fromEntries(students.filter(x=>x.registered).map(x=>[x.id,x.grade||null])):undefined;
-  rankedData=await window.RPG_V66.call('/api/ranked/admin',{action:'list',grades});seasonSet(rankedData.endsAt??null);
+  rankedData=await window.RPG_V66.call('/api/ranked/admin',{action:'list',grades});seasonSet(rankedData.endsAt??null);capShow(rankedData.awayCap,rankedData.lean);
   const list=rankedData.entries||[],duels=list.reduce((a,e)=>a+(e.games||0),0);
   info.textContent=`Season ${rankedData.season} · ${list.length} player${list.length===1?'':'s'} · ${fmt(duels)} duel${duels===1?'':'s'}`+(rankedData.resetAt?` · reset ${whenText(rankedData.resetAt)}`:'');
   rows.innerHTML=list.length?list.map(e=>{const r=wlOf(e);return `<tr><td>${e.position??'—'}</td><td><strong>${esc(e.name||'Player')}</strong><br><small class="td-sub">${esc(e.id)}</small></td>
@@ -287,6 +297,18 @@ async function rankedLoad(){
  }catch(e){info.textContent=errorMessage(e);rows.innerHTML=`<tr><td colspan="9" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
 }
 $('rankedRefresh').addEventListener('click',()=>void rankedLoad());
+// ---------- v158.4 ghost defence cap ----------
+const capText=n=>n<0?'Off: ghosts never change their owner\'s rating.':n>0?`A ghost can win or lose up to ${n} rating points for its owner between two board updates (every 20 minutes), then the limit starts again. Over a day the rating settles where the ghost wins about half its duels; the student climbs back by playing.`:'No limit: when a classmate beats a ghost, its owner loses what the classmate gained (and gains when the ghost wins).';
+function capShow(n,lean){const el=$('awayCap');if(!el)return;if(Number.isInteger(n)){if(![...el.options].some(o=>o.value===String(n)))el.add(new Option(`Up to ±${n} per board update`,String(n)));el.value=String(n);}
+ $('awayCapState').textContent=lean===false?'Publish the newest Firebase rules first: until then ghosts do not change their owner\'s rating.':capText(Number(el.value));}
+$('awayCapSave')?.addEventListener('click',async()=>{
+ const n=Math.trunc(Number($('awayCap').value)),st=$('rankedStatus');
+ if(!Number.isInteger(n)||n<-1||n>500){st.textContent='Choose a ghost-points setting.';$('awayCap').focus();return;}
+ $('awayCapSave').disabled=true;st.textContent='Saving…';
+ try{const r=await window.RPG_V66.call('/api/ranked/admin',{action:'cap',awayCap:n});capShow(r.awayCap,rankedData?.lean);st.textContent='Saved. '+capText(n)+' Students get it within about 10 minutes.';}
+ catch(e){st.textContent=/permission|insufficient|rules/i.test(String(e?.message||e))?'Could not save: publish the newest Firestore rules first (see the checklist at the top).':errorMessage(e);}
+ finally{$('awayCapSave').disabled=false;}
+});
 // ---------- v148.84 season timer ----------
 let seasonEndsAt=null,seasonClock=0;
 const pad2=n=>String(n).padStart(2,'0');

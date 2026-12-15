@@ -6,7 +6,7 @@ import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=148.8
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
-import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount} from './ranked-core.mjs?v=8';
+import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount,defend as ghostDefend,periodOf} from './ranked-core.mjs?v=9';
 import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS,DAILY,WEEKLY} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
@@ -26,7 +26,9 @@ const codeInfo=async(code)=>{code=cleanCode(code);if(!cardPattern.test(code))err
 // read-only requests on the same page for a few seconds. Every request that writes
 // (or depends on a just-written value) clears it first and afterwards, so writes and
 // transactions always verify against fresh server data.
-const PLAYER_SNAPSHOT_MS=20000;
+// v158.3 Firebase saver: 5 minutes (was 20 s). This Chromebook makes every change to its own player document and
+// keeps the copy up to date after each save; every save still re-reads the player inside its own transaction.
+const PLAYER_SNAPSHOT_MS=5*60*1000;
 // v148.91 Firebase saver: Ranked start / result / ghost / pass claim and the Ranked lobby only need who you are
 // (id, name, grade, icon), so they reuse a player copy up to 10 minutes old. Every save is still checked by its own
 // transaction and by the rules; Adventure, coins and recruitment keep the 20-second copy.
@@ -35,7 +37,9 @@ const RANKED_COPY={maxAge:10*60*1000};
 // rarely changes, so it is verified once per 5 minutes per tab (kept across page changes
 // in sessionStorage). The player document is still re-read after every write.
 // Firestore rules re-check identity on every write, so this only saves reads.
-const IDENTITY_MS=5*60*1000,IDENTITY_KEY='rpgSparkIdentity';
+// v158.3: kept 8 hours in localStorage (was 5 minutes per tab), so a new tab or the next class period does not
+// re-check the card (cardSessions + cloudCards). Signing in with another card replaces it straight away.
+const IDENTITY_MS=8*60*60*1000,IDENTITY_KEY='rpgSparkIdentity';
 let playerSnapshot=null,identity=null;
 const forgetPlayer=()=>{playerSnapshot=null;};
 // v148.9 quota saver: after a successful save, apply the same changes to the cached
@@ -107,9 +111,10 @@ async function runTransaction(database,fn,options){
  else for(const [path,list] of writes){const base=reads.has(path)?reads.get(path):undefined;await rememberSavedPlayer(path,base===null?undefined:base,list);}
  return result;
 }
-const forgetIdentity=()=>{identity=null;try{sessionStorage.removeItem(IDENTITY_KEY);}catch(_){}};
+const forgetIdentity=()=>{identity=null;try{sessionStorage.removeItem(IDENTITY_KEY);localStorage.removeItem(IDENTITY_KEY);}catch(_){}};
+const keepIdentity=v=>{identity=v;try{localStorage.setItem(IDENTITY_KEY,JSON.stringify(v));}catch(_){}};
 function cachedIdentity(owner){
- if(!identity){try{const v=JSON.parse(sessionStorage.getItem(IDENTITY_KEY)||'null');if(v)identity=v;}catch(_){}}
+ if(!identity){try{const v=JSON.parse(localStorage.getItem(IDENTITY_KEY)||sessionStorage.getItem(IDENTITY_KEY)||'null');if(v)identity=v;}catch(_){}}
  return identity&&identity.uid===owner&&Date.now()-identity.at>=0&&Date.now()-identity.at<IDENTITY_MS?identity:null;
 }
 async function verifyPlayer(){
@@ -128,7 +133,7 @@ async function verifyPlayer(){
  const owners=Array.isArray(p.ownerUids)?p.ownerUids:[];
  if(!owners.includes(owner)&&(()=>{try{return sessionStorage.getItem('rpgOwnerLinkOff')!==owner;}catch(_){return true;}})()){const next=owners.filter(x=>x!==owner).concat(owner).slice(-5);
   try{await fsUpdateDoc(ref('players',s.publicId),{ownerUids:next});p.ownerUids=next;}catch(_){/* old rules: lookup still works */try{sessionStorage.setItem('rpgOwnerLinkOff',owner);}catch(__){}}}
- if(!known){identity={uid:owner,at:Date.now(),session:{code:s.code,publicId:s.publicId},card:c};try{sessionStorage.setItem(IDENTITY_KEY,JSON.stringify(identity));}catch(_){}}
+ if(!known)keepIdentity({uid:owner,at:Date.now(),session:{code:s.code,publicId:s.publicId},card:c});
  return {session:s,card:c,player:p,id:s.publicId,playerRef:ref('players',s.publicId)};
 }
 async function currentPlayer(body={},o={}){
@@ -169,6 +174,16 @@ async function resumeCard(){
 }
 async function openCard(b){
  await ensureStudent();
+ // v158.3 Firebase saver: this Chromebook already checked this card (within 8 hours): no card read, no session
+ // read and no session write. The player document is read once and shared with the next requests.
+ const wanted=cleanCode(b.card_code),known=cachedIdentity(uid());
+ if(known&&known.session?.code===wanted&&known.card?.username&&!known.card.disabled&&known.card.publicId===known.session.publicId&&!name(b.name)){
+  try{const p=await currentPlayer();if(!p.player.disabled){const c=known.card;
+   if(p.player.username!==c.username){try{await fsUpdateDoc(p.playerRef,{username:c.username,'cosmetics.nickname':c.username});forgetPlayer();}catch(_){}}
+   return {ok:true,public_id:c.publicId,name:c.username,grade:c.grade||null,card_code:wanted,online:true,cloud:true};}}
+  catch(_){/* fall through to the full check */}
+  forgetIdentity();forgetPlayer();
+ }
  const {code,card:c}=await codeInfo(b.card_code),n=name(b.name);
  if(!c.username){
   if(!n){if(b.probe===true)return {ok:true,registration_required:true,assigned_grade:c.grade||null};err('Enter your name to register this card.');}
@@ -183,14 +198,19 @@ async function openCard(b){
   c.username=n;c.grade=grade;
  }
  // The QR code is a bearer credential. Auth UID sessions can be re-established on another Chromebook.
- let prevId=cachedIdentity(uid())?.session?.publicId;
- if(!prevId&&(()=>{try{return !!localStorage.getItem('rpgRememberedCard');}catch(_){return false;}})()){try{prevId=(await read('cardSessions',uid()))?.publicId;}catch(_){}}
+ let prevId=cachedIdentity(uid())?.session?.publicId,prevSession=null;
+ if(!prevId&&(()=>{try{return !!localStorage.getItem('rpgRememberedCard');}catch(_){return false;}})()){try{prevSession=await read('cardSessions',uid());prevId=prevSession?.publicId;}catch(_){}}
  if(prevId&&prevId!==c.publicId){try{const prev=await read('players',prevId);const list=Array.isArray(prev?.ownerUids)?prev.ownerUids:[];
   if(list.includes(uid()))await fsUpdateDoc(ref('players',prevId),{ownerUids:list.filter(x=>x!==uid())});}catch(_){}}
- await setDoc(ref('cardSessions',uid()),{code,publicId:c.publicId,linkedAt:serverTimestamp()});forgetIdentity();forgetPlayer();
+ // v158.3: the session already points at this card (read just above): no write needed.
+ if(!(prevSession&&prevSession.code===code&&prevSession.publicId===c.publicId))await setDoc(ref('cardSessions',uid()),{code,publicId:c.publicId,linkedAt:serverTimestamp()});
+ forgetIdentity();forgetPlayer();
  // v148.88 we just read the card and wrote the session: remember them (saves 2 reads in the next check)
- identity={uid:uid(),at:Date.now(),session:{code,publicId:c.publicId},card:c};try{sessionStorage.setItem(IDENTITY_KEY,JSON.stringify(identity));}catch(_){}
- const existing=await read('players',c.publicId);
+ keepIdentity({uid:uid(),at:Date.now(),session:{code,publicId:c.publicId},card:c});
+ // v158.3 the player read is shared with the next requests (it was read twice: here and in the first check)
+ let existing,shared=false;
+ try{const p=await currentPlayer();existing=p.player;shared=true;}catch(_){existing=undefined;}
+ if(existing===undefined)existing=await read('players',c.publicId);
  if(!existing){
   try{await setDoc(ref('players',c.publicId),defaultPlayer(c));forgetPlayer();}
   catch(e){if(!await read('players',c.publicId))throw e;}
@@ -198,7 +218,7 @@ async function openCard(b){
   // v148.45: the card has a new name (the teacher cleared or changed it): the profile follows,
   // so the game and the leaderboards show the new name.
   try{await fsUpdateDoc(ref('players',c.publicId),{username:c.username,'cosmetics.nickname':c.username});forgetPlayer();}catch(_){/* older rules: kept until published */}
- }
+ }else if(!shared)forgetPlayer();
  return {ok:true,public_id:c.publicId,name:c.username,grade:c.grade||null,card_code:code,online:true,cloud:true};
 }
 // v148.9 quota saver: word lists and the settings record are shared by a whole run
@@ -209,13 +229,16 @@ const META_MS=10*60000,metaCache=new Map(); // v148.36: 10 min (was 60 s); a tea
 // v148.88 kept in sessionStorage too, so going Mode Select → Recruitment → back does not read them again.
 // Same 10-minute rule as inside one page; ranked runs still re-read them fresh (forgetMeta) before saving.
 const META_KEY=k=>'rpgSparkMeta:'+k;
-function sharedRead(c,id,fresh=false){const key=c+'/'+id,hit=metaCache.get(key);
- if(!fresh&&hit&&Date.now()-hit.at<META_MS)return hit.promise;
- if(!fresh&&!hit){try{const v=JSON.parse(sessionStorage.getItem(META_KEY(key))||'null');if(v&&Date.now()-v.at>=0&&Date.now()-v.at<META_MS){const e={at:v.at,promise:Promise.resolve(v.data)};metaCache.set(key,e);return e.promise;}}catch(_){}}
+// v158.3: kept in localStorage (a new tab reuses it too). Word lists 60 minutes: a Ranked start with an older list is
+// refused by the rules and retried with a fresh read, so Ranked always uses the newest words.
+const metaMs=c=>c==='vocabPools'?60*60000:META_MS;
+function sharedRead(c,id,fresh=false){const key=c+'/'+id,hit=metaCache.get(key),ttl=metaMs(c);
+ if(!fresh&&hit&&Date.now()-hit.at<ttl)return hit.promise;
+ if(!fresh&&!hit){try{const v=JSON.parse(localStorage.getItem(META_KEY(key))||sessionStorage.getItem(META_KEY(key))||'null');if(v&&Date.now()-v.at>=0&&Date.now()-v.at<ttl){const e={at:v.at,promise:Promise.resolve(v.data)};metaCache.set(key,e);return e.promise;}}catch(_){}}
  const entry={at:Date.now(),promise:read(c,id)};metaCache.set(key,entry);entry.promise.catch(()=>{if(metaCache.get(key)===entry)metaCache.delete(key);});
- entry.promise.then(data=>{if(data!=null)try{sessionStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(_){/* full: memory only */}}).catch(()=>{});
+ entry.promise.then(data=>{if(data!=null)try{localStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(_){try{sessionStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(__){/* full: memory only */}}}).catch(()=>{});
  return entry.promise;}
-const forgetMeta=()=>{metaCache.clear();try{for(const k of Object.keys(sessionStorage))if(k.startsWith('rpgSparkMeta:'))sessionStorage.removeItem(k);}catch(_){}};
+const forgetMeta=()=>{metaCache.clear();try{for(const st of [sessionStorage,localStorage])for(const k of Object.keys(st))if(k.startsWith('rpgSparkMeta:'))st.removeItem(k);}catch(_){}};
 async function currentConfig(mode,fresh=false){const data=await sharedRead('systemConfig','current',fresh);if(!data)err('Firebase setup incomplete. Teacher: open Firebase setup on the Teacher Dashboard.');return modeRevision(data,mode);}
 async function vocab(b,verifiedPlayer=null){const p=verifiedPlayer||await currentPlayer(b);const shared=b.mode==='shared';const g=shared?'all':p.player.grade;if(!g)err('Teacher must assign your class before playing.');
  const pool=shared?'all':poolOf(g),data=await sharedRead('vocabPools',pool);if(!data||!Array.isArray(data.words))err('Vocabulary pool not installed. Teacher: run Spark setup.');
@@ -338,10 +361,24 @@ async function rankIcon(b){const p=await currentPlayer(b);if(b.action==='set'){c
  return {ok:true,icon_id:icon,updated_at:Date.now()};}
  return {ok:true,icon_id:p.player.rankIconId||'icon01',updated_at:p.player.rankIconUpdatedAt||0};}
 let currentRun=null;
+// v158.4 lean rules ('v158-4' marker): the classroom trust model. Once those rules are published, a run is kept on
+// this Chromebook (localStorage) instead of in sparkRuns, so a run costs no start write, no finish write and no
+// run reads (and the rules no longer look up the card, player, word list and settings for every save).
+const LEAN_MARK='v158-4',RUNS_KEY='rpgSparkRuns';
+const lean=async()=>(await rulesStatus(LEAN_MARK))==='current';
+function localRuns(){try{const v=JSON.parse(localStorage.getItem(RUNS_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch(_){return {};}}
+function keepRun(r){try{const all=localRuns();all[r.token]=r;const keys=Object.keys(all).sort((a,b)=>(all[a].startedMs||0)-(all[b].startedMs||0));while(keys.length>8)delete all[keys.shift()];localStorage.setItem(RUNS_KEY,JSON.stringify(all));}catch(_){}}
+const localRun=token=>{const r=localRuns()[String(token||'')];return r&&r.uid===uid()?r:null;};
+const runStartMs=run=>Number(run?.startedMs)||run?.startedAt?.toMillis?.()||0;
 async function rankStart(b){const p=await currentPlayer(b,RANKED_COPY),mode=b.mode;if(!['normal','shared'].includes(mode))err(mode==='challenge'?'Challenge Mode has been retired.':'Invalid ranking mode.');
  const grade=mode==='shared'?'all':p.player.grade;if(!grade)err('Assign class before playing.');
  const pool=mode==='shared'?'all':poolOf(grade);
  let record=null;
+ if(await lean()){ // v158.4 kept on this Chromebook: no Firestore write
+  const [v,configVersion]=await Promise.all([sharedRead('vocabPools',pool),currentConfig(mode)]);if(!v)err('Vocabulary is missing.');
+  record={uid:uid(),publicId:p.id,mode,grade,pool,vocabRevision:Number(v.revision)||1,configRevision:configVersion,token:crypto.randomUUID(),status:'active',startedMs:Date.now()};
+  keepRun(record);
+ }
  for(let attempt=0;attempt<2&&!record;attempt++){
   const fresh=attempt>0;
   const [v,configVersion]=await Promise.all([sharedRead('vocabPools',pool,fresh),currentConfig(mode,fresh)]);if(!v)err('Vocabulary is missing.');
@@ -447,28 +484,42 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
  // v148.25 Ranked ladder: the other players' form comes from the Ranked screen's board.
  let ladderPrep=null,ladderResult=null;
  // v148.71 Ghost duels: the ladder only moves with a duel result (won / lost, the ghost's rating).
- const duel=b.mode==='shared'&&b.duel&&typeof b.duel==='object'?{won:b.duel.won===true,bot:b.duel.bot===true,opp:Number.isFinite(Number(b.duel.opp))?Math.max(0,Math.min(5000,Math.trunc(Number(b.duel.opp)))):null}:null;
+ const duel=b.mode==='shared'&&b.duel&&typeof b.duel==='object'?{won:b.duel.won===true,bot:b.duel.bot===true,opp:Number.isFinite(Number(b.duel.opp))?Math.max(0,Math.min(5000,Math.trunc(Number(b.duel.opp)))):null,
+  ghost:b.duel.bot!==true&&/^P\d{6,}$/.test(String(b.duel.ghost||''))&&b.duel.ghost!==p.id?String(b.duel.ghost):null}:null;
+ const leanRun=await lean(),local=leanRun?localRun(b.run_token):null;
+ // v158.4 ghost defence: the ghost's owner gains what you lose and loses what you gain (capped per day)
+ const defendRef=leanRun&&duel?.ghost?ref('rankLadder',duel.ghost):null;let defence=null;
  if(b.mode==='shared'&&duel){try{
   // v148.36: read only the season fresh (a teacher may have reset); reuse the Ranked menu's board.
   const season=await rankedSeason(true),c=ladderCache();
   const lad=c&&c.season===season&&c.me_id===p.id&&Date.now()-c.at<RANKED.snapshotMs?c:await rankedLadder(b);
   ladderPrep={season:lad.season,others:lad.entries.filter(e=>e.id!==p.id),entries:lad.entries,builtAt:lad.builtAt};}catch(_){ladderPrep=null;}}
- try{await runTransaction(db,async tx=>{const [r,prior,ladSnap]=await Promise.all([tx.get(runRef),b.mode==='shared'?Promise.resolve({exists:()=>false,data:()=>null}):tx.get(scoreRef),b.mode==='shared'&&ladderPrep?tx.get(ref('rankLadder',p.id)):Promise.resolve(null)]); // reads before writes
-  run=r.data();
+ try{await runTransaction(db,async tx=>{const none={exists:()=>false,data:()=>null};
+  const [r,prior,ladSnap,ownerSnap]=await Promise.all([leanRun?Promise.resolve(local?{exists:()=>true,data:()=>local}:none):tx.get(runRef),b.mode==='shared'?Promise.resolve(none):tx.get(scoreRef),b.mode==='shared'&&ladderPrep?tx.get(ref('rankLadder',p.id)):Promise.resolve(null),defendRef&&ladderPrep?tx.get(defendRef):Promise.resolve(null)]); // reads before writes
+  run=r.data();defence=null;
   if(!r.exists()||!run||!['normal','challenge','shared'].includes(run.mode)||run.mode!==b.mode||run.status!=='active'||run.token!==b.run_token)err('Run missing or already completed.');
   if(b.grade!==run.grade||b.vocab_pool!==run.pool||b.vocab_revision!==run.vocabRevision)err('Run config mismatch.');
-  if(!run.startedAt||Date.now()-run.startedAt.toMillis()<(run.mode==='challenge'?115000:run.mode==='shared'?10000:15000))err('Run completed too quickly.');
+  if(!runStartMs(run)||Date.now()-runStartMs(run)<(run.mode==='challenge'?115000:run.mode==='shared'?10000:15000))err('Run completed too quickly.');
   // v148.26 Endless All Grades: the score must fit the time actually played.
-  if(run.mode==='shared'&&b.score>((Date.now()-run.startedAt.toMillis())/1000+5)*1500)err('Score does not fit the run time.');
+  if(run.mode==='shared'&&b.score>((Date.now()-runStartMs(run))/1000+5)*1500)err('Score does not fit the run time.');
   const old=prior.exists()?prior.data():null;
   const fields={uid:uid(),public_id:p.id,name:p.player.username,icon_id:p.player.rankIconId||'icon01',mode:run.mode,grade:run.grade,score:b.score,
    vocabRevision:run.vocabRevision,configRevision:run.configRevision,updatedAt:serverTimestamp()};
-  tx.update(runRef,{status:'submitted',score:b.score,finishedAt:serverTimestamp()});
+  if(!leanRun)tx.update(runRef,{status:'submitted',score:b.score,finishedAt:serverTimestamp()});
   if(run.mode==='shared'&&ladderPrep){
    const prev=ladSnap?.exists?.()?ladSnap.data():null;
-   const next=applyDuel(prev,b.score,ladderPrep.season,duel,{carry:!!rankedConfigCache?.carry}); // v148.35 Next Season carry-over
+   // v158.4 against a classmate's ghost, the rating at stake is its owner's rating right now (read in this transaction)
+   const ownerNow=ownerSnap?.exists?.()&&Number(ownerSnap.data().season)===Number(ladderPrep.season)?Math.trunc(Number(ownerSnap.data().rp)):null;
+   const next=applyDuel(prev,b.score,ladderPrep.season,Number.isFinite(ownerNow)?{...duel,opp:ownerNow}:duel,{carry:!!rankedConfigCache?.carry}); // v148.35 Next Season carry-over
    ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap),...(ladderDay?{day:getJstDate(),dayGames:dayCount(prev,getJstDate())}:{})}),delta:next.delta,won:next.won,capped:next.capped,bot:next.bot};
-   tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,...(ladderGrade?{grade:p.player.grade||null}:{}),icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,...(ladderDay?{day:getJstDate(),dayGames:dayCount(prev,getJstDate())}:{}),updatedAt:serverTimestamp()});
+   // v158.4 keep the ghost-defence log (only this season's)
+   const keepAway=leanRun&&prev?.away&&prev.season===next.season?{away:prev.away}:{};
+   tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,...(ladderGrade?{grade:p.player.grade||null}:{}),icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,...(ladderDay?{day:getJstDate(),dayGames:dayCount(prev,getJstDate())}:{}),...keepAway,updatedAt:serverTimestamp()});
+   if(ownerSnap?.exists?.()&&!next.bot){
+    const o=ownerSnap.data(),cap=rankedConfigCache?.awayCap??RANKED.awayCap;
+    const d=ghostDefend(o,-next.delta,ladderPrep.season,periodOf(Date.now()),cap,p.player.username,Date.now()); // cap per 20-minute board period
+    if(d){tx.update(defendRef,{rp:d.rp,away:d.away,updatedAt:serverTimestamp()});defence={id:duel.ghost,change:d.applied,entry:ladderEntry(duel.ghost,{...o,rp:d.rp})};}
+   }
   }
   if(run.mode!=='shared'&&(!old||old.vocabRevision!==fields.vocabRevision||old.configRevision!==fields.configRevision||old.grade!==fields.grade||b.score>old.score))tx.set(scoreRef,fields); // v148.36: Ranked keeps its best on the ladder
  });}catch(e){
@@ -479,11 +530,13 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
  {const prev=myBest(),same=prev&&prev.public_id===p.id&&prev.mode===run.mode&&prev.grade===run.grade&&prev.vocabRevision===run.vocabRevision&&prev.configRevision===run.configRevision;
   if(!same||b.score>prev.score)rememberMyBest({public_id:p.id,name:p.player.username,icon_id:p.player.rankIconId||'icon01',mode:run.mode,grade:run.grade,vocabRevision:run.vocabRevision,configRevision:run.configRevision,score:b.score});}
  currentRun=null;forgetRankings();
+ if(leanRun&&local)keepRun({...local,status:'submitted',score:b.score,finishedMs:Date.now()}); // v158.4 claims check this copy
  let ranked=null;
  if(ladderResult&&ladderPrep){
   const others=ladderPrep.entries.filter(e=>e.id!==p.id);
   const o=rankedOutcome(others,ladderPrep.season,ladderResult.prev,ladderResult.next);
-  ranked={season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,capped:!!ladderResult.capped,bot:!!ladderResult.bot,botCap:RANKED.botCap,opp:duel.opp,today:ladderResult.next.dayGames??null,dailyDuels:RANKED.dailyDuels,before:o.before,after:o.after,change:o.change};
+  if(defence){const i=others.findIndex(e=>e.id===defence.id);if(i>=0)others[i]={...others[i],rp:defence.entry.rp};} // v158.4 the ghost owner's new rating, straight away
+  ranked={ghostChange:defence?.change??0,season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,capped:!!ladderResult.capped,bot:!!ladderResult.bot,botCap:RANKED.botCap,opp:duel.opp,today:ladderResult.next.dayGames??null,dailyDuels:RANKED.dailyDuels,before:o.before,after:o.after,change:o.change};
   // Show this result straight away on the Ranked screen (others refresh every 10 minutes).
   const list=rankedStandings([...others,ladderResult.next],ladderPrep.season);
   keepLadder({ok:true,season:ladderPrep.season,me_id:p.id,me:list.find(e=>e.id===p.id),entries:list,builtAt:ladderPrep.builtAt||Date.now(),rules:RANKED}); // v148.96 keep the shared board's time: the update countdown stays true
@@ -595,7 +648,8 @@ async function guildClaim(b){
    else{refKey=`story-replay-${stageId}-${attemptId}`;amount=5;}
   }else{
    // Recheck the actual submitted run inside the transaction (not only before it).
-   const run=await tx.get(ref('sparkRuns',uid()));
+   const lr=await lean()?localRun(runToken):null;
+   const run=lr?{exists:()=>true,data:()=>lr}:await tx.get(ref('sparkRuns',uid())); // v158.4 lean: this Chromebook's copy
    if(!run.exists()||run.data().status!=='submitted'||run.data().token!==runToken||run.data().mode!==mode||run.data().publicId!==p.id)err('Complete and submit the full ranked run before claiming Guild Coins.');
    const accurate=correct*10>=9*(correct+incorrect);
    amount=10+(accurate?5:0);
@@ -733,21 +787,19 @@ async function squadTutorialProgress(b={}){
  return {ok:true};
 }
 async function recruitmentState(b={}){
- const p=await currentPlayer(b),r=p.player.recruitment||{},date=getJstDate();
- let eligible=false;
- const last=r.lastClaimId;
- if(typeof last==='string'&&last.startsWith(p.id+'__')){
-  try{const claim=await read('guildClaims',last);const ts=claim?.createdAt?.toDate?.();eligible=!!ts&&getJstDate(ts)===date;}catch(_){}
- }
+ const p=await currentPlayer(b),r=p.player.recruitment||{};
+ // v158.3 Firebase saver: the old daily-claim check (one guildClaims read per Recruitment / Collection visit) is gone;
+ // its answer was no longer used since the daily free 10-pull was retired (v148.16).
  return {ok:true,coins:Math.max(0,Math.trunc(Number(r.coins)||0)),...shardWallet(r),pity_six:Number(r.pity_six)||0,pity_five:Number(r.pity_five)||0,featured_guarantee:!!r.featured_guarantee,
    // v148.16: the daily free 10-pull was replaced by the Battle Pass (coins per tier) and the beginner bonus.
    dailyClaimed:false,dailyEligible:false,beginner:Number(p.player.tutorial?.version??1)>=1?beginnerReady(p.player.adventure?.xp,r.beginnerClaims):{...beginnerReady(0,r.beginnerClaims),ready:0},tutorialClaimed:!!r.tutorialClaimed,
    lastDrawId:r.lastDrawId||null,lastDrawMode:r.lastDrawMode||null,lastDrawResults:r.lastDrawResults||[]};
 }
 async function recruitmentPull(b={}){
- // v148.49: check which card this browser is linked to right now (not the 5-minute copy), so a
- // card scanned in another tab cannot make the pull's receipt fail the rules.
- forgetIdentity();forgetPlayer();
+ // v148.49: a card scanned in another tab must not make the pull's receipt fail the rules. v158.3: the remembered
+ // card is shared by every tab (localStorage) and replaced the moment another card is scanned, so only the
+ // player is re-read here (2 reads fewer per pull).
+ forgetPlayer();
  const p=await currentPlayer(b);
  const count=Number(b.count);if(![1,10].includes(count))err('Use single or ten pulls.');
  const mode=String(b.mode||'paid');if(!['paid','tutorial','beginner'].includes(mode))err('Unknown recruitment mode.');
@@ -869,9 +921,24 @@ async function ladderBoard(season,force=false){
   if(c?.fresh)return {entries:c.fresh.entries,builtAt:c.fresh.builtAt.toMillis()};
   if(c!=='mine')return stale;
  }
- // Rebuild: every ladder entry of this season (single-field query, no index needed).
- const d=await getDocsFromServer(query(collection(db,'rankLadder'),where('season','==',season)));
- const entries=d.docs.map(x=>ladderEntry(x.id,x.data())).sort((a,b)=>b.rp-a.rp).slice(0,RANKED.maxEntries);
+ // v158.3 Firebase saver: a rebuild reads only the entries saved since the last board (2-minute overlap) and merges
+ // them in, instead of every entry of the season. A full rebuild still runs when there is no board, when it is
+ // forced, or when the board is over 2 hours old (catches teacher renames, which do not change updatedAt).
+ let entries=null;
+ const base=snap&&Array.isArray(snap.entries)&&snap.season===season&&snap.builtAt?.toMillis?snap:null;
+ if(base&&!force&&Date.now()-base.builtAt.toMillis()<2*60*60000){
+  try{const since=Timestamp.fromMillis(base.builtAt.toMillis()-2*60000);
+   const d=await getDocsFromServer(query(collection(db,'rankLadder'),where('updatedAt','>',since)));
+   const merged=new Map(base.entries.map(e=>[e.id,e]));
+   for(const x of d.docs){const v=x.data();if(v?.season===season)merged.set(x.id,ladderEntry(x.id,v));else merged.delete(x.id);}
+   entries=[...merged.values()].filter(Boolean).sort((a,b)=>b.rp-a.rp).slice(0,RANKED.maxEntries);
+  }catch(e){entries=null;console.info('Ranked board: full rebuild',e?.message||e);}
+ }
+ if(!entries){
+  // Rebuild: every ladder entry of this season (single-field query, no index needed).
+  const d=await getDocsFromServer(query(collection(db,'rankLadder'),where('season','==',season)));
+  entries=d.docs.map(x=>ladderEntry(x.id,x.data())).sort((a,b)=>b.rp-a.rp).slice(0,RANKED.maxEntries);
+ }
  try{await setDoc(ref('ladderSnapshots',`s${season}`),{season,entries,builtAt:serverTimestamp()});}catch(_){/* rules not published yet, or just rebuilt */}
  return {entries,builtAt:Date.now()};
 }
@@ -886,7 +953,9 @@ async function rankedLadder(b={}){
  const carryRp=!me&&mine&&rankedConfigCache?.carry&&mine.season===season-1?softRP(mine.rp):null;
  if(me)entries.push(me);
  const list=rankedStandings(entries,season);
- const out={ok:true,season,endsAt:rankedConfigCache?.endsAt??null,me_id:p.id,me:list.find(e=>e.id===p.id)||{id:p.id,name:p.player.username,icon_id:mine?.icon_id||'mc',season,rp:carryRp??RANKED.startRP,games:0,avg:0},
+ // v158.4 ghost defence log (what your ghost won or lost while you were away), this season only
+ const away=mine&&mine.season===season&&mine.away&&Array.isArray(mine.away.log)?mine.away.log.filter(x=>x&&Number.isFinite(Number(x.d))).map(x=>({n:String(x.n||'Player').slice(0,20),d:Math.trunc(Number(x.d)),t:Math.trunc(Number(x.t))||0})):[];
+ const out={ok:true,away,awayCap:rankedConfigCache?.awayCap??RANKED.awayCap,season,endsAt:rankedConfigCache?.endsAt??null,me_id:p.id,me:list.find(e=>e.id===p.id)||{id:p.id,name:p.player.username,icon_id:mine?.icon_id||'mc',season,rp:carryRp??RANKED.startRP,games:0,avg:0},
   entries:list,builtAt:board.builtAt,rules:RANKED};
  keepLadder(out);return out;
 }
@@ -930,7 +999,7 @@ async function duelFind(b={}){
     const gp=duelPace(c.g);
     if(pace&&gp&&(gp>pace*2||gp<pace*0.75)){why2='pace';continue;} // v158.1 0.5× → 0.75×: much slower ghosts were too easy
     const e=lad.entries.find(x=>x.id===c.id);
-    return {ok:true,me,why:'above',ghost:{...ghostOut(c.id,c.g),rating:Math.max(Number(c.g.rating)||0,Number(e?.rp)||0),name:e?.name||c.g.name,grade:e?.grade||c.g.grade||'',above:cand.indexOf(c)+1}};
+    return {ok:true,me,why:'above',ghost:{...ghostOut(c.id,c.g),rating:e?Number(e.rp)||0:Number(c.g.rating)||0,name:e?.name||c.g.name,grade:e?.grade||c.g.grade||'',above:cand.indexOf(c)+1}}; // v158.4 rating = the board's (it follows ghost wins/losses)
    }
    return {ok:true,ghost:null,me,why:why2};
   }
@@ -968,23 +1037,26 @@ let rankedConfigCache=null;
 // v148.84 season timer: rankedConfig/current.endsAt (milliseconds, or null = no timer). At endsAt Ranked
 // closes (no new duels) until the teacher changes the timer or starts the next season.
 const seasonEnds=c=>Number.isFinite(Number(c?.endsAt))&&Number(c.endsAt)>0?Math.round(Number(c.endsAt)):null;
+// v158.4 ghost defence cap per 20-minute board period (Teacher Dashboard setting; default 60, 0 = no limit, -1 = off)
+const awayCapOf=c=>Number.isInteger(c?.awayCap)?Math.max(-1,Math.min(RANKED.awayCapMax,c.awayCap)):RANKED.awayCap;
 async function rankedSeasonInfo(fresh=false){
  const season=await rankedSeason(fresh),endsAt=rankedConfigCache?.endsAt??null;
- return {ok:true,season,endsAt,closed:!!endsAt&&Date.now()>=endsAt,now:Date.now()};
+ return {ok:true,season,endsAt,closed:!!endsAt&&Date.now()>=endsAt,now:Date.now(),awayCap:rankedConfigCache?.awayCap??RANKED.awayCap};
 }
 async function rankedSeason(fresh=false){
- if(!fresh&&rankedConfigCache&&Date.now()-rankedConfigCache.at<60000)return rankedConfigCache.season;
+ if(!fresh&&rankedConfigCache&&Date.now()-rankedConfigCache.at<10*60000)return rankedConfigCache.season; // v158.3 10 min (was 60 s)
  if(fresh&&rankedConfigCache&&Date.now()-rankedConfigCache.at<15000)return rankedConfigCache.season; // v148.88 read <15 s ago (e.g. FIND DUEL right after the season check)
  let c=null;try{c=await read('rankedConfig','current');}catch(_){c=null;}
  const season=Number.isInteger(c?.season)&&c.season>=1?c.season:(await passConfig()).season;
- rankedConfigCache={at:Date.now(),season,carry:c?.carry===true,resetAt:c?.resetAt||null,endsAt:seasonEnds(c),exists:!!c};return season;
+ rankedConfigCache={at:Date.now(),season,carry:c?.carry===true,resetAt:c?.resetAt||null,endsAt:seasonEnds(c),exists:!!c,awayCap:awayCapOf(c)};return season;
 }
 async function rankedAdmin(body={}){
  await teacher();
  if(body.action==='reset'){
   // Next Season (soft reset): RP moves halfway back to 1000 on each player's first run.
   const cur=await rankedSeason(true),season=cur+1,endsAt=seasonEnds(body);
-  await setDoc(ref('rankedConfig','current'),{season,carry:true,resetAt:serverTimestamp(),...(endsAt?{endsAt}:{})}); // v148.84 optional new end date (no key without one: older rules still accept it)
+  const keepCap=Number.isInteger(rankedConfigCache?.awayCap)&&rankedConfigCache.awayCap!==RANKED.awayCap?{awayCap:rankedConfigCache.awayCap}:{}; // v158.4 the teacher's ghost-defence cap stays
+  await setDoc(ref('rankedConfig','current'),{season,carry:true,resetAt:serverTimestamp(),...(endsAt?{endsAt}:{}),...keepCap}); // v148.84 optional new end date (no key without one: older rules still accept it)
   rankedConfigCache=null;try{sessionStorage.removeItem(LADDER_CACHE_KEY);}catch(_){}
   return {ok:true,season,previous:cur,kind:'soft'};
  }
@@ -995,9 +1067,17 @@ async function rankedAdmin(body={}){
   for(let i=0;i<all.docs.length;i+=400){const wb=writeBatch(db);all.docs.slice(i,i+400).forEach(x=>wb.delete(x.ref));await wb.commit();}
   for(let s=1;s<=Math.max(cur,1);s++){try{await deleteDoc(ref('ladderSnapshots',`s${s}`));}catch(_){}}
   try{const gh=await getDocsFromServer(collection(db,'duelGhosts'));for(let i=0;i<gh.docs.length;i+=400){const wb=writeBatch(db);gh.docs.slice(i,i+400).forEach(x=>wb.delete(x.ref));await wb.commit();}}catch(_){/* v148.71 ghosts (rules not published yet) */}
-  await setDoc(ref('rankedConfig','current'),{season:1,carry:false,resetAt:serverTimestamp()}); // v148.84 a full set: the timer goes too
+  await setDoc(ref('rankedConfig','current'),{season:1,carry:false,resetAt:serverTimestamp(),...(Number.isInteger(rankedConfigCache?.awayCap)&&rankedConfigCache.awayCap!==RANKED.awayCap?{awayCap:rankedConfigCache.awayCap}:{})}); // v148.84 a full set: the timer goes too (v158.4 the ghost-defence cap stays)
   rankedConfigCache=null;try{sessionStorage.removeItem(LADDER_CACHE_KEY);}catch(_){}
   return {ok:true,season:1,previous:cur,kind:'hard',deleted:all.docs.length};
+ }
+ if(body.action==='cap'){
+  // v158.4 ghost defence: how many points a student's ghost can win or lose for them per 20-minute board period (0 = no limit, -1 = off)
+  const n=Math.trunc(Number(body.awayCap));if(!Number.isInteger(n)||n<-1||n>RANKED.awayCapMax)err('Choose a ghost-points setting.');
+  const cur=await rankedSeason(true);
+  if(rankedConfigCache?.exists)await fsUpdateDoc(ref('rankedConfig','current'),{awayCap:n});
+  else await setDoc(ref('rankedConfig','current'),{season:cur,carry:false,resetAt:serverTimestamp(),awayCap:n});
+  rankedConfigCache=null;return {...await rankedSeasonInfo(true)};
  }
  if(body.action==='timer'){
   // v148.84 set, move or remove the season's end at any time (also after it ended: a later time reopens Ranked)
@@ -1023,18 +1103,19 @@ async function rankedAdmin(body={}){
  const raw=d.docs.map(x=>({...ladderEntry(x.id,x.data()),grade:gradeOf(x),lastScore:x.data().lastScore||0,updatedAt:x.data().updatedAt?.toMillis?.()||0}));
  const extra=new Map(raw.map(e=>[e.id,e]));
  const list=rankedStandings(raw,season).map(e=>({...e,lastScore:extra.get(e.id)?.lastScore||0,updatedAt:extra.get(e.id)?.updatedAt||0}));
- return {ok:true,season,resetAt:rankedConfigCache?.resetAt?.toMillis?.()||null,endsAt:rankedConfigCache?.endsAt??null,entries:list};
+ return {ok:true,season,resetAt:rankedConfigCache?.resetAt?.toMillis?.()||null,endsAt:rankedConfigCache?.endsAt??null,awayCap:rankedConfigCache?.awayCap??RANKED.awayCap,lean:await lean(),entries:list};
 }
 async function passConfig(fresh=false){
- if(!fresh&&passConfigCache&&Date.now()-passConfigCache.at<300000)return passConfigCache.data;
- if(!fresh&&!passConfigCache){try{const v=JSON.parse(sessionStorage.getItem('rpgSparkPassCfg')||'null');if(v&&Date.now()-v.at>=0&&Date.now()-v.at<300000){passConfigCache=v;return v.data;}}catch(_){}} // v148.88
+ const PASS_CFG_MS=30*60000; // v158.3 30 min in localStorage (was 5 min per tab): the season settings rarely change
+ if(!fresh&&passConfigCache&&Date.now()-passConfigCache.at<PASS_CFG_MS)return passConfigCache.data;
+ if(!fresh&&!passConfigCache){try{const v=JSON.parse(localStorage.getItem('rpgSparkPassCfg')||'null');if(v&&Date.now()-v.at>=0&&Date.now()-v.at<PASS_CFG_MS){passConfigCache=v;return v.data;}}catch(_){}} // v148.88
  let c=null;try{c=await read('passConfig','current');}catch(_){c=null;}
  // v148.19: Season 1's exclusive is Heart at pass level 15 until a teacher saves other settings.
  const data={season:Number.isInteger(c?.season)&&c.season>=1?c.season:1,limitedId:!c?PASS_DEFAULT_LIMITED:typeof c?.limitedId==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(c.limitedId)?c.limitedId:'',
   limitedTier:Number.isInteger(c?.limitedTier)&&c.limitedTier>=1?c.limitedTier:PASS.limitedTier,
   // v148.18: the season countdown on the pass is hidden unless a teacher turns it on.
   showTimeLeft:c?.showTimeLeft===true,endsAt:typeof c?.endsAt==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(c.endsAt)?c.endsAt:''};
- passConfigCache={at:Date.now(),data};try{sessionStorage.setItem('rpgSparkPassCfg',JSON.stringify(passConfigCache));}catch(_){}return data;
+ passConfigCache={at:Date.now(),data};try{localStorage.setItem('rpgSparkPassCfg',JSON.stringify(passConfigCache));}catch(_){}return data;
 }
 async function passLimitedInfo(cfg){
  if(!cfg.limitedId)return null;
@@ -1066,7 +1147,8 @@ async function passClaim(b={}){
   if(mode==='story'){
    if(!hasClear(d.story,stageId)){const progress=await tx.get(territoryRef(p.id,territoryOf(stageId)));if(!hasClear(d.story,stageId,progress.data()?.stages))err('Adventure clear not saved.');}
   }else{
-   const run=await tx.get(ref('sparkRuns',uid()));
+   const lr=await lean()?localRun(runToken):null;
+   const run=lr?{exists:()=>true,data:()=>lr}:await tx.get(ref('sparkRuns',uid())); // v158.4 lean: this Chromebook's copy
    if(!run.exists()||run.data().status!=='submitted'||run.data().token!==runToken||run.data().mode!==mode||run.data().publicId!==p.id)err('Finish and submit the run before claiming Battle Pass points.');
   }
   const r=applyRun(d.pass,{season:cfg.season,date,correct,incorrect});
@@ -1148,7 +1230,7 @@ async function opPassClaim(b={}){
   const days=e.days+1,gained=OPPASS_REWARDS[days-1];
   tx.update(p.playerRef,{[`opPass.${id}`]:{days,last:date},'recruitment.coins':oldCoins+gained,'recruitment.lastOpPass':`${id}:${days}:${date}`});
   return {ok:true,already:false,operator:id,days,last:date,coins:oldCoins+gained,gained};
- }).then(r=>{if(!r.already&&playerSnapshot)playerSnapshot=null;return r;});
+ }); // v158.3 the saved player copy is kept up to date by runTransaction (no extra read afterwards)
 }
 // v148.18 The pass's opening animation plays once per season per player (saved in Firestore,
 // so it does not replay on Chromebooks that clear browsing data at sign-out).
@@ -1246,8 +1328,9 @@ const RULES_MARK='v148-54';const rulesKnown={};
 // v148.71: one check per marker (v148-54 = Ranked grades, v148-71 = ghost duels).
 async function rulesStatus(mark=RULES_MARK){
  if(rulesKnown[mark])return rulesKnown[mark];
- try{if(sessionStorage.getItem('rpgRulesOk:'+mark)==='1')return rulesKnown[mark]='current';}catch(_){} // v148.88 no re-check on every page
- try{await getDocFromServer(ref('rulesInfo',mark));rulesKnown[mark]='current';try{sessionStorage.setItem('rpgRulesOk:'+mark,'1');}catch(_){}}
+ // v158.3 once published, rules are never taken back: remembered on this Chromebook for good (was once per tab)
+ try{if(localStorage.getItem('rpgRulesOk:'+mark)==='1'||sessionStorage.getItem('rpgRulesOk:'+mark)==='1')return rulesKnown[mark]='current';}catch(_){} // v148.88 no re-check on every page
+ try{await getDocFromServer(ref('rulesInfo',mark));rulesKnown[mark]='current';try{localStorage.setItem('rpgRulesOk:'+mark,'1');}catch(_){}}
  catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+' '+String(e?.message||'')))rulesKnown[mark]='old';else return 'unknown';}
  return rulesKnown[mark];
 }

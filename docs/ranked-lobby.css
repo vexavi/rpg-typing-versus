@@ -549,3 +549,13 @@
  .rk *,.rk *:before,.rk *:after,.rk-result .rk-reaction,.rki,.rki *,.rki *:after{animation:none!important;transition:none!important}
  .rk-float,.rki-chat{display:none}
 }
+
+/* v158.4 ghost defence */
+.rk-res-ghost{color:#ffd6ea;font-size:13px}.rk-res-ghost span{opacity:.75}
+.rk-away{position:absolute;z-index:20;left:8px;right:8px;top:8px;padding:10px 12px 12px;border:1px solid #ff4fa3;border-radius:10px;background:#1a0b1c;opacity:1;animation:rk-away-in .25s ease-out both;box-shadow:0 8px 28px rgba(0,0,0,.5);color:#fff;font:600 13px/1.35 var(--ak-display,inherit);text-align:left}
+.rk-away>b{display:block;letter-spacing:.12em;font-size:11px;color:#ff8cc6;margin-bottom:6px}
+.rk-away ul{list-style:none;margin:0 0 6px;padding:0}.rk-away li{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+.rk-away-t{flex:1;min-width:0}.rk-away-t b{color:#fff}.rk-away-v{font-weight:800;white-space:nowrap}.rk-away li.is-up .rk-away-v{color:#7dffb1}.rk-away li.is-down .rk-away-v{color:#ff7a8a}
+@keyframes rk-away-in{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
+.rk-away p{margin:0;font-weight:800}.rk-away.is-up p{color:#7dffb1}.rk-away.is-down p{color:#ff9aa8}.rk-away p small{color:#cdb6c6;font-weight:600}
+.rk-away-ok{margin-top:8px;min-width:72px;padding:6px 14px;border:0;border-radius:6px;background:#ff4fa3;color:#fff;font:800 13px/1 var(--ak-display,inherit);cursor:pointer}

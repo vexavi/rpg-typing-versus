@@ -38,13 +38,16 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timed out')),ms))]);
  async function load(force=false){
   if(!online())return state;
-  if(!force&&state&&Date.now()-stateAt<60000)return state;
+  if(!force&&!stale())return state;
   if(failN&&Date.now()-failAt<retryWait())return state;
   if(loading)return loading;
   loading=withTimeout(call('/api/oppass/state',force?{fresh:true}:{}),12000).then(s=>{state=s?.ok?s:state;stateAt=Date.now();failN=0;return state;})
    .catch(e=>{failN++;failAt=Date.now();console.info('Operator pass:',e?.message||e);return state;}).finally(()=>{loading=null;});
   return loading;
  }
+ // v158.3 Firebase saver: checked again every 30 minutes and when the Japan date changes (a new day's reward),
+ // not every minute. Clearing Normal Stage 1 and a teacher's new featured operator are picked up as before.
+ function stale(){if(!state)return true;if(Date.now()-stateAt>30*60000)return true;const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);return !!state.today&&state.today!==today;}
  const theme=()=>THEMES[state?.operator]||null;
 
  // v148.102 a log-in reward with no button: when the game is opened on a new day (or the day turns while it is open),
@@ -71,7 +74,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const hud=document.querySelector('#overlay.mode-select-active .ak-home-hud');
   const was=onMode;onMode=!!hud;
   if(!hud)return;
-  if(!root&&!busy&&!opening&&online()&&(!state||Date.now()-stateAt>60000||(!was&&needsCheck())))void load(!was&&!!state);
+  if(!root&&!busy&&!opening&&online()&&(stale()||(!was&&needsCheck())))void load(!was&&!!state&&needsCheck());
   const key=state?.canClaim?`${state.operator}:${state.today}:${state.days}`:'';
   // v158.1 a claim that failed (e.g. a network blip) is tried again after a minute instead of only after a reload
   if(key&&key===failKey&&Date.now()-failKeyAt>60000){failKey='';if(autoKey===key)autoKey='';}

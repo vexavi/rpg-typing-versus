@@ -78,6 +78,11 @@
     <button class="td-btn danger" type="button" id="seasonEndNow">End now</button>
     <button class="td-btn" type="button" id="seasonEndClear">Remove timer</button>
    </div>
+   <div class="td-inline td-season-controls td-awaycap">
+    <label class="td-season-label">Ghost points <select id="awayCap"><option value="30">Up to ±30 per board update</option><option value="60" selected>Up to ±60 per board update (default)</option><option value="100">Up to ±100 per board update</option><option value="0">No limit</option><option value="-1">Off</option></select></label>
+    <button class="td-btn" type="button" id="awayCapSave">Save</button>
+    <span class="td-sub" id="awayCapState">When a classmate beats a student's ghost, the owner loses the rating the classmate gained; when the ghost wins, the owner gains.</span>
+   </div>
    <p class="td-sub">Students see “ENDS IN …” in Ranked. When the time is up, Ranked closes (no new duels; a duel already running still counts) until you set a later time or press <b>Next Season</b>. You can change the time whenever you like, even after it ended.</p>
   </div>
   <div class="td-card-foot td-inline">
@@ -126,6 +131,6 @@
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="cloud-qr.js"></script><script src="card-print.js?v=2"></script>
-<script type="module" src="teacher-dashboard.js?v=158.1"></script>
+<script type="module" src="teacher-dashboard.js?v=158.4"></script>
 <script type="module" src="playtest-export.js?v=148.62"></script>
 </body></html>

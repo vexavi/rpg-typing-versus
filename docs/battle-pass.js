@@ -18,9 +18,13 @@
  let failN=0,failAt=0;
  const retryWait=()=>failN?Math.min(60000,3000*2**(failN-1)):0;
  const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timed out')),ms))]);
+ // v158.3 Firebase saver: the pass only changes through this Chromebook's own runs and claims (which update it at
+ // once), so it is re-checked every 30 minutes and when the Japan date changes (daily missions), not every minute.
+ const jstDay=t=>new Date(t+9*3600000).toISOString().slice(0,10);
+ const stale=()=>!state||Date.now()-stateAt>30*60000||jstDay(stateAt)!==jstDay(Date.now());
  async function load(force=false){
   if(!online())return state;
-  if(!force&&state&&Date.now()-stateAt<60000)return state;
+  if(!force&&!stale())return state;
   if(!force&&failN&&Date.now()-failAt<retryWait())return state;
   if(loading)return loading;
   loading=withTimeout(call('/api/pass/state'),12000).then(s=>{state=s;stateAt=Date.now();failN=0;renderChip();if(panel)renderPanel();return s;})
@@ -52,7 +56,7 @@
   const hud=document.querySelector('#overlay.mode-select-active .ak-home-hud');
   if(!hud)return;
   if(!hud.querySelector('.ak-hud-pass'))renderChip();
-  if(online()&&(!state||Date.now()-stateAt>60000))void load();
+  if(online()&&stale())void load();
  },1000);
 
  // ---- v148.18 panel: "Pass Rewards" (one reward row + the season's exclusive 6★ portrait)

@@ -32,7 +32,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=158';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=158.4b';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -117,6 +117,20 @@
   if(go()||typeof ResizeObserver!=='function')return;
   meObs=new ResizeObserver(()=>{if(go()){meObs?.disconnect();meObs=null;}});meObs.observe(list);
  }
+ // v158.4 ghost defence: what your ghost won or lost for you while you were away (shown once per change)
+ const awaySeenKey=id=>'rpgGhostAwaySeen:'+String(id||'');
+ function awayNotice(card,data){
+  const log=Array.isArray(data?.away)?data.away:[];if(!log.length||!data.me_id)return;
+  let seen=0;try{seen=Number(localStorage.getItem(awaySeenKey(data.me_id)))||0;}catch(_){}
+  const fresh=log.filter(x=>x.t>seen);if(!fresh.length)return;
+  const net=fresh.reduce((a,x)=>a+x.d,0),sgn=v=>v>0?'+'+fmt(v):v<0?'−'+fmt(-v):'±0';
+  const el=document.createElement('div');el.className='rk-away '+(net>0?'is-up':net<0?'is-down':'');el.setAttribute('role','status');
+  el.innerHTML=`<b>WHILE YOU WERE AWAY</b><ul>${fresh.slice(-5).map(x=>`<li class="${x.d>0?'is-up':'is-down'}"><span class="rk-away-t">${x.d>0?`Your ghost beat <b>${esc(x.n)}</b>`:`<b>${esc(x.n)}</b> beat your ghost`}</span><span class="rk-away-v">${sgn(x.d)}</span></li>`).join('')}</ul>
+   <p>Rating ${sgn(net)}${data.awayCap>0?` <small>(at most ±${fmt(data.awayCap)} per 20-minute board update)</small>`:''}</p><button type="button" class="rk-away-ok" aria-label="OK">OK</button>`;
+  el.querySelector('.rk-away-ok').addEventListener('click',()=>el.remove());
+  card.prepend(el);
+  try{localStorage.setItem(awaySeenKey(data.me_id),String(Math.max(...fresh.map(x=>x.t))));}catch(_){}
+ }
  function render(data,msg=''){
   if(!root)return;
   const card=root.querySelector('.rk-card'),list=root.querySelector('.rk-list'),bar=root.querySelector('.rk-bar-stats');
@@ -144,6 +158,7 @@
   card.querySelector('.rk-tut')?.addEventListener('click',startTutorial);
   card.querySelector('.rk-tut')?.addEventListener('pointerenter',()=>void preloadTutorial(),{once:true});
   if(needTutorial){firstVisitGuide();void preloadTutorial();}
+  awayNotice(card,data);
   list.innerHTML=rows.length?rows.map(e=>rowHtml(e,data.me_id)).join(''):'<li class="rk-empty">No duels yet.</li>';
 
   bar.innerHTML=`<span class="rk-bar-box rk-season-num">Season ${fmt(data.season)}</span>${seasonBox()}
@@ -611,6 +626,7 @@
     <p class="rk-res-change is-${r.change==='up'||r.change==='first'?'up':r.change==='down'?'down':'held'}">${esc(moved)}</p>
     <p class="rk-res-line rk-res-wl">${fmt(r.wins)}–${fmt(r.losses)} this season</p>
     ${r.capped?`<p class="rk-res-line rk-res-note">Training ghosts can't take you above ${fmt(r.botCap||1150)}. Beat a classmate's ghost to climb higher!</p>`:r.bot?'<p class="rk-res-line rk-res-note">Training ghost: rating counted half.</p>':''}
+    ${r.ghostChange?`<p class="rk-res-line rk-res-ghost">${esc(d?.name||'Their')}'s rating ${r.ghostChange>0?'+':'−'}${fmt(Math.abs(r.ghostChange))} <span>(their ghost ${r.ghostChange>0?'won':'lost'})</span></p>`:''}
     ${r.today?`<p class="rk-res-line rk-res-day">${r.today>=(r.dailyDuels||20)?`That was ranked duel ${fmt(r.dailyDuels||20)} of ${fmt(r.dailyDuels||20)} today. Ranked rests until midnight. Adventure is still open!`:`Ranked duels today: ${fmt(r.today)} / ${fmt(r.dailyDuels||20)}`}</p>`:''}
     <p class="rk-res-line">${sticker(STICKERS[RESULT_MOOD[kind]].file,'rk-res-kurone rk-reaction')}<span><b>Kurone:</b> ${esc(pick(KURONE[kind]))}</span></p>`;
   }).catch(()=>{box.innerHTML='<p class="rk-res-change is-held">RATING NOT SAVED</p>';}).finally(()=>{btn.disabled=false;btn.focus();});
@@ -620,7 +636,7 @@
   return `<div class="rk-res-how"><p class="is-up"><b>WIN</b><span>Rating up (about +16; more against a higher-rated ghost)</span></p>
     <p class="is-down"><b>LOSE</b><span>Rating down (about −16; less against a higher-rated ghost)</span></p></div>
    <p class="rk-res-change is-held">TUTORIAL COMPLETE</p>
-   <p class="rk-res-line"><span>${won?'Training ghost busted!':'The training ghost survived this time.'} Nothing was saved. Your real duels become your ghost for classmates to fight. Good luck!</span></p>`;
+   <p class="rk-res-line"><span>${won?'Training ghost busted!':'The training ghost survived this time.'} Nothing was saved. Your real duels become your ghost for classmates to fight: if they beat it you lose rating, if it wins you gain (even when you're not playing). Good luck!</span></p>`;
  }
  // v148.27: pink in-game confirm for Ranked (replaces the browser's plain confirm box).
  function confirmBox(text,o={}){
