@@ -59,28 +59,31 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  }
  function place(){
   if(!cur)return;
-  const {veil,coach,arrow}=cur,ctx=veil.getContext('2d'),vw=__uiW(),vh=__uiH();
+  const {veil,coach,arrow}=cur,ctx=veil.getContext('2d'),vw=Math.ceil(__uiW()),vh=Math.ceil(__uiH());
+  // Read geometry once. Resting guides use the same bitmap until a target moves.
+  const els=targetEls(),boxes=els.map(__uiBox),cw=coach.offsetWidth,ch=coach.offsetHeight;
+  const layout=[vw,vh,cw,ch,...boxes.flatMap(q=>[q.left,q.top,q.right,q.bottom].map(Math.round))].join(',');
+  if(cur.layout===layout)return;
+  cur.layout=layout;
   if(veil.width!==vw||veil.height!==vh){veil.width=vw;veil.height=vh;}
   ctx.clearRect(0,0,vw,vh);
   if(cur.dim){ctx.fillStyle='rgba(4,6,12,.72)';ctx.fillRect(0,0,vw,vh);}
-  const els=targetEls();
   if(!els.length){
    coach.style.left=Math.max(12,(vw-coach.offsetWidth)/2)+'px';coach.style.top=Math.max(12,(vh-coach.offsetHeight)/2)+'px';arrow.hidden=true;placeChibi(null);return;
   }
   const pad=6;let r={left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
   ctx.strokeStyle='#fff200';ctx.lineWidth=4;
-  for(const el of els){
-   const q=__uiBox(el);
+  for(const q of boxes){
    const x=Math.max(0,q.left-pad),y=Math.max(0,q.top-pad),w=Math.min(vw,q.right+pad)-x,h=Math.min(vh,q.bottom+pad)-y;
    ctx.clearRect(x,y,w,h);ctx.strokeRect(x+2,y+2,w-4,h-4);
    r={left:Math.min(r.left,q.left),top:Math.min(r.top,q.top),right:Math.max(r.right,q.right),bottom:Math.max(r.bottom,q.bottom)};
   }
   r.width=r.right-r.left;r.height=r.bottom-r.top;
-  const cw=coach.offsetWidth,ch=coach.offsetHeight,S=ARROW,gap=S+14;
+  const S=ARROW,gap=S+14;
   let left,top,dir;
   if(opts_park(r,vw,vh)){left=12;top=vh-ch-12;coach.style.left=left+'px';coach.style.top=top+'px';
    // v148.86 parked card: the arrow still points at the first target (from above, or below if no room)
-   const f=__uiBox(els[0]),down=f.top-S-6>=0;
+   const f=boxes[0],down=f.top-S-6>=0;
    pointArrow(arrow,down?'down':'up',f.left+f.width/2-S/2,down?f.top-S-6:f.bottom+6);placeChibi('left');return;}
   if(r.right+gap+cw+12<=vw){left=r.right+gap;top=r.top+r.height/2-ch/2;dir='left';}
   else if(r.left-gap-cw>=12){left=r.left-gap-cw;top=r.top+r.height/2-ch/2;dir='right';}
@@ -146,7 +149,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   window.addEventListener('keydown',onKey,true);
   document.documentElement.classList.add('rpg-guide-on');
   place();raf=requestAnimationFrame(loop);
-  const focusTarget=()=>{const t=cur&&cur.allowTarget?targetEl():null;(t||coach.querySelector('button'))?.focus?.({preventScroll:true});};
+  const focusTarget=()=>{if(cur?.coach!==coach)return;const t=cur.allowTarget?targetEl():null;(t||coach.querySelector('button'))?.focus?.({preventScroll:true});};
   focusTarget();setTimeout(focusTarget,120);
   return {clear,update:(o)=>{if(o.text!=null)p.textContent=o.text;place();}};
  }

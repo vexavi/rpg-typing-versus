@@ -32,7 +32,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   location.replace('adventure.html');
  }
  function releaseOnDisconnect(){
-  watchLineup?.disconnect();
+  stopTutorialWait();watchLineup?.disconnect();
   G()?.clear();
  }
  if(guided){
@@ -230,6 +230,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   showLineupGuide();
  }
  function guideExit(){
+  stopTutorialWait();
   const g=G();if(!g){backToModes();return;}
   showPendingNormal();
   if($('v66OnlineGate')||window.RPG_V68_CONNECTION?.blocked)return;
@@ -237,8 +238,16 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   g.show({target:'a.close[data-return-modes]',kicker:KICK,title:'Back to Mode Select',
    text:'Great! Tap ×'});
  }
+ // A slow starter draw may already have committed. Offer a fresh status
+ // check through a page reload, never a second pull from a timer.
+ let tutorialWait=0;
+ function stopTutorialWait(){clearTimeout(tutorialWait);tutorialWait=0;}
  function tutorialGuide(message='Tap RECRUIT ×10 (free!)',action='',callback=null){
+  stopTutorialWait();
   if($('v66OnlineGate')||window.RPG_V68_CONNECTION?.blocked){releaseOnDisconnect();return;}
+  if(!action&&message.endsWith('…')){
+   tutorialWait=setTimeout(()=>tutorialGuide('Still waiting. Reload to check your progress.','RELOAD',()=>location.reload()),16000);
+  }
   if(G()){
    if(document.querySelector('#revealRoot:not(.is-leaving)'))return;
    G().show({kicker:KICK,title:'Recruitment',text:message,button:action&&callback?{label:action,onClick:()=>{G().clear();callback();}}:null,dim:true});
@@ -288,6 +297,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     tutorialState={...tutorialState,lastDraw:saved,tutorialClaimed:true};
    }catch(e){tutorialGuide('Draw saved, but results could not be retrieved: '+String(e?.message||e),'RETRY VIEWING',()=>void showSavedTutorialDraw());return;}
   }
+  stopTutorialWait();
   if(G())G().clear();else tutorialGuide('Your ten characters are saved. View all results to finish.');
   try{window.RPG_RECRUITMENT_REVEAL.openResults(saved,banners[0]?.title||'FEATURED',{lockUntilResults:true,onComplete:()=>void tutorialFinish()});guideResults();}
   catch(e){tutorialGuide('Results unavailable: '+String(e?.message||e),'RETRY VIEWING',()=>void showSavedTutorialDraw());}
@@ -313,9 +323,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    }else guideCoins();
   }catch(e){tutorialGuide('Could not load tutorial status.','RETRY',()=>void initGuided());}
  }
- async function loadBannerConfig(){
+ async function loadBannerConfig(signal){
   try{
-   const r=await fetch('recruitment-banners.json',{cache:'default'});if(!r.ok)throw Error('No config');
+   const r=await fetch('recruitment-banners.json',{cache:'default',signal});if(!r.ok)throw Error('No config');
    const data=await r.json();
    // Ignore any old Standard banner still present in a cached file.
    const b=Array.isArray(data.banners)?data.banners.find(x=>x?.id==='featured'):null;
@@ -324,16 +334,21 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    paint();
   }catch(e){console.warn('Featured banner configuration unavailable, showing built-in preview.',e);}
  }
- async function loadRoster(){
+ async function loadRoster(signal){
   try{
    if(window.RPG_GACHA_CATALOG){const data=window.RPG_GACHA_CATALOG;catalog=(data.characters||[]).filter(c=>c&&[4,5,6].includes(c.rarity)&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id)&&safeRosterArt(c.art));window.RPG_RECRUITMENT_REVEAL?.configure?.(data);return;}
-   const response=await fetch('gacha_catalog.json',{cache:'no-cache'});if(!response.ok)throw Error('Catalog unavailable');
+   const response=await fetch('gacha_catalog.json',{cache:'no-cache',signal});if(!response.ok)throw Error('Catalog unavailable');
    const data=await response.json();catalog=(data.characters||[]).filter(c=>c&&[4,5,6].includes(c.rarity)&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id)&&safeRosterArt(c.art));
    window.RPG_RECRUITMENT_REVEAL?.configure?.(data);
   }catch(e){console.warn('Character roster unavailable:',e);}
  }
  async function init(){
-  paint();await Promise.all([loadBannerConfig(),loadRoster()]);paint();
+  paint();
+  // Do not let an optional artwork request block the starter receipt.
+  const art=new AbortController(),timeout=setTimeout(()=>art.abort(),7500);
+  try{await Promise.all([loadBannerConfig(art.signal),loadRoster(art.signal)]);}
+  finally{clearTimeout(timeout);}
+  paint();
   window.RPG_RECRUITMENT_REVEAL?.setFeatured?.(banners[0]?.featured_character_id);
   if(guided)startRecruitmentSpotlight();
   const music=()=>window.RPG_RECRUIT_BGM?.play?.(banners[0]?.featured_character_id);

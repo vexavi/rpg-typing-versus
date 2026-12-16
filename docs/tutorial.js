@@ -50,7 +50,7 @@ function coach({title,text,next=null,enter=false,focus=[],arrows=[],formula=''})
 $('coachNext').addEventListener('click',()=>{const f=onNext;onNext=null;$('coachNext').hidden=true;f?.();});
 const spotlightCanvas=$('tutorialSpotlight');
 const spotlightContext=spotlightCanvas?.getContext('2d');
-let spotlightFrame=null,lastSpotlightPaint=0;
+let spotlightFrame=null,lastSpotlightPaint=0,spotlightLayout='',resizeVersion=0;
 const OUTLINED=new Set(['#trainingWord','.inputBar','#trainingWord .answer','#tutorialPlayerRow','#overflowBadge','#storyBossHpRow']);
 // Big animated arrows (and a "?" badge) pointing at the lesson targets.
 // Each entry: {sel, dir:'up'|'down'|'left'|'right'} (dir = where the arrow POINTS) or {sel, mark:'?'}.
@@ -82,7 +82,8 @@ function placeArrows(){
   el.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;el.style.visibility='visible';
  });
 }
-addEventListener('resize',placeArrows,{passive:true});
+addEventListener('resize',()=>{resizeVersion++;spotlightLayout='';},{passive:true});
+document.fonts?.ready.then(()=>{resizeVersion++;spotlightLayout='';});
 function stopSpotlight(){
  if(spotlightFrame!==null)cancelAnimationFrame(spotlightFrame);
  spotlightFrame=null;
@@ -91,16 +92,15 @@ function stopSpotlight(){
 function drawSpotlight(timestamp=0){
  if(!spotlightContext||stage>4||$('tutorialApp').hidden){stopSpotlight();return;}
  // Limit full-screen repaint work on school Chromebooks while tracking falling words.
- const interval=frameId===null?140:42;
+ const interval=140;
  if(timestamp-lastSpotlightPaint<interval){spotlightFrame=requestAnimationFrame(drawSpotlight);return;}
  lastSpotlightPaint=timestamp;
- const vw=__uiW(),vh=__uiH();
- if(spotlightCanvas.width!==vw||spotlightCanvas.height!==vh){spotlightCanvas.width=vw;spotlightCanvas.height=vh;}
- spotlightContext.clearRect(0,0,vw,vh);
- spotlightContext.fillStyle='rgba(5, 8, 12, 0.64)';
- spotlightContext.fillRect(0,0,vw,vh);
+ const vw=Math.ceil(__uiW()),vh=Math.ceil(__uiH());
  const targets=[];
  for(const selector of ['#trainingCoach',...focusSel]){
+  // During the falling lessons the entire lane is already clear. The moving
+  // outline belongs to the word itself, so it follows every animation frame.
+  if(selector==='#trainingWord'&&focusSel.includes('.wordLane'))continue;
   for(const element of document.querySelectorAll(selector)){
    if(!element.getClientRects().length||element.hidden)continue;
    const r=__uiBox(element),pad=selector==='#trainingWord .answer'?6:4;
@@ -109,6 +109,13 @@ function drawSpotlight(timestamp=0){
    targets.push({x:left,y:top,w:right-left,h:bottom-top,outline:OUTLINED.has(selector)});
   }
  }
+ const layout=JSON.stringify([vw,vh,targets]);
+ if(layout===spotlightLayout){spotlightFrame=requestAnimationFrame(drawSpotlight);return;}
+ spotlightLayout=layout;
+ if(spotlightCanvas.width!==vw||spotlightCanvas.height!==vh){spotlightCanvas.width=vw;spotlightCanvas.height=vh;}
+ spotlightContext.clearRect(0,0,vw,vh);
+ spotlightContext.fillStyle='rgba(5, 8, 12, 0.64)';
+ spotlightContext.fillRect(0,0,vw,vh);
  for(const r of targets)spotlightContext.clearRect(r.x,r.y,r.w,r.h);
  spotlightContext.strokeStyle='#fff200';spotlightContext.lineWidth=3;
  for(const r of targets)if(r.outline)spotlightContext.strokeRect(r.x+1.5,r.y+1.5,r.w-3,r.h-3);
@@ -118,15 +125,16 @@ function drawSpotlight(timestamp=0){
 function startSpotlight(){
  if(!spotlightContext||stage>4)return stopSpotlight();
  spotlightCanvas.hidden=false;
+ spotlightLayout='';lastSpotlightPaint=-Infinity;
  if(spotlightFrame===null)spotlightFrame=requestAnimationFrame(drawSpotlight);
 }
 
 // ---- battle helpers ---------------------------------------------------------------
 function stop(){if(frameId!==null){cancelAnimationFrame(frameId);frameId=null;}}
 function routeMenu(){
- // Lesson 5 happens on the REAL Mode Select; the engine adds the guard rails.
+ // Resume through the same tab's verified session without putting a card code in a URL.
  sessionStorage.setItem('rpgReturnToAdventureModeSelect','1');
- location.replace('adventure.html?card='+encodeURIComponent(code||''));
+ location.replace('adventure.html');
 }
 function updateBars(){
  $('playerFill').style.width=`${playerHP*10}%`;$('playerHpText').textContent=`${playerHP}/10`;
@@ -149,10 +157,14 @@ function spawnWord(record,{falling=false}={}){
  if(!falling)return word;
  startMs=performance.now();
  const travel=stage===3?16000:13000;
- let landed=false;
+ word.classList.add('training-fall');
+ let landed=false,distance=0,measuredAt=-1;
  function tick(ts){
   if(busy||!word.isConnected){frameId=null;return;}
-  const distance=Math.max(10,lane.clientHeight-__uiBox(word).height-20);
+  if(measuredAt!==resizeVersion){
+   measuredAt=resizeVersion;
+   distance=Math.max(10,lane.clientHeight-__uiBox(word).height-20);
+  }
   const y=18+Math.min(1,(ts-startMs)/travel)*Math.max(0,distance-18);
   word.style.setProperty('--y',`${y}px`);
   if(!landed&&ts-startMs>=travel){
@@ -216,6 +228,14 @@ function nextFallingWord(){
  const record=samples[stage]?.[stepCount];if(!record){void advance();return;}
  spawnWord(record,{falling:true});setInput({enabled:true});updateProgress();
 }
+// Only the lesson checkpoint is repeatable. Each save writes a fixed step
+// and the server already accepts a previously confirmed step as a no-op.
+async function waitForLesson(job,ms){
+ let timer;
+ try{return await Promise.race([job,new Promise((_,reject)=>{
+  timer=setTimeout(()=>reject(Error('Check Wi-Fi and try again.')),ms);
+ })]);}finally{clearTimeout(timer);}
+}
 async function advance(){
  if(busy)return;
  busy=true;stop();input().disabled=true;
@@ -224,19 +244,22 @@ async function advance(){
  if(!save){status('');log('Lesson complete!');await new Promise(r=>setTimeout(r,700));busy=false;lesson(finished===1?3:finished+1);return;}
  status('Saving lesson progress…');
  try{
-  if(!replay)await cloud.call('/api/tutorial/progress',{card_code:code,step:save});
+  if(!replay){
+   const result=await waitForLesson(cloud.call('/api/tutorial/progress',{card_code:code,step:save}),13000);
+   if(!result?.ok)throw Error('Save unavailable.');
+  }
   status('');log('Lesson complete!');
   await new Promise(r=>setTimeout(r,700));
   busy=false;lesson(finished===1?3:finished+1); // v148.86 no Lesson 2 any more
  }catch(e){
   busy=false;
-  log('Lesson cleared. Progress could not be confirmed: '+String(e?.message||e));
-  status('Press RETRY SAVING to continue. Your cleared words will not be lost.');
+  log('Lesson cleared!');
+  status('Check Wi-Fi, then tap RETRY SAVING.');
   $('retryTutorialSave').hidden=false;
   $('retryTutorialSave').focus({preventScroll:true});
  }
 }
-$('retryTutorialSave').addEventListener('click',()=>{busy=false;void advance();});
+$('retryTutorialSave').addEventListener('click',()=>{if(!busy&&!$('retryTutorialSave').hidden)void advance();});
 
 // Lesson 1: the Enter key appears once "apple" is typed.
 input().addEventListener('input',()=>{
@@ -283,8 +306,9 @@ function fillPlayer(){
 async function start(){
  try{
   if(!code)throw Error('Scan your Adventure Card QR before starting the tutorial.');
-  if(!cloud||!await cloud.ready)throw Error('Internet connection required.');
-  const data=await cloud.call('/api/tutorial/state',{card_code:code});
+  if(!cloud||!await waitForLesson(cloud.ready,14000))throw Error('Internet connection required.');
+  const data=await waitForLesson(cloud.call('/api/tutorial/state',{card_code:code}),13000);
+  if(!data?.ok)throw Error('Please retry loading your lesson.');
   fillPlayer();
   $('loading').hidden=true;$('tutorialApp').hidden=false;
   if(query.has('complete')&&data.complete){completed();return;}
@@ -307,7 +331,7 @@ async function start(){
   }
  }catch(e){
   const loading=$('loading');
-  loading.hidden=false;
+  $('tutorialApp').hidden=true;stop();stopSpotlight();loading.hidden=false;
   loading.style.alignContent='center';loading.style.gap='16px';
   loading.textContent=String(e?.message||e);
   const retry=document.createElement('button');

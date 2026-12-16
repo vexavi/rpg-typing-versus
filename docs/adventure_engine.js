@@ -1679,9 +1679,10 @@ const achOverlay = document.getElementById("achOverlay");
          sharedRuleset:SHARED_RULESET,
          stages:[],invalid:!!DEV_CHEATS_ENABLED||!vocabLastServerSuccess,
          submitted:false,lastAuditSec:-1,run_token:null,startPromise:null,
+         match:currentMode==='shared'?duelPending?.ghost?.match:undefined,
          lead:currentMode==='shared'?getShowcaseOperator():null} : null; // v148.44 leaderboard picture = Mode Select showcase operator
     window.RPG_V66_COMPETITIVE_ACTIVE=!!rankedRun;
-    if(rankedRun){const target=rankedRun;target.startPromise=flushRankedPending().then(()=>fetch('/api/rankings/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:target.mode})})).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Run not registered.');target.run_token=d.token;if(d.revision!==target.vocabRevision||d.grade!==target.grade || (['normal','challenge'].includes(target.mode)&&Number(d.configVersion)!==Number(window.RPG_V66_PREPARED_REVISION))){target.invalid=true;}return d;}).catch(e=>{target.invalid=true;console.error('Online ranked start failed:',e);});}
+    if(rankedRun){const target=rankedRun;target.startPromise=flushRankedPending().then(()=>fetch('/api/rankings/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:target.mode,match:target.match})})).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Run not registered.');target.run_token=d.token;if(d.revision!==target.vocabRevision||d.grade!==target.grade || (['normal','challenge'].includes(target.mode)&&Number(d.configVersion)!==Number(window.RPG_V66_PREPARED_REVISION))){target.invalid=true;}return d;}).catch(e=>{target.invalid=true;console.error('Online ranked start failed:',e);});}
   }
   function recordRankedStage(){
     if(!rankedRun||rankedRun.mode!==currentMode)return;
@@ -1734,7 +1735,13 @@ const achOverlay = document.getElementById("achOverlay");
       try{pushMsg('CONNECTION LOST · RUN UNRANKED · NO REWARDS',true);}catch(_){}
     }
   }
-  window.addEventListener('rpg-v66-link',e=>showLinkState(e.detail));
+  window.addEventListener('rpg-v66-link',e=>{
+    showLinkState(e.detail);
+    if((e.detail==='signin'||e.detail==='quota')&&gameState==='modeselect'&&
+       document.querySelector('.rpg-guide-coach .rpg-guide-kicker')?.textContent==='TUTORIAL · LESSON 04 / 04'){
+      showRecruitmentPrompt(window.RPG_TUTORIAL_GUIDE,modeTile('Recruitment'));
+    }
+  });
   window.addEventListener('rpg-v66-offline',downgradeOnConnectionLoss);
   window.addEventListener('offline',()=>{if(!window.RPG_V66_DISCONNECTED)downgradeOnConnectionLoss();});
   window.addEventListener('rpg-v66-online',()=>{
@@ -1784,28 +1791,29 @@ const achOverlay = document.getElementById("achOverlay");
   function duelSubmitInfo(){
     if(!duelInfo||duelInfo.tutorial)return null;
     const won=!!duelResult?.won,g=duelInfo.ghost;
-    return {won,opp:Math.trunc(Number(g?.rating)||1000),bot:!!g?.bot,ghost:g?.bot?undefined:String(g?.id||'').slice(0,40)};
+    return {won,opp:Math.trunc(Number(g?.rating??1000)),bot:!!g?.bot,ghost:g?.bot?undefined:String(g?.id||'').slice(0,40)};
   }
   const GHOST_SAVE_GAP_MS=10*60*1000;
-  function duelSaveGhost(rating){
+  function duelSaveGhost(rating,season,recording,won){
     try{
-      const r=duelRt?.recording?.()||duelInfo?.recording;if(!r||!window.RPG_V66?.call||!ADVENTURE_CONTEXT.card_code)return;
-      if(!(duelResult?.won||r.dur>=60)||r.w.length<20)return; // short, lost duels are not kept as ghosts
+      const r=recording;if(!r||!window.RPG_V66?.call||!ADVENTURE_CONTEXT.card_code)return;
+      if(!(won||r.dur>=60)||r.w.length<20)return; // short, lost duels are not kept as ghosts
       // v148.91 Firebase saver: a win always updates your ghost; a loss only if your ghost is 10+ minutes old
-      const key='rpgGhostSavedAt:'+ADVENTURE_CONTEXT.card_code;let last=0;try{last=Number(localStorage.getItem(key))||0;}catch(_){}
-      if(!duelResult?.won&&Date.now()-last<GHOST_SAVE_GAP_MS)return;
-      void window.RPG_V66.call('/api/duel/ghost/save',{card_code:ADVENTURE_CONTEXT.card_code,...r,rating}).then(x=>{if(x?.ok!==false){try{localStorage.setItem(key,String(Date.now()));}catch(_){}}}).catch(e=>console.warn('Ghost not saved:',e));
+      const key='rpgGhostSavedAt:'+ADVENTURE_CONTEXT.card_code+':'+season;let last=0;try{last=Number(localStorage.getItem(key))||0;}catch(_){}
+      if(!won&&Date.now()-last<GHOST_SAVE_GAP_MS)return;
+      void window.RPG_V66.call('/api/duel/ghost/save',{card_code:ADVENTURE_CONTEXT.card_code,...r,rating,season}).then(x=>{if(x?.ok!==false){try{localStorage.setItem(key,String(Date.now()));}catch(_){}}}).catch(e=>console.warn('Ghost not saved:',e));
     }catch(_){}
   }
   async function submitRankedCompletion(){
     const run=rankedRun;
     if(!run||run.submitted||run.mode!==currentMode)return;
     run.submitted=true;
+    const duel=run.mode==='shared'?duelSubmitInfo():null;
+    const recording=duel?(duelInfo?.recording||duelRt?.recording?.()):null;
     await run.startPromise;
     window.RPG_V66_COMPETITIVE_ACTIVE=false;window.dispatchEvent(new Event('rpg-v66-unlock-settings'));
     if(runLocalOnly||run.invalid || window.RPG_V66_DISCONNECTED || !run.run_token || !ADVENTURE_CONTEXT.card_code || !ADVENTURE_CONTEXT.online)return;
     if(run.stages.filter(Boolean).length!==(['shared','challenge'].includes(run.mode)?1:5))return;
-    const duel=run.mode==='shared'?duelSubmitInfo():null;
     const score=duel?Math.max(1,getActiveScore()):getActiveScore(); // v148.71 a duel counts even with 0 points
     if(!Number.isInteger(score)||score<=0)return;
     const ruleset=run.mode==='shared'?run.sharedRuleset
@@ -1816,7 +1824,7 @@ const achOverlay = document.getElementById("achOverlay");
           grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,run_token:run.run_token,ruleset,score,completed:true,lead:run.lead||undefined,duel:duel||undefined})});
       const data=await r.json();if(run.mode==='shared')rankedPendingClear(run.run_token);if(!r.ok||!data.ok)throw Error(data.error||'Ranking save failed.');
       if(gameState==='victory'&&run.mode!=='normal')pushMsg('RANK SAVED'); // v169 Normal scores are not saved
-      if(duel&&data.ranked)duelSaveGhost(data.ranked.rp); // v148.71 your duel becomes your ghost
+      if(duel&&data.ranked)duelSaveGhost(data.ranked.rp,data.ranked.season,recording,duel.won); // v148.71 your duel becomes your ghost
       return {ok:true,token:run.run_token,mode:run.mode,ranked:data.ranked||null};
     }catch(e){
       // v148.90 the class Firebase hit its free daily limit: say so on the result screen
@@ -3274,24 +3282,35 @@ function finishNormalGuide(){
   g.done(id,'pause',ADVENTURE_CONTEXT?.card_code);
   g.setPending(id,['complete']);
 }
+function showRecruitmentPrompt(guide,recruit){
+  const kicker='TUTORIAL · LESSON 04 / 04';
+  if(!recruit||recruit.disabled){
+    const link=window.RPG_V68_CONNECTION;
+    const canReconnect=!!link?.reconnect&&!link.requiresReload;
+    guide?.show({kicker,title:'Recruitment needs internet',
+      text:canReconnect?'Check Wi-Fi, then tap RECONNECT.':'Reconnect, then tap RELOAD.',
+      button:{label:canReconnect?'RECONNECT':'RELOAD',onClick:()=>{
+        if(!canReconnect||link.requiresReload){location.reload();return;}
+        void link.reconnect();
+      }}});
+    return;
+  }
+  guide.show({target:recruit,kicker:'TUTORIAL · LESSON 04 / 04',
+    title:'Recruitment',text:'Tap here for 10 free recruits!',clearOnTarget:false});
+}
 function startModeSelectTutorialGuide(){
   const guide=window.RPG_TUTORIAL_GUIDE,id=tutorialPlayerId();
   if(tutorialLesson4Pending()){
     const recruit=modeTile('Recruitment');
-    if(!recruit||recruit.disabled){
-      // Never trap a disconnected player on a disabled tile.
-      whenModeSelectVisible(()=>guide?.show({kicker:'TUTORIAL · LESSON 04 / 04',
-        title:'Recruitment needs internet',text:'Reconnect, then tap RELOAD.',
-        button:{label:'RELOAD',onClick:()=>location.reload()}}));
-      return;
-    }
     if(!guide){
-      document.querySelectorAll('#overlayChoices .student-mode-card').forEach(b=>{if(b!==recruit)b.disabled=true;});
+      document.querySelectorAll('#overlayChoices .student-mode-card').forEach(b=>{
+        if(b!==recruit&&b!==modeTile('Reconnect'))b.disabled=true;
+      });
       return;
     }
-    whenModeSelectVisible(()=>guide.show({target:recruit,kicker:'TUTORIAL · LESSON 04 / 04',
-      title:'Recruitment',text:'Tap here for 10 free recruits!',
-      clearOnTarget:false}));
+    // Evaluate availability after the screen is visible. Connectivity can
+    // change during the title, a reward animation, or the menu transition.
+    whenModeSelectVisible(()=>showRecruitmentPrompt(guide,recruit));
     return;
   }
   if(!guide||!id||Number(ADVENTURE_CONTEXT.tutorial?.version)===0)return;
@@ -3577,6 +3596,7 @@ function showModeSelectScreen(opts){
   // Refresh only the network-dependent tiles. Rebuilding the menu here would
   // release focus or interrupt an operator picker, reward, guide or Ranked dialog.
   let reconnectTile=null;
+  let lastRecruitmentDisabled=recruitTile.disabled;
   updateConnectionTiles=()=>{
     if(!rankedTile.isConnected||!overlay.classList.contains('mode-select-active'))return;
     const down=!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED;
@@ -3600,6 +3620,17 @@ function showModeSelectScreen(opts){
         void link.reconnect();
       }});
     }else if(!down&&reconnectTile){reconnectTile.remove();reconnectTile=null;}
+    if(tutorialLesson4Pending()){
+      const guide=window.RPG_TUTORIAL_GUIDE;
+      if(!guide){
+        // Preserve the single guided choice even when the guide script failed.
+        for(const button of [rankedTile,collectionTile])button.disabled=true;
+      }else if(lastRecruitmentDisabled!==recruitTile.disabled&&
+               document.querySelector('.rpg-guide-coach .rpg-guide-kicker')?.textContent==='TUTORIAL · LESSON 04 / 04'){
+        showRecruitmentPrompt(guide,recruitTile);
+      }
+    }
+    lastRecruitmentDisabled=recruitTile.disabled;
   };
   updateConnectionTiles();
 
@@ -3612,7 +3643,7 @@ function showModeSelectScreen(opts){
    if(!rankedTile.isConnected){clearInterval(waitShown);return;}
    const r=__uiBox(rankedTile);
    // v158.1 also wait for ITEMS ACQUIRED and the operator pass, so the coach never lands on top of a reward window
-   if(!modeSelectVisible()||gameState!=='modeselect'||!r.width||document.querySelector('.rk,.rk-gi,.rktv,.rk-result,.acq,.opp-overlay')||window.RPG_ACQUIRE?.isOpen?.())return;
+   if(rankedTile.disabled||!modeSelectVisible()||gameState!=='modeselect'||!r.width||document.querySelector('.rk,.rk-gi,.rktv,.rk-result,.acq,.opp-overlay')||window.RPG_ACQUIRE?.isOpen?.())return;
    clearInterval(waitShown);
    const g=window.RPG_TUTORIAL_GUIDE,key='rpgRankedUnlockSeen:'+tutorialPlayerId();
    try{if(!g||g.active()||localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');}catch(_){return;}
@@ -7764,7 +7795,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   function duelView(){
     if(!duelInfo)return null;
     const g=duelInfo.ghost,st=duelRt?.stats||{};
-    return {won:!!duelResult?.won,how:endlessEndReason,name:g?.name||'Ghost',rating:g?.rating||1000,bot:!!g?.bot,ops:g?.ops||[],
+    return {won:!!duelResult?.won,how:endlessEndReason,name:g?.name||'Ghost',rating:g?.rating??1000,bot:!!g?.bot,ops:g?.ops||[],
       sent:Math.round(st.sent||0),blocked:Math.round(st.blocked||0),attacks:Math.round(st.attacks||0),marksHit:st.marksHit||0,marksMissed:st.marksMissed||0,
       fill:Math.round((duelRt?.view?.().fill||0)*100)};
   }

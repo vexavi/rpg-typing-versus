@@ -44,12 +44,13 @@ export function applyDuel(prev,score,season,duel={},opts={}){
  const wins0=int(base.avg)>int(base.games)?0:int(base.avg); // v148.72: an entry from the old score ladder (avg = average score) starts at 0 wins
  const won=!!duel.won,opp=Number.isFinite(Number(duel.opp))?clamp(int(duel.opp),0,5000):int(base.rp);
  let {delta,capped}=duelDelta(base.rp,opp,won,!!duel.bot);
+ const baseDelta=Math.max(-int(base.rp),delta);delta=baseDelta;
  if(opts.halfGain&&delta>0)delta=Math.max(1,Math.round(delta/2)); // v158.5 teacher accounts (先生): gains count half, losses in full
  score=Math.max(0,int(score));
  return {season:int(season),rp:Math.max(0,int(base.rp)+delta),games:int(base.games)+1,avg:wins0+(won?1:0),
-  best:Math.max(int(base.best),score),lastScore:score,delta,won,capped,bot:!!duel.bot};
+  best:Math.max(int(base.best),score),lastScore:score,delta,baseDelta,won,capped,bot:!!duel.bot};
 }
-/** v158.4 Ghost defence (zero-sum): when a classmate beats your ghost you lose what they gained; when your ghost wins
+/** v158.4 Ghost defence (before individual modifiers and caps): when a classmate beats your ghost you lose what they gained; when your ghost wins
  *  you gain what they lost. The challenger's change is worked out from the owner's CURRENT rating, so an overrated ghost
  *  keeps losing smaller amounts until it sits where it wins about half its duels (Elo settles by itself).
  *  The cap counts per board period (RANKED.snapshotMs = 20 min, the same timer as the shared board): at most ±cap
@@ -61,7 +62,8 @@ export const periodOf=ms=>'p'+Math.floor(int(ms)/RANKED.snapshotMs);
  *  prev = the owner's ladder entry; change = minus the challenger's rating change. Returns the owner's new fields
  *  {rp, away, applied} or null when nothing changes (other season, cap reached, cap 0). */
 export function defend(prev,change,season,period,cap,by,at,opts={}){
- change=int(change);if(opts.halfGain&&change>0)change=Math.max(1,Math.round(change/2)); // v158.5 a teacher's ghost: gains halfcap=clamp(int(cap),-1,RANKED.awayCapMax);
+ change=int(change);if(opts.halfGain&&change>0)change=Math.max(1,Math.round(change/2));
+ cap=Number.isInteger(cap)?clamp(cap,-1,RANKED.awayCapMax):RANKED.awayCap;
  if(!prev||int(prev.season)!==int(season)||!change||cap<0)return null;
  const old=prev.away&&typeof prev.away==='object'?prev.away:{};
  const net=old.per===period?int(old.net):0;
@@ -86,11 +88,11 @@ export function standings(entries,season){
  return list;
 }
 /** Before/after board position for the result window. */
-export function outcome(entries,season,meBefore,meAfter){
+export function outcome(entries,season,meBefore,meAfter,afterEntries=entries){
  const others=(entries||[]).filter(e=>e.id!==meAfter.id);
  const find=list=>list.find(e=>e.id===meAfter.id)||null;
  const before=meBefore&&int(meBefore.season)===int(season)&&int(meBefore.games)>0?find(standings([...others,meBefore],season)):null;
- const after=find(standings([...others,meAfter],season));
+ const after=find(standings([...afterEntries.filter(e=>e.id!==meAfter.id),meAfter],season));
  const change=!before?'first':after.position<before.position?'up':after.position>before.position?'down':'held';
  return {before,after,change};
 }

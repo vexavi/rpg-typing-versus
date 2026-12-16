@@ -98,7 +98,7 @@
   const w=Array.isArray(g.w)?g.w.filter(v=>Number.isInteger(v)&&v>=0).slice(0,D.maxEvents).sort((a,b)=>a-b):[];
   const ops=(Array.isArray(g.ops)?g.ops:[]).map(String).filter(id=>GHOST[id]).slice(0,2);
   while(ops.length<2)ops.push(ops[0]==='mc'?'alden':'mc');
-  return {id:String(g.id||g.public_id||''),name:String(g.name||'Ghost').slice(0,24),rating:int(g.rating)||D.startRating,ops,w,
+  return {id:String(g.id||g.public_id||''),name:String(g.name||'Ghost').slice(0,24),rating:g.rating!=null&&Number.isFinite(+g.rating)?int(g.rating):D.startRating,ops,w,
    swap:Number.isInteger(g.swap)&&g.swap>=0?g.swap/10:null,dur:clamp(int(g.dur)||0,0,600),bot:!!g.bot,grade:String(g.grade||'')};
  }
  /** A built-in ghost for a rating (nobody close enough yet, or the tutorial). */

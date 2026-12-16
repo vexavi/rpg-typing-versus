@@ -36,6 +36,7 @@ function trustedBuild(){
    const saved=known?await known.text():'';
    if(saved===id)return true;
    // New upload: forget every saved code file, then remember the new build.
+   checkedCode.clear();
    for(const key of await cache.keys())await cache.delete(key);
    await cache.put(BUILD_KEY,new Response(id));
    return true;
@@ -95,13 +96,25 @@ function store(evt,cache,key,response,requestUrl){
  }
 }
 const inflight=new Map();
+// A normal Adventure → Tutorial → Recruitment trip should not re-download
+// the same scripts on every page. Keep JSON and explicit reloads fresh.
+const checkedCode=new Map();
+const CODE_CHECK_MS=5*60*1000;
+function recentCode(key,request,response,url){
+ if(!/\.(?:css|m?js)$/i.test(url.pathname)||request.cache==='reload'||request.cache==='no-cache'||url.searchParams.has('card'))return false;
+ if(!response?.url||new URL(response.url).search!==url.search)return false;
+ const previous=checkedCode.get(key.url);
+ return !!previous&&previous.query===url.search&&Date.now()-previous.time<CODE_CHECK_MS;
+}
+function checked(key,url){checkedCode.set(key.url,{query:url.search,time:Date.now()});}
 self.addEventListener('fetch',evt=>{
  if(evt.request.method!=='GET')return;
  const key=staticKey(evt.request);if(!key)return;
  evt.respondWith((async()=>{
   const path=new URL(key.url).pathname,requestUrl=new URL(evt.request.url);
+  if(evt.request.mode==='navigate')buildCheck=null;
   const isMedia=mediaExt.test(path),cache=await caches.open(isMedia?MEDIA:VERSION);
-  const saved=await cache.match(key)||(isMedia?await (await caches.open(VERSION)).match(key):undefined);
+  let saved=await cache.match(key)||(isMedia?await (await caches.open(VERSION)).match(key):undefined);
   if(!navigator.onLine && saved)return saved;
   // Only content-addressed media may bypass HTTP revalidation. Never serve an
   // old banner after its version changes or an unversioned custom asset is replaced.
@@ -117,20 +130,36 @@ self.addEventListener('fetch',evt=>{
   const trusted=isCode&&await trustedBuild();
   if(trusted){
    const fresh=await cache.match(key);
+   saved=fresh?.url&&new URL(fresh.url).search===requestUrl.search?fresh:undefined; // Never revive another version on a failed fetch.
    if(fresh){
-    // Same build as the saved copy: use it now, re-check quietly for hand edits.
-    evt.waitUntil(fetch(evt.request,{cache:'no-cache'}).then(r=>{if(r.ok&&r.type==='basic'&&!requestUrl.searchParams.has('card'))return cache.put(key,r);}).catch(()=>{}));
-    return fresh;
+    // Recheck once per version in a short visit. An older refresh must not
+    // write a stale script after the worker has switched to a newer build.
+    if(recentCode(key,evt.request,fresh,requestUrl))return fresh;
+    const owner=buildCheck;
+    if(fresh.url&&new URL(fresh.url).search===requestUrl.search&&evt.request.cache!=='reload'&&evt.request.cache!=='no-cache'){
+     evt.waitUntil(fetch(evt.request,{cache:'no-cache'}).then(async r=>{
+      if(owner!==buildCheck||!r.ok||r.type!=='basic'||requestUrl.searchParams.has('card'))return;
+      await cache.put(key,r);checked(key,requestUrl);
+     }).catch(()=>{}));
+     return fresh;
+    }
    }
   }
   // v148.13: several <img>/<audio> asking for the same picture at once share one download.
+  const buildOwner=buildCheck;
   let network;
   if(isMedia&&!evt.request.headers?.has?.('range')&&!requestUrl.searchParams.has('card')){
-   const id=key.url;let shared=inflight.get(id);
+   const id=immutable?requestUrl.href:key.url;let shared=inflight.get(id);
    if(!shared){shared=fetch(evt.request).then(r=>{if(r.ok&&r.type==='basic')return cache.put(key,r.clone()).then(()=>r,()=>r);return r;});inflight.set(id,shared);shared.finally(()=>inflight.delete(id)).catch(()=>{});}
    network=shared.then(r=>r.clone());
   }else network=fetch(evt.request,/\.(?:html|js|mjs|css|json)$/i.test(path)?{cache:'no-cache'}:undefined)
-   .then(response=>{store(evt,cache,key,response,requestUrl);return response;});
+   .then(response=>{
+    if(!isCode||buildOwner===buildCheck){
+     store(evt,cache,key,response,requestUrl);
+     if(trusted&&response.ok&&response.type==='basic'&&!requestUrl.searchParams.has('card'))checked(key,requestUrl);
+    }
+    return response;
+   });
   if(!saved||isMedia){try{return await network;}catch(e){if(saved)return saved;throw e;}}
   // v148.49: code whose build could not be confirmed is never swapped in just because the network
   // is slow (a busy classroom could otherwise mix old and new game code on some Chromebooks).

@@ -358,9 +358,6 @@
  // ---- v148.79 FIND DUEL = matchmaking: the classmate just above you first; if nobody above you fits,
  // a training ghost built from your own pattern (pace, accuracy, how close your last duels were).
  // The search shows what it is doing; there is no "another ghost" reroll.
- const LAST_KEY='rpgDuelLast';
- const lastOpp=()=>{try{return sessionStorage.getItem(LAST_KEY)||'';}catch(_){return '';}};
- const remember=id=>{if(!id||id==='bot')return;try{sessionStorage.setItem(LAST_KEY,id);}catch(_){}};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  let finding=false;
  // ---- v148.81 speed check before your first duel: a normal run (words fall, slowly faster) that
@@ -409,7 +406,8 @@
    if(s.closed){release();render(lastData);seasonOverWindow();return;}
    if(was||endBefore!==seasonEnd())render(lastData);}
   owner.inert=true;
-  const mine=lastData?.me?.rp??1000,D=DUEL(),card=window.ADVENTURE_PLAYER?.card_code,pace=D?.myPace?.(card)||0;
+  let mine=lastData?.me?.rp??1000,halfGain=false,match;
+  const D=DUEL(),card=window.ADVENTURE_PLAYER?.card_code,pace=D?.myPace?.(card)||0,placement=pace?0:D?.mySpeed?.(card)?.aps||0;
   // v148.81 no typing speed yet → the speed check run first (Later = stay in the lobby)
   if(D?.mySpeed&&!D.mySpeed(card)&&opts.onCalibrate){let go=false;try{go=await calibIntro();}finally{release();}
    if(go&&live(owner)){const run=opts.onCalibrate;close(true);run();}return;}
@@ -419,14 +417,16 @@
   const mm=mmWindow(cancel),t0=Date.now();matchCancel=()=>{cancel();mm.close();};
   let ghost=null,why='';
   try{
-   const done=mm.step('Looking for the classmate just above you…');
-   let r=null;try{r=await Promise.race([call('/api/duel/find',{last:lastOpp(),pace}),expiry]);}catch(err){console.warn('Duel search:',err);}
+   const done=mm.step('Looking for a fair match above you…');
+   let r=null;try{r=await Promise.race([call('/api/duel/find',{pace,placement,cancelled:()=>finding!==search||mm.cancelled||!live(owner)}),expiry]);}catch(err){console.warn('Duel search:',err);}
    if(!r||r.ok===false||window.RPG_V66_DISCONNECTED){
     if(!mm.cancelled&&live(owner))matchNotice('Match search failed · try again');
     return;
    }
    await wait(Math.max(0,900-(Date.now()-t0)));if(mm.cancelled||!live(owner))return;
    ghost=r?.ghost||null;why=r?.why||'';
+   mine=r.me?.rp??mine;halfGain=r.halfGain===true;
+   match={season:r.season??s.season,reset:r.reset??0,id:ghost?.id||'bot',bot:!ghost||!!ghost.bot};
    if(r?.closed){mm.close();release();if(lastData){lastData={...lastData,endsAt:r.endsAt??lastData.endsAt};render(lastData);}seasonOverWindow();return;}
    if(r?.rest){mm.close();release();if(lastData){lastData={...lastData,me:{...(lastData.me||{}),day:jstToday(),dayGames:r.today}};render(lastData);}return;} // v148.91 daily limit
    done(ghost?`${ghost.name} · ${fmt(ghost.rating)}`:'');
@@ -445,13 +445,15 @@
    await wait(350);if(mm.cancelled||!live(owner))return;
   }finally{clearTimeout(deadline);if(finding===search)matchCancel=null;release();mm.close();}
   if(!ghost||!live(owner))return;
-  vsWindow(ghost,mine);
+  vsWindow({...ghost,match},mine,halfGain);
  }
  // VS window: who the ghost is and what a win / loss is worth.
- function vsWindow(ghost,mine){
+ function vsWindow(ghost,mine,halfGain=false){
   const owner=root;owner.inert=true;
   ensureCss();window.RPG_SFX?.windowOpen?.();
-  const D=DUEL(),bot=!!ghost.bot,win=D?D.elo(mine,ghost.rating,true,bot):16,lose=D?D.elo(mine,ghost.rating,false,bot):-16;
+  const D=DUEL(),bot=!!ghost.bot,base=D?D.elo(mine,ghost.rating,true,bot):16;
+  const win=halfGain&&base>0?Math.max(1,Math.round(base/2)):base;
+  const lose=Math.max(-mine,D?D.elo(mine,ghost.rating,false,bot):-16);
 
   // v148.80 the training-ghost note and the ghost's operator list are gone (not useful to students)
   const w=document.createElement('div');w.className='rk-result rk-vs';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Ghost duel');
@@ -459,7 +461,7 @@
    <div class="rk-res-in"><small>RANKED · GHOST DUEL</small>
     <div class="rk-vs-row"><span class="rk-vs-side"><img src="${esc(iconSrc(opts.myIcon))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(opts.myName||'You')}</b><small>${fmt(mine)}</small></span>
      <i class="rk-vs-x" aria-hidden="true">VS</i>
-     <span class="rk-vs-side is-ghost"><img src="${esc(iconSrc(ghost.ops?.[0]))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(ghost.name||'Ghost')}</b><small>${ghost.bot?'TRAINING GHOST':`${fmt(ghost.rating)}${ghost.above?` · ${ghost.above===1?'next above you':`${ghost.above} spots above you`}`:''}`}</small>${gradeChip(ghost.grade)}</span></div>
+     <span class="rk-vs-side is-ghost"><img src="${esc(iconSrc(ghost.ops?.[0]))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(ghost.name||'Ghost')}</b><small>${ghost.bot?'TRAINING GHOST':`${fmt(ghost.rating)} · ${ghost.rating>mine?'higher rating':'same rating'}`}</small>${gradeChip(ghost.grade)}</span></div>
     <p class="rk-vs-stakes"><span class="is-up">WIN +${Math.max(0,win)}</span><span class="is-down">LOSE −${Math.abs(Math.min(0,lose))}</span></p>
     <div class="rk-confirm-btns"><button type="button" class="rk-play rk-vs-go">PICK SQUAD <span aria-hidden="true">▶</span></button></div>
     <button type="button" class="rk-vs-back">Back</button></div></div>`;
@@ -467,7 +469,7 @@
   const end=()=>{removeEventListener('keydown',key,true);w.remove();owner.inert=false;};
   const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
   w.querySelector('.rk-vs-back').addEventListener('click',end);
-  w.querySelector('.rk-vs-go').addEventListener('click',()=>{if(!w.isConnected||!live(owner))return;end();if(window.RPG_V66_DISCONNECTED){matchNotice('Offline · reconnect to play');return;}remember(ghost.id);const go=opts.onPlay;close(true);go(ghost);}); // the game calls markReturn() once the duel really starts
+  w.querySelector('.rk-vs-go').addEventListener('click',()=>{if(!w.isConnected||!live(owner))return;end();if(window.RPG_V66_DISCONNECTED){matchNotice('Offline · reconnect to play');return;}const go=opts.onPlay;close(true);go(ghost);}); // the game calls markReturn() once the duel really starts
   addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-vs-go').focus();
  }
  // v148.44 Ranked tutorial: required once (TUTORIAL replaces PLAY RANKED), always available after.
@@ -892,6 +894,7 @@
    box.innerHTML=`<p class="rk-res-rp is-${up?'up':'down'}">${sign}${Math.abs(r.delta)} <span>RATING ${fmt(r.rp)}</span></p>
     <p class="rk-res-change is-${r.change==='up'||r.change==='first'?'up':r.change==='down'?'down':'held'}">${esc(moved)}</p>
     <p class="rk-res-line rk-res-wl">${fmt(r.wins)}–${fmt(r.losses)} this season</p>
+    ${r.halfGain&&r.delta>0?'<p class="rk-res-line rk-res-note">先生 · Half RP gain</p>':''}
     ${r.capped?`<p class="rk-res-line rk-res-note">Training ghosts can't take you above ${fmt(r.botCap||1150)}.</p>`:r.bot?'<p class="rk-res-line rk-res-note">Training ghost: rating counted half.</p>':''}
     ${r.ghostChange?`<p class="rk-res-line rk-res-ghost">${esc(d?.name||'Their')}'s rating ${r.ghostChange>0?'+':'−'}${fmt(Math.abs(r.ghostChange))} <span>(their ghost ${r.ghostChange>0?'won':'lost'})</span></p>`:''}
     ${r.today?`<p class="rk-res-line rk-res-day">${r.today>=(r.dailyDuels||20)?`That was ranked duel ${fmt(r.dailyDuels||20)} of ${fmt(r.dailyDuels||20)} today. Ranked rests until midnight.`:`Ranked duels today: ${fmt(r.today)} / ${fmt(r.dailyDuels||20)}`}</p>`:''}

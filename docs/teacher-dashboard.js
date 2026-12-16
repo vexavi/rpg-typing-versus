@@ -5,7 +5,7 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=173');
+await import('./online-spark.js?v=174');
 import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=170';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,writeBatch,query,where} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
@@ -139,8 +139,8 @@ async function act(job,ok,one=null){
  finally{busy=false;document.body.classList.remove('td-busy');}
 }
 
-// v158.5 teacher accounts (先生): only set here. Words = 1年生 + 2年生 + 3年生 combined; Ranked gains count half.
-function confirmTeacher(id){const s=students.find(x=>x.id===id);return confirm(`Make ${s?.name||id} a teacher account (先生)?\n\n• Shows 先生 instead of a grade.\n• Words: 1年生 + 2年生 + 3年生 combined.\n• Ranked: rating gains count half, losses count in full.`);}
+// v158.5 teacher accounts (先生): only set here. Words = 1年生 + 2年生 + 3年生 combined; Ranked gains follow the Teacher RP setting.
+function confirmTeacher(id){const s=students.find(x=>x.id===id);return confirm(`Make ${s?.name||id} a teacher account (先生)?\n\n• Shows 先生 instead of a grade.\n• Words: 1年生 + 2年生 + 3年生 combined.\n• Ranked gains follow Teacher RP gain (default 50%). Losses stay at full value.`);}
 async function setGrade(id,grade){
  const r=await window.RPG_V66.call('/api/cards/set-class',{id:Number(id.slice(1)),class:grade||null});
  return r.unchanged?'Grade unchanged.':`Grade saved${grade?` (${GRADES[grade]})`:''}. Old ranking scores were cleared.`;
@@ -355,28 +355,59 @@ $('passDisplay').addEventListener('submit',async e=>{
 });
 
 // ---------- v148.35 Ranked results + reset ----------
-let rankedData=null;
+let rankedData=null,rankedLoadId=0,gainSaving=false;
+const gainLabel=value=>value==='normal'?'Normal (100%)':'Half (50%)';
+function gainShow(value){
+ const select=$('teacherGain'),valid=['normal','half'].includes(value);
+ select.disabled=!valid||gainSaving;
+ if(valid)select.value=value;
+ $('teacherGainSave').disabled=true;
+ $('teacherGainState').textContent=valid?'Active · '+gainLabel(value):'Refresh Ranked to load this setting.';
+}
+$('teacherGain').addEventListener('change',()=>{
+ const changed=$('teacherGain').value!==rankedData?.teacherGain;
+ $('teacherGainSave').disabled=!changed||gainSaving;
+ $('teacherGainState').textContent=(changed?'Unsaved · active setting is ':'Active · ')+gainLabel(rankedData?.teacherGain);
+});
+$('teacherGainSave').addEventListener('click',async()=>{
+ const select=$('teacherGain'),gain=select.value,st=$('teacherGainState');
+ if(gainSaving||select.disabled||!rankedData||gain===rankedData.teacherGain)return;
+ gainSaving=true;select.disabled=true;$('teacherGainSave').disabled=true;st.textContent='Saving…';
+ try{
+  const result=await window.RPG_V66.call('/api/ranked/admin',{action:'teacherGain',gain});
+  if(!result?.ok||result.teacherGain!==gain)throw Error('Save was not confirmed.');
+  rankedData={...rankedData,teacherGain:gain};tdSet('ranked',rankedData);
+  gainSaving=false;gainShow(gain);st.textContent='Saved · '+gainLabel(gain);
+ }catch(e){
+  gainSaving=false;select.disabled=false;$('teacherGainSave').disabled=false;
+  st.textContent='Save unconfirmed. Retry or refresh Ranked. '+errorMessage(e);
+ }
+});
 // v148.71 ghost duels: rating board, wins–losses (the ladder's avg field stores wins)
 const wlOf=e=>{const g=e.games||0,w=Math.min(g,e.wins??e.avg??0);return {w,l:g-w,pct:g?Math.round(w/g*100):0};};
 const whenText=ms=>{if(!ms)return '—';const d=new Date(ms);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});};
 async function rankedLoad(force=true){
+ if(gainSaving)return;
+ const request=++rankedLoadId;gainShow(null);
  const info=$('rankedInfo'),rows=$('rankedRows');info.textContent='Loading…';
  try{
   const cached=!force&&tdGet('ranked',5*60000);
   // v148.54: send each student's grade so older ladder entries get their grade for the board
   const grades=students.length?Object.fromEntries(students.filter(x=>x.registered).map(x=>[x.id,x.grade||null])):undefined;
-  rankedData=cached||await window.RPG_V66.call('/api/ranked/admin',{action:'list',grades});if(!cached)tdSet('ranked',rankedData);seasonSet(rankedData.endsAt??null);capShow(rankedData.awayCap,rankedData.lean);
+  const data=cached?{...cached,...await window.RPG_V66.call('/api/ranked/admin',{action:'getTeacherGain'})}:await window.RPG_V66.call('/api/ranked/admin',{action:'list',grades});
+  if(request!==rankedLoadId)return;
+  rankedData=data;gainShow(data.teacherGain);if(!cached)tdSet('ranked',rankedData);seasonSet(rankedData.endsAt??null);capShow(rankedData.awayCap,rankedData.lean);
   const list=rankedData.entries||[],duels=list.reduce((a,e)=>a+(e.games||0),0);
   info.textContent=`Season ${rankedData.season} · ${list.length} player${list.length===1?'':'s'} · ${fmt(duels)} duel${duels===1?'':'s'}`+(rankedData.resetAt?` · reset ${whenText(rankedData.resetAt)}`:'');
   rows.innerHTML=list.length?list.map(e=>{const r=wlOf(e);return `<tr><td>${e.position??'—'}</td><td><strong>${esc(e.name||'Player')}</strong><br><small class="td-sub">${esc(e.id)}</small></td>
    <td>${fmt(e.rp)}</td><td>${fmt(r.w)}–${fmt(r.l)}</td><td>${fmt(e.games)}</td><td>${r.pct}%</td><td>${fmt(e.best)}</td><td>${fmt(e.lastScore)}</td><td>${whenText(e.updatedAt)}</td></tr>`;}).join('')
    :'<tr><td colspan="9" class="td-empty">No duels this season yet.</td></tr>';
   $('rankedCsv').disabled=!list.length;
- }catch(e){info.textContent=errorMessage(e);rows.innerHTML=`<tr><td colspan="9" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
+ }catch(e){if(request!==rankedLoadId)return;gainShow(null);info.textContent=errorMessage(e);rows.innerHTML=`<tr><td colspan="9" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
 }
 $('rankedRefresh').addEventListener('click',()=>void rankedLoad(true));
 // ---------- v158.4 ghost defence cap ----------
-const capText=n=>n<0?'Off: ghosts never change their owner\'s rating.':n>0?`A ghost can win or lose up to ${n} rating points for its owner between two board updates (every 20 minutes), then the limit starts again. Over a day the rating settles where the ghost wins about half its duels; the student climbs back by playing.`:'No limit: when a classmate beats a ghost, its owner loses what the classmate gained (and gains when the ghost wins).';
+const capText=n=>n<0?'Off: ghosts never change their owner\'s rating.':n>0?`A ghost can win or lose up to ${n} rating points for its owner between two board updates (every 20 minutes), then the limit starts again. Over a day the rating settles where the ghost wins about half its duels; the student climbs back by playing.`:'No limit on ghost points. Teacher RP gain still applies.';
 function capShow(n,lean){const el=$('awayCap');if(!el)return;if(Number.isInteger(n)){if(![...el.options].some(o=>o.value===String(n)))el.add(new Option(`Up to ±${n} per board update`,String(n)));el.value=String(n);}
  $('awayCapState').textContent=lean===false?'Publish the newest Firebase rules first: until then ghosts do not change their owner\'s rating.':capText(Number(el.value));}
 $('awayCapSave')?.addEventListener('click',async()=>{

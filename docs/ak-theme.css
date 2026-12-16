@@ -617,7 +617,7 @@
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="practice"]{--tile-accent:#38d996}
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="collection"]{--tile-accent:#9d7bff}
 /* Recruitment: the one light tile, like a featured banner */
-:root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="recruit"]:not(:disabled){
+:root.ak-theme body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu .student-mode-card[data-ak-tile="recruit"]:not(:disabled){
   --tile-accent:var(--ak-yellow);color:#15161a;border-color:rgba(255,255,255,.6);
   background:
     linear-gradient(90deg,transparent 0 62%,rgba(255,207,31,.55) 62% 63%,transparent 63%),
@@ -625,7 +625,7 @@
     linear-gradient(155deg,#f4f4f1 0%,#dedfdb 100%);
 }
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="recruit"]:not(:disabled):hover{background:linear-gradient(155deg,#fff 0%,#e8e9e5 100%)}
-:root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="recruit"]:not(:disabled) .title{color:#111}
+:root.ak-theme body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu .student-mode-card[data-ak-tile="recruit"]:not(:disabled) .title{color:#111}
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="recruit"]:not(:disabled) :is(.ak-tile-code,.ak-tile-icon){color:#4b4f55}
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="recruit"]:not(:disabled) .ak-tile-sub b{color:#2a2c30}
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card[data-ak-tile="recruit"]:not(:disabled) .ak-tile-sub small{color:#6d7177}
@@ -1071,7 +1071,7 @@
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card.ak-mystery .title{letter-spacing:.12em}
 
 /* v148.32 Recruitment tile keeps its light look on hover (the generic tile hover rule was more specific) */
-:root.ak-theme body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu .student-mode-card[data-ak-tile="recruit"]:not(:disabled):hover{background:linear-gradient(90deg,transparent 0 62%,rgba(255,207,31,.7) 62% 63%,transparent 63%),linear-gradient(155deg,#fff 0%,#e8e9e5 100%);color:#15161a}
+:root.ak-theme body.adventure-client #overlay.mode-select-active .overlayBox.modeSelectMenu .student-mode-card[data-ak-tile="recruit"]:not(:disabled):is(:hover,:focus-visible){background:linear-gradient(90deg,transparent 0 62%,rgba(255,207,31,.7) 62% 63%,transparent 63%),linear-gradient(155deg,#fff 0%,#e8e9e5 100%);color:#15161a}
 
 /* v148.43 All Grades Challenge tile = the Kuro Ch. Ranked banner (title kept for screen readers only) */
 :root.ak-theme body.adventure-client #overlay.mode-select-active .student-mode-card.has-banner{padding:0;overflow:hidden;background:#141015;border-color:rgba(255,61,154,.55)}

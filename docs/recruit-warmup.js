@@ -20,6 +20,7 @@
   try{if(sessionStorage.getItem(ONCE))return true;}catch(_){}
   if(new URLSearchParams(location.search).has('replay'))return true; // a replay: Recruitment was opened before
   const c=navigator.connection;
+  if(/(^|-)2g$/.test(c?.effectiveType||''))return true;
   return !navigator.onLine||!!c?.saveData;
  }
  function image(src){
@@ -54,6 +55,8 @@
   if(skip())return;
   try{sessionStorage.setItem(ONCE,'1');}catch(_){}
   await wait(5000); // the lesson and its welcome animation go first
+  if(document.hidden)await new Promise(r=>document.addEventListener('visibilitychange',r,{once:true}));
+  if(!navigator.onLine||navigator.connection?.saveData)return;
   const [banner,catalog,files]=await Promise.all([
    featured(),
    within(fetch('gacha_catalog.json',{cache:'default'}).then(r=>r.ok?r.json():null),8000,null),
@@ -70,15 +73,17 @@
   add('recruit-intro.css?v=159');
   add('recruitment-banners.json'); // the intro's fallback when the banner answer is slow
   files.forEach(add);
-  // 2. the reveal: Kurone's stream, the stickers, then every operator the ×10 pull can give
+  // 2. the reveal: Kurone's stream, the stickers, then the common lineup portraits
   add('assets/profile-icons/kurone.webp');
   [4,5,6].forEach(r=>add(`assets/stickers/kurone-reveal-${r}.webp?v=2`));
   ['assets/acquire/permit.webp','assets/pass/coins.webp'].forEach(add);
   if(star)add(`assets/deployment/${star.id}.webp`);
-  for(const c of pool){if(ART.test(c.art||''))add(c.art);add(`assets/deployment/${c.id}.webp`);}
+  // Reserve the large illustrations for the actual draw. Lineup portraits
+  // are small, and the common operators are the most likely to appear.
+  for(const c of pool)if(c.rarity===4)add(`assets/deployment/${c.id}.webp`);
   // two at a time, so the lesson's own typing and sounds are never held up
   let next=0;
-  const worker=async()=>{while(next<list.length){const u=list[next++];if(document.hidden)await new Promise(r=>document.addEventListener('visibilitychange',r,{once:true}));await fetchOne(u);}};
+  const worker=async()=>{while(next<list.length){const u=list[next++];if(document.hidden)await new Promise(r=>document.addEventListener('visibilitychange',r,{once:true}));if(!navigator.onLine||navigator.connection?.saveData)return;await fetchOne(u);}};
   await Promise.all([worker(),worker()]);
  }
  const start=()=>{void warm().catch(()=>{});};

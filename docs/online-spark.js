@@ -6,11 +6,11 @@ import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=170';
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
-import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount,defend as ghostDefend,periodOf} from './ranked-core.mjs?v=10';
+import {RANKED,applyDuel,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount,defend as ghostDefend,periodOf} from './ranked-core.mjs?v=174';
 import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
-import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,setDoc,updateDoc as fsUpdateDoc,serverTimestamp as fsServerTimestamp,runTransaction as fsRunTransaction,deleteDoc,writeBatch,Timestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,startAfter,setDoc,updateDoc as fsUpdateDoc,serverTimestamp as fsServerTimestamp,runTransaction as fsRunTransaction,deleteDoc,writeBatch,Timestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 const db=getFirestore(getApp()),auth=getAuth(getApp());
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1'; // Change together with firestore.rules if necessary.
 const $=id=>document.getElementById(id),ref=(c,id)=>doc(db,c,id),uid=()=>auth.currentUser?.uid;
@@ -22,7 +22,7 @@ const err=x=>{throw Error(x)};
 
  // v173. Retry only individual server reads, never a purchase, claim or rating transaction.
  // A small random delay keeps a classroom of reconnecting devices from retrying in lockstep.
- const studentReads=new Set(['cardSessions','cloudCards','players','systemConfig','vocabPools','gameBalance','rankedConfig','passConfig','rankLadder','ladderSnapshots','duelGhosts','recruitmentBanners','rulesInfo']);
+ const studentReads=new Set(['cloudConfig','cardSessions','cloudCards','players','systemConfig','vocabPools','gameBalance','rankedConfig','passConfig','rankLadder','ladderSnapshots','duelGhosts','recruitmentBanners','rulesInfo']);
  function transportFailure(e){
   const code=String(e?.code||'').replace(/^(?:firestore|auth)\//,'');
   if(code)return /^(?:unavailable|deadline-exceeded|network-request-failed|network-error)$/.test(code);
@@ -492,10 +492,18 @@ const runStartMs=run=>Number(run?.startedMs)||run?.startedAt?.toMillis?.()||0;
 async function rankStart(b){const p=await currentPlayer(b,RANKED_COPY),mode=b.mode;if(!['normal','shared'].includes(mode))err(mode==='challenge'?'Challenge Mode has been retired.':'Invalid ranking mode.');
  const grade=mode==='shared'?'all':p.player.grade;if(!grade)err('Assign class before playing.');
  const pool=mode==='shared'?'all':poolOf(grade);
+ let match=null;
+ if(mode==='shared'){
+  const info=await rankedSeasonInfo(true);
+  if(info.closed||info.season!==b.match?.season||resetStamp()!==b.match?.reset)err('Season changed. Find a new duel.');
+  if(!b.match.bot&&(!/^P\d{6,}$/.test(b.match.id)||b.match.id===p.id))err('Find a new opponent.');
+  match={id:b.match.bot?'bot':b.match.id,bot:!!b.match.bot,season:info.season,reset:b.match.reset};
+ }
  let record=null;
  if(await lean()){ // v158.4 kept on this Chromebook: no Firestore write
   const [v,configVersion]=await Promise.all([vocabPool(pool),currentConfig(mode)]);if(!v)err('Vocabulary is missing.');
   record={uid:uid(),publicId:p.id,mode,grade,pool,vocabRevision:Number(v.revision)||1,configRevision:configVersion,token:crypto.randomUUID(),status:'active',startedMs:Date.now()};
+  if(match)record.match=match;
   keepRun(record);
  }
  for(let attempt=0;attempt<2&&!record;attempt++){
@@ -508,7 +516,7 @@ async function rankStart(b){const p=await currentPlayer(b,RANKED_COPY),mode=b.mo
  // A teacher changed words or difficulty seconds ago: the settings already applied are
  // older than the record. Ask for a restart instead of ranking mismatched settings.
  if(window.RPG_V66_PREPARED_REVISION!=null&&mode!=='shared'&&record.configRevision!==window.RPG_V66_PREPARED_REVISION)err('Difficulty settings just changed. Start the run again.');
- const revision=record.vocabRevision,token=record.token,configVersion=record.configRevision;currentRun={...record,startedMs:Date.now()};
+ const revision=record.vocabRevision,token=record.token,configVersion=record.configRevision;currentRun={...record,match,startedMs:Date.now()};
  return {ok:true,token,revision,configVersion,grade,pool:record.pool,ruleset:`spark-${mode}-${grade}-v${revision}-c${configVersion}`};
 }
 function rankQuery(mode,grade,revision,configRevision,n=20){return query(collection(db,'rankEntries'),where('mode','==',mode),where('grade','==',grade),where('vocabRevision','==',revision),where('configRevision','==',configRevision),orderBy('score','desc'),limit(n));}
@@ -608,6 +616,12 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
  const duel=b.mode==='shared'&&b.duel&&typeof b.duel==='object'?{won:b.duel.won===true,bot:b.duel.bot===true,opp:Number.isFinite(Number(b.duel.opp))?Math.max(0,Math.min(5000,Math.trunc(Number(b.duel.opp)))):null,
   ghost:b.duel.bot!==true&&/^P\d{6,}$/.test(String(b.duel.ghost||''))&&b.duel.ghost!==p.id?String(b.duel.ghost):null}:null;
  const leanRun=await lean(),local=leanRun?localRun(b.run_token):null;
+ const match=leanRun?local?.match:currentRun?.token===b.run_token?currentRun.match:null;
+ if(b.mode==='shared'){
+  if(!duel||typeof b.duel.won!=='boolean'||!Number.isFinite(duel.opp)||(!duel.bot&&!duel.ghost))err('Missing duel result.');
+  if(match&&(match.bot!==duel.bot||(!match.bot&&duel.ghost!==match.id)))err('Duel opponent changed.');
+  if(leanRun&&(!local||local.publicId!==p.id||local.status!=='active'||local.token!==b.run_token))err('Run missing or already completed.');
+ }
  // v169 Normal Mode scores are not kept in Firebase any more (no one could see the Normal leaderboards): the run is
  // checked on this Chromebook only, with no read and no write (was 1 read every run + 1 write for a new best).
  if(leanRun&&b.mode==='normal'){
@@ -618,18 +632,18 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
   currentRun=null;keepRun({...r,status:'submitted',score:b.score,finishedMs:Date.now()}); // the coins / Battle Pass claims check this copy
   return {ok:true,score:b.score,mode:'normal',local:true};
  }
- // v158.4 ghost defence: the ghost's owner gains what you lose and loses what you gain (capped per day)
+ // Each side uses the base RP change before its own caps and teacher setting.
  const defendRef=leanRun&&duel?.ghost?ref('rankLadder',duel.ghost):null;let defence=null;
- if(b.mode==='shared'&&duel){try{
+ if(b.mode==='shared'&&duel){
   // v148.36: read only the season fresh (a teacher may have reset); reuse the Ranked menu's board.
   // v158.5 FIND DUEL checked the season moments ago (fresh): reuse that check for up to 5 minutes
   const season=rankedConfigCache&&Date.now()-rankedConfigCache.at<5*60000?rankedConfigCache.season:await rankedSeason(true),c=ladderCache();
   const lad=c&&c.season===season&&c.me_id===p.id&&Date.now()-c.at<RANKED.snapshotMs?c:await rankedLadder(b);
-  ladderPrep={season:lad.season,others:lad.entries.filter(e=>e.id!==p.id),entries:lad.entries,builtAt:lad.builtAt};}catch(e){if(transportFailure(e)||isQuota(e))throw e;ladderPrep=null;}}
+  ladderPrep={season:lad.season,entries:lad.entries,builtAt:lad.builtAt};}
  try{await runTransaction(db,async tx=>{const none={exists:()=>false,data:()=>null};
   const [r,prior,ladSnap,ownerSnap]=await Promise.all([leanRun?Promise.resolve(local?{exists:()=>true,data:()=>local}:none):tx.get(runRef),Promise.resolve(none)/* v169 no Normal score */,b.mode==='shared'&&ladderPrep?tx.get(ref('rankLadder',p.id)):Promise.resolve(null),defendRef&&ladderPrep?tx.get(defendRef):Promise.resolve(null)]); // reads before writes
   run=r.data();defence=null;
-  if(!r.exists()||!run||!['normal','challenge','shared'].includes(run.mode)||run.mode!==b.mode||run.status!=='active'||run.token!==b.run_token)err('Run missing or already completed.');
+  if(!r.exists()||!run||run.publicId!==p.id||!['normal','challenge','shared'].includes(run.mode)||run.mode!==b.mode||run.status!=='active'||run.token!==b.run_token)err('Run missing or already completed.');
   if(b.grade!==run.grade||b.vocab_pool!==run.pool||b.vocab_revision!==run.vocabRevision)err('Run config mismatch.');
   if(!runStartMs(run)||Date.now()-runStartMs(run)<(run.mode==='challenge'?115000:run.mode==='shared'?10000:15000))err('Run completed too quickly.');
   // v148.26 Endless All Grades: the score must fit the time actually played.
@@ -637,22 +651,32 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
   const old=prior.exists()?prior.data():null;
   const fields={uid:uid(),public_id:p.id,name:p.player.username,icon_id:p.player.rankIconId||'icon01',mode:run.mode,grade:run.grade,score:b.score,
    vocabRevision:run.vocabRevision,configRevision:run.configRevision,updatedAt:serverTimestamp()};
-  if(!leanRun)tx.update(runRef,{status:'submitted',score:b.score,finishedAt:serverTimestamp()});
   if(run.mode==='shared'&&ladderPrep){
    const prev=ladSnap?.exists?.()?ladSnap.data():null;
+   const seasonDoc=await tx.get(ref('rankedConfig','current'));
+   const config=seasonDoc.exists()?seasonDoc.data():null;
+   const reset=config?.resetAt?.toMillis?.()||0;
+   if((config&&config.season!==ladderPrep.season)||(match&&(match.season!==ladderPrep.season||match.reset!==reset))||
+      (!match&&reset>runStartMs(run))||Number(prev?.season)>ladderPrep.season)err('Season changed. Result not counted.');
+   if(ladderDay&&prev?.day===getJstDate()&&Number(prev.dayGames)>=RANKED.dailyDuels)err('Daily duel limit reached.');
+   const teacherDuel=p.player.grade==='t'||ownerSnap?.data()?.grade==='t';
+   const half=teacherDuel&&teacherGainOf((await tx.get(teacherGainRef())).data())==='half';
+   if(defendRef&&(!ownerSnap?.exists()||ownerSnap.data().season!==ladderPrep.season))err('Opponent no longer available.');
    // v158.4 against a classmate's ghost, the rating at stake is its owner's rating right now (read in this transaction)
    const ownerNow=ownerSnap?.exists?.()&&Number(ownerSnap.data().season)===Number(ladderPrep.season)?Math.trunc(Number(ownerSnap.data().rp)):null;
-   const next=applyDuel(prev,b.score,ladderPrep.season,Number.isFinite(ownerNow)?{...duel,opp:ownerNow}:duel,{carry:!!rankedConfigCache?.carry,halfGain:p.player.grade==='t'}); // v148.35 Next Season carry-over
-   ladderResult={prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap),...(ladderDay?{day:getJstDate(),dayGames:dayCount(prev,getJstDate())}:{})}),delta:next.delta,won:next.won,capped:next.capped,bot:next.bot};
+   const next=applyDuel(prev,b.score,ladderPrep.season,Number.isFinite(ownerNow)?{...duel,opp:ownerNow}:duel,{carry:config?.carry===true,halfGain:p.player.grade==='t'&&half}); // v148.35 Next Season carry-over
+   ladderResult={reset,prevAway:prev?.season===ladderPrep.season&&Array.isArray(prev.away?.log)?prev.away.log:[],opp:ownerNow??duel.opp,halfGain:p.player.grade==='t'&&half,prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap),...(ladderDay?{day:getJstDate(),dayGames:dayCount(prev,getJstDate())}:{})}),delta:next.delta,won:next.won,capped:next.capped,bot:next.bot};
    // v158.4 keep the ghost-defence log (only this season's)
    const keepAway=leanRun&&prev?.away&&prev.season===next.season?{away:prev.away}:{};
    tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,...(ladderGrade?{grade:p.player.grade||null}:{}),icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,...(ladderDay?{day:getJstDate(),dayGames:dayCount(prev,getJstDate())}:{}),...keepAway,updatedAt:serverTimestamp()});
    if(ownerSnap?.exists?.()&&!next.bot){
-    const o=ownerSnap.data(),cap=rankedConfigCache?.awayCap??RANKED.awayCap;
-    const d=ghostDefend(o,-next.delta,ladderPrep.season,periodOf(Date.now()),cap,p.player.username,Date.now(),{halfGain:o.grade==='t'}); // cap per 20-minute board period; a teacher's ghost gains half
+    const o=ownerSnap.data(),cap=awayCapOf(config);
+    ladderResult.owner=ladderEntry(duel.ghost,o);
+    const d=ghostDefend(o,-next.baseDelta,ladderPrep.season,periodOf(Date.now()),cap,p.player.username,Date.now(),{halfGain:o.grade==='t'&&half});
     if(d){tx.update(defendRef,{rp:d.rp,away:d.away,updatedAt:serverTimestamp()});defence={id:duel.ghost,change:d.applied,entry:ladderEntry(duel.ghost,{...o,rp:d.rp})};}
    }
   }
+  if(!leanRun)tx.update(runRef,{status:'submitted',score:b.score,finishedAt:serverTimestamp()});
   void old;void fields;void scoreRef; // v169 Normal Mode scores are no longer saved (rankEntries)
  });}catch(e){
   if(run&&/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||''))){forgetMeta();
@@ -665,14 +689,21 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
  if(leanRun&&local)keepRun({...local,status:'submitted',score:b.score,finishedMs:Date.now()}); // v158.4 claims check this copy
  let ranked=null;
  if(ladderResult&&ladderPrep){
+  // Only committed results affect rotation. A transaction retry, Back or a bot cannot add a loss.
+  if(!duel.bot)noteDuel(p.id,ladderPrep.season,ladderResult.reset,duel.ghost,ladderResult.won);
   const others=ladderPrep.entries.filter(e=>e.id!==p.id);
-  const o=rankedOutcome(others,ladderPrep.season,ladderResult.prev,ladderResult.next);
+  if(ladderResult.owner){
+   const i=others.findIndex(e=>e.id===duel.ghost);
+   if(i>=0)others[i]=ladderResult.owner;else others.push(ladderResult.owner);
+  }
+  const beforeEntries=others.slice();
   if(defence){const i=others.findIndex(e=>e.id===defence.id);if(i>=0)others[i]={...others[i],rp:defence.entry.rp};} // v158.4 the ghost owner's new rating, straight away
-  ranked={ghostChange:defence?.change??0,season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,capped:!!ladderResult.capped,bot:!!ladderResult.bot,botCap:RANKED.botCap,opp:duel.opp,today:ladderResult.next.dayGames??null,dailyDuels:RANKED.dailyDuels,before:o.before,after:o.after,change:o.change};
+  const o=rankedOutcome(beforeEntries,ladderPrep.season,ladderResult.prev,ladderResult.next,others);
+  ranked={halfGain:ladderResult.halfGain,ghostChange:defence?.change??0,season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,capped:!!ladderResult.capped,bot:!!ladderResult.bot,botCap:RANKED.botCap,opp:ladderResult.opp,today:ladderResult.next.dayGames??null,dailyDuels:RANKED.dailyDuels,before:o.before,after:o.after,change:o.change};
   // Show this result straight away on the Ranked screen (others refresh every 10 minutes).
   const list=rankedStandings([...others,ladderResult.next],ladderPrep.season);
   boardSaved=++boardVersion;
-  keepLadder({ok:true,season:ladderPrep.season,me_id:p.id,me:list.find(e=>e.id===p.id),entries:list,builtAt:ladderPrep.builtAt||Date.now(),rules:RANKED}); // v148.96 keep the shared board's time: the update countdown stays true
+  keepLadder({ok:true,endsAt:rankedConfigCache?.endsAt??null,away:ladderResult.prevAway||[],awayCap:rankedConfigCache?.awayCap??RANKED.awayCap,season:ladderPrep.season,me_id:p.id,me:list.find(e=>e.id===p.id),entries:list,builtAt:ladderPrep.builtAt||Date.now(),rules:RANKED}); // v148.96 keep the shared board's time: the update countdown stays true
  }
  return {ok:true,mode:run.mode,grade:run.grade,ranked,ruleset:`spark-${run.mode}-${run.grade}-v${run.vocabRevision}-c${run.configRevision}`};
 }
@@ -1215,66 +1246,129 @@ async function rankedLadder(b={}){
 }
 // ---- v148.71 Ghost duels ----------------------------------------------------------------------
 // duelGhosts/{publicId}: each player's newest good duel (2 operators + when each word was typed).
-// Finding a duel reads the Ranked board (usually cached) and at most 3 ghost documents.
+// Read current ladder ratings in pages and load replays only for eligible opponents.
 const DUEL_MARK='v148-71';
 const ghostOut=(id,d)=>d?{id,name:d.name,grade:d.grade||'',season:d.season,rating:d.rating,ops:d.ops,w:d.w,swap:d.swap,dur:d.dur}:null;
-// v148.79 matchmaking: the classmates just above you come first (nearest rating first). Each one's
-// ghost must be a fair fight for your pace (between ½× and 2× your words per second); the last
-// opponent goes to the back of the queue. Nobody fits → the client builds a training ghost from
-// your own pattern. At most 4 ghost documents are read.
-const duelPace=g=>{const w=Array.isArray(g?.w)?g.w:[],ok=w.filter(v=>v&1).length;return ok>=8?ok/Math.max(20,Number(g.dur)||0):0;};
-let ghostSearch=null; // v148.87 last ghost search (2 minutes)
+// Rank by live ladder RP. Recording.rating is a snapshot and can lag ghost defence.
+// Keep only public opponent IDs and counters on this device, scoped by player and season.
+const duelHistoryMemory=new Map();
+const duelHistoryKey=(id,season,reset)=>'rpgDuelRotation:'+id+':'+season+':'+reset;
+function rotationFor(key){
+ let h=duelHistoryMemory.get(key);
+ try{
+  const disk=JSON.parse(localStorage.getItem(key)||'null');
+  if(disk&&Array.isArray(disk.rows)&&(!h||disk.seq>=h.seq))h=disk;
+ }catch(_){}
+ const rows=new Map();
+ for(const r of (h?.rows||[]).slice(-RANKED.maxEntries)){
+  if(/^P\d{6,}$/.test(r?.id)&&Number.isSafeInteger(r.at)&&r.at>0)rows.set(r.id,{id:r.id,at:r.at,losses:Math.max(0,Math.min(2,r.losses|0))});
+ }
+ return {seq:Number.isSafeInteger(h?.seq)?h.seq:0,rows};
+}
+function noteDuel(id,season,reset,opponent,won){
+ if(!opponent||opponent===id||!/^P\d{6,}$/.test(opponent))return;
+ const key=duelHistoryKey(id,season,reset),h=rotationFor(key),old=h.rows.get(opponent);
+ h.rows.delete(opponent);
+ h.rows.set(opponent,{id:opponent,at:++h.seq,losses:won?0:Math.min(2,(old?.losses||0)+1)});
+ const record={seq:h.seq,rows:[...h.rows.values()].slice(-RANKED.maxEntries)};
+ duelHistoryMemory.set(key,record);
+ try{localStorage.setItem(key,JSON.stringify(record));}catch(_){}
+}
+function duelPace(g,season){
+ if(!g||g.season!==season||!Array.isArray(g.ops)||g.ops.length!==2||
+    !g.ops.every(op=>typeof op==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(op)&&(!window.RPG_DUEL?.OP_IDS||window.RPG_DUEL.OP_IDS.includes(op)))||
+    !Number.isInteger(g.dur)||g.dur<=0||g.dur>600||!Array.isArray(g.w)||g.w.length<20||g.w.length>1000)return 0;
+ let correct=0,last=-1;
+ for(const event of g.w){
+  if(!Number.isInteger(event)||event<0||event>24003)return 0;
+  const tick=Math.floor(event/4);
+  if(tick<last||tick>g.dur*10+5)return 0;
+  last=tick;correct+=event&1;
+ }
+ const rate=correct/Math.max(20,g.dur);
+ return correct>=8&&rate<5?rate:0;
+}
+const resetStamp=()=>rankedConfigCache?.resetAt?.toMillis?.()||0;
+const teacherGainOf=cfg=>cfg?.gain==='normal'?'normal':'half';
+const teacherGainRef=()=>ref('cloudConfig','rankedTeacherRP');
+async function readTeacherGain(){return teacherGainOf(await read('cloudConfig','rankedTeacherRP'));}
 async function duelFind(b={}){
- const epoch=connectionEpoch;
- const info=await rankedSeasonInfo(true);if(info.closed)return {ok:true,ghost:null,closed:true,endsAt:info.endsAt,season:info.season,why:'closed'}; // v148.84
- const lad=await rankedLadder(b),me=lad.me||{id:lad.me_id,rp:RANKED.startRP},myRp=Number(me.rp)||RANKED.startRP;
- // v148.91 daily limit: after RANKED.dailyDuels rated duels today (Japan date), Ranked rests until midnight.
- {const today=getJstDate(),n=me.day===today?Number(me.dayGames)||0:0;if(n>=RANKED.dailyDuels)return {ok:true,ghost:null,me,rest:true,why:'rest',today:n,cap:RANKED.dailyDuels};}
+ const epoch=connectionEpoch,owner=uid(),started=Date.now();
+ const info=await rankedSeasonInfo(true);if(info.closed)return {ok:true,ghost:null,closed:true,endsAt:info.endsAt,season:info.season,why:'closed'};
+ const season=info.season,reset=resetStamp(),carry=rankedConfigCache?.carry;
+ const account=await currentPlayer(b,RANKED_COPY),id=account.id;
+ const [mine,gain]=await Promise.all([read('rankLadder',id),account.player.grade==='t'?readTeacherGain():'normal']);
+ const me=mine?.season===season?ladderEntry(id,mine):{id,games:0,rp:carry&&mine?.season===season-1?softRP(mine.rp):RANKED.startRP};
+ const myRp=me.rp,halfGain=account.player.grade==='t'&&gain==='half';
+ const result={ok:true,ghost:null,me,season,reset,halfGain};
+ const today=getJstDate(),n=me.day===today?Number(me.dayGames)||0:0;
+ if(n>=RANKED.dailyDuels)return {ok:true,ghost:null,me,rest:true,why:'rest',today:n,cap:RANKED.dailyDuels};
  const duelRules=await rulesStatus(DUEL_MARK);
  if(duelRules==='unknown')throw netError('Could not verify duel settings. Try again.');
- if(duelRules!=='current')return {ok:true,ghost:null,me,rules:'old',why:'rules'};
- const last=String(b.last||''),pace=Number(b.pace)>0&&Number(b.pace)<5?Number(b.pace):0;
- // v148.87 ask the ghosts directly (their rating is saved with every duel), nearest above you first.
- // The shared board is rebuilt only every 20 min, so a classmate who just passed you was missing from it,
- // and only 3 board entries were tried, so ghosts further up were never reached.
- try{
-  // v148.87 the search is remembered for 2 minutes (back-to-back duels reuse it). Reused only when your
-  // rating did not drop since (a lower rating could bring new ghosts into range) and something still fits.
-  const season=lad.season,c=ghostSearch,usable=g=>Number(g?.rating)>=myRp;
-  let docs,full;
-  if(c&&Date.now()-c.at<120000&&c.season===season&&c.me===lad.me_id&&myRp>=c.fromRp&&(c.docs.some(d=>usable(d.g))||!c.full)){docs=c.docs.filter(d=>usable(d.g));full=c.full;}
-  else{
-   const q=await readWithDeadline(getDocsFromServer(query(collection(db,'duelGhosts'),where('rating','>=',myRp),orderBy('rating'),limit(4))),9000);
-   if(epoch!==connectionEpoch)throw netError('Connection interrupted. Please try again.');
-   docs=q.docs.map(x=>({id:x.id,g:x.data()}));full=q.docs.length>=4;
-   ghostSearch={at:Date.now(),season,me:lad.me_id,fromRp:myRp,docs,full};
-  }
-  const cand=docs.filter(({id,g})=>id!==lad.me_id&&Number(g?.season)===Number(season)&&Array.isArray(g?.w)&&g.w.length>=20&&Array.isArray(g?.ops)&&g.ops.length===2);
-  // nothing usable among 4 old-season ghosts → let the board decide; otherwise this list is the answer
-  if(cand.length||!full){
-   const order=[...cand.filter(c=>c.id!==last),...cand.filter(c=>c.id===last)];let why2=cand.length?'no-ghost':'top';
-   for(const c of order){
-    const gp=duelPace(c.g);
-    if(pace&&gp&&(gp>pace*2||gp<pace*0.75)){why2='pace';continue;} // v158.1 0.5× → 0.75×: much slower ghosts were too easy
-    const e=lad.entries.find(x=>x.id===c.id);
-    return {ok:true,me,why:'above',ghost:{...ghostOut(c.id,c.g),rating:e?Number(e.rp)||0:Number(c.g.rating)||0,name:e?.name||c.g.name,grade:e?.grade||c.g.grade||'',above:cand.indexOf(c)+1}}; // v158.4 rating = the board's (it follows ghost wins/losses)
-   }
-   return {ok:true,ghost:null,me,why:why2};
-  }
- }catch(e){if(transportFailure(e)||isQuota(e))throw e;/* older rules (ghost list is teacher-only): use the board below */}
- const above=lad.entries.filter(e=>e.id!==lad.me_id&&(Number(e.rp)||0)>=myRp).sort((x,y)=>(x.rp-y.rp)||String(x.id).localeCompare(String(y.id)));
- // the 3 nearest above you, then (a rematch beats no classmate at all) your last opponent if it is close
- const queue=[...above.filter(e=>e.id!==last).slice(0,3),...above.slice(0,6).filter(e=>e.id===last)];
- if(!queue.length)return {ok:true,ghost:null,me,why:'top'};
- let why='no-ghost';
- for(const e of queue){
-  let g=null;try{g=await read('duelGhosts',e.id);}catch(error){if(transportFailure(error)||isQuota(error))throw error;g=null;}
-  if(!(g&&Array.isArray(g.w)&&g.w.length>=20&&Array.isArray(g.ops)&&g.ops.length===2))continue;
-  const gp=duelPace(g);
-  if(pace&&gp&&(gp>pace*2||gp<pace*0.75)){why='pace';continue;} // v158.1 0.5× → 0.75×
-  return {ok:true,me,why:'above',ghost:{...ghostOut(e.id,g),rating:e.rp,name:e.name||g.name,grade:e.grade||g.grade||'',above:above.indexOf(e)+1}};
+ if(duelRules!=='current')return {...result,rules:'old',why:'rules'};
+ const history=rotationFor(duelHistoryKey(id,season,reset));
+ const pace=Number(b.pace)>0&&Number(b.pace)<5?Number(b.pace):0;
+ // A placement run has no waiting for falling words. It can set a ceiling
+ // for a first duel, but shouldn't exclude slower replays on that basis.
+ const ceiling=pace||(Number(b.placement)>0&&Number(b.placement)<5?Number(b.placement):0);
+ const seen=new Set([id]),deferred=[],repeat=[],protectedPool=[];
+ let why='top';
+ function checkSearch(){
+  if(typeof b.cancelled==='function'&&b.cancelled())throw Error('Match search cancelled.');
+  if(epoch!==connectionEpoch||owner!==uid()||Date.now()-started>11000)throw netError('Search interrupted. Try again.');
  }
- return {ok:true,ghost:null,me,why};
+ // Read only the recordings we need. Look past missing, old and incompatible ghosts.
+ async function choose(list){
+  for(let i=0;i<list.length;i+=2){
+   checkSearch();
+   const pair=list.slice(i,i+2);
+   const ghosts=await Promise.all(pair.map(e=>read('duelGhosts',e.id)));
+   checkSearch();
+   for(let k=0;k<pair.length;k++){
+    const e=pair[k],g=ghosts[k];
+    if(g?.public_id&&g.public_id!==e.id)continue;
+    const gp=duelPace(g,season);
+    if(!gp)continue;
+    if((ceiling&&gp>ceiling*2)||(pace&&gp<pace*0.75)){why='pace';continue;}
+    if(info.endsAt&&Date.now()>=info.endsAt)return {...result,closed:true,endsAt:info.endsAt,why:'closed'};
+    return {...result,why:e.rp>myRp?'above':'equal',ghost:{...ghostOut(e.id,g),rating:e.rp,name:e.name||g.name,grade:e.grade||g.grade||''}};
+   }
+  }
+  return null;
+ }
+ const oldest=(x,y)=>x.at-y.at||x.rp-y.rp||x.id.localeCompare(y.id);
+ // Strictly higher ratings first. Query ties separately so a wall of tied players
+ // cannot hide anyone above. A snapshot cursor also handles a page of identical RP.
+ for(const comparison of ['>','==']){
+  let cursor=null;
+  do{
+   checkSearch();
+   const size=cursor?16:6;
+   const q=query(collection(db,'rankLadder'),where('rp',comparison,myRp),orderBy('rp'),...(cursor?[startAfter(cursor)]:[]),limit(size));
+   const {docs}=await readWithDeadline(getDocsFromServer(q),9000);
+   checkSearch();
+   const fresh=[];
+   for(const snap of docs){
+    const e=snap.data();
+    if(seen.has(snap.id)||!/^P\d{6,}$/.test(snap.id)||e.season!==season||!(e.games>0)||!Number.isInteger(e.rp)||e.rp<myRp)continue;
+    seen.add(snap.id);
+    if(why==='top')why='no-ghost';
+    const past=history.rows.get(snap.id),row={id:snap.id,rp:e.rp,name:e.name,grade:e.grade,at:past?.at||0};
+    if(past?.losses>=2)protectedPool.push(row);
+    else if(past&&past.at===history.seq)repeat.push(row);
+    else if(past)deferred.push(row);
+    else fresh.push(row);
+   }
+   const found=await choose(fresh);
+   if(found)return found;
+   cursor=docs.length===size?docs.at(-1):null;
+  }while(cursor);
+  const rotated=await choose(deferred.splice(0).sort(oldest));
+  if(rotated)return rotated;
+ }
+ // Prefer even a rematch over a two-loss pairing. If everybody is protected,
+ // rotate the least recently played first instead of stranding the student.
+ return await choose(repeat)||await choose(protectedPool.sort(oldest))||{...result,why};
 }
 async function duelGhostSave(b={}){
  if((await rulesStatus(DUEL_MARK))!=='current')return {ok:false,skipped:'rules'};
@@ -1283,8 +1377,9 @@ async function duelGhostSave(b={}){
  const w=(Array.isArray(b.w)?b.w:[]).filter(v=>Number.isInteger(v)&&v>=0&&v<=24004).slice(0,1000);
  if(ops.length!==2||w.length<20)return {ok:false,skipped:'short'};
  const doc={public_id:p.id,uid:uid(),name:p.player.username,grade:p.player.grade||null,season,
-  rating:Math.max(0,Math.min(5000,Math.trunc(Number(b.rating)||RANKED.startRP))),ops,w,
+  rating:Math.max(0,Math.min(5000,Math.trunc(Number(b.rating??RANKED.startRP)))),ops,w,
   swap:Number.isInteger(b.swap)&&b.swap>=0&&b.swap<=6000?b.swap:-1,dur:Math.max(0,Math.min(600,Math.trunc(Number(b.dur)||0))),updatedAt:serverTimestamp()};
+ if((b.season!=null&&b.season!==season)||!duelPace(doc,season))return {ok:false,skipped:'invalid'};
  await setDoc(ref('duelGhosts',p.id),doc);
  return {ok:true};
 }
@@ -1310,6 +1405,14 @@ async function rankedSeason(fresh=false){
 }
 async function rankedAdmin(body={}){
  await teacher();
+ // Existing cloudConfig permissions restrict writes to the teacher. Keep the
+ // policy independent of the season and the ghost points cap.
+ if(body.action==='teacherGain'){
+  if(!['half','normal'].includes(body.gain))err('Choose Half or Normal.');
+  await setDoc(teacherGainRef(),{gain:body.gain,updatedAt:serverTimestamp()},{merge:true});
+  return {ok:true,teacherGain:body.gain};
+ }
+ if(body.action==='getTeacherGain')return {ok:true,teacherGain:await readTeacherGain()};
  if(body.action==='reset'){
   // Next Season (soft reset): RP moves halfway back to 1000 on each player's first run.
   const cur=await rankedSeason(true),season=cur+1,endsAt=seasonEnds(body);
@@ -1361,7 +1464,7 @@ async function rankedAdmin(body={}){
  const raw=d.docs.map(x=>({...ladderEntry(x.id,x.data()),grade:gradeOf(x),lastScore:x.data().lastScore||0,updatedAt:x.data().updatedAt?.toMillis?.()||0}));
  const extra=new Map(raw.map(e=>[e.id,e]));
  const list=rankedStandings(raw,season).map(e=>({...e,lastScore:extra.get(e.id)?.lastScore||0,updatedAt:extra.get(e.id)?.updatedAt||0}));
- return {ok:true,season,resetAt:rankedConfigCache?.resetAt?.toMillis?.()||null,endsAt:rankedConfigCache?.endsAt??null,awayCap:rankedConfigCache?.awayCap??RANKED.awayCap,lean:await lean(),entries:list};
+ return {ok:true,season,resetAt:rankedConfigCache?.resetAt?.toMillis?.()||null,endsAt:rankedConfigCache?.endsAt??null,awayCap:rankedConfigCache?.awayCap??RANKED.awayCap,teacherGain:await readTeacherGain(),lean:await lean(),entries:list};
 }
 async function passConfig(fresh=false){
  const PASS_CFG_MS=30*60000; // v158.3 30 min in localStorage (was 5 min per tab): the season settings rarely change
@@ -1787,7 +1890,7 @@ let bootReady=false, blocked=true;
     keepIdentity({uid:bootUid,at,session:{code,publicId:id},card:account.card});
     playerSnapshot={uid:bootUid,at,promise:Promise.resolve(account)};
     keepPlayerTab(playerSnapshot);
-    rankedConfigCache=null;ghostSearch=null;
+    rankedConfigCache=null;
     try{sessionStorage.removeItem('rpgV66Interrupted');sessionStorage.removeItem(LADDER_CACHE_KEY);}catch(_){}
     retryStep=0;connectionEpoch++;blocked=false;window.RPG_V66_DISCONNECTED=false;
     window.dispatchEvent(new Event('rpg-v66-online'));

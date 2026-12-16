@@ -80,10 +80,21 @@
     <button class="td-btn danger" type="button" id="seasonEndNow">End now</button>
     <button class="td-btn" type="button" id="seasonEndClear">Remove timer</button>
    </div>
+   <div class="td-inline td-season-controls td-teacher-rp">
+    <label class="td-season-label">Teacher RP gain
+     <select id="teacherGain" disabled aria-describedby="teacherGainHint">
+      <option value="half">Half (50%, default)</option>
+      <option value="normal">Normal (100%)</option>
+     </select>
+    </label>
+    <button class="td-btn" type="button" id="teacherGainSave" disabled>Save</button>
+    <span class="td-sub" role="status" id="teacherGainState">Loading…</span>
+   </div>
+   <p class="td-sub" id="teacherGainHint">Applies to all 先生 accounts, including their ghost wins. Losses stay at full value. Training and ghost limits still apply.</p>
    <div class="td-inline td-season-controls td-awaycap">
     <label class="td-season-label">Ghost points <select id="awayCap"><option value="30">Up to ±30 per board update</option><option value="60" selected>Up to ±60 per board update (default)</option><option value="100">Up to ±100 per board update</option><option value="0">No limit</option><option value="-1">Off</option></select></label>
     <button class="td-btn" type="button" id="awayCapSave">Save</button>
-    <span class="td-sub" id="awayCapState">When a classmate beats a student's ghost, the owner loses the rating the classmate gained; when the ghost wins, the owner gains.</span>
+    <span class="td-sub" id="awayCapState">Limit the rating each player can gain or lose through ghost defense.</span>
    </div>
    <p class="td-sub">Students see “ENDS IN …” in Ranked. When the time is up, Ranked closes (no new duels; a duel already running still counts) until you set a later time or press <b>Next Season</b>. You can change the time whenever you like, even after it ended.</p>
   </div>
@@ -134,6 +145,6 @@
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="cloud-qr.js"></script><script src="card-print.js?v=165"></script>
-<script type="module" src="teacher-dashboard.js?v=170"></script>
+<script type="module" src="teacher-dashboard.js?v=174"></script>
 <script type="module" src="playtest-export.js?v=148.62"></script>
 </body></html>
