@@ -5,7 +5,7 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=174');
+await import('./online-spark.js?v=175');
 import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=170';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,writeBatch,query,where} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
@@ -34,7 +34,7 @@ function studentRow(code,cardData,p){
 }
 // v158.5 Firebase saver: the class list (about 2 reads per student), the setup check and the Ranked table are kept for a
 // few minutes in this tab, so reopening the dashboard does not download them again. Refresh always reloads them.
-const TD_KEY=k=>'rpgTd:'+k;
+const TD_KEY=k=>'rpgTd:'+(k==='ranked'?'ranked175':k);
 function tdGet(k,ms){try{const v=JSON.parse(sessionStorage.getItem(TD_KEY(k))||'null');return v&&Date.now()-v.at>=0&&Date.now()-v.at<ms?v.v:null;}catch(_){return null;}}
 function tdSet(k,v){try{sessionStorage.setItem(TD_KEY(k),JSON.stringify({at:Date.now(),v}));}catch(_){}}
 const tdKeepStudents=()=>tdSet('students',students);
@@ -385,6 +385,12 @@ $('teacherGainSave').addEventListener('click',async()=>{
 });
 // v148.71 ghost duels: rating board, wins–losses (the ladder's avg field stores wins)
 const wlOf=e=>{const g=e.games||0,w=Math.min(g,e.wins??e.avg??0);return {w,l:g-w,pct:g?Math.round(w/g*100):0};};
+// Older rows keep their lifetime W–L. Never infer an opponent type for them.
+function splitRecord(row){
+ const a=row.activity||{},num=n=>Math.max(0,Math.trunc(Number(n)||0));
+ const pw=num(a.playerWins),tw=num(a.trainingWins),played=num(a.players),trained=num(a.training);
+ return [pw,num(played-pw),tw,num(trained-tw),num(a.earned),num(a.lost),num(row.games-played-trained)];
+}
 const whenText=ms=>{if(!ms)return '—';const d=new Date(ms);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});};
 async function rankedLoad(force=true){
  if(gainSaving)return;
@@ -399,15 +405,17 @@ async function rankedLoad(force=true){
   rankedData=data;gainShow(data.teacherGain);if(!cached)tdSet('ranked',rankedData);seasonSet(rankedData.endsAt??null);capShow(rankedData.awayCap,rankedData.lean);
   const list=rankedData.entries||[],duels=list.reduce((a,e)=>a+(e.games||0),0);
   info.textContent=`Season ${rankedData.season} · ${list.length} player${list.length===1?'':'s'} · ${fmt(duels)} duel${duels===1?'':'s'}`+(rankedData.resetAt?` · reset ${whenText(rankedData.resetAt)}`:'');
-  rows.innerHTML=list.length?list.map(e=>{const r=wlOf(e);return `<tr><td>${e.position??'—'}</td><td><strong>${esc(e.name||'Player')}</strong><br><small class="td-sub">${esc(e.id)}</small></td>
-   <td>${fmt(e.rp)}</td><td>${fmt(r.w)}–${fmt(r.l)}</td><td>${fmt(e.games)}</td><td>${r.pct}%</td><td>${fmt(e.best)}</td><td>${fmt(e.lastScore)}</td><td>${whenText(e.updatedAt)}</td></tr>`;}).join('')
-   :'<tr><td colspan="9" class="td-empty">No duels this season yet.</td></tr>';
+  rows.innerHTML=list.length?list.map(e=>{const r=wlOf(e),[pw,pl,tw,tl,gain,loss]=splitRecord(e);return `<tr><td>${e.position??'—'}</td><td><strong>${esc(e.name||'Player')}</strong><br><small class="td-sub">${esc(e.id)}</small></td>
+   <td>${fmt(e.rp)}</td><td>${fmt(r.w)}–${fmt(r.l)}</td><td>${fmt(e.games)}</td><td>${r.pct}%</td>
+   <td class="num">${fmt(pw)}–${fmt(pl)}</td><td class="num">${fmt(tw)}–${fmt(tl)}</td>
+   <td class="num">+${fmt(gain)} / −${fmt(loss)}</td><td>${fmt(e.best)}</td><td>${fmt(e.lastScore)}</td><td>${whenText(e.updatedAt)}</td></tr>`;}).join('')
+   :'<tr><td colspan="12" class="td-empty">No duels this season yet.</td></tr>';
   $('rankedCsv').disabled=!list.length;
- }catch(e){if(request!==rankedLoadId)return;gainShow(null);info.textContent=errorMessage(e);rows.innerHTML=`<tr><td colspan="9" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
+ }catch(e){if(request!==rankedLoadId)return;gainShow(null);info.textContent=errorMessage(e);rows.innerHTML=`<tr><td colspan="12" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
 }
 $('rankedRefresh').addEventListener('click',()=>void rankedLoad(true));
 // ---------- v158.4 ghost defence cap ----------
-const capText=n=>n<0?'Off: ghosts never change their owner\'s rating.':n>0?`A ghost can win or lose up to ${n} rating points for its owner between two board updates (every 20 minutes), then the limit starts again. Over a day the rating settles where the ghost wins about half its duels; the student climbs back by playing.`:'No limit on ghost points. Teacher RP gain still applies.';
+const capText=n=>n<0?'Off: ghosts never change their owner\'s rating.':n>0?`Net change from ghost defense is limited to ±${n} RP per 20 minutes. Students below 1,000 RP lose up to 50% less on defense.`:'No limit on ghost points. Teacher RP gain still applies.';
 function capShow(n,lean){const el=$('awayCap');if(!el)return;if(Number.isInteger(n)){if(![...el.options].some(o=>o.value===String(n)))el.add(new Option(`Up to ±${n} per board update`,String(n)));el.value=String(n);}
  $('awayCapState').textContent=lean===false?'Publish the newest Firebase rules first: until then ghosts do not change their owner\'s rating.':capText(Number(el.value));}
 $('awayCapSave')?.addEventListener('click',async()=>{
@@ -463,9 +471,13 @@ $('seasonEndClear').addEventListener('click',()=>{
 });
 $('rankedCsv').addEventListener('click',()=>{
  const list=rankedData?.entries||[];if(!list.length)return;
- const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
- const lines=[['Position','Student','Player ID','Rating','Wins','Losses','Duels','Win %','Best score','Last score','Last played'].map(q).join(',')]
-  .concat(list.map(e=>{const r=wlOf(e);return [e.position??'',e.name,e.id,e.rp,r.w,r.l,e.games,r.pct,e.best,e.lastScore,e.updatedAt?new Date(e.updatedAt).toISOString():''].map(q).join(',');}));
+ const q=v=>{
+  let cell=String(v??'');
+  if(typeof v==='string'&&/^\s*[=+@-]/.test(cell))cell="'"+cell;
+  return '"'+cell.replace(/"/g,'""')+'"';
+ };
+ const lines=[['Position','Student','Player ID','Rating','Wins','Losses','Duels','Win %','Player wins','Player losses','Training wins','Training losses','Defense RP earned','Defense RP lost','Earlier unclassified duels','Best score','Last score','Updated'].map(q).join(',')]
+  .concat(list.map(e=>{const r=wlOf(e);return [e.position??'',e.name,e.id,e.rp,r.w,r.l,e.games,r.pct,...splitRecord(e),e.best,e.lastScore,e.updatedAt?new Date(e.updatedAt).toISOString():''].map(q).join(',');}));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));
  a.download=`ranked-season-${rankedData.season}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
 });

@@ -1755,7 +1755,7 @@ width:min(600px, calc(100% - 30px));
   <link rel="preload" as="script" href="story-mode.js?v=170">
   <link rel="preload" as="script" href="adventure_rewards.js?v=81">
   <link rel="preload" as="script" href="guild-coins.js?v=148.37">
-  <link rel="preload" as="script" href="adventure_engine.js?v=174">
+  <link rel="preload" as="script" href="adventure_engine.js?v=175">
   <link rel="stylesheet" href="rpg-theme.css" />
   <link rel="stylesheet" href="adventure-ui.css?v=143.2" />
 <link rel="stylesheet" href="story-mode.css?v=148.85">
@@ -2018,7 +2018,7 @@ width:min(600px, calc(100% - 30px));
   </div>
 
 <script src="asset-manifest.js?v=171"></script>
-<script src="media-loader.js?v=137.0"></script><script src="loading-screen.js?v=158.1"></script><script src="bgm-slots.js?v=3"></script><script src="endless-ramp.js?v=1"></script><link rel="stylesheet" id="rkCss" href="ranked-lobby.css?v=172"><script src="ranked-lobby.js?v=174"></script><script src="duel-ghost.js?v=174"></script><script src="duel-fx.js?v=152"></script>
+<script src="media-loader.js?v=137.0"></script><script src="loading-screen.js?v=158.1"></script><script src="bgm-slots.js?v=3"></script><script src="endless-ramp.js?v=1"></script><link rel="stylesheet" id="rkCss" href="ranked-lobby.css?v=175"><script src="ranked-lobby.js?v=175"></script><script src="duel-ghost.js?v=175"></script><script src="duel-fx.js?v=152"></script>
 <script src="performance-meter.js?v=69"></script>
 <script src="game-mechanics.js?v=147.0"></script>
 <script src="operator-passives.js?v=148.89"></script>
@@ -2089,7 +2089,7 @@ function retryGame(){
  opening.textContent='Check Wi-Fi to open Adventure.';opening.append(button);button.focus();
 }
 const startTimer=setTimeout(retryGame,15000);
-try{await import("./online-boot-v66.js?v=174");}
+try{await import("./online-boot-v66.js?v=175");}
 catch(error){retryGame();}
 finally{clearTimeout(startTimer);}
 </script>

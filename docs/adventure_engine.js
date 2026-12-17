@@ -1672,6 +1672,11 @@ const achOverlay = document.getElementById("achOverlay");
     // Operator passives are allowed in ranked runs. Offline/locally cached runs remain unranked.
     if(runLocalOnly){rankedRun=null;window.RPG_V66_COMPETITIVE_ACTIVE=false;return;}
     if(currentMode==='shared'&&(rankedTutorialActive||rankedCalibActive)){rankedRun=null;window.RPG_V66_COMPETITIVE_ACTIVE=false;return;} // v148.44 tutorial: nothing is saved
+    // v175 Unranked training never registers a run, buffers a loss, updates
+    // the player's public ghost or claims a Ranked reward.
+    if(currentMode==='shared'&&duelPending?.ghost?.match?.bot&&duelPending.ghost.match.practice){
+      rankedRun=null;window.RPG_V66_COMPETITIVE_ACTIVE=false;return;
+    }
     rankedRun=['normal','challenge','shared'].includes(currentMode)
       ? {mode:currentMode,grade:currentMode==='shared'?'all':(assignedRankGrade||cleanClassYear(profile?.classYear)),
          vocabPool:currentMode==='shared'?'all':assignedVocabPool,
@@ -1806,6 +1811,7 @@ const achOverlay = document.getElementById("achOverlay");
   }
   async function submitRankedCompletion(){
     const run=rankedRun;
+    if(currentMode==='shared'&&duelInfo?.practice)return {ok:true,ranked:{practice:duelInfo.practice,bot:true,delta:0}};
     if(!run||run.submitted||run.mode!==currentMode)return;
     run.submitted=true;
     const duel=run.mode==='shared'?duelSubmitInfo():null;
@@ -1823,8 +1829,8 @@ const achOverlay = document.getElementById("achOverlay");
         body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:run.mode,
           grade:run.grade,vocab_pool:run.vocabPool,vocab_revision:run.vocabRevision,run_token:run.run_token,ruleset,score,completed:true,lead:run.lead||undefined,duel:duel||undefined})});
       const data=await r.json();if(run.mode==='shared')rankedPendingClear(run.run_token);if(!r.ok||!data.ok)throw Error(data.error||'Ranking save failed.');
-      if(gameState==='victory'&&run.mode!=='normal')pushMsg('RANK SAVED'); // v169 Normal scores are not saved
-      if(duel&&data.ranked)duelSaveGhost(data.ranked.rp,data.ranked.season,recording,duel.won); // v148.71 your duel becomes your ghost
+      if(gameState==='victory'&&run.mode!=='normal'&&!data.ranked?.practice)pushMsg('RANK SAVED'); // v169 Normal scores are not saved
+      if(duel&&data.ranked&&!data.ranked.practice)duelSaveGhost(data.ranked.rp,data.ranked.season,recording,duel.won); // v148.71 your duel becomes your ghost
       return {ok:true,token:run.run_token,mode:run.mode,ranked:data.ranked||null};
     }catch(e){
       // v148.90 the class Firebase hit its free daily limit: say so on the result screen
@@ -3250,7 +3256,7 @@ async function startRankedWithSquad(opts={}){
   document.body.classList.add('ranked-run');
   const g=window.RPG_TUTORIAL_GUIDE,K='RANKED TUTORIAL';
   let picked=null;
-  try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':`GHOST DUEL · VS ${String(ghost?.name||'GHOST').toUpperCase()}`,title:'SELECT 2 OPERATORS',
+  try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':ghost?.match?.practice?'PRACTICE · 0 RP':`GHOST DUEL · VS ${String(ghost?.name||'GHOST').toUpperCase()}`,title:'SELECT 2 OPERATORS',
     // v148.98 tap box 01 -> the list pops out -> tap an operator -> READY -> tap box 02 -> ...
     onOpen:tutorial&&g?({slot})=>g.show({target:()=>slot(),park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick 2 operators',text:'Pick 2 operators. Tap box 01!'}):undefined,
     onExpand:tutorial&&g?(n,{roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard:not([disabled]):not(.kurone-blocked)')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:n?'Pick your 2nd operator':'Pick 2 operators',
@@ -7634,7 +7640,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   function duelStart(){
     if(duelRt||!duelPending||currentMode!=='shared'||!window.RPG_DUEL)return;
     const p=duelPending;duelPending=null;
-    duelInfo={ghost:window.RPG_DUEL.cleanGhost(p.ghost),tutorial:!!p.tutorial};duelResult=null;
+    duelInfo={ghost:window.RPG_DUEL.cleanGhost(p.ghost),tutorial:!!p.tutorial,practice:p.ghost.match?.bot?p.ghost.match.practice||'':''};duelResult=null;
     duelRt=window.RPG_DUEL.createDuel({ghost:p.ghost,tutorial:!!p.tutorial,seed:Date.now()&0x7fffffff,myOps:storySquad.ids.slice(0,2),myPace:window.RPG_DUEL.myPace?.(ADVENTURE_CONTEXT.card_code)||0}); // v158.1 slow ghosts catch up
     duelMeter=window.RPG_DUEL.createMeter?.()||null; // v148.81 your real typing speed (hidden)
     duelRt.setLive(activeOperatorId);duelFx={};globalThis.RPG_DUEL_LIVE=true; // field-clearing passives trigger less often in a duel
@@ -7795,7 +7801,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   function duelView(){
     if(!duelInfo)return null;
     const g=duelInfo.ghost,st=duelRt?.stats||{};
-    return {won:!!duelResult?.won,how:endlessEndReason,name:g?.name||'Ghost',rating:g?.rating??1000,bot:!!g?.bot,ops:g?.ops||[],
+    return {won:!!duelResult?.won,how:endlessEndReason,name:g?.name||'Ghost',rating:g?.rating??1000,bot:!!g?.bot,practice:duelInfo.practice,ops:g?.ops||[],
       sent:Math.round(st.sent||0),blocked:Math.round(st.blocked||0),attacks:Math.round(st.attacks||0),marksHit:st.marksHit||0,marksMissed:st.marksMissed||0,
       fill:Math.round((duelRt?.view?.().fill||0)*100)};
   }
@@ -7828,7 +7834,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   })() : (async()=>{
     const ranked=await submitRankedCompletion();
     // v148.16: All Grades Challenge clears also earn Battle Pass points.
-    if(ranked?.ok&&ranked.mode==='shared'&&!runLocalOnly&&!window.RPG_V66_DISCONNECTED)void window.RPG_PASS?.afterRun?.({mode:'shared',runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses});
+    if(ranked?.ok&&!ranked.ranked?.practice&&ranked.mode==='shared'&&!runLocalOnly&&!window.RPG_V66_DISCONNECTED)void window.RPG_PASS?.afterRun?.({mode:'shared',runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses});
     return ranked;
   })();
 

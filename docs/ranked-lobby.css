@@ -598,3 +598,25 @@
 @keyframes rk-away-in{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
 .rk-away p{margin:0;font-weight:800}.rk-away.is-up p{color:#7dffb1}.rk-away.is-down p{color:#ff9aa8}.rk-away p small{color:#cdb6c6;font-weight:600}
 .rk-away-ok{margin-top:8px;min-width:72px;padding:6px 14px;border:0;border-radius:6px;background:#ff4fa3;color:#fff;font:800 13px/1 var(--ak-display,inherit);cursor:pointer}
+
+/* v175 Personal RP breakdown. The rows always show the actual credited change. */
+.rk-result .rk-practice-mode{color:var(--cyan);letter-spacing:.08em}
+.rk-result .rk-comeback{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;max-width:100%;box-sizing:border-box;padding:8px 14px;border:1px solid #66f0f4b8;background:linear-gradient(108deg,#10323c,#1f1b34 52%,#35203c);border-radius:9px;box-shadow:inset 3px 0 0 var(--cyan),0 2px 0 #0b0a16;color:#f5fdff;font:700 13px/1.25 var(--ch-font);font-variant-numeric:tabular-nums}
+.rk-comeback span{color:#e7dfed;padding-right:10px;border-right:1px solid #ffffff4f}
+.rk-comeback b{font-size:12px;letter-spacing:.08em;color:var(--cyan)}
+.rk-comeback strong{font-size:17px;color:#95ffce}
+.rk-result .rk-res-rank:has(.rk-comeback){gap:7px}
+@media(prefers-reduced-motion:no-preference){
+ .rk-comeback{animation:rk-recovery-in .36s cubic-bezier(.17,.88,.29,1.15) both}
+ .rk-comeback::after{content:"";position:absolute;pointer-events:none;inset:0;transform:translateX(-110%);background:linear-gradient(112deg,transparent 38%,#97faff3d,transparent 64%);animation:rk-recovery-light .68s .21s ease-out both}
+ .rk-comeback strong{animation:rk-recovery-value .33s .17s ease-out both}
+ @keyframes rk-recovery-in{from{opacity:0;transform:translateY(7px) scale(.96)}to{opacity:1;transform:none}}
+ @keyframes rk-recovery-light{to{transform:translateX(110%)}}
+ @keyframes rk-recovery-value{from{opacity:.3;transform:scale(.9)}65%{transform:scale(1.07)}to{opacity:1;transform:none}}
+}
+@media(max-height:730px){
+ .rk-result .rk-res-win:has(.rk-comeback) .rk-res-in{padding-block:10px;gap:6px}
+ .rk-result .rk-res-win:has(.rk-comeback) .rk-res-upset{flex-direction:row;gap:8px;margin:2px auto}
+ .rk-result .rk-res-win:has(.rk-comeback) .rk-res-upset b{font-size:18px}
+}
+@media(max-width:490px){.rk-result .rk-comeback{gap:5px 8px}.rk-comeback span{width:100%;border:0;padding:0}}

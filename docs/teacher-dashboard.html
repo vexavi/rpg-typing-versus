@@ -68,9 +68,10 @@
   <div class="td-card-head"><div><h2 id="rankedTitle">Ranked ghost duels (All Grades Challenge)</h2><p class="td-sub" id="rankedInfo">Loading…</p></div>
    <div class="td-inline"><button class="td-btn" type="button" id="rankedRefresh">Refresh</button><button class="td-btn" type="button" id="rankedCsv" disabled>Download CSV</button></div></div>
   <div class="td-table-wrap td-ranked-wrap"><table class="td-table" aria-describedby="rankedInfo">
-   <thead><tr><th>#</th><th>Student</th><th>Rating</th><th>W–L</th><th>Duels</th><th>Win %</th><th>Best</th><th>Last</th><th>Last played</th></tr></thead>
-   <tbody id="rankedRows"><tr><td colspan="9" class="td-empty">Loading…</td></tr></tbody>
+   <thead><tr><th>#</th><th>Student</th><th>Rating</th><th>W–L</th><th>Duels</th><th>Win %</th><th>Player W–L</th><th>Training W–L</th><th>Defense RP<br><small>Earned / lost</small></th><th>Best</th><th>Last</th><th>Updated</th></tr></thead>
+   <tbody id="rankedRows"><tr><td colspan="12" class="td-empty">Loading…</td></tr></tbody>
   </table></div>
+  <p class="td-sub">Player, training and defense columns cover rated results since v175. Older games stay in the season totals. Practice is excluded. Training pays up to +3 RP per win and costs 8 RP per loss. After five training wins today or at 1,050 RP, training becomes practice.</p>
   <div class="td-season" id="seasonBox">
    <div class="td-season-head"><strong>Season timer</strong> <span class="td-season-state" id="seasonState">Loading…</span></div>
    <div class="td-inline td-season-controls">
@@ -92,7 +93,7 @@
    </div>
    <p class="td-sub" id="teacherGainHint">Applies to all 先生 accounts, including their ghost wins. Losses stay at full value. Training and ghost limits still apply.</p>
    <div class="td-inline td-season-controls td-awaycap">
-    <label class="td-season-label">Ghost points <select id="awayCap"><option value="30">Up to ±30 per board update</option><option value="60" selected>Up to ±60 per board update (default)</option><option value="100">Up to ±100 per board update</option><option value="0">No limit</option><option value="-1">Off</option></select></label>
+    <label class="td-season-label">Ghost points <select id="awayCap"><option value="20" selected>Up to ±20 per board update (default)</option><option value="30">Up to ±30 per board update</option><option value="60">Up to ±60 per board update</option><option value="100">Up to ±100 per board update</option><option value="0">No limit</option><option value="-1">Off</option></select></label>
     <button class="td-btn" type="button" id="awayCapSave">Save</button>
     <span class="td-sub" id="awayCapState">Limit the rating each player can gain or lose through ghost defense.</span>
    </div>
@@ -101,7 +102,7 @@
   <div class="td-card-foot td-inline">
    <button class="td-btn primary" type="button" id="rankedReset">Next Season</button>
    <button class="td-btn danger" type="button" id="rankedHard">Hard Reset (testing)</button>
-   <span class="td-sub" id="rankedStatus" role="status">Every duel is against a classmate's recorded ghost; a win raises the duel rating, a loss lowers it. <b>Next Season</b>: ratings move halfway back to 1000. <b>Hard Reset</b>: deletes all ranked results and ghosts and starts again at Season 1. Neither touches the Battle Pass, operators or coins.</span>
+   <span class="td-sub" id="rankedStatus" role="status">Ranked looks for a player above or tied first, then up to 150 RP below. <b>Next Season</b> moves ratings halfway back to 1,000. <b>Hard Reset</b> deletes ranked results and ghosts and starts again at Season 1. Both keep Battle Pass progress, operators and coins.</span>
   </div>
  </section>
 
@@ -145,6 +146,6 @@
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="cloud-qr.js"></script><script src="card-print.js?v=165"></script>
-<script type="module" src="teacher-dashboard.js?v=174"></script>
+<script type="module" src="teacher-dashboard.js?v=175"></script>
 <script type="module" src="playtest-export.js?v=148.62"></script>
 </body></html>

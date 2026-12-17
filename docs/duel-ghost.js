@@ -38,7 +38,7 @@
   spawnFrom:0.55,spawnTo:1.05,minSpawnMs:620,maxSpawnMs:2800,levelSec:30,fallStep:0.10,
   comebackFill:0.7,comebackMult:1.25, // your field 70 %+ full: sends ×1.25
   startRating:1000,eloK:32,minDelta:-25,maxDelta:35,
-  botEloScale:0.5,botCap:1150,botPacePer100:0.05, // v148.77 training ghosts: half rating, max 1150, +5 % pace per 100 rating above 1000
+  botWin:3,botLoss:8,botCap:1050,botPacePer100:0.05, // Bare stakes for standalone previews. Live quotes come from ranked-core.
   tutorialSec:45,tutorialCap:8,tutorialKoFrom:16, // the tutorial ghost cannot fall before its demo attack
   adjMin:0.7,adjMax:1.8,adjStep:0.15,adjFast:4, // v148.79 matchmaking: each training duel nudges the next ghost (up to ±16 %, ±27 % in your first 4) toward a close fight
   botSpeedMul:1.2,botSpeedSlope:0.35, // v148.81 training ghost answers/s = your typing speed × (1.2 at 0.7 answers/s, more for fast typists, 1.05–1.6)
@@ -187,10 +187,9 @@
  function elo(mine,theirs,won,bot=false){
   const e=1/(1+Math.pow(10,(int(theirs)-int(mine))/400));
   let d=clamp(Math.round(D.eloK*((won?1:0)-e)),D.minDelta,D.maxDelta);
-  if(!bot)return d;
-  // v148.77 training ghost: half, at least ±1; a win can't take you above botCap (same as ranked-core)
-  d=Math.round(d*D.botEloScale);if(d===0)d=won?1:-1;
-  if(won)d=Math.min(d,Math.max(0,D.botCap-int(mine)));
+  if(!bot)return int(theirs)<int(mine)?Math.min(d,won?15:-17):d;
+  const room=Math.max(0,D.botCap-int(mine));
+  d=room?(won?Math.min(room,D.botWin):-D.botLoss):0;
   return d;
  }
 
