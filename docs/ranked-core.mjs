@@ -2,7 +2,7 @@
  * transaction and the tests.
  *
  * New players start at 1000. Each duel is against a classmate's ghost
- * (Elo, K 32) or a training ghost (fixed stakes and daily limits).
+ * (Elo, K 32) or a training ghost (diminishing stakes per Japan day).
  * Beating a higher-rated ghost gives more, losing to a lower-rated one costs more. A change is
  * clamped to −25 … +35 (the Firestore rules check the same limits).
  * The board is sorted by rating; it shows wins–losses. No tiers, no placement games.
@@ -11,7 +11,7 @@
  */
 export const RANKED=Object.freeze({
  startRP:1000,minDelta:-25,maxDelta:35,eloK:32,placementGames:0,
- botWin:3,botLoss:8,botCap:1050,botWinsPerDay:5,belowStep:50,belowMax:150,
+ belowStep:50,belowStandard:150,belowMax:200,closePace:0.15,
  snapshotMs:20*60*1000,maxEntries:500, // v148.36: shared board rebuilt at most every 20 min (own results update locally)
  awayCap:20,awayCapMax:500,awayLog:8, // v158.4 ghost defence. Teacher setting: N = at most ±N per board refresh (20 min), 0 = no limit, -1 = off
  dailyDuels:20 // v148.91 rated duels per student per Japan day (keeps a busy after-school day inside the free Firebase limits)
@@ -29,11 +29,18 @@ export function eloDelta(mine,theirs,won){
  if(gap<0)d=Math.min(d,won?15:-17);
  return d;
 }
-export function duelDelta(mine,theirs,won,bot){
- if(!bot)return {delta:eloDelta(mine,theirs,won),capped:false};
- const room=Math.max(0,RANKED.botCap-int(mine));
- if(!room)return {delta:0,capped:true};
- return {delta:won?Math.min(room,RANKED.botWin):-RANKED.botLoss,capped:won&&room<RANKED.botWin};
+// The next training win sets the stakes for either result. Only wins move
+// the daily tier. All twenty duels are rated, even at the top of the board.
+export function trainingStake(wins=0){
+ const n=int(wins);
+ return n<3?4:n<6?3:n<10?2:1;
+}
+export function duelDelta(mine,theirs,won,bot,trainingWins=0){
+ return {delta:bot?(won?1:-1)*trainingStake(trainingWins):eloDelta(mine,theirs,won)};
+}
+export function trainingScale(streak,recovering=false){
+ const n=int(streak),percent=n<3?100:n<5?105:n<7?110:n<9?115:120;
+ return percent*(recovering?90:100)/10000;
 }
 // Keep the season totals in one typed log entry next to the recent defence
 // events. They travel in the same transaction and survive event eviction.
@@ -46,7 +53,14 @@ export function rankedTotals(row,season){
  const s=Array.isArray(log)?log.find(isSummary):null;
  const count=k=>Math.max(0,int(s?.[k]));
  return {kind:'seasonTotals',date:String(s?.date||''),today:count('today'),training:count('training'),players:count('players'),
-  trainingWins:count('trainingWins'),playerWins:count('playerWins'),earned:count('earned'),lost:count('lost')};
+  trainingWins:count('trainingWins'),playerWins:count('playerWins'),earned:count('earned'),lost:count('lost'),
+  recent:String(s?.recent||'').replace(/[^WL]/g,'').slice(-5),recoveryLeft:Math.min(2,count('recoveryLeft')),streak:Math.min(9,count('streak'))};
+}
+// Use the same season and eligibility checks at matchmaking and at commit.
+// Other players challenging a recording never advance the owner's form.
+export function duelForm(row,season,teacher=false){
+ const s=rankedTotals(row,season);
+ return {recovering:!teacher&&s.recoveryLeft>0,streak:s.streak};
 }
 function activityLog(events,totals){
  // Once the log is full, store the totals alongside the latest event
@@ -63,24 +77,36 @@ export function trainingToday(prev,day){
 export function activityAfter(prev,next,day,period){
  const old=prev?.season===next.season?prev.away:null,s=rankedTotals(prev,next.season);
  s.today=trainingToday(prev,day);s.date=day;
- if(next.bot){s.training++;if(next.won){s.trainingWins++;s.today++;}}
- else{s.players++;if(next.won)s.playerWins++;}
+ if(next.bot){
+  s.training++;
+  if(next.won){s.trainingWins++;s.today++;s.streak=Math.min(9,s.streak+1);}
+  else s.streak=0;
+ }else{s.players++;if(next.won)s.playerWins++;}
+ // Last five active results, including training. Losses during a recovery
+ // cannot restart the two-win countdown. No inferred results for old rows.
+ if(next.teacher){s.recent='';s.recoveryLeft=0;}
+ else{
+  s.recent=(s.recent+(next.won?'W':'L')).slice(-5);
+  if(s.recoveryLeft){if(next.won)s.recoveryLeft--;}
+  else if(s.recent.length===5&&s.recent.replace(/W/g,'').length>=4)s.recoveryLeft=2;
+ }
  return {per:old?.per||period,net:int(old?.net),log:activityLog(defenceEvents(old),s)};
 }
-// Equal and uphill only. A bonus cannot turn a loss into a gain. Keep the
-// original change separate so an opponent never pays for recovery assistance.
+// Keep the original change separate so an opponent never pays for personal
+// bonuses. Apply low-RP help first, then halve the remaining loss.
 export function quoteDuel(mine,theirs,won,bot,opts={}){
  mine=Math.max(0,int(mine));theirs=int(theirs);
- const practice=bot?(mine>=RANKED.botCap?'ceiling':opts.trainingWins>=RANKED.botWinsPerDay?'daily':''):'';
- if(practice)return {baseDelta:0,delta:0,bonus:0,capped:true,practice};
- const raw=duelDelta(mine,theirs,won,bot);
+ const raw=duelDelta(mine,theirs,won,bot,opts.trainingWins);
  const baseDelta=Math.max(-mine,raw.delta)||0;
  const eligible=!bot&&!opts.teacher&&!opts.halfGain&&mine<RANKED.startRP&&theirs>=mine;
  const aid=eligible?clamp(Math.round((RANKED.startRP-mine)/25),1,8):0;
- const bonus=Math.min(aid,won?RANKED.maxDelta-baseDelta:Math.max(0,-baseDelta-1));
- let delta=baseDelta+bonus;
+ const aidUsed=Math.min(aid,won?RANKED.maxDelta-baseDelta:Math.max(0,-baseDelta-1));
+ let delta=baseDelta+aidUsed;
+ // Odd losses round in the student's favor, with a 1 RP minimum at positive RP.
+ if(opts.recovering&&!opts.teacher&&!opts.halfGain&&delta<0)delta=-Math.max(1,Math.floor(-delta/2));
+ const bonus=delta-baseDelta;
  if(opts.halfGain&&delta>0)delta=Math.max(1,Math.round(delta/2));
- return {baseDelta,delta,bonus,capped:raw.capped,practice};
+ return {baseDelta,delta,bonus};
 }
 export function defenceReduction(rp){
  const gap=clamp(RANKED.startRP-int(rp),0,200);
@@ -95,11 +121,12 @@ export function applyDuel(prev,score,season,duel={},opts={}){
  const base=carried?{rp:softRP(prev.rp),games:0,avg:0,best:0}:fresh?{rp:RANKED.startRP,games:0,avg:0,best:0}:prev;
  const wins0=int(base.avg)>int(base.games)?0:int(base.avg); // v148.72: an entry from the old score ladder (avg = average score) starts at 0 wins
  const won=!!duel.won,opp=Number.isFinite(Number(duel.opp))?clamp(int(duel.opp),0,5000):int(base.rp);
- const stakes=quoteDuel(base.rp,opp,won,!!duel.bot,{...opts,teacher:opts.teacher??(prev?.grade==='t')});
- if(stakes.practice)return {...base,season:int(season),won,bot:true,...stakes};
+ const teacher=opts.teacher??(prev?.grade==='t');
+ const {recovering}=duelForm(prev,int(season),teacher);
+ const stakes=quoteDuel(base.rp,opp,won,!!duel.bot,{...opts,teacher,recovering});
  score=Math.max(0,int(score));
  return {season:int(season),rp:Math.max(0,int(base.rp)+stakes.delta),games:int(base.games)+1,avg:wins0+(won?1:0),
-  best:Math.max(int(base.best),score),lastScore:score,...stakes,won,bot:!!duel.bot};
+  best:Math.max(int(base.best),score),lastScore:score,...stakes,won,teacher,bot:!!duel.bot};
 }
 /** v158.4 Ghost defence (before individual modifiers and caps): when a classmate beats your ghost you lose what they gained; when your ghost wins
  *  you gain what they lost. The challenger's change is worked out from the owner's CURRENT rating, so an overrated ghost

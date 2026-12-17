@@ -600,7 +600,6 @@
 .rk-away-ok{margin-top:8px;min-width:72px;padding:6px 14px;border:0;border-radius:6px;background:#ff4fa3;color:#fff;font:800 13px/1 var(--ak-display,inherit);cursor:pointer}
 
 /* v175 Personal RP breakdown. The rows always show the actual credited change. */
-.rk-result .rk-practice-mode{color:var(--cyan);letter-spacing:.08em}
 .rk-result .rk-comeback{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;max-width:100%;box-sizing:border-box;padding:8px 14px;border:1px solid #66f0f4b8;background:linear-gradient(108deg,#10323c,#1f1b34 52%,#35203c);border-radius:9px;box-shadow:inset 3px 0 0 var(--cyan),0 2px 0 #0b0a16;color:#f5fdff;font:700 13px/1.25 var(--ch-font);font-variant-numeric:tabular-nums}
 .rk-comeback span{color:#e7dfed;padding-right:10px;border-right:1px solid #ffffff4f}
 .rk-comeback b{font-size:12px;letter-spacing:.08em;color:var(--cyan)}

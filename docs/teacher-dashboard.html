@@ -71,7 +71,11 @@
    <thead><tr><th>#</th><th>Student</th><th>Rating</th><th>W–L</th><th>Duels</th><th>Win %</th><th>Player W–L</th><th>Training W–L</th><th>Defense RP<br><small>Earned / lost</small></th><th>Best</th><th>Last</th><th>Updated</th></tr></thead>
    <tbody id="rankedRows"><tr><td colspan="12" class="td-empty">Loading…</td></tr></tbody>
   </table></div>
-  <p class="td-sub">Player, training and defense columns cover rated results since v175. Older games stay in the season totals. Practice is excluded. Training pays up to +3 RP per win and costs 8 RP per loss. After five training wins today or at 1,050 RP, training becomes practice.</p>
+   <p class="td-sub">Player, training and defense columns cover rated results since v175. Older games stay in the season totals. All 20 daily duels count toward rating, including training at any RP.</p>
+   <details class="td-sub"><summary>Training stakes and student support</summary>
+    <p>Training starts at ±4 RP. After 3, 6 and 10 training wins that day, the stakes fall to ±3, ±2 and ±1 RP. The daily count resets at midnight in Japan. Every two training wins starting with the third, the next ghost gets 5% faster, up to 20%. A training loss resets that speed bonus.</p>
+    <p>Students who lose at least four of their last five ranked duels face 10% slower training ghosts and lose half the usual RP until they win twice. Losses round down to a minimum of 1 RP while a student has RP left. This support applies to duels students play themselves. It leaves their opponents’ rewards unchanged.</p>
+   </details>
   <div class="td-season" id="seasonBox">
    <div class="td-season-head"><strong>Season timer</strong> <span class="td-season-state" id="seasonState">Loading…</span></div>
    <div class="td-inline td-season-controls">
@@ -91,7 +95,7 @@
     <button class="td-btn" type="button" id="teacherGainSave" disabled>Save</button>
     <span class="td-sub" role="status" id="teacherGainState">Loading…</span>
    </div>
-   <p class="td-sub" id="teacherGainHint">Applies to all 先生 accounts, including their ghost wins. Losses stay at full value. Training and ghost limits still apply.</p>
+   <p class="td-sub" id="teacherGainHint">Applies to all 先生 accounts, including their ghost wins. Losses stay at full value. Teachers do not receive student recovery bonuses.</p>
    <div class="td-inline td-season-controls td-awaycap">
     <label class="td-season-label">Ghost points <select id="awayCap"><option value="20" selected>Up to ±20 per board update (default)</option><option value="30">Up to ±30 per board update</option><option value="60">Up to ±60 per board update</option><option value="100">Up to ±100 per board update</option><option value="0">No limit</option><option value="-1">Off</option></select></label>
     <button class="td-btn" type="button" id="awayCapSave">Save</button>
@@ -102,7 +106,7 @@
   <div class="td-card-foot td-inline">
    <button class="td-btn primary" type="button" id="rankedReset">Next Season</button>
    <button class="td-btn danger" type="button" id="rankedHard">Hard Reset (testing)</button>
-   <span class="td-sub" id="rankedStatus" role="status">Ranked looks for a player above or tied first, then up to 150 RP below. <b>Next Season</b> moves ratings halfway back to 1,000. <b>Hard Reset</b> deletes ranked results and ghosts and starts again at Season 1. Both keep Battle Pass progress, operators and coins.</span>
+   <span class="td-sub" id="rankedStatus" role="status">Ranked checks higher and tied ratings first, then up to 150 RP below. It can go 200 RP below when typing speeds are within 15%. <b>Next Season</b> moves ratings halfway back to 1,000. <b>Hard Reset</b> deletes ranked results and ghosts and starts again at Season 1. Both keep Battle Pass progress, operators and coins.</span>
   </div>
  </section>
 
@@ -146,6 +150,6 @@
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="cloud-qr.js"></script><script src="card-print.js?v=165"></script>
-<script type="module" src="teacher-dashboard.js?v=175"></script>
+<script type="module" src="teacher-dashboard.js?v=176"></script>
 <script type="module" src="playtest-export.js?v=148.62"></script>
 </body></html>

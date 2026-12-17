@@ -32,7 +32,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=175';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=176';document.head.appendChild(l);
  }
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
@@ -426,7 +426,7 @@
    await wait(Math.max(0,900-(Date.now()-t0)));if(mm.cancelled||!live(owner))return;
    ghost=r?.ghost||null;why=r?.why||'';
    mine=r.me?.rp??mine;halfGain=r.halfGain===true;stakes=r.stakes;
-   match={season:r.season??s.season,reset:r.reset??0,id:ghost?.id||'bot',bot:!ghost||!!ghost.bot,practice:!ghost?stakes?.practice||'':''};
+   match={season:r.season??s.season,reset:r.reset??0,id:ghost?.id||'bot',bot:!ghost||!!ghost.bot};
    if(r?.closed){mm.close();release();if(lastData){lastData={...lastData,endsAt:r.endsAt??lastData.endsAt};render(lastData);}seasonOverWindow();return;}
    if(r?.rest){mm.close();release();if(lastData){lastData={...lastData,me:{...(lastData.me||{}),day:jstToday(),dayGames:r.today}};render(lastData);}return;} // v148.91 daily limit
    done(ghost?`${ghost.name} · ${fmt(ghost.rating)}`:'');
@@ -438,7 +438,10 @@
     await wait(700);if(mm.cancelled||!live(owner))return;
     read(f.n||f.acc?`${f.acc?`${Math.round(f.acc*100)}% right`:''}${f.acc&&f.last.length?' · ':''}${f.last.length?`last ${f.last.map(x=>x>0?'W':'L').join(' ')}`:''}`:'First duel: starting at an even pace');
     const build=mm.step('Building a training ghost for a close fight…');
-    if(D)ghost=D.matchBot?D.matchBot(mine,card,Date.now()&0x7fffffff):D.botGhost(mine,Date.now()&0x7fffffff,{pace});
+    if(D){
+     const seed=Date.now()&0x7fffffff,scale=stakes?.trainingScale??1;
+     ghost=D.matchBot?D.matchBot(mine,card,seed,scale):D.botGhost(mine,seed,{pace,trainingScale:scale});
+    }
     await wait(600);if(mm.cancelled||!live(owner))return;
     build(true);
    }
@@ -454,20 +457,18 @@
   const D=DUEL(),bot=!!ghost.bot,base=D?D.elo(mine,ghost.rating,true,bot):16;
   const win=stakes?.win??(halfGain&&base>0?Math.max(1,Math.round(base/2)):base);
   const lose=stakes?.loss??Math.max(-mine,D?D.elo(mine,ghost.rating,false,bot):-16);
-  const practice=stakes?.practice;
-  const note=practice?(practice==='daily'?'You earned RP for 5 training wins today.':'Training RP stops at 1,050.')+' No RP or daily duel used.'
-   :bot&&stakes?'Training wins today · '+fmt(stakes.trainingWins)+' / '+fmt(stakes.trainingMax)
+  const note=bot&&stakes?'Training wins today · '+fmt(stakes.trainingWins)
    :stakes?.bonus?'Includes a +'+fmt(stakes.bonus)+' RP comeback bonus on a win.'
    :ghost.rating<mine?'Lower rating · smaller reward, more RP at risk.':'';
 
-  // v148.80 the training-ghost note and the ghost's operator list are gone (not useful to students)
+  // Only the challenger sees the quoted stakes and personal adjustments.
   const w=document.createElement('div');w.className='rk-result rk-vs';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Ghost duel');
   w.innerHTML=`<div class="rk-res-win">${sticker(STICKERS.hype.file,'rk-reaction')}<div class="rk-win-bar"><span>MATCH_FOUND.exe</span><i>— □ ×</i></div>
-   <div class="rk-res-in"><small>${practice?'PRACTICE · UNRANKED':'RANKED · GHOST DUEL'}</small>
+   <div class="rk-res-in"><small>RANKED · GHOST DUEL</small>
     <div class="rk-vs-row"><span class="rk-vs-side"><img src="${esc(iconSrc(opts.myIcon))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(opts.myName||'You')}</b><small>${fmt(mine)}</small></span>
      <i class="rk-vs-x" aria-hidden="true">VS</i>
      <span class="rk-vs-side is-ghost"><img src="${esc(iconSrc(ghost.ops?.[0]))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(ghost.name||'Ghost')}</b><small>${ghost.bot?'TRAINING GHOST':`${fmt(ghost.rating)} · ${ghost.rating>mine?'higher rating':ghost.rating<mine?'lower rating':'same rating'}`}</small>${gradeChip(ghost.grade)}</span></div>
-    <p class="rk-vs-stakes">${practice?'<span class="rk-practice-mode">PRACTICE · 0 RP</span>':`<span class="is-up">WIN +${Math.max(0,win)}</span><span class="is-down">LOSE ${lose<0?'−':''}${Math.abs(Math.min(0,lose))}</span>`}</p>
+    <p class="rk-vs-stakes"><span class="is-up">WIN +${Math.max(0,win)}</span><span class="is-down">LOSE ${lose<0?'−':''}${Math.abs(Math.min(0,lose))}</span></p>
     ${note?`<p class="rk-vs-note">${esc(note)}</p>`:''}
     <div class="rk-confirm-btns"><button type="button" class="rk-play rk-vs-go">PICK SQUAD <span aria-hidden="true">▶</span></button></div>
     <button type="button" class="rk-vs-back">Back</button></div></div>`;
@@ -877,7 +878,7 @@
   const detail=d?`VS ${esc(d.name)} · ${esc(o.time||'')}`:`${esc(o.time||'')}`;
   const stats=d?`<ul class="rk-res-stats"><li><b>${fmt(d.sent)}</b><span>words sent</span></li><li><b>${fmt(d.fill)}%</b><span>its backlog</span></li><li><b>${fmt(d.attacks)}</b><span>attacks taken</span></li><li><b>${fmt(d.marksHit)}/${fmt(d.marksHit+d.marksMissed)}</b><span>marks cleared</span></li></ul>`:'';
   w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>${o.tutorial?'TUTORIAL_RESULT.exe':'RESULT.exe'}</span><i>— □ ×</i></div>
-   <div class="rk-res-in"><small>${o.tutorial?'RANKED TUTORIAL · NOT SAVED':d?.practice?'PRACTICE · UNRANKED':'RANKED · GHOST DUEL'}</small><p class="rk-res-score rk-res-verdict is-${won?'win':'loss'}"><b>${headline}</b></p><p class="rk-res-lv">${detail}</p>${stats}
+   <div class="rk-res-in"><small>${o.tutorial?'RANKED TUTORIAL · NOT SAVED':'RANKED · GHOST DUEL'}</small><p class="rk-res-score rk-res-verdict is-${won?'win':'loss'}"><b>${headline}</b></p><p class="rk-res-lv">${detail}</p>${stats}
     <div class="rk-res-rank"><p class="rk-wait"><span class="rk-spin" aria-hidden="true"></span>Updating your rating…</p></div>
     <button type="button" class="rk-play rk-continue" disabled>CONTINUE <span aria-hidden="true">▶</span></button></div></div>`;
   if(o.tutorial)w.querySelector('.rk-res-win').insertAdjacentHTML('beforeend',`<img class="rk-gi-chibi rk-res-chibi" src="${esc(CHIBI())}" alt="" aria-hidden="true" decoding="async" draggable="false">`);
@@ -889,10 +890,6 @@
   btn.addEventListener('click',done);
   Promise.resolve(promise).then(r=>{
    if(o.tutorial){box.innerHTML=tutorialResult(won);return;}
-   if(r?.practice||d?.practice){
-    box.innerHTML='<p class="rk-res-change rk-practice-mode">PRACTICE · 0 RP</p><p class="rk-res-line">Rating and win record unchanged. No daily duel used.</p>';
-    return;
-   }
    if(r&&r.quota){box.innerHTML=`<p class="rk-res-change is-held">RATING NOT SAVED</p><p class="rk-res-line">${esc(r.error)}</p>`;return;} // v148.90 class Firebase daily limit
    if(!r||r.ok===false){box.innerHTML='<p class="rk-res-change is-held">RATING NOT SAVED</p><p class="rk-res-line">The duel was not ranked (offline or the save failed).</p>';return;}
    const up=r.delta>=0,sign=r.delta>0?'+':r.delta<0?'−':'±';
@@ -906,7 +903,7 @@
     <p class="rk-res-change is-${r.change==='up'||r.change==='first'?'up':r.change==='down'?'down':'held'}">${esc(moved)}</p>
     <p class="rk-res-line rk-res-wl">${fmt(r.wins)}–${fmt(r.losses)} this season</p>
     ${r.halfGain&&r.delta>0?'<p class="rk-res-line rk-res-note">先生 · Half RP gain</p>':''}
-    ${r.bot?`<p class="rk-res-line rk-res-note">${r.rp>=r.botCap?'Training RP limit reached.':r.trainingWins>=r.trainingMax?'Training is now practice until midnight.':`Training wins today · ${fmt(r.trainingWins)} / ${fmt(r.trainingMax)}`}</p>`:''}
+    ${r.bot?`<p class="rk-res-line rk-res-note">Training wins today · ${fmt(r.trainingWins)}</p>`:''}
     ${r.ghostChange?`<p class="rk-res-line rk-res-ghost">${esc(d?.name||'Their')}'s rating ${r.ghostChange>0?'+':'−'}${fmt(Math.abs(r.ghostChange))} <span>(their ghost ${r.ghostChange>0?'won':'lost'})</span></p>`:''}
     ${r.today?`<p class="rk-res-line rk-res-day">${r.today>=(r.dailyDuels||20)?`That was ranked duel ${fmt(r.dailyDuels||20)} of ${fmt(r.dailyDuels||20)} today. Ranked rests until midnight.`:`Ranked duels today: ${fmt(r.today)} / ${fmt(r.dailyDuels||20)}`}</p>`:''}
     <p class="rk-res-line">${sticker(STICKERS[RESULT_MOOD[kind]].file,'rk-res-kurone rk-reaction')}<span><b>Kurone:</b> ${esc(pick(KURONE[kind]))}</span></p>`;

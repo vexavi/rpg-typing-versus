@@ -38,7 +38,7 @@
   spawnFrom:0.55,spawnTo:1.05,minSpawnMs:620,maxSpawnMs:2800,levelSec:30,fallStep:0.10,
   comebackFill:0.7,comebackMult:1.25, // your field 70 %+ full: sends ×1.25
   startRating:1000,eloK:32,minDelta:-25,maxDelta:35,
-  botWin:3,botLoss:8,botCap:1050,botPacePer100:0.05, // Bare stakes for standalone previews. Live quotes come from ranked-core.
+  botPacePer100:0.05,
   tutorialSec:45,tutorialCap:8,tutorialKoFrom:16, // the tutorial ghost cannot fall before its demo attack
   adjMin:0.7,adjMax:1.8,adjStep:0.15,adjFast:4, // v148.79 matchmaking: each training duel nudges the next ghost (up to ±16 %, ±27 % in your first 4) toward a close fight
   botSpeedMul:1.2,botSpeedSlope:0.35, // v148.81 training ghost answers/s = your typing speed × (1.2 at 0.7 answers/s, more for fast typists, 1.05–1.6)
@@ -108,8 +108,11 @@
   // v148.77 climbing makes them harder: +5 % pace per 100 rating above 1000 (−5 % below, 0.75×–1.5×)
   const climb=clamp(1+(int(rating)-D.startRating)/100*D.botPacePer100,0.75,1.5);
   const adj=o.adj>0?clamp(o.adj,D.adjMin,D.adjMax):1; // v148.79 matchmaking: how your last training duels went
-  const R=rng(seed),r=o.rate||(o.pace>0?clamp(o.pace*(o.paceMul||D.botPaceMul)*climb*adj,0.2,2.4):clamp((0.3+(int(rating)-700)/600*0.3)*adj,0.22,1.2)),
-   acc=o.acc||clamp(0.84+(r-0.4)*0.08,0.8,0.94);
+  const R=rng(seed),adaptive=o.pace>0?clamp(o.pace*(o.paceMul||D.botPaceMul)*climb*adj,0.2,2.4):clamp((0.3+(int(rating)-700)/600*0.3)*adj,0.22,1.2);
+  // Adjust answer spacing after the normal calibration. Explicit tutorial
+  // rates, thinking pauses and accuracy stay independent of ranked form.
+  const r=o.rate||adaptive*clamp(Number(o.trainingScale)||1,0.9,1.2),
+   acc=o.acc||clamp(0.84+((o.rate||adaptive)-0.4)*0.08,0.8,0.94);
   const w=[];let t=1.5+R(),next=6+R()*8;
   while(t<D.durSec&&w.length<D.maxEvents){w.push(enc(t,R()<acc,R()<0.14));t+=(0.55+R()*0.9)/r;
    if(--next<=0){t+=0.8+R()*2.2;next=6+R()*8;}} // a pause every 6–14 answers
@@ -178,19 +181,19 @@
    result(){return {...m};}};}
  /** The training ghost matchmaking builds for you: your typing speed (or, before any, your duel pace)
   *  × your form, your accuracy. */
- function matchBot(rating,card,seed=Date.now()){
+ function matchBot(rating,card,seed=Date.now(),trainingScale=1){
   const sp=mySpeed(card),pace=myPace(card),f=myForm(card),a=sp?.acc||f.acc,acc=a?clamp(a+0.02,0.8,0.95):0;
-  const g=botGhost(rating,seed,sp?{pace:sp.aps,paceMul:clamp(D.botSpeedMul+D.botSpeedSlope*(sp.aps-0.7),1.05,1.6),adj:f.adj,...(acc?{acc}:{})}:{pace,adj:f.adj,...(acc?{acc}:{})});
+  const tuning=sp?{pace:sp.aps,paceMul:clamp(D.botSpeedMul+D.botSpeedSlope*(sp.aps-0.7),1.05,1.6)}:{pace};
+  const g=botGhost(rating,seed,{...tuning,trainingScale,adj:f.adj,...(acc?{acc}:{})});
   g.tuned={speed:sp?.aps||0,pace,acc:a,adj:f.adj,n:f.n,last:f.last};return g;
  }
  /** Elo: about +16 / −16 against an equal ghost, more for an upset, clamped −25 … +35. */
- function elo(mine,theirs,won,bot=false){
+ function elo(mine,theirs,won,bot=false,trainingWins=0){
   const e=1/(1+Math.pow(10,(int(theirs)-int(mine))/400));
   let d=clamp(Math.round(D.eloK*((won?1:0)-e)),D.minDelta,D.maxDelta);
   if(!bot)return int(theirs)<int(mine)?Math.min(d,won?15:-17):d;
-  const room=Math.max(0,D.botCap-int(mine));
-  d=room?(won?Math.min(room,D.botWin):-D.botLoss):0;
-  return d;
+  // Standalone fallback only. Normal VS and saves use ranked-core.
+  return (won?1:-1)*(trainingWins<3?4:trainingWins<6?3:trainingWins<10?2:1);
  }
 
  // ---- the duel runtime ----------------------------------------------------------------------
