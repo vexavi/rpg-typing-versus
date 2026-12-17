@@ -6,7 +6,7 @@ import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=170';
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
-import {RANKED,applyDuel,quoteDuel,duelForm,trainingScale,rankedTotals,defenceEvents,activityAfter,trainingToday,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount,defend as ghostDefend,periodOf} from './ranked-core.mjs?v=176';
+import {RANKED,applyDuel,quoteDuel,duelForm,trainingScale,rankedTotals,defenceEvents,activityAfter,trainingToday,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount,defend as ghostDefend,periodOf} from './ranked-core.mjs?v=177';
 import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
@@ -666,7 +666,7 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
    const ownerNow=ownerSnap?.exists?.()&&Number(ownerSnap.data().season)===Number(ladderPrep.season)?Math.trunc(Number(ownerSnap.data().rp)):null;
    const next=applyDuel(prev,b.score,ladderPrep.season,Number.isFinite(ownerNow)?{...duel,opp:ownerNow}:duel,{carry:config?.carry===true,teacher:p.player.grade==='t',trainingWins,halfGain:p.player.grade==='t'&&half}); // v148.35 Next Season carry-over
    if(ladderDay&&prev?.day===day&&Number(prev.dayGames)>=RANKED.dailyDuels)err('Daily duel limit reached.');
-   ladderResult={reset,bonus:next.bonus,baseDelta:next.baseDelta,trainingWins:trainingWins+Number(duel.bot&&duel.won),
+   ladderResult={reset,bonus:next.bonus,softCap:next.softCap,baseDelta:next.baseDelta,trainingWins:trainingWins+Number(duel.bot&&duel.won),
     prevAway:prev?.season===ladderPrep.season?defenceEvents(prev.away):[],opp:ownerNow??duel.opp,halfGain:p.player.grade==='t'&&half,prev:prev&&prev.season===ladderPrep.season?ladderEntry(p.id,prev):null,next:ladderEntry(p.id,{...next,name:p.player.username,grade:p.player.grade||'',icon_id:rankedLeadIcon(p,b,ladSnap),...(ladderDay?{day,dayGames:dayCount(prev,day)}:{})}),delta:next.delta,won:next.won,bot:next.bot};
    const keepAway=leanRun?{away:activityAfter(prev,next,day,periodOf(Date.now()))}:{};
    tx.set(ref('rankLadder',p.id),{public_id:p.id,uid:uid(),name:p.player.username,...(ladderGrade?{grade:p.player.grade||null}:{}),icon_id:rankedLeadIcon(p,b,ladSnap),season:next.season,rp:next.rp,games:next.games,avg:next.avg,best:next.best,lastScore:next.lastScore,...(ladderDay?{day,dayGames:dayCount(prev,day)}:{}),...keepAway,updatedAt:serverTimestamp()});
@@ -700,7 +700,7 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
   const beforeEntries=others.slice();
   if(defence){const i=others.findIndex(e=>e.id===defence.id);if(i>=0)others[i]={...others[i],rp:defence.entry.rp};} // v158.4 the ghost owner's new rating, straight away
   const o=rankedOutcome(beforeEntries,ladderPrep.season,ladderResult.prev,ladderResult.next,others);
-  ranked={baseDelta:ladderResult.baseDelta,bonus:ladderResult.bonus,trainingWins:ladderResult.trainingWins,halfGain:ladderResult.halfGain,ghostChange:defence?.change??0,season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,bot:!!ladderResult.bot,opp:ladderResult.opp,today:ladderResult.next.dayGames??null,dailyDuels:RANKED.dailyDuels,before:o.before,after:o.after,change:o.change};
+  ranked={baseDelta:ladderResult.baseDelta,bonus:ladderResult.bonus,softCap:ladderResult.softCap,trainingWins:ladderResult.trainingWins,halfGain:ladderResult.halfGain,ghostChange:defence?.change??0,season:ladderPrep.season,score:b.score,delta:ladderResult.delta,rp:ladderResult.next.rp,games:ladderResult.next.games,wins:o.after?.wins??0,losses:o.after?.losses??0,won:ladderResult.won,bot:!!ladderResult.bot,opp:ladderResult.opp,today:ladderResult.next.dayGames??null,dailyDuels:RANKED.dailyDuels,before:o.before,after:o.after,change:o.change};
   // Show this result straight away on the Ranked screen (others refresh every 10 minutes).
   const list=rankedStandings([...others,ladderResult.next],ladderPrep.season);
   boardSaved=++boardVersion;
@@ -1308,7 +1308,7 @@ async function duelFind(b={}){
  function preview(rating,bot){
   const opts={teacher,halfGain,trainingWins,recovering};
   const win=quoteDuel(myRp,rating,true,bot,opts),loss=quoteDuel(myRp,rating,false,bot,opts);
-  return {win:win.delta,loss:loss.delta,bonus:win.bonus,shield:loss.bonus,trainingWins,
+  return {win:win.delta,loss:loss.delta,bonus:win.bonus,softCap:win.softCap,shield:loss.bonus,trainingWins,
    ...(bot?{trainingScale:trainingScale(streak,recovering)}:{})};
  }
  function training(why){return {...result,why,stakes:preview(myRp,true)};}
@@ -2049,7 +2049,7 @@ const BALANCE_KEY='rpgSparkBalance',SOLO_BALANCE_MS=30*60*1000;
 function balanceStore(){try{const v=JSON.parse(localStorage.getItem(BALANCE_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch(_){return {};}}
 function saveBalanceStore(v){try{localStorage.setItem(BALANCE_KEY,JSON.stringify(v));}catch(_){}}
 window.RPG_V68_CONNECTION={reconnect:()=>reconnect(true),get requiresReload(){return recoveryStopped;},get connected(){return bootReady&&!blocked&&navigator.onLine;},get blocked(){return blocked;}};
-window.RPG_V66={ready,call:bridgeCall,ping:()=>bridgeCall('ping'),teacherToken:async()=>{await teacher();return auth.currentUser.getIdToken();},
+window.RPG_V66={ready,call:bridgeCall,quoteDuel,ping:()=>bridgeCall('ping'),teacherToken:async()=>{await teacher();return auth.currentUser.getIdToken();},
  async fetchSoloBalance(mode,stageIds=[],chapterId=null){
   if(blocked||!['practice','story'].includes(mode))return false;
   const scopes=balanceScopes(mode,stageIds,chapterId);

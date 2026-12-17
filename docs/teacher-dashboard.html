@@ -72,8 +72,10 @@
    <tbody id="rankedRows"><tr><td colspan="12" class="td-empty">Loading…</td></tr></tbody>
   </table></div>
    <p class="td-sub">Player, training and defense columns cover rated results since v175. Older games stay in the season totals. All 20 daily duels count toward rating, including training at any RP.</p>
-   <details class="td-sub"><summary>Training stakes and student support</summary>
-    <p>Training starts at ±4 RP. After 3, 6 and 10 training wins that day, the stakes fall to ±3, ±2 and ±1 RP. The daily count resets at midnight in Japan. Every two training wins starting with the third, the next ghost gets 5% faster, up to 20%. A training loss resets that speed bonus.</p>
+   <details class="td-sub"><summary>Rating soft cap, training and student support</summary>
+    <p><b>1,200 RP is a milestone.</b> Gold numbers mark ratings of 1,200 and above. Players can keep climbing. Against an equal opponent, a win earns +16 at 1,000 RP, +14 at 1,100, +10 at 1,150, +6 at 1,200, +4 at 1,250 and +2 from 1,300. Rewards change gradually between these ratings. The soft cap only affects gains, including ghost wins at the owner’s rating.</p>
+    <p>Training starts at ±4 RP. After 3, 6 and 10 training wins, the base stakes fall to ±3, ±2 and ±1. Wins pay 1 RP less at 1,151–1,199 and 2 RP less at 1,200–1,249, with a minimum of +1. From 1,250, all training wins pay +1. The daily count resets at midnight in Japan.</p>
+    <p>After 3, 5, 7 and 9 consecutive training wins, training ghosts type 5%, 10%, 15% and 20% faster. A training loss resets this speed bonus.</p>
     <p>Students who lose at least four of their last five ranked duels face 10% slower training ghosts and lose half the usual RP until they win twice. Losses round down to a minimum of 1 RP while a student has RP left. This support applies to duels students play themselves. It leaves their opponents’ rewards unchanged.</p>
    </details>
   <div class="td-season" id="seasonBox">
@@ -95,7 +97,7 @@
     <button class="td-btn" type="button" id="teacherGainSave" disabled>Save</button>
     <span class="td-sub" role="status" id="teacherGainState">Loading…</span>
    </div>
-   <p class="td-sub" id="teacherGainHint">Applies to all 先生 accounts, including their ghost wins. Losses stay at full value. Teachers do not receive student recovery bonuses.</p>
+   <p class="td-sub" id="teacherGainHint">Applies to all 先生 accounts, including their ghost wins. Half applies after the rating adjustment. Losses stay at full value. Teachers do not receive student recovery bonuses.</p>
    <div class="td-inline td-season-controls td-awaycap">
     <label class="td-season-label">Ghost points <select id="awayCap"><option value="20" selected>Up to ±20 per board update (default)</option><option value="30">Up to ±30 per board update</option><option value="60">Up to ±60 per board update</option><option value="100">Up to ±100 per board update</option><option value="0">No limit</option><option value="-1">Off</option></select></label>
     <button class="td-btn" type="button" id="awayCapSave">Save</button>
@@ -150,6 +152,6 @@
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="cloud-qr.js"></script><script src="card-print.js?v=165"></script>
-<script type="module" src="teacher-dashboard.js?v=176"></script>
+<script type="module" src="teacher-dashboard.js?v=177"></script>
 <script type="module" src="playtest-export.js?v=148.62"></script>
 </body></html>

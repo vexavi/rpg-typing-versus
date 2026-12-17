@@ -619,3 +619,19 @@
  .rk-result .rk-res-win:has(.rk-comeback) .rk-res-upset b{font-size:18px}
 }
 @media(max-width:490px){.rk-result .rk-comeback{gap:5px 8px}.rk-comeback span{width:100%;border:0;padding:0}}
+
+/* v177 · Gold numbers mark 1,200 RP without changing the layout. */
+.rk-card .rk-rating.is-gold b{
+ color:#ffe899;
+ text-shadow:2px 3px 0 #a44145,-2px -1px 0 #7b3364,0 0 .23em #ffab485e
+}
+.rk-card .rk-rating.is-gold small,.rk-comments .rk-row .rk-rp.is-gold,
+.rk-bar-box.rk-total.is-gold b,.rk-res-rp .rk-final-rating.is-gold{color:#ffe090}
+@media(prefers-reduced-motion:no-preference){
+ .rk-res-rp.is-up .rk-final-rating.is-gold{animation:rk-gold-in .65s ease-out both}
+ @keyframes rk-gold-in{
+  0%{opacity:.55;transform:translateY(3px)}
+  40%{text-shadow:0 0 10px #ffca65}
+  100%{opacity:1;transform:none;text-shadow:none}
+ }
+}

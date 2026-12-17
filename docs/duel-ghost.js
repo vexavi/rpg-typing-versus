@@ -187,7 +187,7 @@
   const g=botGhost(rating,seed,{...tuning,trainingScale,adj:f.adj,...(acc?{acc}:{})});
   g.tuned={speed:sp?.aps||0,pace,acc:a,adj:f.adj,n:f.n,last:f.last};return g;
  }
- /** Elo: about +16 / −16 against an equal ghost, more for an upset, clamped −25 … +35. */
+ /** Base Elo. The Ranked lobby and saved results use ranked-core.quoteDuel for personal adjustments. */
  function elo(mine,theirs,won,bot=false,trainingWins=0){
   const e=1/(1+Math.pow(10,(int(theirs)-int(mine))/400));
   let d=clamp(Math.round(D.eloK*((won?1:0)-e)),D.minDelta,D.maxDelta);

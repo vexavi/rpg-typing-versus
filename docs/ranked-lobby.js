@@ -32,8 +32,9 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=176';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=177';document.head.appendChild(l);
  }
+ const milestone=rp=>Number(rp)>=1200?' is-gold':'';
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
  const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
  // v148.54 grade beside each player (B groups show their year too)
@@ -43,7 +44,7 @@
   const tag=`<span class="rk-pill rk-wl" title="wins–losses">${esc(e.games?wl(e):'NEW')}</span>`;
   return `<li class="rk-row${mine?' is-me':''}"><span class="rk-pos">${e.position?`#${e.position}`:'—'}</span>
    <img class="rk-ava" src="${esc(iconSrc(mine&&opts.myIcon?opts.myIcon:e.icon_id))}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'">
-   <span class="rk-who"><span class="rk-name" title="${esc(e.name||'Player')}">${esc(e.name||'Player')}</span><span class="rk-tags">${gradeChip(e.grade)}${tag}</span></span><span class="rk-rp">${fmt(e.rp)}</span></li>`; // v148.31 name on its own line
+   <span class="rk-who"><span class="rk-name" title="${esc(e.name||'Player')}">${esc(e.name||'Player')}</span><span class="rk-tags">${gradeChip(e.grade)}${tag}</span></span><span class="rk-rp${milestone(e.rp)}">${fmt(e.rp)}</span></li>`; // v148.31 name on its own line
  }
  // ---- v148.84 season timer: "ENDS IN …" in the bar; at 0 the season is over and FIND DUEL is closed ----
  let seasonTick=0;
@@ -236,7 +237,7 @@
   const needTutorial=!tutorialDone();
   if(!needTutorial&&!opts.tutorialDone&&opts.onTutorialDone){opts.tutorialDone=true;opts.onTutorialDone();} // already played ranked (beta)
   card.innerHTML=`<div class="rk-id"><img src="${esc(iconSrc(opts.myIcon||me.icon_id))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><span class="rk-me-name">${esc(opts.myName||me.name||'Player')}</span></div>
-   <span class="rk-rating"><small>DUEL RATING</small><b>${fmt(me.rp??1000)}</b></span>
+   <span class="rk-rating${milestone(me.rp)}"><small>DUEL RATING</small><b>${fmt(me.rp??1000)}</b></span>
    <span class="rk-sub-line">${me.games?`${wl(me)} W–L · #${me.position||'—'} of ${placed}`:'No duels yet this season'}</span>
    ${duelsToday(me)?`<span class="rk-day-line${resting(me)?' is-full':''}">Ranked duels today: <b>${fmt(Math.min(duelsToday(me),dayCap()))} / ${fmt(dayCap())}</b></span>`:''}
    ${needTutorial?'<button type="button" class="rk-play rk-tut-main">TUTORIAL <span aria-hidden="true">▶</span></button>'
@@ -251,7 +252,7 @@
   list.innerHTML=rows.length?rows.map(e=>rowHtml(e,data.me_id)).join(''):'<li class="rk-empty">No duels yet.</li>';
 
   bar.innerHTML=`<span class="rk-bar-box rk-season-num">Season ${fmt(data.season)}</span>${seasonBox()}
-   <span class="rk-bar-box rk-total"><i aria-hidden="true">♥</i><b>${fmt(me.rp??1000)}</b> rating</span>
+   <span class="rk-bar-box rk-total${milestone(me.rp)}"><i aria-hidden="true">♥</i><b>${fmt(me.rp??1000)}</b> rating</span>
    <span class="rk-bar-box rk-count"><b>${fmt(rows.length)}</b> players</span>
    <span class="rk-bar-box rk-games"><b>${fmt(me.games)}</b> duels</span>
    <span class="rk-bar-box rk-record"><b>${fmt(wins(me))}</b> W <i aria-hidden="true">/</i> <b>${fmt(losses(me))}</b> L</span>`;
@@ -454,11 +455,20 @@
  function vsWindow(ghost,mine,halfGain=false,stakes){
   const owner=root;owner.inert=true;
   ensureCss();window.RPG_SFX?.windowOpen?.();
-  const D=DUEL(),bot=!!ghost.bot,base=D?D.elo(mine,ghost.rating,true,bot):16;
+  const D=DUEL(),bot=!!ghost.bot,quote=window.RPG_V66?.quoteDuel;
+  // A response with stakes already includes all personal adjustments.
+  // Older match responses can still use the same scoring code as settlement.
+  if(!stakes&&quote){
+   const settings={halfGain,teacher:opts.myGrade==='t'||halfGain};
+   const w=quote(mine,ghost.rating,true,bot,settings),l=quote(mine,ghost.rating,false,bot,settings);
+   stakes={win:w.delta,loss:l.delta,bonus:w.bonus,softCap:w.softCap};
+  }
+  const base=stakes?.win??(D?D.elo(mine,ghost.rating,true,bot):16);
   const win=stakes?.win??(halfGain&&base>0?Math.max(1,Math.round(base/2)):base);
   const lose=stakes?.loss??Math.max(-mine,D?D.elo(mine,ghost.rating,false,bot):-16);
-  const note=bot&&stakes?'Training wins today · '+fmt(stakes.trainingWins)
+  const note=bot&&stakes?.trainingWins!=null?'Training wins today · '+fmt(stakes.trainingWins)+(stakes.softCap?' · Soft cap applied':'')
    :stakes?.bonus?'Includes a +'+fmt(stakes.bonus)+' RP comeback bonus on a win.'
+   :stakes?.softCap?'Soft cap applied · Wins still earn RP.'
    :ghost.rating<mine?'Lower rating · smaller reward, more RP at risk.':'';
 
   // Only the challenger sees the quoted stakes and personal adjustments.
@@ -899,7 +909,7 @@
    // v148.89 upset banner: you beat a classmate's ghost rated 40+ above you
    if(kind==='upset'&&!r.bot){const gap=Math.round((r.opp||0)-(r.rp-r.delta));w.querySelector('.rk-res-verdict')?.insertAdjacentHTML('afterend',`<p class="rk-res-upset"><b>⚡ UPSET!</b><span>You beat a ghost rated ${fmt(gap)} above you</span></p>`);window.RPG_SFX?.burst?.();}
    const benefit=r.bonus>0?`<div class="rk-comeback" role="status"><span>${r.won?'Duel +':'Duel −'}${fmt(Math.abs(r.baseDelta))}</span><b>${r.won?'COMEBACK BONUS':'LOSS PROTECTION'}</b><strong>${r.won?'+':''}${fmt(r.bonus)} RP${r.won?'':' saved'}</strong></div>`:'';
-   box.innerHTML=`${benefit}<p class="rk-res-rp is-${up?'up':'down'}">${sign}${Math.abs(r.delta)} <span>RATING ${fmt(r.rp)}</span></p>
+   box.innerHTML=`${benefit}<p class="rk-res-rp is-${up?'up':'down'}">${sign}${Math.abs(r.delta)} <span class="rk-final-rating${milestone(r.rp)}">RATING ${fmt(r.rp)}${r.softCap>0?' · SOFT CAP APPLIED':''}</span></p>
     <p class="rk-res-change is-${r.change==='up'||r.change==='first'?'up':r.change==='down'?'down':'held'}">${esc(moved)}</p>
     <p class="rk-res-line rk-res-wl">${fmt(r.wins)}–${fmt(r.losses)} this season</p>
     ${r.halfGain&&r.delta>0?'<p class="rk-res-line rk-res-note">先生 · Half RP gain</p>':''}
@@ -911,8 +921,8 @@
  }
  // v148.71 tutorial result: what a real duel would have done (nothing is saved)
  function tutorialResult(won){
-  return `<div class="rk-res-how"><p class="is-up"><b>WIN</b><span>About +16 RP against an equal player. More for an upset.</span></p>
-    <p class="is-down"><b>LOSE</b><span>About −16 RP against an equal player. Less lost against stronger players.</span></p></div>
+  return `<div class="rk-res-how"><p class="is-up"><b>WIN</b><span>At 1,000 RP, an equal win earns +16. Higher ratings earn less.</span></p>
+    <p class="is-down"><b>LOSE</b><span>An equal loss costs 16 RP before protection. Stronger rivals cost less.</span></p></div>
    <p class="rk-res-change is-held">TUTORIAL COMPLETE</p>
    <p class="rk-res-line"><span>${won?'Training ghost busted!':'The training ghost survived this time.'} Nothing was saved. Your real duels become your ghost for classmates to fight: if they beat it you lose rating, if it wins you gain (even when you're not playing). Good luck!</span></p>`;
  }

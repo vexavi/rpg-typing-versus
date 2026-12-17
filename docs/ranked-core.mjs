@@ -21,6 +21,34 @@ export function dayCount(prev,today){return prev&&prev.day===today?Math.max(0,in
 const int=v=>Math.trunc(Number(v)||0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
+// v177. The normal win against an equal opponent is worth 16 at 1000.
+// Interpolate the target between milestones, keeping fractional precision
+// until after applying the opponent's Elo weight.
+const winCurve=[[1000,16],[1100,14],[1150,10],[1200,6],[1250,4],[1300,2]];
+function equalWinAt(rp){
+ if(rp<=winCurve[0][0])return winCurve[0][1];
+ for(let i=1;i<winCurve.length;i++){
+  const [hi,b]=winCurve[i],[lo,a]=winCurve[i-1];
+  if(rp<=hi)return a+(b-a)*(rp-lo)/(hi-lo);
+ }
+ return winCurve[winCurve.length-1][1];
+}
+// Use the winner's own pre-duel rating on both sides. Defense always
+// starts from inverse base Elo, so neither party inherits the other's cap.
+export function softCapGain(rating,points,training=false){
+ const rp=int(rating);
+ if(points<=0||rp<=RANKED.startRP)return points;
+ if(training){
+  const cut=rp>=1250?3:rp>=1200?2:rp>1150?1:0;
+  return Math.max(1,points-cut);
+ }
+ const target=equalWinAt(rp),equal=Math.round(target);
+ const scaled=Math.round(points*target/16);
+ // Preserve the incentive to play up even when rounding small gains.
+ if(points<16)return Math.max(1,Math.min(equal-1,scaled));
+ return points>16?Math.max(equal+1,scaled):equal;
+}
+
 /** Classmate stakes before personal adjustments. Even a 1 RP gap must
  * make playing down riskier than a tie after rounding. */
 export function eloDelta(mine,theirs,won){
@@ -105,8 +133,10 @@ export function quoteDuel(mine,theirs,won,bot,opts={}){
  // Odd losses round in the student's favor, with a 1 RP minimum at positive RP.
  if(opts.recovering&&!opts.teacher&&!opts.halfGain&&delta<0)delta=-Math.max(1,Math.floor(-delta/2));
  const bonus=delta-baseDelta;
- if(opts.halfGain&&delta>0)delta=Math.max(1,Math.round(delta/2));
- return {baseDelta,delta,bonus};
+ const adjusted=softCapGain(mine,delta,bot);
+ const softCap=delta-adjusted;
+ delta=opts.halfGain&&adjusted>0?Math.max(1,Math.round(adjusted/2)):adjusted;
+ return {baseDelta,delta,bonus,softCap};
 }
 export function defenceReduction(rp){
  const gap=clamp(RANKED.startRP-int(rp),0,200);
@@ -120,7 +150,9 @@ export function applyDuel(prev,score,season,duel={},opts={}){
  const carried=fresh&&!!opts.carry&&prev&&int(prev.season)===int(season)-1;
  const base=carried?{rp:softRP(prev.rp),games:0,avg:0,best:0}:fresh?{rp:RANKED.startRP,games:0,avg:0,best:0}:prev;
  const wins0=int(base.avg)>int(base.games)?0:int(base.avg); // v148.72: an entry from the old score ladder (avg = average score) starts at 0 wins
- const won=!!duel.won,opp=Number.isFinite(Number(duel.opp))?clamp(int(duel.opp),0,5000):int(base.rp);
+ // Stored recordings use a 5000 RP metadata limit. Live owner ratings
+ // come from the ladder and must agree with the VS quote beyond it.
+ const won=!!duel.won,opp=Number.isFinite(Number(duel.opp))?Math.max(0,int(duel.opp)):int(base.rp);
  const teacher=opts.teacher??(prev?.grade==='t');
  const {recovering}=duelForm(prev,int(season),teacher);
  const stakes=quoteDuel(base.rp,opp,won,!!duel.bot,{...opts,teacher,recovering});
@@ -128,9 +160,9 @@ export function applyDuel(prev,score,season,duel={},opts={}){
  return {season:int(season),rp:Math.max(0,int(base.rp)+stakes.delta),games:int(base.games)+1,avg:wins0+(won?1:0),
   best:Math.max(int(base.best),score),lastScore:score,...stakes,won,teacher,bot:!!duel.bot};
 }
-/** v158.4 Ghost defence (before individual modifiers and caps): when a classmate beats your ghost you lose what they gained; when your ghost wins
- *  you gain what they lost. The challenger's change is worked out from the owner's CURRENT rating, so an overrated ghost
- *  keeps losing smaller amounts until it sits where it wins about half its duels (Elo settles by itself).
+/** v177 Ghost defense uses the opposite of the active player's original
+ *  Elo result. Apply the owner's soft cap and teacher setting only to their
+ *  gains. Low-rating protection still applies to their losses.
  *  The cap counts per board period (RANKED.snapshotMs = 20 min, the same timer as the shared board): at most ±cap
  *  between two board refreshes, then it starts again. cap: N > 0 (default 20), 0 = no limit, -1 = off.
  *  period = periodOf(now).
@@ -140,10 +172,13 @@ export const periodOf=ms=>'p'+Math.floor(int(ms)/RANKED.snapshotMs);
  *  prev = the owner's ladder entry, change = inverse base Elo. Returns the owner's new fields
  *  {rp, away, applied} or null when nothing changes (other season, cap reached, disabled). */
 export function defend(prev,change,season,period,cap,by,at,opts={}){
- change=int(change);if(opts.halfGain&&change>0)change=Math.max(1,Math.round(change/2));
+ change=int(change);
  cap=Number.isInteger(cap)?clamp(cap,-1,RANKED.awayCapMax):RANKED.awayCap;
  if(!prev||int(prev.season)!==int(season)||!change||cap<0)return null;
- if(change<0&&prev.grade!=='t'&&!opts.halfGain){
+ if(change>0){
+  change=softCapGain(prev.rp,change);
+  if(opts.halfGain)change=Math.max(1,Math.round(change/2));
+ }else if(prev.grade!=='t'&&!opts.halfGain){
   change=-Math.max(1,Math.round(-change*(1-defenceReduction(prev.rp))));
  }
  const old=prev.away&&typeof prev.away==='object'?prev.away:{};
