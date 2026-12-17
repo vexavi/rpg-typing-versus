@@ -114,6 +114,12 @@
     $('Type').value=d.kind==='open'?(new Date(a[0]+'T00:00:00Z').getUTCDay()===1?'monday':'standard'):d.kind;
     template(d.kind==='custom'?d:null);
    }
+   if(load&&selected.size>1&&['monday','standard','weekday'].includes($('Type').value)){
+    const dow=a.map(key=>new Date(key+'T00:00:00Z').getUTCDay());
+    if(dow.every(w=>w>=1&&w<=5)){
+     $('Type').value=dow.every(w=>w===1)?'monday':dow.includes(1)?'weekday':'standard';template();
+    }
+   }
    controls();
   }
   function move(n){
@@ -124,7 +130,9 @@
   $('Today').onclick=()=>{month=today().slice(0,7);calendar();};
   for(const [id,fn] of [['Weekdays',w=>w>0&&w<6],['Mondays',w=>w===1],['Other',w=>w>=2&&w<=5]]){
    $(id).onclick=()=>{if(busy)return;for(const d of dates())if(fn(d.w))selected.add(d.key);calendar();
-    if(id!=='Weekdays'){$('Type').value=id==='Mondays'?'monday':'standard';template();}};
+    const days=[...selected].map(key=>new Date(key+'T00:00:00Z').getUTCDay());
+    $('Type').value=days.every(w=>w===1)?'monday':days.every(w=>w>=2&&w<=5)?'standard':'weekday';
+    template();};
   }
   $('Clear').onclick=()=>{if(!busy){selected.clear();calendar();}};
   function addRow(a,b){
@@ -144,7 +152,8 @@
    const type=$('Type').value,isCustom=type==='custom';
    $('Adapt').hidden=!['monday','standard'].includes(type);
    $('Custom').hidden=!isCustom;$('Slots').hidden=isCustom||type==='open';
-   $('Slots').textContent=isCustom?'':slotsText({slots:P.presets[type]});
+   $('Slots').textContent=type==='weekday'?'Mondays use the Monday timetable. All other weekdays use Tue–Fri.':
+    isCustom?'':slotsText({slots:P.presets[type]});
    if(isCustom){
     $('Times').innerHTML='';$('RankRule').checked=base?.ranked!==false;
     for(const [a,b] of base?.slots||[[528,580]])addRow(a,b);
@@ -158,6 +167,7 @@
    if($('Type').value!=='custom')return $('Type').value;
    return P.custom(Array.from($('Times').children,r=>Array.from(r.querySelectorAll('input'),x=>x.value)),$('RankRule').checked);
   }
+  let durationChosen=false;
   function live(){
    const ms=clock(),day=P.day(data,today()),period=P.period(data,ms);
    if(lastToday!==today()){lastToday=today();calendar();}
@@ -178,7 +188,7 @@
    write($('Granted'),list.length?'Temporary access · '+list.join('  /  '):'');
    write($('Period'),period?'Period ends '+labelTime(period.until):'No active period');
    $('Period').disabled=!period;
-   if(!period&&$('End').value==='period')$('End').value='10';
+   if(!durationChosen)$('End').value=period?'period':'10';
    controls();
   }
   function receive(p){
@@ -186,7 +196,7 @@
    if(ready&&Number(p.rev||0)<Number(data.rev||0))return;
    const first=!ready;
    ready=true;data=p;
-   if(first&&P.period(data,clock()))$('End').value='period';
+   if(first&&!durationChosen&&P.period(data,clock()))$('End').value='period';
    $('Until').hidden=$('End').value!=='custom';
    if(first)message('');
    calendar();live();
@@ -212,7 +222,7 @@
   $('Lock').onclick=()=>commit({type:'lock'},'Manual lock active for all students.');
   $('Delay').onclick=()=>commit({type:'delay'},'Lock scheduled for five minutes from now.');
   $('Scheduled').onclick=()=>commit({type:'scheduled'},'Manual controls cleared. Calendar is active.');
-  $('End').onchange=()=>{$('Until').hidden=$('End').value!=='custom';controls();};
+  $('End').onchange=()=>{durationChosen=true;$('Until').hidden=$('End').value!=='custom';controls();};
   for(const c of checks)c.onchange=controls;
   for(const g of ['','1','2','3'])$(g?'G'+g:'Grades').onclick=()=>{
    const group=checks.filter(c=>c.value.startsWith(g));

@@ -239,11 +239,33 @@ function checkSchoolAccess(p){
  const setGrade=grade=>window.RPG_SCHOOL.start({id:p.id,grade},source);
  setGrade('');
  if(!code)return;
- stopWatchingCard=onSnapshot(ref('cloudCards',code),{includeMetadataChanges:true},snap=>{
-  if(key!==watchedCard||owner!==uid()||snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;
+ // Another tab may have scanned a different Adventure Card. Local identity
+ // changes can withdraw access, but only a fresh card snapshot can grant it.
+ function switched(requireIdentity=false){
+  if(owner!==uid())return true;
+  try{
+   const shared=JSON.parse(localStorage.getItem(IDENTITY_KEY)||'null');
+   if(!shared)return requireIdentity;
+   return shared.uid!==owner||shared.session?.code!==code||shared.session?.publicId!==p.id;
+  }catch(_){return requireIdentity;}
+ }
+ function withdraw(){
+  if(key!==watchedCard)return;
+  watchedCard='';stopWatchingCard?.();stopWatchingCard=null;setGrade('');
+ }
+ function onIdentity(e){
+  if((e.key===null||e.key===IDENTITY_KEY)&&switched(true))withdraw();
+ }
+ if(switched()){withdraw();return;}
+ window.addEventListener?.('storage',onIdentity);
+ const stop=onSnapshot(ref('cloudCards',code),{includeMetadataChanges:true},snap=>{
+  if(key!==watchedCard)return;
+  if(switched()){withdraw();return;}
+  if(snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;
   const card=snap.data();
   setGrade(card&&card.publicId===p.id&&!card.disabled&&!card.deleted?String(card.grade||''):'');
- },()=>{if(key===watchedCard){watchedCard='';setGrade('');}});
+ },withdraw);
+ stopWatchingCard=()=>{window.removeEventListener?.('storage',onIdentity);stop();};
 }
 async function currentPlayer(body={},o={}){
  if(!uid())err('Firebase sign-in required.');

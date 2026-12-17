@@ -5382,6 +5382,10 @@ function showModeSelectScreen(opts){
 
   // Do not let background time count toward a survival clear while simulation is suspended.
   let backgroundStage=null;
+  function finishBackgroundStage(){
+    if(backgroundStage&&gameState==='playing'&&stagePlayStartMs===backgroundStage.start&&stagePauseStartMs===null)stagePausedTotalMs+=Math.max(0,performance.now()-backgroundStage.at);
+    backgroundStage=null;lastTs=0;
+  }
   document.addEventListener("visibilitychange", () => {
     // v148.30 Ranked never pauses: the hidden time is simulated (see tick), not paused.
     if(currentMode==='shared'){
@@ -5392,10 +5396,7 @@ function showModeSelectScreen(opts){
       return;
     }
     if(document.hidden){backgroundStage=gameState==='playing'&&stagePlayStartMs&&stagePauseStartMs===null?{start:stagePlayStartMs,at:performance.now()}:null;}
-    else{
-      if(backgroundStage&&gameState==='playing'&&stagePlayStartMs===backgroundStage.start&&stagePauseStartMs===null)stagePausedTotalMs+=Math.max(0,performance.now()-backgroundStage.at);
-      backgroundStage=null;lastTs=0;
-    }
+    else finishBackgroundStage();
   });
 
   let overflow = false;
@@ -8451,8 +8452,8 @@ runCmd.addEventListener("click", () => {
     changed:()=>updateConnectionTiles?.(),
     running:()=>Boolean(startingBattle||IN_RUN_STATES.has(gameState)),
     ranked:()=>currentMode==='shared'&&Boolean(startingBattle||IN_RUN_STATES.has(gameState)),
-    hold(){
-      lastTs=0;backgroundStage=null;
+    hold:finishBackgroundStage,
+    protectRanked(){
       if(currentMode==='shared'&&rankedRun?.run_token&&!rankedRun.submitted)rankedPendingClear(rankedRun.run_token);
     },
     restore(){lastTs=0;backgroundStage=null;if(currentMode==='shared'&&gameState==='playing')rankedPendingSave();}

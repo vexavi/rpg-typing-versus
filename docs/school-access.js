@@ -11,7 +11,7 @@
  let sampled=false,seenServer=false,lostAt=null,network=null,unsub=null,busy=null,lastProbe=-Infinity,unverified=true;
  let host,notice,screen,paused=false,reason='',retryAt=0,resuming=0,awaitResume=false,hook=null,priorFocus=null;
  let previous=0,nextCheck=Infinity,toast='',toastEnd=0,needLesson=false,staleClock=false,hiddenAt=0;
- let snapshot=null,offlineStart=0,pausedAnimations=[];
+ let snapshot=null,offlineStart=0,pausedAnimations=[],protectedRanked=false;
  const contexts=new Set(),heldContexts=new Set();
  const audio=new Set(),played=new Set(),waiters=new Set();
  const trustedNow=()=>anchor?Math.round(anchor.ms+perf()-anchor.at):Date.now();
@@ -33,7 +33,7 @@
   host.querySelector('#schoolResume').onclick=()=>{if(!reason&&awaitResume&&!resuming){resuming=perf()+3000;refresh();}};
   host.querySelector('#schoolRetry').onclick=()=>{if(!onlineSession||!network){location.reload();return;}revalidate(true);};
   host.querySelector('#schoolLeave').onclick=()=>{
-   if(needLesson||handout||hook?.ranked?.()){
+   if(paused&&(reason==='wait'&&(needLesson||handout)||protectedRanked&&hook?.ranked?.()&&(!reason||reason==='ranked')&&!resuming)){
     try{sessionStorage.setItem('rpgReturnToAdventureModeSelect','1');}catch{}
     location.replace('adventure.html');
    }
@@ -87,7 +87,7 @@
  }
  function thaw(){
   if(!paused)return;
-  paused=false;awaitResume=false;resuming=0;screen.hidden=true;
+  paused=false;protectedRanked=false;awaitResume=false;resuming=0;screen.hidden=true;
   document.documentElement.classList.remove('sc-suspended');
   for(const a of pausedAnimations)if(a.playState==='paused')try{a.play();}catch{}
   pausedAnimations=[];
@@ -104,7 +104,7 @@
   const all=s?.all,rank=s?.ranked;
   if(paused){
    notice.hidden=true;screen.hidden=false;
-   const conn=reason==='connection'||reason==='checking',ready=!reason;
+   const ready=!reason;
    const when=reason==='ranked'?rank?.until:reason==='wait'?all?.at:all?.until;
    const info=reason==='checking'?['VERIFYING ACCESS','確認中です','Checking the school schedule…']:
     reason==='connection'?['CONNECTION REQUIRED','接続を確認してください','Reconnect to check access. Your game is on hold.']:
@@ -117,8 +117,9 @@
    write(field('Label'),info[0]);write(field('Title'),info[1]);write(field('Message'),info[2]);
    write(field('Counter'),resuming?String(Math.ceil((resuming-perf())/1000)):until(when)&&!ready?(reason==='wait'?'LOCK ':'OPEN ')+until(when)+'  ·  '+remaining(when-now):'');
    const btn=field('Resume');btn.hidden=!ready||!!resuming;
-   field('Retry').hidden=!conn||reason==='checking';
-   field('Leave').hidden=!(reason==='ranked'||reason==='wait'||ready&&!resuming&&hook?.ranked?.());
+   const canRetry=reason==='connection'||lostAt!==null&&perf()-lostAt>=GRACE||(unverified||staleClock)&&perf()-offlineStart>=8000;
+   field('Retry').hidden=ready||!canRetry;
+   field('Leave').hidden=!(reason==='ranked'||reason==='wait'||ready&&!resuming&&protectedRanked&&hook?.ranked?.());
    if(!screen.contains(document.activeElement)||document.activeElement?.hidden||document.activeElement===screen&&(!btn.hidden||!field('Retry').hidden||!field('Leave').hidden)){
     const focus=[btn,field('Retry'),field('Leave')].find(b=>!b.hidden);
     if(focus)focus.focus({preventScroll:true});else{screen.tabIndex=-1;screen.focus({preventScroll:true});}
@@ -167,7 +168,14 @@
   else if(needLesson&&s?.all.blocked)reason='wait';
   else reason='';
   if(reason||crossed&&hook?.running?.()){
-   resuming=0;freeze(passed&&hook?.running?.()?Math.min(now-passed[0],Math.max(0,now-previous)):0);
+   // Only an actual restriction can excuse a Ranked result. A reconnect
+   // or a clock check may already have paused this same game.
+   if(ranked&&!protectedRanked&&(s?.ranked.closed||crossed)){
+    protectedRanked=true;hook?.protectRanked?.();
+   }
+   const elapsed=previous?Math.max(0,now-previous):0;
+   const late=Math.max(passed?now-passed[0]:0,expired?t-lostAt-GRACE:0);
+   resuming=0;freeze(hook?.running?.()?Math.min(late,elapsed):0);
   }
   previous=now;
   if(resuming&&document.hidden)resuming=0;
@@ -195,7 +203,7 @@
  }
  function accept(){
   if(!active||!seenServer||!sampled||!anchor||staleClock||!navigator.onLine||!policy||!liveDoc)return;
-  if((policy.rev||0)<(anchor.rev||0))return;
+  if((policy.rev||0)<(anchor.rev||0)){unverified=true;disconnect();return;}
   unverified=false;lostAt=null;server=true;
   try{localStorage.removeItem(OFF);}catch{}
   persist(STORE,{at:Date.now(),ms:trustedNow(),policy});
@@ -208,6 +216,10 @@
   unsub=network.watch((data,cache,pending)=>{
    if(gen!==latestSerial||pending)return;
    if(cache){liveDoc=false;if(seenServer)disconnect();return;}
+   // A listener and a server read can complete out of order. Cached
+   // revisions never outrank the first confirmed server response.
+   if(seenServer&&(data?.rev||0)<(policy.rev||0))return;
+   if(sampled&&(data?.rev||0)<(anchor.rev||0)){unverified=true;disconnect();return;}
    try{policy=P.validate(data||{});}catch{unverified=true;disconnect();return;}
    liveDoc=seenServer=true;recalc();accept();refresh();
   },()=>{
@@ -230,10 +242,12 @@
     const sample=await withTimeout(network.sample());
     if(gen!==latestSerial||!navigator.onLine)return;
     anchor=sample;sampled=true;staleClock=false;
-    if(!liveDoc||!policy||sample.rev!==(policy.rev||0)){
+    if(!seenServer||(policy.rev||0)<sample.rev){unverified=true;refresh();}
+    if(!liveDoc||!policy||sample.rev>(policy.rev||0)){
      const fresh=await withTimeout(network.read());
      if(gen!==latestSerial||!navigator.onLine)return;
-     if(!liveDoc||!policy||(fresh?.rev||0)>=(policy.rev||0))policy=P.validate(fresh||{});
+     if((fresh?.rev||0)<sample.rev&&(!seenServer||(policy.rev||0)<sample.rev)){unverified=true;disconnect();return;}
+     if(!seenServer||(fresh?.rev||0)>=(policy.rev||0))policy=P.validate(fresh||{});
      seenServer=true;liveDoc=true;recalc();
     }
     accept();
@@ -283,8 +297,8 @@
  document.addEventListener('visibilitychange',()=>{
   if(!active||staff)return;
   if(document.hidden){hiddenAt=perf();return;}
-  if(perf()-hiddenAt>=60000&&navigator.onLine){unverified=true;reconnect();}
   refresh();
+  if(perf()-hiddenAt>=60000&&navigator.onLine)reconnect();
  });
  setInterval(()=>{
   if(!active||staff)return;
@@ -296,6 +310,6 @@
   bind(callbacks){hook=callbacks;refresh();},
   registerContext(c){for(const old of contexts)if(old.state==='closed')contexts.delete(old);contexts.add(c);},
   get paused(){return paused;},get active(){return active;},get state(){return snapshot;},
-  get offline(){return active&&!server&&!staff;},get suspendedRanked(){return paused&&!!hook?.ranked?.();}};
+  get offline(){return active&&!server&&!staff;},get suspendedRanked(){return paused&&protectedRanked&&!!hook?.ranked?.();}};
 })(window);
 

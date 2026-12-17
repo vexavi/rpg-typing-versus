@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="ja" class="ak-theme">
 <head><script src="ui-scale.js?v=1"></script>
-<link rel="stylesheet" href="school-access.css?v=178">
+<link rel="stylesheet" href="school-access.css?v=179">
 <script>document.documentElement.dataset.school="student";</script>
-<script src="school-policy.js?v=178"></script>
-<script src="school-clock.js?v=178"></script>
-<script src="school-access.js?v=178"></script>
+<script src="school-policy.js?v=179"></script>
+<script src="school-clock.js?v=179"></script>
+<script src="school-access.js?v=179"></script>
 <meta name="referrer" content="no-referrer">
   <meta charset="utf-8" /><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin><link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -1761,7 +1761,7 @@ width:min(600px, calc(100% - 30px));
   <link rel="preload" as="script" href="story-mode.js?v=178">
   <link rel="preload" as="script" href="adventure_rewards.js?v=81">
   <link rel="preload" as="script" href="guild-coins.js?v=148.37">
-  <link rel="preload" as="script" href="adventure_engine.js?v=178">
+  <link rel="preload" as="script" href="adventure_engine.js?v=179">
   <link rel="stylesheet" href="rpg-theme.css" />
   <link rel="stylesheet" href="adventure-ui.css?v=143.2" />
 <link rel="stylesheet" href="story-mode.css?v=148.85">
@@ -2095,7 +2095,7 @@ function retryGame(){
  opening.textContent='Check Wi-Fi to open Adventure.';opening.append(button);button.focus();
 }
 const startTimer=setTimeout(retryGame,15000);
-try{await import("./online-boot-v66.js?v=178");}
+try{await import("./online-boot-v66.js?v=179");}
 catch(error){retryGame();}
 finally{clearTimeout(startTimer);}
 </script>
