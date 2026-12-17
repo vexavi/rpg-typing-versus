@@ -37,7 +37,7 @@
       <div id="saCustom" hidden>
        <div id="saTimes"></div>
        ${btn('Add','+ Add period')}
-       <label class="sa-check"><input type="checkbox" id="saRankRule" checked> Use school-day Ranked hours</label>
+       <label class="sa-check"><input type="checkbox" id="saRankRule" checked> Use school-day Ranked duel hours</label>
       </div>
       <p id="saRule"></p>
       <div class="sa-buttons">${btn('Apply','Apply to selected dates','primary')}${btn('Open','Make unrestricted')}</div>
@@ -50,7 +50,7 @@
        <option value="period" id="saPeriod">End of current period</option>
        ${[5,10,15,30].map(m=>'<option value="'+m+'">'+m+' minutes</option>').join('')}<option value="custom">Until time…</option>
       </select><input id="saUntil" type="time" aria-label="End time in Japan" hidden></div>
-      <label class="sa-check"><input type="checkbox" id="saInclude"> Also unlock Ranked</label>
+      <label class="sa-check"><input type="checkbox" id="saInclude"> Also allow Ranked duels</label>
       <div class="sa-buttons">${btn('Grant','Unlock selected','primary')}${btn('Revoke','Revoke selected')}</div>
       <p>Teacher cards stay open. Lock now and Lock in 5 min clear all temporary access. Return to schedule clears manual locks and all temporary access.</p>
      </section>
@@ -146,7 +146,7 @@
   function rule(){
    const type=$('Type').value;
    $('Rule').textContent=type==='open'?'No scheduled limits on this date.':type==='full'?'All modes locked for the entire date.':
-    type==='custom'&&!$('RankRule').checked?'Ranked follows the same locks as the other modes.':'Ranked is also closed 08:00–12:40 and 13:48–16:00. At lunch, the last chance to start a duel is before 13:45.';
+    type==='custom'&&!$('RankRule').checked?'Ranked duels follow the same locks as other battles.':'Ranked duels pause 08:00–12:40 and 13:48–16:00. Students can view standings whenever the game is open. New duels stop at 13:45 during lunch.';
   }
   function template(base){
    const type=$('Type').value,isCustom=type==='custom';
@@ -174,17 +174,18 @@
    write($('Clock'),today()+' · '+P.time(ms)+' JST'+(ready?(io.demo?' · Preview':' · Synced'):' · Unverified'));
    const s=P.state(P.plan(data,'',ms),ms);
    for(const [id,mode,title] of [['All',s.all,'Game'],['Rank',s.ranked,'Ranked']]){
-    const el=$(id);el.dataset.status=!ready?'unknown':mode.closed?'locked':mode.warning?'warning':'open';
-    write(el,title+' · '+(!ready?'Checking':mode.closed?'Locked':mode.warning?'Starts closed':'Open'));
+    const view=id==='Rank'&&mode.blocked&&!s.all.closed;
+    const el=$(id);el.dataset.status=!ready?'unknown':view?'warning':mode.closed?'locked':mode.warning?'warning':'open';
+    write(el,title+' · '+(!ready?'Checking':view?'View only':mode.closed?'Locked':mode.warning?'No new battles':'Open'));
    }
    let summary=P.labels[day.kind]+' today';
    if(s.emergency)summary='Manual lock · active until you return to schedule';
    else if(data.lockAt)summary+=' · Manual lock at '+labelTime(data.lockAt);
    else if(s.all.closed)summary+=' · Opens '+labelTime(s.all.until);
    else if(Number.isFinite(s.all.at))summary+=' · Next lock '+labelTime(s.all.at);
-   else if(s.ranked.closed)summary+=' · Ranked opens '+labelTime(s.ranked.until);
+   else if(s.ranked.closed)summary+=' · Ranked duels reopen '+labelTime(s.ranked.until);
    write($('Summary'),ready?summary:'Checking the current timetable…');
-   const list=P.groups.filter(g=>data.grants?.[g]?.until>ms).map(g=>groupNames[g]+' until '+labelTime(data.grants[g].until)+(data.grants[g].ranked?' incl. Ranked':''));
+   const list=P.groups.filter(g=>data.grants?.[g]?.until>ms).map(g=>groupNames[g]+' until '+labelTime(data.grants[g].until)+(data.grants[g].ranked?' incl. Ranked duels':''));
    write($('Granted'),list.length?'Temporary access · '+list.join('  /  '):'');
    write($('Period'),period?'Period ends '+labelTime(period.until):'No active period');
    $('Period').disabled=!period;

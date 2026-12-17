@@ -131,7 +131,7 @@
   else if(rank?.warning)msg='ランク戦休止まで '+remaining(rank.at-now)+'  ·  No new Ranked duels';
   else if(toastEnd>perf())msg=toast;
   else if(lostAt!==null)msg='Reconnecting · '+remaining(lostAt+GRACE-perf());
-  else if(rank?.closed&&!hook?.running?.())msg='Ranked opens '+(until(rank.until)||'after the lock')+'  ·  ランク戦休止中';
+  else if(rank?.closed&&!hook?.running?.())msg='Ranked duels reopen '+(until(rank.until)||'after the lock')+'  ·  ランク戦は閲覧のみ';
   write(notice,msg);notice.hidden=!msg;
  }
  function disconnect(){
@@ -194,7 +194,7 @@
  function requireBattle(mode){
   if(allow(mode))return true;
   const r=mode==='shared'?snapshot?.ranked:snapshot?.all;
-  toast=r?.closed?'Ranked opens '+until(r.until):'New battles are closed · まもなく授業が始まります';
+  toast=r?.closed?'Ranked duels reopen '+until(r.until):'New battles are closed · まもなく授業が始まります';
   toastEnd=perf()+4000;refresh();return false;
  }
  function waitLesson(){

@@ -33,7 +33,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=178';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=180';document.head.appendChild(l);
  }
  const milestone=rp=>Number(rp)>=1200?' is-gold':'';
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
@@ -217,6 +217,30 @@
   card.prepend(el);
   try{localStorage.setItem(awaySeenKey(data.me_id),String(Math.max(...fresh.map(x=>x.t))));}catch(_){}
  }
+ // Keep standings, rating and the back button live while duel starts are closed.
+ const viewOnly=()=>!!window.RPG_SCHOOL?.state?.ranked?.blocked;
+ let cancelPrompt=null;
+ function updateActions(card){
+  const view=card.querySelector('.rk-view');
+  if(!view)return;
+  const blocked=viewOnly();
+  view.hidden=!blocked;
+  for(const button of [card.querySelector('.rk-play'),card.querySelector('.rk-tut')]){
+   if(button)button.hidden=button.disabled=blocked;
+  }
+ }
+ function schoolChanged(){
+  if(!root)return;
+  if(viewOnly()){
+   resumeSearch=null;
+   pending?.cancel();
+   matchCancel?.();
+   cancelPrompt?.();
+   stopTutorial?.();
+   if(guided)window.RPG_TUTORIAL_GUIDE?.clear?.();
+  }
+  if(lastData)updateActions(root.querySelector('.rk-card'));
+ }
  function render(data,msg=''){
   if(!root)return;
   const card=root.querySelector('.rk-card'),list=root.querySelector('.rk-list'),bar=root.querySelector('.rk-bar-stats');
@@ -241,6 +265,7 @@
    <span class="rk-rating${milestone(me.rp)}"><small>DUEL RATING</small><b>${fmt(me.rp??1000)}</b></span>
    <span class="rk-sub-line">${me.games?`${wl(me)} W–L · #${me.position||'—'} of ${placed}`:'No duels yet this season'}</span>
    ${duelsToday(me)?`<span class="rk-day-line${resting(me)?' is-full':''}">Ranked duels today: <b>${fmt(Math.min(duelsToday(me),dayCap()))} / ${fmt(dayCap())}</b></span>`:''}
+   <div class="rk-view" role="status" hidden><b>VIEW ONLY</b><span lang="ja">ランキング閲覧のみ</span></div>
    ${needTutorial?'<button type="button" class="rk-play rk-tut-main">TUTORIAL <span aria-hidden="true">▶</span></button>'
      :seasonClosed()?`<button type="button" class="rk-play rk-find is-closed">SEASON ENDED</button><span class="rk-closed-note">Season ${fmt(data.season)} is over. Wait for Season ${fmt((data.season||1)+1)}!</span><button type="button" class="rk-tut">TUTORIAL</button>`
      :resting(me)?`<button type="button" class="rk-play rk-find is-closed is-rest">BACK TOMORROW</button><span class="rk-closed-note">You played ${fmt(dayCap())} ranked duels today. Ranked opens again at midnight.</span><button type="button" class="rk-tut">TUTORIAL</button>`
@@ -248,7 +273,8 @@
   card.querySelector('.rk-play').addEventListener('click',needTutorial?startTutorial:resting(me)?()=>{}:()=>void findDuel());
   card.querySelector('.rk-tut')?.addEventListener('click',startTutorial);
   card.querySelector('.rk-tut')?.addEventListener('pointerenter',()=>void preloadTutorial(),{once:true});
-  if(needTutorial){firstVisitGuide();void preloadTutorial();}
+  updateActions(card);
+  if(needTutorial&&!viewOnly()){firstVisitGuide();void preloadTutorial();}
   awayNotice(card,data);
   list.innerHTML=rows.length?rows.map(e=>rowHtml(e,data.me_id)).join(''):'<li class="rk-empty">No duels yet.</li>';
 
@@ -271,7 +297,7 @@
  function resumeAfterSpeedCheck(owner){
   if(resumeSearch!==owner||!live(owner)||document.hidden||!introDone||owner.inert||!lastData)return;
   resumeSearch=null;
-  if(!seasonClosed()&&!resting(lastData.me)&&tutorialDone())void findDuel();
+  if(!viewOnly()&&!seasonClosed()&&!resting(lastData.me)&&tutorialDone())void findDuel();
  }
  async function load(fresh=false,retry=false){
   const owner=root;
@@ -344,7 +370,7 @@
   ladderRequest?.cancel();ladderRequest=null;resumeSearch=null;lbFor=lbTries=0;
   document.removeEventListener('visibilitychange',lobbyVisibility);
   removeEventListener('rpg-v66-offline',boardOffline);removeEventListener('rpg-v66-online',boardOnline);
-  matchCancel?.();matchCancel=null;missedBoard=false;recoveryReloaded=false;
+  cancelPrompt?.();matchCancel?.();matchCancel=null;missedBoard=false;recoveryReloaded=false;
   entrance?.stop();meObs?.disconnect();meObs=null;
   root?.remove();root=null;document.removeEventListener('keydown',onKey,true);
   if(menu)menu.inert=menuWasInert;menu=null;
@@ -373,7 +399,8 @@
      <p class="rk-pl-text">Play like normal: words fall and slowly get faster. Type as many as you can. It ends when the words pile up (about 1–2 minutes). It doesn't count, and it helps the game find you a fair match.</p>
      <div class="rk-confirm-btns rk-pl-btns"><button type="button" class="rk-play rk-pl-go">START <span aria-hidden="true">▶</span></button></div>
      <button type="button" class="rk-vs-back">Later</button></div></div>`;
-   let done=false;const close=v=>{if(done)return;done=true;removeEventListener('keydown',key,true);w.remove();resolve(v);};
+   let done=false;const close=v=>{if(done)return;done=true;cancelPrompt=null;removeEventListener('keydown',key,true);w.remove();resolve(v);};
+   cancelPrompt=()=>close(false);
    const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();close(false);}else if(ev.key==='Enter'){ev.preventDefault();ev.stopImmediatePropagation();close(true);}};
    w.querySelector('.rk-pl-go').addEventListener('click',()=>close(true));w.querySelector('.rk-vs-back').addEventListener('click',()=>close(false));
    addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-pl-go').focus();
@@ -404,6 +431,8 @@
   const check=await prepare(owner,'CHECKING SEASON',()=>call('/api/ranked/season',{}),6000);
   if(!check.ok||!live(owner)||finding!==search){release();return;}
   const s=check.value;
+  // A slow season check can finish on the first frame of the cutoff.
+  if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared')){release();return;}
   if(!s?.ok||window.RPG_V66_DISCONNECTED){release();matchNotice('Season check failed · try again');return;}
   if(lastData&&s?.ok){const was=seasonClosed(),endBefore=seasonEnd();lastData={...lastData,endsAt:s.endsAt??null,season:s.season??lastData.season};
    if(s.closed){release();render(lastData);seasonOverWindow();return;}
@@ -413,7 +442,7 @@
   const D=DUEL(),card=window.ADVENTURE_PLAYER?.card_code,pace=D?.myPace?.(card)||0,placement=pace?0:D?.mySpeed?.(card)?.aps||0;
   // v148.81 no typing speed yet → the speed check run first (Later = stay in the lobby)
   if(D?.mySpeed&&!D.mySpeed(card)&&opts.onCalibrate){let go=false;try{go=await calibIntro();}finally{release();}
-   if(go&&live(owner)){const run=opts.onCalibrate;close(true);run();}return;}
+   if(go&&live(owner)&&!viewOnly()){const run=opts.onCalibrate;close(true);run();}return;}
   let deadline=0,finishSearch;
   const expiry=new Promise(resolve=>{finishSearch=resolve;deadline=setTimeout(()=>resolve(null),12000);});
   const cancel=()=>{clearTimeout(deadline);finishSearch(null);if(finding===search)matchCancel=null;release();};
@@ -421,7 +450,7 @@
   let ghost=null,why='';
   try{
    const done=mm.step('Checking higher ratings first, then nearby players…');
-   let r=null;try{r=await Promise.race([call('/api/duel/find',{pace,placement,cancelled:()=>finding!==search||mm.cancelled||!live(owner)}),expiry]);}catch(err){console.warn('Duel search:',err);}
+   let r=null;try{r=await Promise.race([call('/api/duel/find',{pace,placement,cancelled:()=>finding!==search||mm.cancelled||!live(owner)||viewOnly()}),expiry]);}catch(err){console.warn('Duel search:',err);}
    if(!r||r.ok===false||window.RPG_V66_DISCONNECTED){
     if(!mm.cancelled&&live(owner))matchNotice('Match search failed · try again');
     return;
@@ -450,7 +479,7 @@
    }
    await wait(350);if(mm.cancelled||!live(owner))return;
   }finally{clearTimeout(deadline);if(finding===search)matchCancel=null;release();mm.close();}
-  if(!ghost||!live(owner))return;
+  if(!ghost||!live(owner)||viewOnly())return;
   vsWindow({...ghost,match},mine,halfGain,stakes);
  }
  // VS window: who the ghost is and what a win / loss is worth.
@@ -485,7 +514,8 @@
     <div class="rk-confirm-btns"><button type="button" class="rk-play rk-vs-go">PICK SQUAD <span aria-hidden="true">▶</span></button></div>
     <button type="button" class="rk-vs-back">Back</button></div></div>`;
   // v148.72: Escape closes only this window (window capture runs before the Ranked screen's own Escape)
-  const end=()=>{removeEventListener('keydown',key,true);w.remove();owner.inert=false;};
+  const end=()=>{removeEventListener('keydown',key,true);w.remove();owner.inert=false;if(cancelPrompt===end)cancelPrompt=null;};
+  cancelPrompt=end;
   const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
   w.querySelector('.rk-vs-back').addEventListener('click',end);
   w.querySelector('.rk-vs-go').addEventListener('click',()=>{if(!w.isConnected||!live(owner))return;end();if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared'))return;if(window.RPG_V66_DISCONNECTED){matchNotice('Offline · reconnect to play');return;}const go=opts.onPlay;close(true);go(ghost);}); // the game calls markReturn() once the duel really starts
@@ -502,12 +532,12 @@
   window.RPG_TUTORIAL_GUIDE?.clear?.();
   try{
    const ready=await prepare(owner,'LOADING TUTORIAL',preloadTutorial,3000);
-   if(!ready.ok||!live(owner))return;
+   if(!ready.ok||!live(owner)||viewOnly())return;
    // Keep the Ranked screen underneath the intro until the squad picker
    // takes over. There must never be an interactive frame of Mode Select.
    owner.inert=true;
    await gradesIntro({grade,name},owner);
-   if(!live(owner))return;
+   if(!live(owner)||viewOnly())return;
    close(true);go();
   }finally{
    if(tutorialOwner===owner){tutorialOwner=null;owner.inert=false;}
@@ -609,18 +639,19 @@
  let introDone=true,justTrained=false,guided=false;
  function firstVisitGuide(){
   const g=window.RPG_TUTORIAL_GUIDE;
-  if(!g||guided||!root||root.inert||tutorialOwner||!introDone||!lastData||tutorialDone()||!root.querySelector('.rk-tut-main'))return;
+  if(viewOnly()||!g||guided||!root||root.inert||tutorialOwner||!introDone||!lastData||tutorialDone()||!root.querySelector('.rk-tut-main'))return;
   guided=true;const K='KURO CH. RANKED';
   const steps=[
    {target:'.rk-comments',title:'The board',text:'Your class ranking.'},
    {target:'.rk-tut-main',title:'Tutorial first',text:'Tap TUTORIAL first!',last:true}];
   const owner=root;
-  const show=i=>{const st=steps[i];if(!st||!live(owner)||owner.inert)return;
+  const show=i=>{const st=steps[i];if(!st||!live(owner)||owner.inert||viewOnly())return;
    g.show({target:st.target,allowTarget:!!st.last,clearOnTarget:true,chibi:CHIBI(),kicker:K,title:st.title,text:st.text,
     button:st.last?null:{label:'NEXT',onClick:()=>show(i+1)}});}; // v148.54: the first time, TUTORIAL is the way forward
   show(0);
  }
  function open(o){
+  if(window.RPG_SCHOOL?.paused||window.RPG_SCHOOL?.state?.all?.closed)return;
   const withIntro=!!o&&o.intro!==false;introDone=!withIntro;
   if(root)close(true);
   if(o)opts=o;ensureCss();guided=false;lastData=null;window.RPG_TUTORIAL_GUIDE?.clear?.();
@@ -944,5 +975,5 @@
    document.addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-confirm-no').focus();
   });
  }
- window.RPG_RANKED=Object.freeze({open,result,gradesIntro,confirm:confirmBox,markReturn:o=>{returnPending=true;autoFind=!!o?.find;},consumeReturn:()=>{const r=returnPending;returnPending=false;return r;}});
+ window.RPG_RANKED=Object.freeze({open,result,gradesIntro,schoolChanged,confirm:confirmBox,markReturn:o=>{returnPending=true;autoFind=!!o?.find;},consumeReturn:()=>{const r=returnPending;returnPending=false;return r;}});
 })(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),setInterval:(...a)=>setInterval(...a),clearInterval:(...a)=>clearInterval(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a)});

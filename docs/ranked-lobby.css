@@ -635,3 +635,9 @@
   100%{opacity:1;transform:none;text-shadow:none}
  }
 }
+
+/* v180 School hours allow the class board to remain visible. */
+.rk-card .rk-play[hidden],.rk-card .rk-tut[hidden],.rk-card .rk-view[hidden]{display:none!important}
+.rk-card .rk-view{width:96%;display:grid;place-items:center;gap:4px;padding:clamp(7px,1.6cqh,15px) 5px;margin-top:4px;background:linear-gradient(105deg,#10293e,#172239);color:#90f2ff;border:1px solid #54cfe47d;border-radius:5px;box-shadow:inset 3px 0 #75edfa}
+.rk-view b{font:900 italic clamp(15px,2.25cqw,23px)/1.1 var(--ch-font);letter-spacing:.1em}
+.rk-view span{font:700 clamp(12px,1.45cqw,15px)/1.35 system-ui,sans-serif;color:#e6faff}

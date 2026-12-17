@@ -1889,7 +1889,7 @@ const achOverlay = document.getElementById("achOverlay");
       <div class="ranking-grades">${rankingGradeList().map(y=>`<button type="button" class="ranking-grade${rankingGrade===y?' active':''}" aria-pressed="${rankingGrade===y}" data-grade="${y}">${y==='all'?'ALL GRADES':y==='t'?'先生':y+'年生'}</button>`).join('')}</div>
       <div class="ranking-meta">${description}${data?.ruleset?' · RULESET '+escapeHtml(data.ruleset.slice(-8)):''}</div>
       <div class="ranking-list">${top}${empty}</div>${own}${notice}
-      ${rankingGrade==='all'?'<button class="ranking-action primary" type="button" data-play-shared>PLAY SHARED CHALLENGE</button>':''}
+      ${rankingGrade==='all'?'<button class="ranking-action primary" type="button" data-play-shared>RANKED LOBBY</button>':''}
       <div class="ranking-actions"><button class="ranking-action" type="button" data-refresh>REFRESH</button><button class="ranking-action primary" type="button" data-back>← MODE SELECT</button></div>`;
     overlayChoices.querySelectorAll('[data-rank-icon]').forEach(img=>{
       img.addEventListener('error',()=>{img.src='icon01.webp';},{once:true});
@@ -3254,7 +3254,9 @@ function rankedGrade(){const g=String(window.ADVENTURE_PLAYER?.grade||assignedVo
 function featureOpen(key){const f=window.RPG_FEATURES;return !f||f[key]!==false;}
 function featureTeacherOnly(key){const f=window.RPG_FEATURES;return !!f?.bypass&&Array.isArray(f.closed)&&f.closed.includes(key);}
 function openRankedLobby(intro=true){
-  if(window.RPG_SCHOOL?.state?.ranked?.closed&&!window.RPG_SCHOOL.requireBattle('shared'))return;
+  // A school pause covers the whole game. Duel hours only affect play inside the lobby.
+  window.RPG_SCHOOL?.refresh?.();
+  if(window.RPG_SCHOOL?.paused||window.RPG_SCHOOL?.state?.all?.closed)return;
   window.RPG_RANKED?.open?.({intro,onPlay:ghost=>startRankedWithSquad({ghost}),onTutorial:()=>startRankedWithSquad({tutorial:true}),onCalibrate:startRankedCalibration,
     tutorialDone:rankedTutorialDone(),onTutorialDone:markRankedTutorialDone,myIcon:getShowcaseOperator(),myName:adventurePlayerDisplayName(),myGrade:rankedGrade()});
 }
@@ -3622,8 +3624,7 @@ function showModeSelectScreen(opts){
     const down=!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED;
     for(const button of [rankedTile,recruitTile,collectionTile]){
       if(button.dataset.mystery||button.classList.contains('coming-soon'))continue;
-      const restricted=button===rankedTile&&!!window.RPG_SCHOOL?.state?.ranked?.blocked;
-      const unavailable=down||restricted,why=down?'Needs internet':restricted?'Ranked closed for class':'';
+      const unavailable=down,why=down?'Needs internet':'';
       if(button.disabled===unavailable&&button.title===why)continue;
       const title=button.querySelector('.title')?.textContent||'';
       button.disabled=unavailable;
@@ -3633,7 +3634,7 @@ function showModeSelectScreen(opts){
       if(!unavailable)oldLock?.remove();
       else if(button.dataset.akDecorated||oldLock){
         const label=oldLock||document.createElement('span');label.className='ak-tile-lock';
-        label.textContent=down?'OFFLINE':'CLASS TIME';label.setAttribute('aria-hidden','true');if(!oldLock)button.appendChild(label);
+        label.textContent='OFFLINE';label.setAttribute('aria-hidden','true');if(!oldLock)button.appendChild(label);
       }
     }
     if(down&&!reconnectTile){
@@ -3670,7 +3671,7 @@ function showModeSelectScreen(opts){
    clearInterval(waitShown);
    const g=window.RPG_TUTORIAL_GUIDE,key='rpgRankedUnlockSeen:'+tutorialPlayerId();
    try{if(!g||g.active()||localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');}catch(_){return;}
-   g.show({target:rankedTile,chibi:RANKED_CHIBI(),kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Ranked is open! Tap here.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
+   g.show({target:rankedTile,chibi:RANKED_CHIBI(),kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Tap here to see the leaderboard.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
   },400);}
   if(SHOW_TOURNAMENT_TILE)addMode('Tournament', {disabled:true,
     lockedReason:'Scan your teacher’s tournament QR code to join'});
@@ -8449,7 +8450,7 @@ runCmd.addEventListener("click", () => {
     };
   }
   window.RPG_SCHOOL?.bind({
-    changed:()=>updateConnectionTiles?.(),
+    changed:()=>window.RPG_RANKED?.schoolChanged?.(),
     running:()=>Boolean(startingBattle||IN_RUN_STATES.has(gameState)),
     ranked:()=>currentMode==='shared'&&Boolean(startingBattle||IN_RUN_STATES.has(gameState)),
     hold:finishBackgroundStage,
