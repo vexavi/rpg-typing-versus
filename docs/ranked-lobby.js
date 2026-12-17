@@ -4,8 +4,9 @@
  *   RPG_RANKED.open({onPlay(ghost),onTutorial}) – rank screen
  *   RPG_RANKED.result(promise,opts)  – window after a duel: win / loss, rating change, board position
  *   RPG_RANKED.consumeReturn()       – true once after a duel, so Mode Select reopens this screen */
-(function(){
+(function(pageClock){
  'use strict';
+ const {setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame}=pageClock;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmt=n=>Math.max(0,Math.trunc(Number(n)||0)).toLocaleString();
  const media=p=>window.RPG_MEDIA?.url?.(p)||p;
@@ -32,7 +33,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=177';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=178';document.head.appendChild(l);
  }
  const milestone=rp=>Number(rp)>=1200?' is-gold':'';
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
@@ -393,6 +394,7 @@
    close(){removeEventListener('keydown',key,true);w.remove();}};
  }
  async function findDuel(){
+  if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared'))return;
   const owner=root;
   if(!live(owner)||owner.inert||pending||tutorialOwner||finding||!opts.onPlay)return;
   if(window.RPG_V66_DISCONNECTED){matchNotice('Offline · reconnect to play');void window.RPG_V68_CONNECTION?.reconnect?.();return;}
@@ -486,12 +488,13 @@
   const end=()=>{removeEventListener('keydown',key,true);w.remove();owner.inert=false;};
   const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
   w.querySelector('.rk-vs-back').addEventListener('click',end);
-  w.querySelector('.rk-vs-go').addEventListener('click',()=>{if(!w.isConnected||!live(owner))return;end();if(window.RPG_V66_DISCONNECTED){matchNotice('Offline · reconnect to play');return;}const go=opts.onPlay;close(true);go(ghost);}); // the game calls markReturn() once the duel really starts
+  w.querySelector('.rk-vs-go').addEventListener('click',()=>{if(!w.isConnected||!live(owner))return;end();if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared'))return;if(window.RPG_V66_DISCONNECTED){matchNotice('Offline · reconnect to play');return;}const go=opts.onPlay;close(true);go(ghost);}); // the game calls markReturn() once the duel really starts
   addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-vs-go').focus();
  }
  // v148.44 Ranked tutorial: required once (TUTORIAL replaces PLAY RANKED), always available after.
  const tutorialDone=()=>!!opts.tutorialDone||(lastData?.me?.games||0)>0;
  async function startTutorial(){
+  if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared'))return;
   const owner=root;
   if(!live(owner)||owner.inert||pending||finding||tutorialOwner||!opts.onTutorial)return;
   const go=opts.onTutorial,grade=opts.myGrade,name=opts.myName;
@@ -942,4 +945,4 @@
   });
  }
  window.RPG_RANKED=Object.freeze({open,result,gradesIntro,confirm:confirmBox,markReturn:o=>{returnPending=true;autoFind=!!o?.find;},consumeReturn:()=>{const r=returnPending;returnPending=false;return r;}});
-})();
+})(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),setInterval:(...a)=>setInterval(...a),clearInterval:(...a)=>clearInterval(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a)});

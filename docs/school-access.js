@@ -1,0 +1,301 @@
+/* Live school access for student pages. The teacher's clock and network
+ * callbacks run independently of the pausable game timers. */
+(function(w){
+ 'use strict';
+ const P=w.RPG_SCHOOL_POLICY,C=w.RPG_SCHOOL_CLOCK;
+ if(!P||!C)throw Error('School access files missing.');
+ const STORE='typing.school.schedule.v1',OFF='typing.school.offline.v1',GRACE=60000;
+ const game=C.gameClock(w,()=>{if(active&&performance.now()>=nextCheck)refresh();});
+ const perf=()=>performance.now(),handout=location.pathname.endsWith('/who-am-i.html')||location.pathname.endsWith('/tutorial.html');
+ let active=false,grade='',cardId='',staff=false,policy=null,plan=null,anchor=null,server=false,onlineSession=false,latestSerial=0;
+ let sampled=false,seenServer=false,lostAt=null,network=null,unsub=null,busy=null,lastProbe=-Infinity,unverified=true;
+ let host,notice,screen,paused=false,reason='',retryAt=0,resuming=0,awaitResume=false,hook=null,priorFocus=null;
+ let previous=0,nextCheck=Infinity,toast='',toastEnd=0,needLesson=false,staleClock=false,hiddenAt=0;
+ let snapshot=null,offlineStart=0,pausedAnimations=[];
+ const contexts=new Set(),heldContexts=new Set();
+ const audio=new Set(),played=new Set(),waiters=new Set();
+ const trustedNow=()=>anchor?Math.round(anchor.ms+perf()-anchor.at):Date.now();
+ const checkStorage=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}};
+ const persist=(key,obj)=>{try{localStorage.setItem(key,JSON.stringify(obj));}catch{}};
+ const pad=n=>String(n).padStart(2,'0');
+ function remaining(ms){const s=Math.max(0,Math.ceil(ms/1000));return (s>=3600?pad(Math.floor(s/3600))+':':'')+pad(Math.floor(s/60)%60)+':'+pad(s%60);}
+ function until(ms){return Number.isFinite(ms)&&ms>0?(P.date(ms)!==P.date(trustedNow())?P.date(ms).slice(5)+' ':'')+P.time(ms)+' JST':'';}
+ function mount(){
+  if(host)return;
+  host=document.createElement('div');host.id='schoolAccess';
+  host.innerHTML='<aside id="schoolNotice" hidden></aside><section id="schoolScreen" role="dialog" aria-modal="true" aria-labelledby="schoolTitle" hidden>'+
+   '<div class="sc-window"><div class="sc-head"><span>KURO CH. &nbsp; / &nbsp; SCHOOL ACCESS</span><span>JST</span></div><div class="sc-body">'+
+   '<img src="assets/ranked/tutorial-chibi.webp" alt=""><div class="sc-copy"><div id="schoolLabel"></div><h1 id="schoolTitle" lang="ja"></h1>'+
+   '<p id="schoolMessage"></p><strong id="schoolCounter"></strong><div class="sc-controls"><button id="schoolResume" hidden>RESUME · 再開</button>'+
+   '<button id="schoolRetry" hidden>RETRY · 再接続</button><button id="schoolLeave" hidden>MODE SELECT · 戻る</button></div></div></div></div></section>';
+  document.documentElement.appendChild(host);screen=host.querySelector('#schoolScreen');notice=host.querySelector('#schoolNotice');
+  host.querySelector('img').onerror=e=>{e.target.hidden=true;};
+  host.querySelector('#schoolResume').onclick=()=>{if(!reason&&awaitResume&&!resuming){resuming=perf()+3000;refresh();}};
+  host.querySelector('#schoolRetry').onclick=()=>{if(!onlineSession||!network){location.reload();return;}revalidate(true);};
+  host.querySelector('#schoolLeave').onclick=()=>{
+   if(needLesson||handout||hook?.ranked?.()){
+    try{sessionStorage.setItem('rpgReturnToAdventureModeSelect','1');}catch{}
+    location.replace('adventure.html');
+   }
+  };
+  // Do not run the game underneath the lock, even when a guide owns focus.
+  for(const name of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','click','touchstart','touchend','beforeinput','input','submit','wheel','contextmenu']){
+   w.addEventListener(name,e=>{
+    if(!active)return;
+    if(perf()>=nextCheck)refresh();
+    if(!paused)return;
+    const own=e.target?.nodeType&&screen.contains(e.target);
+    if(own&&/^(click|pointer|mouse|touch)/.test(name)){
+     // A tutorial guide can swallow every click outside its own target.
+     // Handle the lock controls during capture, before any guide or dialog.
+     e.stopImmediatePropagation();
+     if(name==='click'){e.preventDefault();const b=e.target.closest?.('button');if(b&&!b.hidden)b.onclick?.();}
+     return;
+    }
+    if(own&&name==='keydown'&&['Enter',' ','Tab'].includes(e.key)){
+     e.stopImmediatePropagation();
+     if(e.key!=='Tab'){e.preventDefault();if(!e.repeat&&!e.target?.hidden)e.target?.onclick?.();return;}
+     if(e.key==='Tab'){e.preventDefault();const b=[...screen.querySelectorAll('button')].filter(x=>!x.hidden);
+      if(b.length)b[(b.indexOf(document.activeElement)+(e.shiftKey?-1:1)+b.length)%b.length].focus();}
+     return;
+    }
+    if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();
+   },{capture:true,passive:false});
+  }
+ }
+ function mediaHold(el){
+  if(el&&!el.paused&&!el.ended){played.add(el);el.pause();}
+ }
+ function track(el){
+  if(!el.paused)audio.add(el);
+  el.addEventListener('play',()=>{audio.add(el);if(paused)mediaHold(el);});
+  el.addEventListener('pause',()=>{if(el.paused)audio.delete(el);});
+  if(!el.loop)el.addEventListener('ended',()=>{audio.delete(el);played.delete(el);},{once:true});
+  if(paused)mediaHold(el);
+  return el;
+ }
+ function freeze(lateMs=0){
+  if(paused)return;
+  paused=true;game.pause(lateMs);priorFocus=document.activeElement;
+  awaitResume=Boolean(hook?.running?.()||handout&&document.getElementById('tutorialApp')?.hidden===false);
+  hook?.hold?.();priorFocus?.blur?.();
+  document.documentElement.classList.add('sc-suspended');
+  for(const el of [...audio,...document.querySelectorAll('audio,video')])mediaHold(el);
+  for(const ctx of contexts)if(ctx.state==='running'){heldContexts.add(ctx);ctx.suspend().catch(()=>{});}
+  pausedAnimations=(document.getAnimations?.()||[]).filter(a=>a.playState==='running'&&!host.contains(a.effect?.target));
+  for(const a of pausedAnimations)try{a.pause();}catch{}
+ }
+ function thaw(){
+  if(!paused)return;
+  paused=false;awaitResume=false;resuming=0;screen.hidden=true;
+  document.documentElement.classList.remove('sc-suspended');
+  for(const a of pausedAnimations)if(a.playState==='paused')try{a.play();}catch{}
+  pausedAnimations=[];
+  game.resume();hook?.restore?.();
+  for(const a of played)if(a.paused&&!a.ended)a.play()?.catch(()=>{});
+  played.clear();
+  for(const ctx of heldContexts)if(ctx.state!=='closed')ctx.resume().catch(()=>{});
+  heldContexts.clear();
+  if(priorFocus?.isConnected)priorFocus.focus?.({preventScroll:true});
+  priorFocus=null;
+ }
+ function write(el,value){if(el.textContent!==value)el.textContent=value;}
+ function render(now,s){
+  const all=s?.all,rank=s?.ranked;
+  if(paused){
+   notice.hidden=true;screen.hidden=false;
+   const conn=reason==='connection'||reason==='checking',ready=!reason;
+   const when=reason==='ranked'?rank?.until:reason==='wait'?all?.at:all?.until;
+   const info=reason==='checking'?['VERIFYING ACCESS','確認中です','Checking the school schedule…']:
+    reason==='connection'?['CONNECTION REQUIRED','接続を確認してください','Reconnect to check access. Your game is on hold.']:
+    reason==='emergency'?['TEACHER LOCK','先生の指示を待ってください','Your teacher has paused access.']:
+    reason==='wait'?['BATTLE STARTS CLOSED','まもなく授業が始まります','New battles are closed. Return to Mode Select or wait.']:
+    reason==='ranked'?['RANKED PAUSED','ランク戦は休止中です','Your duel is paused. You can return to Mode Select without losing RP.']:
+    reason==='school'?['SCHOOL ACCESS RESTRICTED','現在は授業時間です','You can play again during the next break.']:
+    ['ACCESS RESTORED','プレイを再開できます',resuming?'Get ready…':'Ready to continue?'];
+   const field=id=>host.querySelector('#school'+id);
+   write(field('Label'),info[0]);write(field('Title'),info[1]);write(field('Message'),info[2]);
+   write(field('Counter'),resuming?String(Math.ceil((resuming-perf())/1000)):until(when)&&!ready?(reason==='wait'?'LOCK ':'OPEN ')+until(when)+'  ·  '+remaining(when-now):'');
+   const btn=field('Resume');btn.hidden=!ready||!!resuming;
+   field('Retry').hidden=!conn||reason==='checking';
+   field('Leave').hidden=!(reason==='ranked'||reason==='wait'||ready&&!resuming&&hook?.ranked?.());
+   if(!screen.contains(document.activeElement)||document.activeElement?.hidden||document.activeElement===screen&&(!btn.hidden||!field('Retry').hidden||!field('Leave').hidden)){
+    const focus=[btn,field('Retry'),field('Leave')].find(b=>!b.hidden);
+    if(focus)focus.focus({preventScroll:true});else{screen.tabIndex=-1;screen.focus({preventScroll:true});}
+   }
+   return;
+  }
+  let msg='';
+  if(all?.warning)msg='授業開始まで '+remaining(all.at-now)+'  ·  No new battles';
+  else if(rank?.warning)msg='ランク戦休止まで '+remaining(rank.at-now)+'  ·  No new Ranked duels';
+  else if(toastEnd>perf())msg=toast;
+  else if(lostAt!==null)msg='Reconnecting · '+remaining(lostAt+GRACE-perf());
+  else if(rank?.closed&&!hook?.running?.())msg='Ranked opens '+(until(rank.until)||'after the lock')+'  ·  ランク戦休止中';
+  write(notice,msg);notice.hidden=!msg;
+ }
+ function disconnect(){
+  if(!active||staff)return;
+  liveDoc=false;
+  if(lostAt===null){lostAt=perf();persist(OFF,{wall:Date.now()});}
+  server=false;refresh();
+ }
+ function recalc(){plan=null;nextCheck=0;}
+ function refresh(){
+  if(!active||!host)return;
+  if(staff){
+   if(snapshot?.ranked?.blocked){snapshot=null;hook?.changed?.();}
+   nextCheck=Infinity;reason='';if(paused)thaw();notice.hidden=true;snapshot=null;
+   needLesson=false;for(const done of waiters)done();waiters.clear();return;
+  }
+  const t=perf(),now=trustedNow();
+  if(anchor&&Math.abs((Date.now()-anchor.wall)-(t-anchor.at))>5000&&!staleClock){
+   staleClock=true;unverified=true;void revalidate(true);
+  }
+  const ranked=!!hook?.ranked?.();
+  // A throttled tab may have slept through an entire restriction.
+  const passed=previous&&plan&&(ranked?plan.rank:plan.general).find(([a])=>a>previous&&a<=now);
+  const crossed=passed&&passed[1]<=now;
+  if(policy&&(!plan||P.start(now)!==plan.base))plan=P.plan(policy,grade,now,staff);
+  const s=plan?P.state(plan,now):null;
+  const changed=!!s?.ranked.blocked!==!!snapshot?.ranked?.blocked;
+  snapshot=s;
+  if(changed)hook?.changed?.();
+  const expired=lostAt!==null&&t-lostAt>=GRACE;
+  if(!staff&&s?.all.closed)reason=s.emergency?'emergency':'school';
+  else if(!staff&&(!s||unverified||expired||staleClock))reason=(!s||unverified)&&t-offlineStart<8000&&lostAt===null?'checking':'connection';
+  else if(ranked&&s?.ranked.closed)reason='ranked';
+  else if(needLesson&&s?.all.blocked)reason='wait';
+  else reason='';
+  if(reason||crossed&&hook?.running?.()){
+   resuming=0;freeze(passed&&hook?.running?.()?Math.min(now-passed[0],Math.max(0,now-previous)):0);
+  }
+  previous=now;
+  if(resuming&&document.hidden)resuming=0;
+  if(!reason&&paused&&(!awaitResume||resuming&&t>=resuming&&!document.hidden))thaw();
+  if(!reason&&!paused&&needLesson){needLesson=false;for(const done of waiters)done();waiters.clear();}
+  const boundary=Math.min(...[s?.all,s?.ranked].map(r=>r?.closed?r.until:r?.warning?r.at:r?.at-P.WARN||Infinity));
+  nextCheck=Math.min(t+500,t+Math.max(0,boundary-now),lostAt===null?Infinity:lostAt+GRACE);
+  if(nextCheck<=t)nextCheck=t+100;
+  render(now,s);
+ }
+ function allow(mode){
+  if(!active)return true;
+  refresh();
+  return !paused&&!(mode==='shared'||mode==='ranked'?snapshot?.ranked:snapshot?.all)?.blocked;
+ }
+ function requireBattle(mode){
+  if(allow(mode))return true;
+  const r=mode==='shared'?snapshot?.ranked:snapshot?.all;
+  toast=r?.closed?'Ranked opens '+until(r.until):'New battles are closed · まもなく授業が始まります';
+  toastEnd=perf()+4000;refresh();return false;
+ }
+ function waitLesson(){
+  if(allow('lesson'))return Promise.resolve();
+  return new Promise(resolve=>{waiters.add(resolve);needLesson=true;refresh();});
+ }
+ function accept(){
+  if(!active||!seenServer||!sampled||!anchor||staleClock||!navigator.onLine||!policy||!liveDoc)return;
+  if((policy.rev||0)<(anchor.rev||0))return;
+  unverified=false;lostAt=null;server=true;
+  try{localStorage.removeItem(OFF);}catch{}
+  persist(STORE,{at:Date.now(),ms:trustedNow(),policy});
+  recalc();refresh();
+ }
+ let liveDoc=false;
+ function listen(){
+  if(!network||unsub)return;
+  const gen=latestSerial;
+  unsub=network.watch((data,cache,pending)=>{
+   if(gen!==latestSerial||pending)return;
+   if(cache){liveDoc=false;if(seenServer)disconnect();return;}
+   try{policy=P.validate(data||{});}catch{unverified=true;disconnect();return;}
+   liveDoc=seenServer=true;recalc();accept();refresh();
+  },()=>{
+   if(gen!==latestSerial)return;
+   unsub=null;liveDoc=false;disconnect();
+  });
+ }
+ async function withTimeout(request){
+  let timer;
+  try{return await Promise.race([request,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Schedule check timed out.')),11000);})]);}
+  finally{clearTimeout(timer);}
+ }
+ async function revalidate(force=false){
+  if(!active||staff||!onlineSession||!network||busy||!navigator.onLine)return;
+  if(!force&&perf()-lastProbe<12000)return;
+  lastProbe=perf();const gen=latestSerial;
+  const task=(async()=>{
+   try{
+    listen();
+    const sample=await withTimeout(network.sample());
+    if(gen!==latestSerial||!navigator.onLine)return;
+    anchor=sample;sampled=true;staleClock=false;
+    if(!liveDoc||!policy||sample.rev!==(policy.rev||0)){
+     const fresh=await withTimeout(network.read());
+     if(gen!==latestSerial||!navigator.onLine)return;
+     if(!liveDoc||!policy||(fresh?.rev||0)>=(policy.rev||0))policy=P.validate(fresh||{});
+     seenServer=true;liveDoc=true;recalc();
+    }
+    accept();
+   }catch{if(gen===latestSerial)disconnect();}
+  })();
+  busy=task;
+  try{await task;}finally{if(gen===latestSerial)busy=null;}
+ }
+ function start(person,source){
+  if(person?.simulator)return;
+  const next=source?String(person.grade||''):'',id=String(person.id||''),teacher=!!source&&next==='t';
+  if(active&&!!source===onlineSession&&cardId===id&&staff===teacher){
+   if(grade!==next){grade=next;recalc();refresh();}
+   return;
+  }
+  latestSerial++;unsub?.();unsub=busy=null;
+  active=true;cardId=id;grade=next;staff=teacher;network=source;onlineSession=!!source;
+  sampled=seenServer=liveDoc=server=false;staleClock=false;lostAt=null;offlineStart=perf();previous=0;
+  policy=anchor=null;unverified=true;recalc();mount();
+  const cached=checkStorage(STORE),age=Date.now()-Number(cached?.at);
+  if(!staff&&cached&&age>=0&&age<=7*P.DAY&&Number.isFinite(cached.ms)){
+   try{policy=P.validate(cached.policy);anchor={ms:cached.ms+age,wall:Date.now(),at:perf()};}catch{}
+  }
+  if(staff){unverified=false;refresh();return;}
+  if(!source||!navigator.onLine){
+   // A reload cannot buy a fresh offline grace period. A cached grade
+   // never supplies teacher bypass or a new temporary classroom exception.
+   const offline=Number(checkStorage(OFF)?.wall)||cached?.at||0;
+   const elapsed=Date.now()-offline;
+   lostAt=perf()-(elapsed<0?GRACE:elapsed);
+   unverified=!anchor||!policy||age>7*P.DAY;
+   if(policy)policy={...policy,grants:{}};
+  }
+  refresh();
+  if(source)void revalidate(true);
+ }
+ w.addEventListener('offline',disconnect);
+ w.addEventListener('rpg-v66-offline',disconnect);
+ const reconnect=()=>{
+  if(!active||staff)return;
+  if(!onlineSession){if(navigator.onLine){unverified=true;refresh();if(!hook?.running?.())location.reload();}return;}
+  void revalidate(true);
+ };
+ w.addEventListener('online',reconnect);
+ w.addEventListener('rpg-v66-online',reconnect);
+ w.addEventListener('pageshow',e=>{if(e.persisted&&active){unverified=true;refresh();reconnect();}});
+ document.addEventListener('visibilitychange',()=>{
+  if(!active||staff)return;
+  if(document.hidden){hiddenAt=perf();return;}
+  if(perf()-hiddenAt>=60000&&navigator.onLine){unverified=true;reconnect();}
+  refresh();
+ });
+ setInterval(()=>{
+  if(!active||staff)return;
+  refresh();
+  if(onlineSession&&navigator.onLine&&!document.hidden&&(lostAt!==null||unverified||perf()-lastProbe>30*P.MIN))void revalidate();
+  if(onlineSession&&navigator.onLine&&!unsub&&!busy&&perf()>=retryAt){retryAt=perf()+20000;void revalidate();}
+ },250);
+ w.RPG_SCHOOL={start,game,track,refresh,allow,requireBattle,waitLesson,
+  bind(callbacks){hook=callbacks;refresh();},
+  registerContext(c){for(const old of contexts)if(old.state==='closed')contexts.delete(old);contexts.add(c);},
+  get paused(){return paused;},get active(){return active;},get state(){return snapshot;},
+  get offline(){return active&&!server&&!staff;},get suspendedRanked(){return paused&&!!hook?.ranked?.();}};
+})(window);
+

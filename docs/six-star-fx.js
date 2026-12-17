@@ -2,8 +2,9 @@
  * All distances are local design units. Time is measured in milliseconds either
  * side of contact. The game supplies the contact signal, the review page samples
  * the same painters at arbitrary times. No damage, audio or portrait state here. */
-(() => {
+((pageClock) => {
  'use strict';
+ const {performance,requestAnimationFrame,cancelAnimationFrame}=pageClock;
  const {sin,cos,PI,min,max,abs}=Math, TAU=PI*2;
  const sat=x=>max(0,min(1,x)), ramp=(t,a,b)=>sat((t-a)/(b-a));
  const ease=x=>1-(1-x)**3, smooth=x=>x*x*(3-2*x);
@@ -666,5 +667,5 @@
    }};
  }
  window.RPG_SIX=Object.freeze({launch,clear,has,duration,render});
-})();
+})(globalThis.RPG_SCHOOL?.game||{performance:{now:()=>performance.now()},requestAnimationFrame:(...a)=>requestAnimationFrame(...a),cancelAnimationFrame:(...a)=>cancelAnimationFrame(...a)});
 

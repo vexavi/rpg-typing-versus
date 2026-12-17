@@ -5,8 +5,9 @@
  * 4) light Endfield-style lineup of slanted cards (tap a card to replay its reveal).
  * Public API is unchanged: open, openResults, close, configure, setFeatured.
  */
-(() => {
+((pageClock) => {
  'use strict';
+ const {setTimeout,clearTimeout}=pageClock;
  const tiers = {
   4:{label:'4★ OPERATOR',signal:'STANDARD SIGNAL',color:'#a57bff',deep:'#2a1858',soft:'#ece4ff'},
   5:{label:'5★ OPERATOR',signal:'ENHANCED SIGNAL',color:'#ffc21a',deep:'#5a3c00',soft:'#fff2c4'},
@@ -29,8 +30,8 @@
  function previewOperators(rarities){const index={4:0,5:0,6:0};return rarities.map(r=>{const list=catalog.filter(c=>c.rarity===r);if(!list.length)return {id:'unknown',name:'OPERATOR',rarity:r,art:null,duplicate:false,shards:0};if(r===6){const featured=list.find(c=>c.id===featuredId);if(featured)return {...featured,duplicate:false,shards:0};}return {...list[index[r]++%list.length],duplicate:false,shards:0};});}
  function vars(r){const t=tiers[r]||tiers[4];return `--rc:${t.color};--rd:${t.deep};--rs:${t.soft}`;}
  function reducedMotion(){return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;}
- function clearTimers(){timers.forEach(window.clearTimeout);timers=[];generation++;}
- function later(fn,ms,{always=false}={}){const gen=generation;const id=window.setTimeout(()=>{if(session&&root&&generation===gen)fn();},reducedMotion()&&!always?0:ms);timers.push(id);return id;}
+ function clearTimers(){timers.forEach(clearTimeout);timers=[];generation++;}
+ function later(fn,ms,{always=false}={}){const gen=generation;const id=setTimeout(()=>{if(session&&root&&generation===gen)fn();},reducedMotion()&&!always?0:ms);timers.push(id);return id;}
  // v148.92f clocks that are not animation (the Super Chat ticker, the look after opening) keep their time with reduced motion
  function img(op,cls){return op&&safeArt(op.art)?`<img class="${cls}" src="${esc(op.art)}" alt="" decoding="async" draggable="false">`:`<span class="${cls} rv-noart" aria-hidden="true">◇</span>`;}
  // Full-body art positioned around the face; falls back to the banner art if missing.
@@ -413,4 +414,4 @@
   priorFocus?.focus?.({preventScroll:true});priorFocus=null;callback?.();
  }
  window.RPG_RECRUITMENT_REVEAL={open,openResults,close,configure,setFeatured};
-})();
+})(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a)});

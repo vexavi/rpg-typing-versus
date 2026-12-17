@@ -9,8 +9,9 @@
  * At most two throws per side. Full FX disables automatic demotion.
  * With "reduce motion" there are no throws at all.
  *   RPG_DUEL_FX.throwWord({from:'player'|'ghost', op, n, text, tag})  */
-(function(){
+(function(pageClock){
  'use strict';
+ const {performance,setTimeout}=pageClock;
  const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
  const fullLocked=()=>window.RPG_MOTION?.fullLock!==false;
  const RULES=()=>window.RPG_OPERATOR_PASSIVES?.RULES||{};
@@ -144,4 +145,4 @@
  function setLite(v){lite=!fullLocked()&&!!v;}
  function reset(){window.RPG_SIX?.clear(layer);layer?.remove();layer=null;rects=null;inFlight.player=inFlight.ghost=0;lastCut.player=lastCut.ghost=-1e9;lastNow=0;slowFor=0;ema=16;}
  window.RPG_DUEL_FX=Object.freeze({throwWord,frame,setLite,reset,STYLE,tierOf,get lite(){return !fullLocked()&&lite;}});
-})();
+})(globalThis.RPG_SCHOOL?.game||{performance:{now:()=>performance.now()},setTimeout:(...a)=>setTimeout(...a)});

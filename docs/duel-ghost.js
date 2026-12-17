@@ -430,6 +430,7 @@
  // Only the English answers are shown (narrow lane). (Its words come from the same word list; the
  // recording keeps timing, not the words.)
  function createLane(host,o={}){
+  const after=root.RPG_SCHOOL?.game?.setTimeout||((fn,ms)=>setTimeout(fn,ms));
   if(!host)return null;
   const wrap=document.createElement('div');wrap.className='ghost-lane-wrap';
   wrap.innerHTML=`<div class="ghost-lane" aria-hidden="true"><div class="gl-pile"></div><div class="gl-held" hidden></div><div class="gl-ko" hidden>KO!</div></div>
@@ -454,11 +455,11 @@
   }
   function addBlock(label){
    const el=document.createElement('div');el.className='gl-block is-new';el.textContent=label||'SENT';el.style.height=Math.max(12,bh()-2)+'px';
-   pile.appendChild(el);blocks.push(el);setTimeout(()=>el.classList.remove('is-new'),450); // your word lands: a short flash
+   pile.appendChild(el);blocks.push(el);after(()=>el.classList.remove('is-new'),450); // your word lands: a short flash
   }
   function shatter(){
    const el=document.createElement('div');el.className='gl-block is-blocked';el.textContent='BLOCKED';el.style.height=Math.max(12,bh()-2)+'px';
-   lane.appendChild(el);setTimeout(()=>el.remove(),450);
+   lane.appendChild(el);after(()=>el.remove(),450);
   }
   function frame(t,v){
    if(!v)return;
@@ -482,7 +483,7 @@
    // its recorded answers: letters appear in its input, then the lowest word goes
    while(seen<(v.gCount||0)){seen++;
     if(v.gLastOk||seen<v.gCount){const g=words.shift();if(g)g.el.remove();}
-    else{text.classList.add('is-miss');setTimeout(()=>text.classList.remove('is-miss'),260);} // the ghost made a typo
+    else{text.classList.add('is-miss');after(()=>text.classList.remove('is-miss'),260);} // the ghost made a typo
    }
    const top=H-blocks.length*bh(),speed=H/6;let floor=top;
    for(const g of words){g.y=Math.min(g.y+speed*dt,floor-WH);floor=Math.min(floor,g.y);place(g.el,g.y);} // oldest first = lowest
@@ -493,7 +494,7 @@
   }
   // the ghost attacked you: a short label at the left edge of its lane (no flying animation)
   function attack(label){
-   const el=document.createElement('div');el.className='gl-shot';el.textContent=`← ${label}`;lane.appendChild(el);setTimeout(()=>el.remove(),900);
+   const el=document.createElement('div');el.className='gl-shot';el.textContent=`← ${label}`;lane.appendChild(el);after(()=>el.remove(),900);
   }
   function destroy(){ro?.disconnect();wrap.remove();}
   return {frame,attack,destroy,el:wrap};

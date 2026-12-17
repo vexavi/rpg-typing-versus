@@ -4,6 +4,8 @@
    time earns Guild Coins once per operator (mode 'whoami' in /api/guild/claim).
    Open: who-am-i.html?op=<id>
 */
+// Keep gameplay time independent from school and connectivity checks.
+const {performance,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame,cancelAnimationFrame}=window.RPG_SCHOOL?.game||globalThis;
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
@@ -739,6 +741,7 @@ async function start(){
  $('stageName').textContent=rule.name||cat.name;$('playerExpText').textContent=`${cat.rarity}★ OPERATOR`;
  $('bossImg').src='assets/bosses/tutorial.webp';$('bgImg').src='assets/bosses/tutorial-bg.webp';
  S.boss=S.bossMax=30;bars();$('progressText').textContent='';
+ if(window.RPG_SCHOOL)await window.RPG_SCHOOL.waitLesson();
  loading.hidden=true;$('tutorialApp').hidden=false;input().disabled=false;run();
  window.RPG_IMPACT?.scene({boss:'Tutorial'});window.RPG_MOTION?.stage();window.RPG_MOTION?.monitor();
  const b=$('bossBubble');b.textContent='Show me your skill!';b.classList.add('show');setTimeout(()=>b.classList.remove('show'),3500);

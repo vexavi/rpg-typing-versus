@@ -1,7 +1,8 @@
 
 /* Adventure presentation. The engine owns the run, input and battle clock. */
-(()=>{
+((pageClock)=>{
  'use strict';
+ const {setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame,cancelAnimationFrame}=pageClock;
  const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||window.RPG_MOTION?.quality?.()==='reduced';
  const cue=(name,i=0)=>{try{if(!document.hidden)window.RPG_SFX?.adventure?.(name,i);}catch(_){}};
  const text=(node,selector,value)=>{node.querySelector(selector).textContent=String(value??'');};
@@ -163,4 +164,4 @@
   },525+i*92));
  }
  window.RPG_ADVENTURE_FX=Object.freeze({prepare,uncover,cancel,countdown,report,closeReport,pendingReport});
-})();
+})(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),setInterval:(...a)=>setInterval(...a),clearInterval:(...a)=>clearInterval(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a),cancelAnimationFrame:(...a)=>cancelAnimationFrame(...a)});

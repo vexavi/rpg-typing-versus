@@ -5,8 +5,9 @@
  * - After a finished run the game calls RPG_PASS.afterRun(...); points are saved in one Firestore
  *   transaction (online-spark.js) and a short "+PP" notice shows tier-ups and coins.
  */
-(function(){
+(function(pageClock){
  'use strict';
+ const {performance,setTimeout,clearTimeout,setInterval,requestAnimationFrame}=pageClock;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmt=n=>Math.max(0,Math.trunc(Number(n)||0)).toLocaleString('en-US');
  let state=null,stateAt=0,loading=null,panel=null;
@@ -182,7 +183,7 @@
  }
  // v148.38: the exclusive operator gets the same single-pull reveal as Recruitment (it is not
  // a pull: no coins, no pity). The reveal files are loaded only when needed.
- const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2','recruitment-reveal-sc.css?v=5'],js:'recruitment-reveal.js?v=161'};
+ const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2','recruitment-reveal-sc.css?v=5'],js:'recruitment-reveal.js?v=178'};
  let revealLoad=null;
  function loadReveal(){
   if(window.RPG_RECRUITMENT_REVEAL)return Promise.resolve(true);
@@ -324,4 +325,4 @@
   }catch(e){if(permits)window.RPG_ACQUIRE?.add(permitItem);console.warn('Battle Pass claim:',e?.message||e);return null;}
  }
  window.RPG_PASS=Object.freeze({afterRun,open,load,state:()=>state});
-})();
+})(globalThis.RPG_SCHOOL?.game||{performance:{now:()=>performance.now()},setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),setInterval:(...a)=>setInterval(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a)});

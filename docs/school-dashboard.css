@@ -1,0 +1,55 @@
+#schoolPanel{--ink:#1a2738;--dim:#56677f;--line:#d6dfec;--blue:#2457c5;color:var(--ink);font:14px/1.48 system-ui,"Noto Sans JP",sans-serif;container-type:inline-size;overflow:hidden}
+#schoolPanel *{box-sizing:border-box}
+#schoolPanel [hidden],#schoolPanel :empty:is(#saGranted,#saAlert){display:none!important}
+#schoolPanel :is(h2,h3,p){margin:0}
+#schoolPanel h2{font-size:19px;line-height:1.4}
+#schoolPanel h3{font-size:16px;line-height:1.35}
+#schoolPanel p,#schoolPanel .sa-meta{color:var(--dim);font-size:13px}
+#schoolPanel .sa-top,#schoolPanel .sa-strip,#schoolPanel .sa-month{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+#schoolPanel .sa-top{padding:16px 18px 12px}
+#schoolPanel .sa-strip{padding:0 18px 12px;color:#415776;font-size:13px;font-weight:600}
+#schoolPanel #saGranted{color:#15563b}
+#schoolPanel #saAlert{padding:9px 18px;background:#eaf7f0;color:#145232;font-weight:650}
+#schoolPanel #saAlert.sa-error{background:#fff0f1;color:#94223a}
+#schoolPanel .sa-live,#schoolPanel .sa-buttons,#schoolPanel .sa-key,#schoolPanel .sa-groups,#schoolPanel .sa-pair{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+#schoolPanel .sa-live span{font-size:13px;padding:5px 10px;background:#eef3fa;border-radius:6px;font-weight:650}
+#schoolPanel [data-status="open"]{color:#105e3b;background:#def6e9}
+#schoolPanel [data-status="locked"]{color:#992338;background:#ffeaee}
+#schoolPanel [data-status="warning"]{color:#844906;background:#fff2cd}
+#schoolPanel :is(button,select,input[type=time]){background:#fff;color:var(--ink);border:1px solid #bbc9dd;font:600 13px/1.25 system-ui,sans-serif;min-height:35px;border-radius:7px;cursor:pointer;padding:7px 11px;box-shadow:none;margin:0;width:auto}
+#schoolPanel button:not(:disabled):hover{filter:brightness(.965);border-color:#275fb8}
+#schoolPanel :is(button,input,select,summary):focus-visible{outline:3px solid #628dff;outline-offset:2px}
+#schoolPanel button:disabled{opacity:.48;cursor:default}
+#schoolPanel button.primary{background:var(--blue);color:white;border-color:var(--blue)}
+#schoolPanel button.danger{background:#b5243c;color:white;border-color:#b5243c}
+#schoolPanel summary{border-top:1px solid var(--line);cursor:pointer;background:#f7faff;padding:12px 18px;font-weight:700;color:var(--blue)}
+#schoolPanel .sa-columns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+#schoolPanel section{padding:18px;display:flex;flex-direction:column;gap:12px;align-items:stretch;min-width:0}
+#schoolPanel section+section{border-left:1px solid var(--line)}
+#schoolPanel .sa-month h3{min-width:142px;text-align:center}
+#schoolPanel :is(#saPrevious,#saNext){font-size:20px;padding:3px 12px}
+#schoolPanel .sa-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+#schoolPanel .sa-calendar b{text-align:center;font-size:12px;color:var(--dim)}
+#schoolPanel .sa-calendar button{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:5px 0;min-width:0;height:clamp(44px,6cqw,66px);border-color:#e2e8ef}
+#schoolPanel .sa-calendar strong{font-size:15px;line-height:1.2;font-weight:650}
+#schoolPanel .sa-calendar small{font-size:11px;line-height:1.35}
+#schoolPanel .sa-calendar button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--blue);border-color:var(--blue)}
+#schoolPanel .sa-calendar button[aria-current=date]::after{content:"";position:absolute;right:5px;top:5px;border-radius:50%;background:#2457c5;width:6px;height:6px}
+#schoolPanel .sa-key span{display:inline-block;font:650 12px/1.3 system-ui;padding:5px 9px;border-radius:5px}
+#schoolPanel [data-kind=open]{background:#f6f8fc;color:#425574}
+#schoolPanel [data-kind=monday]{background:#dfebff;color:#17449f}
+#schoolPanel [data-kind=standard]{background:#d8f2eb;color:#075c51}
+#schoolPanel [data-kind=custom]{background:#efe6ff;color:#6a369e}
+#schoolPanel [data-kind=full]{background:#ffe4ea;color:#93213e}
+#schoolPanel .sa-chosen{color:var(--blue);display:grid;gap:4px}
+#schoolPanel #saList{font-size:12px;color:var(--dim)}
+#schoolPanel .sa-slots{font-variant-numeric:tabular-nums;white-space:pre-wrap;line-height:1.85;background:#f2f6fc;padding:10px 12px;border-radius:7px;word-spacing:2px;font-weight:650}
+#schoolPanel hr{border:0;border-top:1px solid var(--line);width:100%;margin:4px 0}
+#schoolPanel label{display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:600}
+#schoolPanel .sa-groups{gap:8px 13px}
+#schoolPanel input[type=checkbox]{accent-color:var(--blue);width:16px;height:16px;margin:0}
+#schoolPanel .sa-pair{margin:0 0 6px}
+#schoolPanel #saCustom .sa-check{margin-top:10px}
+#schoolPanel .sa-foot{border-top:1px solid var(--line);padding:11px 18px;color:#52657e;font-size:13px}
+@container(max-width:780px){#schoolPanel .sa-columns{grid-template-columns:minmax(0,1fr)}#schoolPanel section+section{border-left:0;border-top:1px solid var(--line)}}
+@container(max-width:440px){#schoolPanel section{padding:12px}#schoolPanel .sa-calendar{gap:3px}#schoolPanel .sa-pair input[type=time]{padding:4px 2px}#schoolPanel .sa-calendar small{font-size:10px}#schoolPanel .sa-month h3{min-width:110px;font-size:14px}}

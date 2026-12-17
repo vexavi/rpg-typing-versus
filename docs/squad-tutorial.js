@@ -1,7 +1,8 @@
 /* v127: Story squad onboarding. Presentation only, no rewards or progress unlocks. */
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
-(()=>{
+((pageClock)=>{
  'use strict';
+ const {setTimeout,requestAnimationFrame,cancelAnimationFrame}=pageClock;
  const keys=['squadAssembly','squadKnockout'];
  const inMemory=new Map(),pending=new Set();
  function identity(){return window.ADVENTURE_PLAYER||{};}
@@ -74,4 +75,4 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   window.addEventListener('keydown',onKey,true);next.addEventListener('click',acknowledge);next.focus({preventScroll:true});return true;
  }
  window.RPG_SQUAD_TUTORIAL={createPicker,showKnockout,cancelKnockout,completed,mark,sync};
-})();
+})(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a),cancelAnimationFrame:(...a)=>cancelAnimationFrame(...a)});

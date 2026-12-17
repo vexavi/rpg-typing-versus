@@ -1,6 +1,7 @@
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
-(() => {
+((pageClock) => {
  'use strict';
+ const {setTimeout,clearTimeout,requestAnimationFrame}=pageClock;
  const $=id=>document.getElementById(id);
  const validArt=p=>typeof p==='string' && /^assets\/recruitment\/[\w-]+\.(?:webp|png|jpe?g|avif)$/.test(p);
  const fallback=[{id:'featured',tab:'FEATURED',title:'CRIMSON SIGNAL',kicker:'SPECIAL RECRUITMENT',subtitle:'FEATURED 6★ OPERATOR',description:'',featured_character_id:'tavi',art:null}];
@@ -397,4 +398,4 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  document.getElementById('modalRoot').addEventListener('click',e=>{if(e.target.id==='dialogBack'||e.target.id==='dialogClose'||e.target.id==='dialogX')dismiss();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('dialogBack'))dismiss();});
  void init().catch(()=>{if(guided)tutorialGuide('Could not load recruitment.','RELOAD',()=>location.reload());}).then(()=>Promise.race([pictures(),new Promise(r=>setTimeout(r,8000))])).then(markReady,markReady);
-})();
+})(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a)});

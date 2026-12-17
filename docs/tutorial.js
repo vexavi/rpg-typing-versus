@@ -6,6 +6,8 @@
    working: tutorial.step 2 after Lesson 1, 3 after Falling words, 4 after the boss.
    Training never awards HP, XP, Guild Coins or rankings.
 */
+// Keep gameplay time independent from school and connectivity checks.
+const {performance,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame,cancelAnimationFrame}=window.RPG_SCHOOL?.game||globalThis;
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
@@ -181,6 +183,9 @@ function clearWord(){stop();$('wordLane').replaceChildren();}
 
 // ---- lessons ----------------------------------------------------------------------
 function lesson(i){
+ if(i<5&&window.RPG_SCHOOL&&!window.RPG_SCHOOL.allow('lesson')){
+  stop();window.RPG_SCHOOL.waitLesson().then(()=>lesson(i));return;
+ }
  stop();stage=i;stepCount=0;busy=false;phase='';setArrows([]);
  bossHP=3;
  $('retryTutorialSave').hidden=true;$('overflowBadge').classList.remove('show');
@@ -319,6 +324,7 @@ async function start(){
   // First time only: "WELCOME, <name>" → "TUTORIAL" title cards, then the battle.
   const introKey='rpgTutorialIntro:'+String(context.public_id||'');
   let seen=false;try{seen=sessionStorage.getItem(introKey)==='1';}catch(_){}
+  if(window.RPG_SCHOOL)await window.RPG_SCHOOL.waitLesson();
   lesson(first);   // set up underneath so the intro fades straight into Lesson 1
   if(first===1&&!seen&&window.RPG_TUTORIAL_INTRO){
    try{sessionStorage.setItem(introKey,'1');}catch(_){}

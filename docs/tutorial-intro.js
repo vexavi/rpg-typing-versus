@@ -1,7 +1,8 @@
 /* First-visit tutorial. Each card spans 46 frames of the same 30 fps timeline.
    The two cards share a single unbroken backdrop, then uncover the live lesson. */
-(()=>{
+((pageClock)=>{
  'use strict';
+ const {setTimeout,clearTimeout}=pageClock;
  const beat=46000/30;
  const cues={tiOpen:'open',tiRead:'read',tiSeal:'seal',tiClose:'close'};
  const seats=[[0,-85,'top'],[85,0,'right'],[0,85,'bottom'],[-85,0,'left']];
@@ -102,4 +103,4 @@
   return active;
  }
  window.RPG_TUTORIAL_INTRO={play};
-})();
+})(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a)});

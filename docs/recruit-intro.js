@@ -13,8 +13,9 @@
  * revision when that operator went up), so a new banner, and a re-run (Kurone → Tavi → Kurone),
  * play it once more. The first viewing can't be skipped (leaving mid-way doesn't count as watched). */
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
-(function(){
+(function(pageClock){
  'use strict';
+ const {performance,setTimeout,clearTimeout}=pageClock;
  const STASH='rpgRecruitIntro',BANNER_CACHE='rpgSparkBanner',SEEN='rpgRecruitIntroSeen',VERSION='159';
  const PRESETS=[
   {id:'signal',name:'Signal Yellow',a:'#fff200',l:'#ecece8',d:'#111214'},
@@ -323,11 +324,11 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   }
  }
  function audioContext(){
-  if(window.RPG_SFX?.isMuted?.())return null;
+  if(window.RPG_SCHOOL?.paused||window.RPG_SFX?.isMuted?.())return null;
   const Type=window.AudioContext||window.webkitAudioContext;
   if(!Type)return null;
   try{
-   if(!soundContext||soundContext.state==='closed')soundContext=new Type({latencyHint:'interactive'});
+   if(!soundContext||soundContext.state==='closed'){soundContext=new Type({latencyHint:'interactive'});window.RPG_SCHOOL?.registerContext(soundContext);}
    if(soundContext.state==='suspended')soundContext.resume().catch(()=>{});
    return soundContext;
   }catch(_){return null;}
@@ -519,4 +520,4 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   }catch(_){}
  }
  window.RPG_RECRUIT_INTRO={go,play,featured,prefetch,parseTheme,themeString,hasSeen,PRESETS,DEFAULT};
-})();
+})(globalThis.RPG_SCHOOL?.game||{performance:{now:()=>performance.now()},setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a)});

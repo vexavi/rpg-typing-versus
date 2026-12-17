@@ -5,8 +5,9 @@
  * Rewards that arrive close together (e.g. coins + pass points after a run) are merged into one
  * screen. If a screen is already open, new rewards wait for the next one.
  * Icons: assets/pass/coins.webp and assets/acquire/{pass-points,shard-4,shard-5,shard-6}.webp (owner's art). */
-(function(){
+(function(pageClock){
  'use strict';
+ const {setTimeout,clearTimeout}=pageClock;
  const KINDS={
   coins:{name:'Guild Coins',icon:'assets/pass/coins.webp',ring:'#ffcf3a',order:0},
   permit:{name:'Permit (free ×10)',icon:'assets/acquire/permit.webp',ring:'#ffd34a',order:0.5},
@@ -101,4 +102,4 @@
   setTimeout(()=>el.querySelector('.acq-ok')?.focus(),30);
  }
  window.RPG_ACQUIRE=Object.freeze({add,hold,KINDS,isOpen:()=>open});
-})();
+})(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a)});

@@ -1,8 +1,9 @@
 /* 149 • Presentation timeline. Game HP and input remain synchronous.
  * At most one canvas, one combat frame loop and one set of pending impacts per field.
  */
-(()=>{
+((pageClock)=>{
  'use strict';
+ const {performance,setTimeout,clearTimeout,requestAnimationFrame,cancelAnimationFrame}=pageClock;
  const $=id=>document.getElementById(id), Q=()=>window.RPG_MOTION?.quality?.()||'full';
  const tau=2*Math.PI;
  const styles={
@@ -228,4 +229,4 @@
  window.addEventListener('ta-motion-change',()=>{if(view){climate();resize()}if(Q()==='reduced')recycle()});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)recycle()});
  window.RPG_IMPACT=Object.freeze({scene,reset,contact,hp,recoil,shake,accent:id=>accents[id],ending:()=>finish?.promise||Promise.resolve(true),get defeated(){return down}});
-})();
+})(globalThis.RPG_SCHOOL?.game||{performance:{now:()=>performance.now()},setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a),cancelAnimationFrame:(...a)=>cancelAnimationFrame(...a)});

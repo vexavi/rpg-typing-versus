@@ -2,6 +2,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
 
 (() => {
   "use strict";
+// Keep gameplay time independent from school and connectivity checks.
+const {performance,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame,cancelAnimationFrame}=window.RPG_SCHOOL?.game||globalThis;
+
   // Browser-scoped renderer cache; Firebase remains authoritative for online play.
   const ADVENTURE_CONTEXT = window.ADVENTURE_PLAYER || {};
   const ADVENTURE_SCOPE = String(ADVENTURE_CONTEXT.public_id || "guest").replace(/[^A-Z0-9_-]/gi, "").slice(0,32);
@@ -1760,6 +1763,11 @@ const achOverlay = document.getElementById("achOverlay");
     }catch(_){}
   }
   function rankedPendingSave(){
+    window.RPG_SCHOOL?.refresh();
+    if(window.RPG_SCHOOL?.suspendedRanked){
+      if(rankedRun?.run_token&&!rankedRun.submitted)rankedPendingClear(rankedRun.run_token);
+      return;
+    }
     const run=rankedRun;
     if(!run||run.submitted||run.mode!=='shared'||currentMode!=='shared'||!run.run_token||run.invalid||runLocalOnly)return;
     const sec=endlessEndAt||stageElapsedSec(),score=Math.max(duelRt||duelResult?1:0,getActiveScore()); // v148.71 a duel counts even with 0 points
@@ -2465,7 +2473,7 @@ const iconDef = PROFILE_ICON_PRESETS.find(x=>x.id===iconId) || PROFILE_ICON_PRES
   }
 
 // v148.22: `let` so a track change can hand the old element to a fade-out and continue on a fresh one.
-let bgm = new Audio();
+let bgm = new Audio();window.RPG_SCHOOL?.track(bgm);
   bgm.preload = "metadata";
   bgm.loop = true;
 
@@ -2506,7 +2514,7 @@ let bgm = new Audio();
     const old=bgm;
     const playing=!old.paused&&!!old.getAttribute?.('src');
     if(!playing){try{old.pause();old.removeAttribute('src');old.load();}catch(_){}return false;}
-    const fresh=new Audio();fresh.preload='metadata';fresh.loop=old.loop;fresh.muted=old.muted;
+    const fresh=new Audio();window.RPG_SCHOOL?.track(fresh);fresh.preload='metadata';fresh.loop=old.loop;fresh.muted=old.muted;
     for(const [type,fn] of bgmKeepListeners){old.removeEventListener(type,fn);fresh.addEventListener(type,fn);}
     bgm=fresh;
     const from=Number.isFinite(old.volume)?old.volume:0,start=performance.now();
@@ -2930,7 +2938,7 @@ function setBgm(src, loop=true, autoplay=true){
 
     // Boss hit
     sfxPool.bossHit = Array.from({length:n}, () => {
-      const a = new Audio(AUDIO.bossHitSfx);
+      const a = new Audio(AUDIO.bossHitSfx);window.RPG_SCHOOL?.track(a);
       a.preload = "auto";
       a.volume = 0.55;
       return a;
@@ -2938,7 +2946,7 @@ function setBgm(src, loop=true, autoplay=true){
 
     // Player damage
     sfxPool.playerHit = Array.from({length:n}, () => {
-      const a = new Audio(AUDIO.playerHitSfx);
+      const a = new Audio(AUDIO.playerHitSfx);window.RPG_SCHOOL?.track(a);
       a.preload = "auto";
       a.volume = 0.70;
       return a;
@@ -2964,6 +2972,12 @@ function setBgm(src, loop=true, autoplay=true){
 
 async function launchStoryStage(stage){
   if(!stage)return;
+  if(stage.type!=='story-only'&&window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('story')){
+    if(!window.RPG_CONQUEST?.run){showModeSelectScreen();return;}
+    const before=window.RPG_CONQUEST.run;
+    await window.RPG_SCHOOL.waitLesson();
+    if(window.RPG_CONQUEST?.run!==before)return;
+  }
   if(Array.isArray(stage.stages)){
     if(!normalCleared||window.RPG_CONQUEST.visibility(stage)!=='enabled'){showModeSelectScreen();return;}
     // Adventure Editor stage test: the squad comes from the test panel, not Squad Assembly.
@@ -3167,6 +3181,7 @@ function whenModeSelectVisible(run){
 // so students practise the same picker they later use for Adventure squads.
 let normalSelectOpen=false;
 async function startNormalWithOperatorSelect(){
+  if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('normal'))return;
   if(normalSelectOpen)return;normalSelectOpen=true;
   const g=window.RPG_TUTORIAL_GUIDE,guided=!!g&&g.pending(tutorialPlayerId()).includes('pause');
   const K='GUIDE · NORMAL MODE';
@@ -3205,6 +3220,7 @@ async function startNormalWithOperatorSelect(){
 // v148.42 Practice: the same one-operator select screen as Normal Mode.
 let practiceSelectOpen=false;
 async function startPracticeWithOperatorSelect(){
+  if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('practice'))return;
   if(practiceSelectOpen)return;practiceSelectOpen=true;
   let picked=null;
   try{picked=await chooseStorySquad(undefined,{slots:1,eyebrow:'PRACTICE',title:'OPERATOR SELECT',preselect:getSelectedOperator()});}
@@ -3238,10 +3254,12 @@ function rankedGrade(){const g=String(window.ADVENTURE_PLAYER?.grade||assignedVo
 function featureOpen(key){const f=window.RPG_FEATURES;return !f||f[key]!==false;}
 function featureTeacherOnly(key){const f=window.RPG_FEATURES;return !!f?.bypass&&Array.isArray(f.closed)&&f.closed.includes(key);}
 function openRankedLobby(intro=true){
+  if(window.RPG_SCHOOL?.state?.ranked?.closed&&!window.RPG_SCHOOL.requireBattle('shared'))return;
   window.RPG_RANKED?.open?.({intro,onPlay:ghost=>startRankedWithSquad({ghost}),onTutorial:()=>startRankedWithSquad({tutorial:true}),onCalibrate:startRankedCalibration,
     tutorialDone:rankedTutorialDone(),onTutorialDone:markRankedTutorialDone,myIcon:getShowcaseOperator(),myName:adventurePlayerDisplayName(),myGrade:rankedGrade()});
 }
 async function startRankedWithSquad(opts={}){
+  if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared'))return;
   if(rankedSelectOpen)return;rankedSelectOpen=true;
   const tutorial=!!opts.tutorial;
   // v148.71: a duel needs a ghost (the lobby finds one); the tutorial uses a slow training ghost.
@@ -3262,6 +3280,7 @@ async function startRankedWithSquad(opts={}){
       text:'Now tap box 02!'}):undefined});}
   finally{rankedSelectOpen=false;if(tutorial)g?.clear?.();}
   if(!picked||picked.length!==2){document.body.classList.remove('ranked-run');openRankedLobby(false);return;} // BACK: return to the Ranked screen
+  if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared')){document.body.classList.remove('ranked-run');showModeSelectScreen();return;}
   window.RPG_RANKED?.markReturn?.();
   rankedTutorialActive=tutorial;tutorialStep=0;tutorialHolding=false;
   duelPending=ghost?{ghost,tutorial}:null;
@@ -3269,6 +3288,7 @@ async function startRankedWithSquad(opts={}){
 }
 // v148.81 speed check: the Recruit (no passive) twice, no ghost, no squad pick; words ramp until you fall behind.
 function startRankedCalibration(){
+  if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared'))return;
   if(rankedSelectOpen)return;
   document.body.classList.add('ranked-run');
   window.RPG_RANKED?.markReturn?.({find:true}); // back to Ranked afterwards, straight into matchmaking
@@ -3602,15 +3622,18 @@ function showModeSelectScreen(opts){
     const down=!ADVENTURE_CONTEXT.online||!!window.RPG_V66_DISCONNECTED;
     for(const button of [rankedTile,recruitTile,collectionTile]){
       if(button.dataset.mystery||button.classList.contains('coming-soon'))continue;
-      if(button.disabled===down)continue;
+      const restricted=button===rankedTile&&!!window.RPG_SCHOOL?.state?.ranked?.blocked;
+      const unavailable=down||restricted,why=down?'Needs internet':restricted?'Ranked closed for class':'';
+      if(button.disabled===unavailable&&button.title===why)continue;
       const title=button.querySelector('.title')?.textContent||'';
-      button.disabled=down;
-      button.title=down?'Needs internet':'';
-      button.setAttribute('aria-label',down?`${title} — Needs internet`:title);
-      if(!down)button.querySelector('.ak-tile-lock')?.remove();
-      else if(button.dataset.akDecorated&&!button.querySelector('.ak-tile-lock')){
-        const label=document.createElement('span');label.className='ak-tile-lock';
-        label.textContent='OFFLINE';label.setAttribute('aria-hidden','true');button.appendChild(label);
+      button.disabled=unavailable;
+      button.title=why;
+      button.setAttribute('aria-label',unavailable?`${title} — ${why}`:title);
+      const oldLock=button.querySelector('.ak-tile-lock');
+      if(!unavailable)oldLock?.remove();
+      else if(button.dataset.akDecorated||oldLock){
+        const label=oldLock||document.createElement('span');label.className='ak-tile-lock';
+        label.textContent=down?'OFFLINE':'CLASS TIME';label.setAttribute('aria-hidden','true');if(!oldLock)button.appendChild(label);
       }
     }
     if(down&&!reconnectTile){
@@ -6867,6 +6890,7 @@ function storyIncomingDamage(key,fallback){
     if(rem === 0) returnFromDefeatToModes();
   }
   function resumeAfterContinue(){
+    if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.allow(currentMode)){window.RPG_SCHOOL.waitLesson().then(resumeAfterContinue);return;}
     if(gameState !== "continueHearts") return;
     cancelDefeatAnimation();
     showOverlay(false);
@@ -6901,6 +6925,7 @@ function storyIncomingDamage(key,fallback){
     updateUI();
   }
   function useContinue(){
+    if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle(currentMode))return;
     if(gameState !== "continuePrompt") return;
     if(continuesLeft <= 0){ hardLoseNoContinues(); return; }
     const beforeCount = Number.isFinite(continuesLeft) ? continuesLeft : MAX_CONTINUES;
@@ -7129,6 +7154,12 @@ function storyIncomingDamage(key,fallback){
   }
 
   async function startStage(idx){
+    if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle(currentMode)){
+      if(currentMode==='shared'||idx===0){resetGame(false);return;}
+      const ticket=pendingRunSerial;
+      await window.RPG_SCHOOL.waitLesson();
+      if(ticket!==pendingRunSerial)return;
+    }
     const stageLoadStart=performance.now();
     if(currentMode !== "shared") applyCachedStageConfigToStageLists();
     const flow = cancelUiFlow();
@@ -7202,6 +7233,11 @@ function storyIncomingDamage(key,fallback){
 
     const okCountdown = await countdown(3, flow);
     if(!okCountdown || !isUiFlow(flow)) return;
+    if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle(currentMode)){
+      if(currentMode==='shared'){resetGame(false);return;}
+      await window.RPG_SCHOOL.waitLesson();
+      if(!isUiFlow(flow))return;
+    }
 
     // Consume the freshest cached Firestore values after the intro/countdown,
     // rather than only when the slideshow first opened.
@@ -7266,6 +7302,7 @@ function storyIncomingDamage(key,fallback){
     return [...new Set(list.filter(Boolean))];
   }
   async function startGame(){
+    if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle(currentMode)){resetGame(false);return;}
     const loading=window.RPG_LOADING?.begin({label:battleLoadingLabel()});
     const ticket={interrupted:false};
     startingBattle=ticket;
@@ -7345,6 +7382,7 @@ function storyIncomingDamage(key,fallback){
     if(currentMode === "shared") resetSharedBuckets();
     prepareOperatorForRun();
     if(storySquad.enabled)document.body.classList.add('story-squad-layout');
+    if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle(currentMode)){resetGame(false);return;}
     startRankedRun();
     playerMaxHp = BASE_PLAYER_MAX_HP + (operatorPassive?.getMaxHpBonus()||0);
     playerHp = playerMaxHp;
@@ -8409,6 +8447,16 @@ runCmd.addEventListener("click", () => {
         frozenWords:wordsOnField.filter(w=>w.state==='falling'&&(operatorPassive?.isWordFrozen?.(w,e))).length};}
     };
   }
+  window.RPG_SCHOOL?.bind({
+    changed:()=>updateConnectionTiles?.(),
+    running:()=>Boolean(startingBattle||IN_RUN_STATES.has(gameState)),
+    ranked:()=>currentMode==='shared'&&Boolean(startingBattle||IN_RUN_STATES.has(gameState)),
+    hold(){
+      lastTs=0;backgroundStage=null;
+      if(currentMode==='shared'&&rankedRun?.run_token&&!rankedRun.submitted)rankedPendingClear(rankedRun.run_token);
+    },
+    restore(){lastTs=0;backgroundStage=null;if(currentMode==='shared'&&gameState==='playing')rankedPendingSave();}
+  });
   bootGame();
   window.RPG_ADVENTURE_READY=true;
   if(window.RPG_SIM_MODE){try{window.parent.postMessage({source:'rpg-sim',type:'ready'},location.origin);}catch(_){}}

@@ -5,8 +5,9 @@
  * canvas choreography when available, with lightweight CSS fallbacks.
  */
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
-(()=>{
+((pageClock)=>{
   'use strict';
+ const {performance,setTimeout,clearTimeout,requestAnimationFrame,cancelAnimationFrame}=pageClock;
   const $=id=>document.getElementById(id);
   const quality=()=>window.RPG_MOTION?.quality?.()||'full';
   const lite=()=>quality()==='lite';
@@ -542,4 +543,4 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
 
   document.documentElement.classList.add('fx-on');
   window.RPG_FX=Object.freeze({attack,autoClear,player,impact,armorBreak,guard,passive,reset,prepare,theme});
-})();
+})(globalThis.RPG_SCHOOL?.game||{performance:{now:()=>performance.now()},setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a),cancelAnimationFrame:(...a)=>cancelAnimationFrame(...a)});

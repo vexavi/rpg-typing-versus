@@ -1,8 +1,9 @@
 /* Recruitment page transitions (Endfield theme, v1): leaving the page plays a
  * yellow/black shutter, then navigates. Disabled during the guided tutorial and
  * for reduced-motion users. The link's own click handlers still run. */
-(()=>{
+((pageClock)=>{
  'use strict';
+ const {setTimeout}=pageClock;
  if(!document.documentElement.classList.contains('ef-theme'))return;
  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)');
  function wipe(label,sub){
@@ -23,4 +24,4 @@
  });
  // Returning with the back button restores the page from cache: drop any old shutter.
  window.addEventListener('pageshow',e=>{if(e.persisted)document.querySelectorAll('.ef-wipe').forEach(w=>w.remove());});
-})();
+})(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a)});

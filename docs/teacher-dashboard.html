@@ -4,6 +4,10 @@
 <meta name="referrer" content="no-referrer"><title>Teacher Dashboard | Typing Adventure</title>
 <link rel="stylesheet" href="teacher-nav.css?v=161"><script defer src="teacher-nav.js?v=161"></script>
 <link rel="stylesheet" href="teacher-dashboard.css?v=162">
+<link rel="stylesheet" href="school-dashboard.css?v=178">
+<script src="school-policy.js?v=178"></script>
+<script src="school-clock.js?v=178"></script>
+<script src="school-dashboard.js?v=178"></script>
 </head><body>
 <div id="v66Startup" class="td-startup"><div>Connecting to Firebase…<p>Checking your teacher sign-in.</p></div></div>
 <main class="td">
@@ -14,6 +18,7 @@
 
  <section class="td-health" id="health" aria-label="Setup check"><span class="td-chip">Checking setup…</span></section>
 
+ <section id="schoolPanel" class="td-card" aria-labelledby="saTitle"><p class="td-sub">Checking school access…</p></section>
  <section class="td-card" aria-labelledby="studentsTitle">
   <div class="td-card-head">
    <div><h2 id="studentsTitle">Students</h2><p class="td-sub" id="summary">Loading…</p></div>
@@ -135,7 +140,7 @@
   <section class="td-box" id="dNameBox"><h3>Name</h3><p class="td-sub">Fix a name here. It changes in the game and on every leaderboard.</p>
    <div class="td-inline"><input type="text" id="dNameInput" maxlength="20" placeholder="Student name" aria-label="Student name"><button type="button" class="td-btn primary" id="dRename">Save name</button></div>
    <p class="td-sub"><button type="button" class="td-link" id="dClear">Reset name: the student types a new one in the game</button></p></section>
-  <section class="td-box"><h3>Teacher access</h3><p class="td-sub">For teacher accounts only. This card can see and play every mode, even ones marked “COMING SOON” for the class.</p>
+  <section class="td-box"><h3>Teacher access</h3><p class="td-sub">For teacher accounts only. Every card marked 先生 bypasses school locks, including manual and Ranked locks. It can also play modes marked “COMING SOON”.</p>
    <label class="td-check"><input type="checkbox" id="dBypass"> Bypass “COMING SOON” on this card</label></section>
   <section class="td-box"><h3>Grade</h3><p class="td-sub">Decides which word list the student gets. Changing it clears their old ranking scores.</p>
    <div class="td-inline"><select id="dGrade"><option value="">No grade</option><option value="1">1年生</option><option value="2">2年生</option><option value="3">3年生</option><option value="1b">1B</option><option value="2b">2B</option><option value="3b">3B</option><option value="t">先生 (teacher)</option></select><button type="button" class="td-btn primary" id="dGradeSave">Save grade</button></div></section>
@@ -152,6 +157,6 @@
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="cloud-qr.js"></script><script src="card-print.js?v=165"></script>
-<script type="module" src="teacher-dashboard.js?v=177"></script>
+<script type="module" src="teacher-dashboard.js?v=178"></script>
 <script type="module" src="playtest-export.js?v=148.62"></script>
 </body></html>

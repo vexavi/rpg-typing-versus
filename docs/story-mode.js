@@ -1,8 +1,10 @@
 /* Typing Adventure — progressive Story Map & damage-based stars.
    Published chapters load from Firestore; static JSON is the initial fallback. Ratings are never currency/rewards. */
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
-(function(){
+(function(pageClock){
 'use strict';
+ const {setTimeout,clearTimeout}=pageClock;
+ 
 const identity=window.ADVENTURE_PLAYER||{};
 const scope=String(identity.public_id||'guest').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,32);
 const STORAGE='rpg_story_completed_v1__'+scope;
@@ -522,4 +524,4 @@ function showResult(stageId,rating,damage){
  });
 }
 window.RPG_STORY={normalizeManifest,openMap,openStageSelect,showSlides,markCompleted,showResult,markConquestCompleted,showConquestReward,showConquestResult,cancelConquestOverlay,loadManifest,getCompleted:()=>[...completed],getBestStars:()=>({...bestStars}),isUnlocked,starsForDamage};
-})();
+})(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a)});

@@ -4,8 +4,9 @@
  * the Recruitment reveal and the Aura Workshop. Presentation only: the equipped
  * tier comes from the verified player profile (recruitment.auras); nothing is saved here.
  */
-(()=>{
+((pageClock)=>{
   'use strict';
+ const {requestAnimationFrame}=pageClock;
   const COLORS=['','#f2f7ff','#42c7ff','#c384ff','#ffc75d'];
   const NAMES=['NONE','WHITE','AZURE','VIOLET','GOLD'];
   const JP=['なし','白光','蒼光','紫光','金光'];
@@ -91,4 +92,4 @@
   if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
   function setPlayer(p){player=p||null;document.querySelectorAll('img.aura-img').forEach(i=>delete i.dataset.aura);schedule();}
   window.RPG_AURA=Object.freeze({level,color:lv=>COLORS[lv]||'',name:lv=>NAMES[lv]||'NONE',jp:lv=>JP[lv]||'',colors:COLORS,names:NAMES,setPlayer,refresh:()=>{document.querySelectorAll('img.aura-img').forEach(i=>delete i.dataset.aura);schedule();},decorate});
-})();
+})(globalThis.RPG_SCHOOL?.game||{requestAnimationFrame:(...a)=>requestAnimationFrame(...a)});

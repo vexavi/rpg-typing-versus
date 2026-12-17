@@ -6,11 +6,11 @@ import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=170';
 import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
-import {RANKED,applyDuel,quoteDuel,duelForm,trainingScale,rankedTotals,defenceEvents,activityAfter,trainingToday,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount,defend as ghostDefend,periodOf} from './ranked-core.mjs?v=177';
+import {RANKED,applyDuel,quoteDuel,duelForm,trainingScale,rankedTotals,defenceEvents,activityAfter,trainingToday,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount,defend as ghostDefend,periodOf} from './ranked-core.mjs?v=178';
 import {PASS,applyRun,current as passCurrent,missionProgress,beginnerReady,BEGINNER_XP,BEGINNER_LEVELS} from './battle-pass-core.mjs?v=1';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
-import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,startAfter,endAt,setDoc,updateDoc as fsUpdateDoc,serverTimestamp as fsServerTimestamp,runTransaction as fsRunTransaction,deleteDoc,writeBatch,Timestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+import {getFirestore,onSnapshot,doc,collection,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,startAfter,endAt,setDoc,updateDoc as fsUpdateDoc,serverTimestamp as fsServerTimestamp,runTransaction as fsRunTransaction,deleteDoc,writeBatch,Timestamp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 const db=getFirestore(getApp()),auth=getAuth(getApp());
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1'; // Change together with firestore.rules if necessary.
 const $=id=>document.getElementById(id),ref=(c,id)=>doc(db,c,id),uid=()=>auth.currentUser?.uid;
@@ -219,6 +219,32 @@ async function verifyPlayer(){
  if(!known)keepIdentity({uid:owner,at:Date.now(),session:{code:s.code,publicId:s.publicId},card:c});
  return {session:s,card:c,player:p,id:s.publicId,playerRef:ref('players',s.publicId)};
 }
+let watchedCard='',stopWatchingCard=null;
+function checkSchoolAccess(p){
+ if(typeof window==='undefined'||!window.RPG_SCHOOL){
+  if(typeof document!=='undefined'&&document.documentElement?.dataset?.school==='student')throw Error('School controls did not load. Reload to retry.');
+  return;
+ }
+ const school=ref('cloudConfig','schoolAccess');
+ const code=p.session?.code,owner=uid(),key=owner+'|'+p.id+'|'+code;
+ if(watchedCard===key)return;
+ stopWatchingCard?.();stopWatchingCard=null;watchedCard=key;
+ const source={
+  watch:(next,error)=>onSnapshot(school,{includeMetadataChanges:true},s=>next(s.data()||{},s.metadata.fromCache,s.metadata.hasPendingWrites),error),
+  read:async()=>(await getDocFromServer(school)).data()||{},
+  sample:()=>window.RPG_SCHOOL_CLOCK.sample(auth.currentUser,getApp().options.projectId)
+ };
+ // A class may have been changed since the last cached profile. Only the
+ // live card can grant a class exception or the 先生 bypass.
+ const setGrade=grade=>window.RPG_SCHOOL.start({id:p.id,grade},source);
+ setGrade('');
+ if(!code)return;
+ stopWatchingCard=onSnapshot(ref('cloudCards',code),{includeMetadataChanges:true},snap=>{
+  if(key!==watchedCard||owner!==uid()||snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;
+  const card=snap.data();
+  setGrade(card&&card.publicId===p.id&&!card.disabled&&!card.deleted?String(card.grade||''):'');
+ },()=>{if(key===watchedCard){watchedCard='';setGrade('');}});
+}
 async function currentPlayer(body={},o={}){
  if(!uid())err('Firebase sign-in required.');
  const owner=uid();
@@ -242,6 +268,7 @@ async function currentPlayer(body={},o={}){
   p=await entry.promise;
   if(cleanCode(body.card_code)!==p.session.code)err('Adventure Card does not match your session.');
  }
+ checkSchoolAccess(p);
  signalName(p);
  return p;
 }
@@ -490,6 +517,7 @@ function keepRun(r){try{const all=localRuns();all[r.token]=r;const keys=Object.k
 const localRun=token=>{const r=localRuns()[String(token||'')];return r&&r.uid===uid()?r:null;};
 const runStartMs=run=>Number(run?.startedMs)||run?.startedAt?.toMillis?.()||0;
 async function rankStart(b){const p=await currentPlayer(b,RANKED_COPY),mode=b.mode;if(!['normal','shared'].includes(mode))err(mode==='challenge'?'Challenge Mode has been retired.':'Invalid ranking mode.');
+ if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.allow(mode))err('New battles are paused for class.');
  const grade=mode==='shared'?'all':p.player.grade;if(!grade)err('Assign class before playing.');
  const pool=mode==='shared'?'all':poolOf(grade);
  let match=null;
@@ -1294,6 +1322,7 @@ const teacherGainOf=cfg=>cfg?.gain==='normal'?'normal':'half';
 const teacherGainRef=()=>ref('cloudConfig','rankedTeacherRP');
 async function readTeacherGain(){return teacherGainOf(await read('cloudConfig','rankedTeacherRP'));}
 async function duelFind(b={}){
+ if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared'))err('Ranked is closed for class.');
  const epoch=connectionEpoch,owner=uid(),started=Date.now();
  const info=await rankedSeasonInfo(true);if(info.closed)return {ok:true,ghost:null,closed:true,endsAt:info.endsAt,season:info.season,why:'closed'};
  const season=info.season,reset=resetStamp(),carry=rankedConfigCache?.carry;
@@ -1925,6 +1954,7 @@ let bootReady=false, blocked=true;
     keepPlayerTab(playerSnapshot);
     rankedConfigCache=null;
     try{sessionStorage.removeItem('rpgV66Interrupted');sessionStorage.removeItem(LADDER_CACHE_KEY);}catch(_){}
+    if(window.RPG_SCHOOL)checkSchoolAccess(account);
     retryStep=0;connectionEpoch++;blocked=false;window.RPG_V66_DISCONNECTED=false;
     window.dispatchEvent(new Event('rpg-v66-online'));
     notice('connected');return true;

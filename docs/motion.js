@@ -1,6 +1,7 @@
 /* Typing Adventure 152 | student screen choreography. No game-state ownership. */
-(()=>{
+((pageClock)=>{
  'use strict';
+ const {performance,setTimeout,clearTimeout,requestAnimationFrame}=pageClock;
  const html=document.documentElement,media=window.matchMedia?.('(prefers-reduced-motion: reduce)');
  const modes=['auto','full','lite','reduced'], key='typingAdventure.motion.v149';
  // Temporary release setting. Changing this single flag restores the FX
@@ -138,4 +139,4 @@
  window.RPG_MOTION=Object.freeze({fullLock,quality,option,monitor,menu,wipe,leave,back,dismiss,stage,stagger,route});
  apply();
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-})();
+})(globalThis.RPG_SCHOOL?.game||{performance:{now:()=>performance.now()},setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a)});

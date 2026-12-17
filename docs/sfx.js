@@ -12,10 +12,10 @@
  const MASTER=0.5; // v148.41: louder (was 0.28 in the preview)
  let ctx=null,out=null,muted=false,noiseBuf=null;
  function ac(){
-  if(muted)return null;
+  if(muted||window.RPG_SCHOOL?.paused)return null;
   if(!ctx){
    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
-   try{ctx=new AC();}catch(_){return null;}
+   try{ctx=new AC();window.RPG_SCHOOL?.registerContext(ctx);}catch(_){return null;}
    out=ctx.createGain();out.gain.value=MASTER;
    // gentle safety: a soft compressor + lowpass keeps peaks and fizz down on Chromebook speakers
    const comp=ctx.createDynamicsCompressor();comp.threshold.value=-20;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.15;

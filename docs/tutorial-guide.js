@@ -5,8 +5,9 @@
  * Presentation + input filtering only: it never moves or restyles game elements.
  */
 var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBoundingClientRect()):undefined,__uiW=()=>window.RPG_UI?window.RPG_UI.vw():innerWidth,__uiH=()=>window.RPG_UI?window.RPG_UI.vh():innerHeight; // v148.15 un-zoomed geometry (ui-scale.js)
-(()=>{
+((pageClock)=>{
  'use strict';
+ const {setTimeout,requestAnimationFrame,cancelAnimationFrame}=pageClock;
  let cur=null;
  const BLOCKED=['pointerdown','pointerup','mousedown','mouseup','click','dblclick','auxclick','contextmenu','touchstart','touchend','submit'];
  // A target may be an element, a selector, or a function returning one element or a list.
@@ -164,4 +165,4 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   try{if(cardCode&&window.RPG_V66?.call)window.RPG_V66.call('/api/tutorial/squad',{card_code:cardCode,guide:kind+'Guide'}).catch(()=>{});}catch(_){}
  }
  window.RPG_TUTORIAL_GUIDE={show,clear,active:()=>!!cur,pending,setPending,done,pointer};
-})();
+})(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a),cancelAnimationFrame:(...a)=>cancelAnimationFrame(...a)});

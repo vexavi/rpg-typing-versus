@@ -7,8 +7,9 @@
  * playing), music pauses while the tab is hidden, a cancelled "leave" brings the music
  * back, the click-to-start fallback is registered once, and previews no longer cut each
  * other off. */
-(function(){
+(function(pageClock){
  'use strict';
+ const {performance,setTimeout,clearTimeout,setInterval,clearInterval}=pageClock;
  const VOL=0.35,ID=/^[a-z][a-z0-9_]{0,39}$/;
  let audio=null,current='',leaving=false,waiting=false,resumeTimer=0,previewTimer=0,hiddenPaused=false;
 
@@ -44,7 +45,7 @@
   current=id;
   const old=audio;
   if(old)fade(old,0,400,()=>{try{old.pause();}catch(_){}});
-  const a=new Audio(`story/audio/recruit-${id}.webm`);
+  const a=new Audio(`story/audio/recruit-${id}.webm`);window.RPG_SCHOOL?.track(a);
   a.loop=true;a.preload='auto';a.volume=0;audio=a;
   a.addEventListener('error',()=>{console.info(`[Recruit BGM] no track at story/audio/recruit-${id}.webm`);if(audio===a)audio=null;},{once:true}); // no theme for this operator yet
   begin(a);
@@ -85,4 +86,4 @@
   previewTimer=setTimeout(()=>{const el=audio;fade(el,0,700,()=>{try{el?.pause();}catch(_){}if(audio===el)current='';});},ms);
  }
  window.RPG_RECRUIT_BGM={play,stop,preview,state:()=>({id:current,paused:audio?audio.paused:null,volume:audio?+audio.volume.toFixed(2):null,leaving})};
-})();
+})(globalThis.RPG_SCHOOL?.game||{performance:{now:()=>performance.now()},setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),setInterval:(...a)=>setInterval(...a),clearInterval:(...a)=>clearInterval(...a)});

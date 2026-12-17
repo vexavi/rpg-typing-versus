@@ -5,10 +5,11 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=177');
+await import('./online-spark.js?v=178');
 import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=170';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
-import {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,writeBatch,query,where} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
+import {getFirestore,onSnapshot,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,writeBatch,query,where} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 
 const $=id=>document.getElementById(id),db=getFirestore(getApp());
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -499,10 +500,46 @@ $('rankedHard').addEventListener('click',async()=>{
  catch(e){st.textContent=errorMessage(e);}finally{btn.disabled=false;}
 });
 
+// Only a verified teacher can write cloudConfig. Read the latest revision
+// in the transaction so edits to other dates/classes from another tab survive.
+function schoolPanel(){
+ const root=$('schoolPanel');
+ if(!root)return;
+ if(!window.RPG_SCHOOL_PANEL||!window.RPG_SCHOOL_POLICY||!window.RPG_SCHOOL_CLOCK){root.textContent='Reload to load school access.';return;}
+ const school=doc(db,'cloudConfig','schoolAccess'),P=window.RPG_SCHOOL_POLICY;
+ let anchor;
+ const now=()=>anchor?Math.round(anchor.ms+performance.now()-anchor.at):Date.now();
+ const sample=async()=>{anchor=await window.RPG_SCHOOL_CLOCK.sample(getAuth(getApp()).currentUser,getApp().options.projectId);};
+ window.RPG_SCHOOL_PANEL(root,{now,
+  watch(next,error){
+   let stop,closed=false,live=false;
+   sample().then(()=>{
+    if(closed)return;
+    stop=onSnapshot(school,{includeMetadataChanges:true},snap=>{
+     if(closed||snap.metadata.hasPendingWrites)return;
+     if(snap.metadata.fromCache){if(live)error(Error('Reconnecting to the school schedule.'));return;}
+     live=true;next(snap.data()||{});
+    },error);
+   }).catch(e=>{if(!closed)error(e);});
+   return ()=>{closed=true;stop?.();};
+  },
+  async write(op){
+   await sample();
+   return runTransaction(db,async tx=>{
+    const snap=await tx.get(school);
+    const p=P.edit(P.validate(snap.data()||{}),op,now());
+    tx.set(school,{...p,updatedAt:serverTimestamp()});
+    return p;
+   });
+  }
+ });
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void sample().catch(()=>{});});
+}
 // ---------- start ----------
 (async()=>{
  if(!await window.RPG_V66?.ready)return; // online-spark shows the sign-in screen
  teacher=await currentTeacher();
+ if(teacher)schoolPanel();
  $('who').textContent=teacher?`Signed in as ${teacher.name||teacher.email}${teacher.name&&teacher.email?` · ${teacher.email}`:''}`:'Not signed in';
  void passDisplayLoad();void rankedLoad(false);void featuresLoad();
  try{await loadStudents(false);render();await health(false);} // v158.5 kept a few minutes in this tab (Refresh reloads)
