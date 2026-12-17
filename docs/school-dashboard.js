@@ -37,7 +37,6 @@
       <div id="saCustom" hidden>
        <div id="saTimes"></div>
        ${btn('Add','+ Add period')}
-       <label class="sa-check"><input type="checkbox" id="saRankRule" checked> Use school-day Ranked duel hours</label>
       </div>
       <p id="saRule"></p>
       <div class="sa-buttons">${btn('Apply','Apply to selected dates','primary')}${btn('Open','Make unrestricted')}</div>
@@ -146,7 +145,8 @@
   function rule(){
    const type=$('Type').value;
    $('Rule').textContent=type==='open'?'No scheduled limits on this date.':type==='full'?'All modes locked for the entire date.':
-    type==='custom'&&!$('RankRule').checked?'Ranked duels follow the same locks as other battles.':'Ranked duels pause 08:00–12:40 and 13:48–16:00. Students can view standings whenever the game is open. New duels stop at 13:45 during lunch.';
+    'All new battles, including Ranked duels, stop 3 minutes before each lock. Students can still view standings and finish a battle until the lock starts.'+
+    (type==='custom'?'':' An 8-minute break allows 5 minutes to start. At lunch, start before 13:45.');
   }
   function template(base){
    const type=$('Type').value,isCustom=type==='custom';
@@ -155,17 +155,17 @@
    $('Slots').textContent=type==='weekday'?'Mondays use the Monday timetable. All other weekdays use Tue–Fri.':
     isCustom?'':slotsText({slots:P.presets[type]});
    if(isCustom){
-    $('Times').innerHTML='';$('RankRule').checked=base?.ranked!==false;
+    $('Times').innerHTML='';
     for(const [a,b] of base?.slots||[[528,580]])addRow(a,b);
    }
    rule();
   }
   $('Adapt').onclick=()=>{const slots=P.presets[$('Type').value];$('Type').value='custom';template({slots});};
-  $('Type').value='standard';$('Type').onchange=()=>template();$('RankRule').onchange=rule;template();
+  $('Type').value='standard';$('Type').onchange=()=>template();template();
   $('Add').onclick=()=>addRow(0,0);
   function value(){
    if($('Type').value!=='custom')return $('Type').value;
-   return P.custom(Array.from($('Times').children,r=>Array.from(r.querySelectorAll('input'),x=>x.value)),$('RankRule').checked);
+   return P.custom(Array.from($('Times').children,r=>Array.from(r.querySelectorAll('input'),x=>x.value)));
   }
   let durationChosen=false;
   function live(){
@@ -182,7 +182,10 @@
    if(s.emergency)summary='Manual lock · active until you return to schedule';
    else if(data.lockAt)summary+=' · Manual lock at '+labelTime(data.lockAt);
    else if(s.all.closed)summary+=' · Opens '+labelTime(s.all.until);
-   else if(Number.isFinite(s.all.at))summary+=' · Next lock '+labelTime(s.all.at);
+   else if(Number.isFinite(s.all.at)){
+    if(!s.all.warning)summary+=' · Start battles before '+labelTime(s.all.at-P.WARN);
+    summary+=' · Next lock '+labelTime(s.all.at);
+   }
    else if(s.ranked.closed)summary+=' · Ranked duels reopen '+labelTime(s.ranked.until);
    write($('Summary'),ready?summary:'Checking the current timetable…');
    const list=P.groups.filter(g=>data.grants?.[g]?.until>ms).map(g=>groupNames[g]+' until '+labelTime(data.grants[g].until)+(data.grants[g].ranked?' incl. Ranked duels':''));

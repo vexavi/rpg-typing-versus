@@ -1,4 +1,4 @@
-/* v179 shared School Access policy. All intervals are [start,end) in Japan. */
+/* v181 shared School Access policy. All intervals are [start,end) in Japan. */
 (function(root){
  'use strict';
  const DAY=86400000,MIN=60000,JST=9*60*MIN,WARN=3*MIN;
@@ -15,7 +15,7 @@
   if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(text))throw Error('Enter hours and minutes in 24-hour time.');
   return Number(text.slice(0,2))*60+Number(text.slice(3));
  }
- function custom(ranges,ranked=true){
+ function custom(ranges){
   if(!Array.isArray(ranges)||!ranges.length||ranges.length>16)throw Error('Choose 1 to 16 periods.');
   const slots=ranges.map(([a,b])=>[parse(a),parse(b)]).sort((a,b)=>a[0]-b[0]);
   for(let i=0;i<slots.length;i++){
@@ -23,17 +23,18 @@
    if(a>=b)throw Error('Each period must end after it starts.');
    if(i&&a<slots[i-1][1])throw Error('Periods overlap. Adjust the start or end time.');
   }
-  // Firestore does not accept nested arrays.
-  return {kind:'custom',ranked,slots:slots.map(([a,b])=>hhmm(a)+'-'+hhmm(b))};
+  // Firestore needs flat strings. Older clients read ranked:false as
+  // "follow the calendar" when opening a newly saved custom day.
+  return {kind:'custom',ranked:false,slots:slots.map(([a,b])=>hhmm(a)+'-'+hhmm(b))};
  }
  function day(policy,key){
   const value=Object.hasOwn(policy?.days||{},key)?policy.days[key]:'open';
   if(value?.kind==='custom'){
-   const slots=custom(value.slots.map(r=>r.split('-')),value.ranked!==false).slots.map(r=>r.split('-').map(parse));
-   return {kind:'custom',slots,ranked:value.ranked!==false};
+   const slots=custom(value.slots.map(r=>r.split('-'))).slots.map(r=>r.split('-').map(parse));
+   return {kind:'custom',slots};
   }
   if(typeof value!=='string'||!Object.hasOwn(presets,value))throw Error('Unknown school timetable.');
-  return {kind:value,slots:presets[value],ranked:value!=='open'};
+  return {kind:value,slots:presets[value]};
  }
  function validate(p){
   if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Unable to verify school schedule.');
@@ -56,20 +57,20 @@
  function plan(p,grade,ms,teacher=false){
   const base=start(ms),general=[],rank=[],grant=p?.grants?.[grade],until=grant?.until||0;
   const emergency=p?.lockAt||0;
-  function add(a,b,all){
-   if(all&&b>Math.max(a,until))general.push([Math.max(a,until),b]);
-   if(b>Math.max(a,grant?.ranked?until:0))rank.push([Math.max(a,grant?.ranked?until:0),b]);
+  // All battles use the same schedule, including saved custom days.
+  // Only a temporary class unlock can leave Ranked restricted separately.
+  function add(a,b){
+   const from=Math.max(a,until);
+   if(from<b)general.push([from,b]);
+   const rankedFrom=grant?.ranked?from:a;
+   if(rankedFrom<b)rank.push([rankedFrom,b]);
   }
   if(!teacher&&grade!=='t'){
    for(let offset=0,horizon=2;offset<horizon;offset++){
     const midnight=base+DAY*offset,d=day(p,date(midnight));
     // Follow a lock through consecutive midnights to find its real end.
     if(offset===horizon-1&&d.slots.some(([,b])=>b===1440))horizon++;
-    for(const [a,b] of d.slots)add(midnight+a*MIN,midnight+b*MIN,true);
-    if(d.ranked){
-     add(midnight+480*MIN,midnight+760*MIN,false);
-     add(midnight+828*MIN,midnight+960*MIN,false);
-    }
+    for(const [a,b] of d.slots)add(midnight+a*MIN,midnight+b*MIN);
    }
    if(emergency){general.push([emergency,Infinity]);rank.push([emergency,Infinity]);}
   }
