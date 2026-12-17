@@ -1685,7 +1685,12 @@ const achOverlay = document.getElementById("achOverlay");
          match:currentMode==='shared'?duelPending?.ghost?.match:undefined,
          lead:currentMode==='shared'?getShowcaseOperator():null} : null; // v148.44 leaderboard picture = Mode Select showcase operator
     window.RPG_V66_COMPETITIVE_ACTIVE=!!rankedRun;
-    if(rankedRun){const target=rankedRun;target.startPromise=flushRankedPending().then(()=>fetch('/api/rankings/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:target.mode,match:target.match})})).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Run not registered.');target.run_token=d.token;if(d.revision!==target.vocabRevision||d.grade!==target.grade || (['normal','challenge'].includes(target.mode)&&Number(d.configVersion)!==Number(window.RPG_V66_PREPARED_REVISION))){target.invalid=true;}return d;}).catch(e=>{target.invalid=true;console.error('Online ranked start failed:',e);});}
+    if(rankedRun){const target=rankedRun;target.startPromise=flushRankedPending().then(()=>target.schoolCancelled?null:fetch('/api/rankings/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:target.mode,match:target.match})})).then(async r=>{
+      if(!r)return;
+      const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Run not registered.');
+      target.run_token=d.token;
+      if(target.schoolCancelled){window.RPG_V66?.cancelSchoolDuel?.(d.token);return;}
+      if(d.revision!==target.vocabRevision||d.grade!==target.grade || (['normal','challenge'].includes(target.mode)&&Number(d.configVersion)!==Number(window.RPG_V66_PREPARED_REVISION))){target.invalid=true;}return d;}).catch(e=>{target.invalid=true;if(!target.schoolCancelled)console.error('Online ranked start failed:',e);});}
   }
   function recordRankedStage(){
     if(!rankedRun||rankedRun.mode!==currentMode)return;
@@ -7306,7 +7311,7 @@ function storyIncomingDamage(key,fallback){
   async function startGame(){
     if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle(currentMode)){resetGame(false);return;}
     const loading=window.RPG_LOADING?.begin({label:battleLoadingLabel()});
-    const ticket={interrupted:false};
+    const ticket={interrupted:false,loading};
     startingBattle=ticket;
     try{return await startGameInner(loading);}finally{if(startingBattle===ticket)startingBattle=null;loading?.end();}
   }
@@ -7806,7 +7811,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(duelStep(t))return true;
     if(calibFrame(t))return true;
     renderEndlessHud(t);
-    if(Math.floor(t)!==endlessSavedSec){endlessSavedSec=Math.floor(t);rankedPendingSave();} // v148.30 survives a closed tab
+    if(Math.floor(t)!==endlessSavedSec){endlessSavedSec=Math.floor(t);rankedPendingSave();if(currentMode!=='shared')return true;} // v148.30 survives a closed tab
     if(E.capSec>0&&t>=E.capSec&&!window.__adventureChallengeClearing){endlessFinish('cap');return true;}
     if(rankedTutorialActive){
       const step=TUTORIAL_STEPS[tutorialStep];
@@ -7821,11 +7826,14 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   }
   function endlessQuitCounts(){return currentMode==='shared'&&['playing','paused'].includes(gameState)&&!runLocalOnly&&!!rankedRun&&!rankedRun.submitted&&stageElapsedSec()>=10;}
   function endlessFinish(reason){
-    if(window.__adventureChallengeClearing)return;
+    // The bell wins a tie with a knockout, a quit or the final ghost tick.
+    window.RPG_SCHOOL?.refresh?.();
+    if(currentMode!=='shared'||window.__adventureChallengeClearing)return;
     window.__adventureChallengeClearing=true;
     endlessEndReason=reason;endlessEndAt=stageElapsedSec();endlessLevelReached=Math.max(endlessLevelReached,endlessLevel);
     if(duelRt&&!duelResult)duelResult={won:false,how:reason,t:endlessEndAt}; // knocked out or left: a loss
     rankedPendingSave();
+    if(currentMode!=='shared')return; // The save rechecks school time.
     pauseStageClock();
     setInputsEnabled(false);
     onVictory();
@@ -8456,6 +8464,23 @@ runCmd.addEventListener("click", () => {
     hold:finishBackgroundStage,
     protectRanked(){
       if(currentMode==='shared'&&rankedRun?.run_token&&!rankedRun.submitted)rankedPendingClear(rankedRun.run_token);
+    },
+    cancelRanked(){
+      if(currentMode!=='shared'||rankedTutorialActive||rankedCalibActive||
+         (!startingBattle&&!IN_RUN_STATES.has(gameState)))return false;
+      // No quit, knockout, reward or result submission. The matching recovery
+      // record was removed by protectRanked before Mode Select can flush it.
+      if(rankedRun?.mode==='shared'&&!rankedRun.submitted){
+        rankedRun.invalid=true;
+        rankedRun.schoolCancelled=true;
+        window.RPG_V66?.cancelSchoolDuel?.(rankedRun.run_token);
+      }
+      rankedRun=null;duelPending=null;
+      startingBattle?.loading?.end(true);
+      window.__adventureChallengeClearing=true;
+      window.RPG_RANKED?.schoolExit?.();
+      resetGame(false);
+      return true;
     },
     restore(){lastTs=0;backgroundStage=null;if(currentMode==='shared'&&gameState==='playing')rankedPendingSave();}
   });

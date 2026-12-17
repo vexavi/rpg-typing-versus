@@ -54,7 +54,7 @@
       <p>Teacher cards stay open. Lock now and Lock in 5 min clear all temporary access. Return to schedule clears manual locks and all temporary access.</p>
      </section>
     </div>
-    <div class="sa-foot">All times are in Japan. Students can finish a battle during the final three minutes. New starts are blocked. An unfinished battle pauses when the lock begins.</div>
+    <div class="sa-foot">All times are in Japan. Students can finish a battle during the final three minutes. New starts are blocked. At lockout, unfinished Ranked duels end with no RP change. Other battles pause.</div>
    </details>`;
   const checks=Array.from(root.querySelectorAll('.sa-groups input'));
   const groups=()=>checks.filter(x=>x.checked).map(x=>x.value);

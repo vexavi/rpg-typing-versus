@@ -33,7 +33,7 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=180';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=182';document.head.appendChild(l);
  }
  const milestone=rp=>Number(rp)>=1200?' is-gold':'';
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
@@ -961,19 +961,26 @@
    <p class="rk-res-line"><span>${won?'Training ghost busted!':'The training ghost survived this time.'} Nothing was saved. Your real duels become your ghost for classmates to fight: if they beat it you lose rating, if it wins you gain (even when you're not playing). Good luck!</span></p>`;
  }
  // v148.27: pink in-game confirm for Ranked (replaces the browser's plain confirm box).
+ let dismissDuelConfirm=null;
+ function schoolExit(){
+  returnPending=autoFind=false;
+  dismissDuelConfirm?.();
+ }
  function confirmBox(text,o={}){
+  dismissDuelConfirm?.();
   ensureCss();
   return new Promise(res=>{
    const w=document.createElement('div');w.className='rk-result rk-confirm';w.setAttribute('role','alertdialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label',o.title||'Confirm');
    w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>${esc(o.title||'END_RUN.exe')}</span><i>— □ ×</i></div>
     <div class="rk-res-in"><small>RANKED · GHOST DUEL</small><p class="rk-confirm-text">${esc(text)}</p>
     <div class="rk-confirm-btns"><button type="button" class="rk-confirm-no">${esc(o.no||'KEEP PLAYING')}</button><button type="button" class="rk-play rk-confirm-yes">${esc(o.yes||'END RUN')} <span aria-hidden="true">▶</span></button></div></div></div>`;
-   const end=v=>{document.removeEventListener('keydown',key,true);w.remove();res(v);};
+   const end=v=>{dismissDuelConfirm=null;document.removeEventListener('keydown',key,true);w.remove();res(v);};
+   dismissDuelConfirm=()=>end(false);
    const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(false);}};
    w.querySelector('.rk-confirm-no').addEventListener('click',()=>end(false));
    w.querySelector('.rk-confirm-yes').addEventListener('click',()=>end(true));
    document.addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-confirm-no').focus();
   });
  }
- window.RPG_RANKED=Object.freeze({open,result,gradesIntro,schoolChanged,confirm:confirmBox,markReturn:o=>{returnPending=true;autoFind=!!o?.find;},consumeReturn:()=>{const r=returnPending;returnPending=false;return r;}});
+ window.RPG_RANKED=Object.freeze({open,result,gradesIntro,schoolChanged,schoolExit,confirm:confirmBox,markReturn:o=>{returnPending=true;autoFind=!!o?.find;},consumeReturn:()=>{const r=returnPending;returnPending=false;return r;}});
 })(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),setInterval:(...a)=>setInterval(...a),clearInterval:(...a)=>clearInterval(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a)});

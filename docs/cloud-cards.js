@@ -1,4 +1,4 @@
-await import('./online-spark.js?v=179');
+await import('./online-spark.js?v=182');
 import {googleTeacher,currentTeacher,teacherSignOut,listCards,createCards,importCards,disableCard,enableCard,clearCard,revokeCard,rotateCard,formatCode,errorMessage} from './cloud-api.js?v=170';
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1';
 const $=s=>document.getElementById(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

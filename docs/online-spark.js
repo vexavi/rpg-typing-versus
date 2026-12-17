@@ -537,6 +537,12 @@ const withKey=(d,k)=>[...rewardKeys(d).filter(x=>x!==k),k].slice(-REWARD_KEYS);
 function localRuns(){try{const v=JSON.parse(localStorage.getItem(RUNS_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch(_){return {};}}
 function keepRun(r){try{const all=localRuns();all[r.token]=r;const keys=Object.keys(all).sort((a,b)=>(all[a].startedMs||0)-(all[b].startedMs||0));while(keys.length>8)delete all[keys.shift()];localStorage.setItem(RUNS_KEY,JSON.stringify(all));}catch(_){}}
 const localRun=token=>{const r=localRuns()[String(token||'')];return r&&r.uid===uid()?r:null;};
+function cancelSchoolDuel(token){
+ if(!token)return;
+ if(currentRun?.mode==='shared'&&currentRun.token===token)currentRun=null;
+ const run=localRun(token);
+ if(run?.mode==='shared'&&run.status==='active')keepRun({...run,status:'cancelled',finishedMs:Date.now()});
+}
 const runStartMs=run=>Number(run?.startedMs)||run?.startedAt?.toMillis?.()||0;
 async function rankStart(b){const p=await currentPlayer(b,RANKED_COPY),mode=b.mode;if(!['normal','shared'].includes(mode))err(mode==='challenge'?'Challenge Mode has been retired.':'Invalid ranking mode.');
  if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.allow(mode))err('New battles are paused for class.');
@@ -2101,7 +2107,7 @@ const BALANCE_KEY='rpgSparkBalance',SOLO_BALANCE_MS=30*60*1000;
 function balanceStore(){try{const v=JSON.parse(localStorage.getItem(BALANCE_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch(_){return {};}}
 function saveBalanceStore(v){try{localStorage.setItem(BALANCE_KEY,JSON.stringify(v));}catch(_){}}
 window.RPG_V68_CONNECTION={reconnect:()=>reconnect(true),get requiresReload(){return recoveryStopped;},get connected(){return bootReady&&!blocked&&navigator.onLine;},get blocked(){return blocked;}};
-window.RPG_V66={ready,call:bridgeCall,quoteDuel,ping:()=>bridgeCall('ping'),teacherToken:async()=>{await teacher();return auth.currentUser.getIdToken();},
+window.RPG_V66={ready,call:bridgeCall,quoteDuel,cancelSchoolDuel,ping:()=>bridgeCall('ping'),teacherToken:async()=>{await teacher();return auth.currentUser.getIdToken();},
  async fetchSoloBalance(mode,stageIds=[],chapterId=null){
   if(blocked||!['practice','story'].includes(mode))return false;
   const scopes=balanceScopes(mode,stageIds,chapterId);

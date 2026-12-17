@@ -10,7 +10,8 @@
    if(paused)return;
    job.id=env.setTimeout(()=>{
     job.id=null;check();
-    if(paused||!timers.has(job.key))return;
+    // A missed lock can pause and resume inside check(), rearming this job.
+    if(job.id!=null||paused||!timers.has(job.key))return;
     if(job.interval){job.due=now()+job.interval;arm(job);}else timers.delete(job.key);
     job.fn(...job.args);
    },Math.max(0,job.due-now()));
@@ -24,7 +25,7 @@
    if(paused)return;
    job.id=env.requestAnimationFrame(ts=>{
     job.id=null;check();
-    if(paused||!frames.delete(job.key))return;
+    if(job.id!=null||paused||!frames.delete(job.key))return;
     job.fn(ts-spent);
    });
   }

@@ -11,7 +11,8 @@
  let sampled=false,seenServer=false,lostAt=null,network=null,unsub=null,busy=null,lastProbe=-Infinity,unverified=true;
  let host,notice,screen,paused=false,reason='',retryAt=0,resuming=0,awaitResume=false,hook=null,priorFocus=null;
  let previous=0,nextCheck=Infinity,toast='',toastEnd=0,needLesson=false,staleClock=false,hiddenAt=0;
- let snapshot=null,offlineStart=0,pausedAnimations=[],protectedRanked=false;
+ let snapshot=null,offlineStart=0,pausedAnimations=[],protectedRanked=false,duelEnded=false;
+ let planDirty=true,planPolicy=null;
  const contexts=new Set(),heldContexts=new Set();
  const audio=new Set(),played=new Set(),waiters=new Set();
  const trustedNow=()=>anchor?Math.round(anchor.ms+perf()-anchor.at):Date.now();
@@ -25,7 +26,7 @@
   host=document.createElement('div');host.id='schoolAccess';
   host.innerHTML='<aside id="schoolNotice" hidden></aside><section id="schoolScreen" role="dialog" aria-modal="true" aria-labelledby="schoolTitle" hidden>'+
    '<div class="sc-window"><div class="sc-head"><span>KURO CH. &nbsp; / &nbsp; SCHOOL ACCESS</span><span>JST</span></div><div class="sc-body">'+
-   '<img src="assets/ranked/tutorial-chibi.webp" alt=""><div class="sc-copy"><div id="schoolLabel"></div><h1 id="schoolTitle" lang="ja"></h1>'+
+   '<img src="assets/ranked/tutorial-chibi.webp" alt=""><div class="sc-copy"><div id="schoolLabel"></div><h1 id="schoolTitle" lang="ja" aria-live="polite" aria-atomic="true"></h1>'+
    '<p id="schoolMessage"></p><strong id="schoolCounter"></strong><div class="sc-controls"><button id="schoolResume" hidden>RESUME · 再開</button>'+
    '<button id="schoolRetry" hidden>RETRY · 再接続</button><button id="schoolLeave" hidden>MODE SELECT · 戻る</button></div></div></div></div></section>';
   document.documentElement.appendChild(host);screen=host.querySelector('#schoolScreen');notice=host.querySelector('#schoolNotice');
@@ -87,6 +88,7 @@
  }
  function thaw(){
   if(!paused)return;
+  if(duelEnded){toast='ランク戦は中止されました · RP変動なし  /  Duel canceled · RP unchanged';toastEnd=perf()+5500;duelEnded=false;}
   paused=false;protectedRanked=false;awaitResume=false;resuming=0;screen.hidden=true;
   document.documentElement.classList.remove('sc-suspended');
   for(const a of pausedAnimations)if(a.playState==='paused')try{a.play();}catch{}
@@ -110,11 +112,12 @@
     reason==='connection'?['CONNECTION REQUIRED','接続を確認してください','Reconnect to check access. Your game is on hold.']:
     reason==='emergency'?['TEACHER LOCK','先生の指示を待ってください','Your teacher has paused access.']:
     reason==='wait'?['BATTLE STARTS CLOSED','まもなく授業が始まります','New battles are closed. Return to Mode Select or wait.']:
-    reason==='ranked'?['RANKED PAUSED','ランク戦は休止中です','Your duel is paused. You can return to Mode Select without losing RP.']:
-    reason==='school'?['SCHOOL ACCESS RESTRICTED','現在は授業時間です','You can play again during the next break.']:
+    reason==='ranked'?['RANKED PAUSED','ランク戦は休止中です','Your tutorial or speed check is paused. You can return to Mode Select.']:
+    reason==='school'?['SCHOOL ACCESS RESTRICTED',s.preparing?'授業の準備をしましょう':'現在は授業時間です',
+     s.preparing?'Please get ready for class.':'You can play again during the next break.']:
     ['ACCESS RESTORED','プレイを再開できます',resuming?'Get ready…':'Ready to continue?'];
    const field=id=>host.querySelector('#school'+id);
-   write(field('Label'),info[0]);write(field('Title'),info[1]);write(field('Message'),info[2]);
+   write(field('Label'),info[0]);write(field('Title'),info[1]);write(field('Message'),duelEnded&&['school','emergency'].includes(reason)?'ランク戦は中止されました（RP変動なし） · Duel canceled. RP unchanged.':info[2]);
    write(field('Counter'),resuming?String(Math.ceil((resuming-perf())/1000)):until(when)&&!ready?(reason==='wait'?'LOCK ':'OPEN ')+until(when)+'  ·  '+remaining(when-now):'');
    const btn=field('Resume');btn.hidden=!ready||!!resuming;
    const canRetry=reason==='connection'||lostAt!==null&&perf()-lostAt>=GRACE||(unverified||staleClock)&&perf()-offlineStart>=8000;
@@ -140,7 +143,23 @@
   if(lostAt===null){lostAt=perf();persist(OFF,{wall:Date.now()});}
   server=false;refresh();
  }
- function recalc(){plan=null;nextCheck=0;}
+ // Keep the previous confirmed timetable until the next tick checks it.
+ // A new server sample may be the first event after the device wakes up.
+ function recalc(){planDirty=true;nextCheck=0;}
+ function elapsedLock(now,ranked){
+  if(!previous||!plan||now<=previous)return;
+  const crossed=p=>(ranked?p.rank:p.general).find(([a])=>a>previous&&a<=now);
+  const first=crossed(plan);
+  if(first||now<plan.base+2*P.DAY||!hook?.running?.())return first;
+  // A long sleep can span more than the two dates in the current plan.
+  for(const date of Object.keys(planPolicy.days||{}).sort()){
+   const midnight=Date.parse(date+'T00:00:00+09:00');
+   if(midnight>now)break;
+   if(midnight<plan.base+2*P.DAY)continue;
+   const missed=crossed(P.plan(planPolicy,grade,midnight));
+   if(missed)return missed;
+  }
+ }
  function refresh(){
   if(!active||!host)return;
   if(staff){
@@ -154,9 +173,11 @@
   }
   const ranked=!!hook?.ranked?.();
   // A throttled tab may have slept through an entire restriction.
-  const passed=previous&&plan&&(ranked?plan.rank:plan.general).find(([a])=>a>previous&&a<=now);
+  const passed=elapsedLock(now,ranked);
   const crossed=passed&&passed[1]<=now;
-  if(policy&&(!plan||P.start(now)!==plan.base))plan=P.plan(policy,grade,now,staff);
+  if(policy&&(planDirty||!plan||P.start(now)!==plan.base)){
+   plan=P.plan(policy,grade,now,staff);planPolicy=policy;planDirty=false;
+  }
   const s=plan?P.state(plan,now):null;
   const changed=!!s?.ranked.blocked!==!!snapshot?.ranked?.blocked;
   snapshot=s;
@@ -170,12 +191,16 @@
   if(reason||crossed&&hook?.running?.()){
    // Only an actual restriction can excuse a Ranked result. A reconnect
    // or a clock check may already have paused this same game.
-   if(ranked&&!protectedRanked&&(s?.ranked.closed||crossed)){
-    protectedRanked=true;hook?.protectRanked?.();
-   }
+   const restrictRanked=ranked&&!protectedRanked&&(s?.ranked.closed||crossed);
+   if(restrictRanked){protectedRanked=true;hook?.protectRanked?.();}
    const elapsed=previous?Math.max(0,now-previous):0;
    const late=Math.max(passed?now-passed[0]:0,expired?t-lostAt-GRACE:0);
    resuming=0;freeze(hook?.running?.()?Math.min(late,elapsed):0);
+   if(restrictRanked&&hook?.cancelRanked?.()){
+    // Only the school overlay remains. There is no duel to resume.
+    awaitResume=false;priorFocus=null;played.clear();duelEnded=true;
+    if(reason==='ranked')reason='';
+   }
   }
   previous=now;
   if(resuming&&document.hidden)resuming=0;
@@ -266,7 +291,7 @@
   latestSerial++;unsub?.();unsub=busy=null;
   active=true;cardId=id;grade=next;staff=teacher;network=source;onlineSession=!!source;
   sampled=seenServer=liveDoc=server=false;staleClock=false;lostAt=null;offlineStart=perf();previous=0;
-  policy=anchor=null;unverified=true;recalc();mount();
+  policy=anchor=plan=planPolicy=null;unverified=true;recalc();mount();
   const cached=checkStorage(STORE),age=Date.now()-Number(cached?.at);
   if(!staff&&cached&&age>=0&&age<=7*P.DAY&&Number.isFinite(cached.ms)){
    try{policy=P.validate(cached.policy);anchor={ms:cached.ms+age,wall:Date.now(),at:perf()};}catch{}
@@ -284,6 +309,7 @@
   refresh();
   if(source)void revalidate(true);
  }
+ w.addEventListener('pagehide',()=>{if(active&&!staff)refresh();});
  w.addEventListener('offline',disconnect);
  w.addEventListener('rpg-v66-offline',disconnect);
  const reconnect=()=>{

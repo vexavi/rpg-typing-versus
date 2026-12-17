@@ -1,4 +1,4 @@
-/* v181 shared School Access policy. All intervals are [start,end) in Japan. */
+/* v182 shared School Access policy. All intervals are [start,end) in Japan. */
 (function(root){
  'use strict';
  const DAY=86400000,MIN=60000,JST=9*60*MIN,WARN=3*MIN;
@@ -55,7 +55,7 @@
  }
  // Build merged ranges, including the next date for midnight warnings.
  function plan(p,grade,ms,teacher=false){
-  const base=start(ms),general=[],rank=[],grant=p?.grants?.[grade],until=grant?.until||0;
+  const base=start(ms),general=[],rank=[],scheduled=[],grant=p?.grants?.[grade],until=grant?.until||0;
   const emergency=p?.lockAt||0;
   // All battles use the same schedule, including saved custom days.
   // Only a temporary class unlock can leave Ranked restricted separately.
@@ -70,7 +70,13 @@
     const midnight=base+DAY*offset,d=day(p,date(midnight));
     // Follow a lock through consecutive midnights to find its real end.
     if(offset===horizon-1&&d.slots.some(([,b])=>b===1440))horizon++;
-    for(const [a,b] of d.slots)add(midnight+a*MIN,midnight+b*MIN);
+    for(const [a,b] of d.slots){
+     const at=midnight+a*MIN,end=midnight+b*MIN;
+     add(at,end);
+     // A temporary grant can expire mid-class. Never restart the preparation
+     // message at expiry or between touching slots in a continuous lock.
+     if(d.kind!=='full')scheduled.push([at,end]);
+    }
    }
    if(emergency){general.push([emergency,Infinity]);rank.push([emergency,Infinity]);}
   }
@@ -83,7 +89,7 @@
    }
    return out;
   }
-  return {base,general:merge(general),rank:merge(rank),emergency:teacher||grade==='t'?0:emergency};
+  return {base,scheduled:merge(scheduled),general:merge(general),rank:merge(rank),emergency:teacher||grade==='t'?0:emergency};
  }
  function state(plan,ms){
   const one=ranges=>{
@@ -91,7 +97,9 @@
    const from=pair?.[0]??Infinity,locked=ms>=from;
    return {closed:locked,warning:!locked&&ms>=from-WARN,blocked:ms>=from-WARN,at:from,until:locked?pair[1]:0};
   };
-  return {all:one(plan.general),ranked:one(plan.rank),emergency:!!plan.emergency&&plan.emergency<=ms};
+  const all=one(plan.general),emergency=!!plan.emergency&&plan.emergency<=ms;
+  const preparing=all.closed&&!emergency&&plan.scheduled.some(([a,b])=>ms>=a&&ms<b&&ms-a<2*MIN);
+  return {all,ranked:one(plan.rank),emergency,preparing};
  }
  function edit(old,op,ms){
   const p={version:1,rev:(Number(old?.rev)||0)+1,days:{...old?.days},grants:{...old?.grants},lockAt:old?.lockAt||0};
