@@ -324,5 +324,15 @@
    return r;
   }catch(e){if(permits)window.RPG_ACQUIRE?.add(permitItem);console.warn('Battle Pass claim:',e?.message||e);return null;}
  }
- window.RPG_PASS=Object.freeze({afterRun,open,load,state:()=>state});
+ // Use the normal operator reveal for mail, without touching pity or rolling a pull.
+ async function revealMail(op,items){
+  const done=()=>window.RPG_ACQUIRE?.add(items,{now:true});
+  try{
+   if(!await loadReveal()||window.RPG_SCHOOL?.paused||!window.RPG_MAIL_HOME?.()){done();return;}
+   const R=window.RPG_RECRUITMENT_REVEAL;
+   R.configure({characters:[{id:op.id,name:op.name,rarity:6,art:op.art}]});
+   R.openResults([{id:op.id,rarity:6,duplicate:false,shards:0}],'KURO CH. · MAIL',{onComplete:done,skipLineup:true});
+  }catch(_){done();}
+ }
+ window.RPG_PASS=Object.freeze({afterRun,open,load,revealMail,state:()=>state});
 })(globalThis.RPG_SCHOOL?.game||{performance:{now:()=>performance.now()},setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),setInterval:(...a)=>setInterval(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a)});

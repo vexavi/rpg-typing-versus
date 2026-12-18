@@ -144,7 +144,7 @@ async function onlineReady(){
  if(!readyPromise){readyPromise=(async()=>{
    window.RPG_PERF?.begin('Firebase connection');
    // Never import Firebase on the offline path: the SDK is hosted on a different origin.
-   await import('./online-spark.js?v=182');
+   await import('./online-spark.js?v=184');
    const connected=await window.RPG_V66.ready;
    window.RPG_PERF?.end('Firebase connection');
    if(!connected)throw Error('Could not connect to the server.');
@@ -180,13 +180,14 @@ async function load(identity,progress,{offline=false}={}){
  if(scriptsStarted)throw Error('Game startup interrupted. Reload to retry.');scriptsStarted=true;
  // Preload all required files together, then execute in dependency order. Preloads
  // have the exact same URLs as the injected scripts and use the HTTP cache.
- const scripts=['conquest-map.js','conquest-core.js','story-mode.js','adventure_rewards.js','guild-coins.js','squad-tutorial.js','adventure_engine.js'].map(file=>({file,url:file+'?v='+(file==='adventure_engine.js'?'182':file==='guild-coins.js'?'148.37':file==='conquest-map.js'?'145.0':file==='story-mode.js'?'178':file==='conquest-core.js'?'145.0':file==='squad-tutorial.js'?'178':'81')}));
+ const scripts=['conquest-map.js','conquest-core.js','story-mode.js','adventure_rewards.js','guild-coins.js','squad-tutorial.js','adventure_engine.js'].map(file=>({file,url:file+'?v='+(file==='adventure_engine.js'?'184':file==='guild-coins.js'?'148.37':file==='conquest-map.js'?'145.0':file==='story-mode.js'?'178':file==='conquest-core.js'?'145.0':file==='squad-tutorial.js'?'178':'81')}));
  for(const {url} of scripts){if(!Array.from(document.querySelectorAll('link[rel=preload]')).some(link=>link.href===new URL(url,document.baseURI).href)){const link=document.createElement('link');link.rel='preload';link.as='script';link.href=url;document.head.append(link);}}
  for(const {file,url} of scripts)await new Promise((resolve,reject)=>{
    const s=document.createElement('script');s.src=url;s.onload=resolve;s.onerror=()=>reject(Error(file+' not loaded. Reload to retry.'));document.body.appendChild(s);
  });
  window.RPG_PERF?.end('Game scripts');
  gate.remove();
+ if(!offline&&!identity.simulator)try{window.KuroInbox?.attach();}catch(e){console.warn('Mail unavailable',e);}
 }
 // v148.63: modes the teacher has not opened yet show "COMING SOON". The last known switches are
 // kept for offline play; with nothing known every mode stays open.

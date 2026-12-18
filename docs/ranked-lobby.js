@@ -1,5 +1,5 @@
-/* v172 Ranked screen for All Grades Challenge (Kurone's "climb" stream theme).
- * v148.71 Ranked = GHOST DUELS: your duel rating, the class board (rating, wins–losses) and
+/* v184 Ranked. Only the active student's placement appears in the lobby.
+ * All grades share a season. Use your own Adventure Card to see your rank.
  * FIND DUEL, which picks a classmate's ghost close to your rating (or a training ghost).
  *   RPG_RANKED.open({onPlay(ghost),onTutorial}) – rank screen
  *   RPG_RANKED.result(promise,opts)  – window after a duel: win / loss, rating change, board position
@@ -18,35 +18,26 @@
  // v148.29 Kurone stickers: the picture is random and her line matches its mood.
  const STICKERS={
   hype:{file:'assets/ranked/kurone-hype.webp',lines:['Chat, we duel today. No excuses!','Ghost hunting time!','Warm up those fingers. Let’s GO!','Whose ghost are we busting first?','Every rating point counts. Every. Single. One.']},
-  confused:{file:'assets/ranked/kurone-confused.webp',lines:['Wait… who’s above me on the board???','Chat, why are you typing “skill issue”?','Hold on. How did that ghost type THAT fast?','Lag. It was definitely lag… right?','Hmm? My rating looks different today…']},
-  excited:{file:'assets/ranked/kurone-excited.webp',lines:['Did you see that?! Chat is going wild!','Eh?! We’re actually climbing!','Clip it! Clip it NOW!','Ghost KO incoming, I can feel it!','The top of the board is SO close. Let’s go!']}
+  confused:{file:'assets/ranked/kurone-confused.webp',lines:['Chat, what rank did you get?','Chat, why are you typing “skill issue”?','Hold on. How did that ghost type THAT fast?','Lag. It was definitely lag… right?','Hmm? My rating looks different today…']},
+  excited:{file:'assets/ranked/kurone-excited.webp',lines:['Did you see that?! Chat is going wild!','Eh?! We’re actually climbing!','Clip it! Clip it NOW!','Ghost KO incoming, I can feel it!','One duel at a time. Let’s go!']}
  };
  const MOODS=Object.keys(STICKERS);
  // result window: Kurone's line by outcome
  const KURONE={
   win:['GHOST BUSTED! Clip that!','Easy! …okay, not easy. But WE WON!','Chat is going wild!!'],
-  upset:['A HIGHER-RATED GHOST?! LET’S GOOO!','Giant slayer! Chat, spam the hearts!'],
   loss:['Wait… what happened there???','Pfft, lag. Definitely lag.','Run it back. We got this.'],
   time:['So close! Just a bit more pressure next time.','Time’s up… that ghost was tanky!']
  };
- const RESULT_MOOD={win:'excited',upset:'excited',loss:'confused',time:'hype'};
+ const RESULT_MOOD={win:'excited',loss:'confused',time:'hype'};
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=182';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=184';document.head.appendChild(l);
  }
  const milestone=rp=>Number(rp)>=1200?' is-gold':'';
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
- const wl=e=>`${fmt(wins(e))}–${fmt(losses(e))}`;
  // v148.54 grade beside each player (B groups show their year too)
  const gradeChip=g=>{const n=String(g||'')[0];return n==='t'?'<span class="rk-grade" data-g="t">先生</span>':['1','2','3'].includes(n)?`<span class="rk-grade" data-g="${n}">${n}年生</span>`:'';}; // v158.5 teacher accounts: 先生
- function rowHtml(e,meId){
-  const mine=e.id===meId;
-  const tag=`<span class="rk-pill rk-wl" title="wins–losses">${esc(e.games?wl(e):'NEW')}</span>`;
-  return `<li class="rk-row${mine?' is-me':''}"><span class="rk-pos">${e.position?`#${e.position}`:'—'}</span>
-   <img class="rk-ava" src="${esc(iconSrc(mine&&opts.myIcon?opts.myIcon:e.icon_id))}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'">
-   <span class="rk-who"><span class="rk-name" title="${esc(e.name||'Player')}">${esc(e.name||'Player')}</span><span class="rk-tags">${gradeChip(e.grade)}${tag}</span></span><span class="rk-rp${milestone(e.rp)}">${fmt(e.rp)}</span></li>`; // v148.31 name on its own line
- }
  // ---- v148.84 season timer: "ENDS IN …" in the bar; at 0 the season is over and FIND DUEL is closed ----
  let seasonTick=0;
  const seasonEnd=()=>Number(lastData?.endsAt)>0?Number(lastData.endsAt):null;
@@ -95,18 +86,13 @@
   const w=document.createElement('div');w.className='rk-result rk-vs rk-mm';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Season ended');
   w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>SEASON_END.exe</span><i>— □ ×</i></div>
    <div class="rk-res-in"><small>RANKED · SEASON ${esc(fmt(lastData?.season||1))}</small><b class="rk-mm-title">SEASON ${esc(fmt(lastData?.season||1))} HAS ENDED</b>
-    <p class="rk-pl-text">The final standings are locked. No more duels until your teacher starts the next season.</p>
+    <p class="rk-pl-text">Your final rank is locked. No more duels until your teacher starts the next season.</p>
     <button type="button" class="rk-vs-back">OK</button></div></div>`;
   const end=()=>{removeEventListener('keydown',key,true);w.remove();};
   const key=ev=>{if(ev.key==='Escape'||ev.key==='Enter'){ev.preventDefault();ev.stopImmediatePropagation();end();}};
   w.querySelector('.rk-vs-back').addEventListener('click',end);addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.rk-vs-back').focus();
  }
- // v148.95 open the leaderboard at your own row (centred), even in a class of 60+. When the data arrives the
- // list can still be hidden or unstyled (ranked-lobby.css still loading), so wait until it really scrolls.
- let meObs=null;
- // v148.96 the class board is shared and rebuilt at most every 20 min: count down to the next update, then
- // fetch it (after a few random seconds, so a whole class doesn't ask at the same moment; only one rebuilds).
-
+ // Keep the existing staggered refresh for the player's placement.
  let lbTick=0,lbRetry=0,lbTries=0,lbFor=0;
  function boardTimer(){
   clearInterval(lbTick);lbTick=0;clearTimeout(lbRetry);lbRetry=0;
@@ -168,7 +154,7 @@
   if(foot)foot.hidden=true;
   ladderRequest?.cancel();ladderRequest=null;
   if(lastData)matchNotice('Offline · reconnect to play');
-  else {missedBoard=true;render(null,'Offline · reconnect to load standings');}
+  else {missedBoard=true;render(null,'Offline · reconnect to load your rank');}
   if(finding)pending?.cancel();
   resumeSearch=null;
   matchCancel?.();
@@ -194,30 +180,39 @@
   else{seasonTimer();boardTimer();}
   resumeAfterSpeedCheck(root);
  }
- function scrollToMe(list){
-  meObs?.disconnect();meObs=null;
-  const go=()=>{const m=list.querySelector('.is-me');if(!m)return true;if(!list.clientHeight||list.scrollHeight<=list.clientHeight+1)return false; // hidden, or its styles not loaded yet
-   const box=window.RPG_UI?.box||(el=>el.getBoundingClientRect());
-   const lr=box(list),mr=box(m);
-   list.scrollTop=Math.max(0,list.scrollTop+(mr.top-lr.top)-(list.clientHeight-mr.height)/2);return true;};
-  if(go()||typeof ResizeObserver!=='function')return;
-  meObs=new ResizeObserver(()=>{if(go()){meObs?.disconnect();meObs=null;}});meObs.observe(list);
- }
- // v158.4 ghost defence: what your ghost won or lost for you while you were away (shown once per change)
+ // Summarize only the change since the last visit. Later visits use cumulative
+ // defence totals so even more than eight changes fit into a single notice.
  const awaySeenKey=id=>'rpgGhostAwaySeen:'+String(id||'');
+ const awaySeen=new Map();
  function awayNotice(card,data){
-  const log=Array.isArray(data?.away)?data.away:[];if(!log.length||!data.me_id)return;
-  let seen=0;try{seen=Number(localStorage.getItem(awaySeenKey(data.me_id)))||0;}catch(_){}
-  const fresh=log.filter(x=>x.t>seen);if(!fresh.length)return;
-  const net=fresh.reduce((a,x)=>a+x.d,0),sgn=v=>v>0?'+'+fmt(v):v<0?'−'+fmt(-v):'±0';
-  const el=document.createElement('div');el.className='rk-away '+(net>0?'is-up':net<0?'is-down':'');el.setAttribute('role','status');
-  el.innerHTML=`<b>WHILE YOU WERE AWAY</b><ul>${fresh.slice(-5).map(x=>`<li class="${x.d>0?'is-up':'is-down'}"><span class="rk-away-t">${x.d>0?`Your ghost beat <b>${esc(x.n)}</b>`:`<b>${esc(x.n)}</b> beat your ghost`}</span><span class="rk-away-v">${sgn(x.d)}</span></li>`).join('')}</ul>
-   <p>Rating ${sgn(net)}</p><button type="button" class="rk-away-ok" aria-label="OK">OK</button>`;
+  if(!data?.me_id)return;
+  const key=awaySeenKey(data.me_id),totals=data.defence;
+  const read=k=>{try{return localStorage.getItem(k);}catch(_){return null;}};
+  const save=(k,v)=>{awaySeen.set(k,v);try{localStorage.setItem(k,String(v));}catch(_){}};
+  const seen=Math.max(Number(read(key))||0,awaySeen.get(key)||0);
+  let net=0,latest=seen;
+  for(const e of Array.isArray(data.away)?data.away:[]){
+   if(!Number.isSafeInteger(e?.t)||e.t<=seen||!Number.isSafeInteger(e.d))continue;
+   net+=e.d;latest=Math.max(latest,e.t);
+  }
+  if(totals&&Number.isSafeInteger(totals.earned)&&Number.isSafeInteger(totals.lost)){
+   const k=key+':totals';
+   let prev=null;
+   try{prev=JSON.parse(read(k)||awaySeen.get(k)||'null');}catch(_){}
+   if(prev&&prev.season===data.season&&prev.reset===totals.reset){
+    // A delayed read from an older tab must not rewind the shared baseline.
+    if(prev.earned>totals.earned||prev.lost>totals.lost)return;
+    net=totals.earned-prev.earned-(totals.lost-prev.lost);
+   }else if(!seen&&(totals.earned||totals.lost))net=totals.earned-totals.lost;
+   save(k,JSON.stringify({...totals,season:data.season}));
+  }
+  if(latest>seen)save(key,latest);
+  if(!(net<0))return;
+  const el=document.createElement('div');el.className='rk-away is-down';el.setAttribute('role','status');
+  el.innerHTML='<b>WHILE YOU WERE AWAY</b><p>−'+fmt(-net)+' RP</p><button type="button" class="rk-away-ok">OK</button>';
   el.querySelector('.rk-away-ok').addEventListener('click',()=>el.remove());
   card.prepend(el);
-  try{localStorage.setItem(awaySeenKey(data.me_id),String(Math.max(...fresh.map(x=>x.t))));}catch(_){}
  }
- // Keep standings, rating and the back button live while duel starts are closed.
  const viewOnly=()=>!!window.RPG_SCHOOL?.state?.ranked?.blocked;
  let cancelPrompt=null;
  function updateActions(card){
@@ -243,7 +238,7 @@
  }
  function render(data,msg=''){
   if(!root)return;
-  const card=root.querySelector('.rk-card'),list=root.querySelector('.rk-list'),bar=root.querySelector('.rk-bar-stats');
+  const card=root.querySelector('.rk-card'),bar=root.querySelector('.rk-bar-stats');
 
   if(!data){
    card.innerHTML=`<p class="rk-wait" role="status">${esc(msg||'Loading…')}</p>${msg?'<button type="button" class="rk-play rk-retry">TRY AGAIN</button>':''}`;
@@ -252,20 +247,19 @@
       missedBoard=true;void window.RPG_V68_CONNECTION.reconnect();return;
      }
      render(null);void load(false,true);});
-   list.innerHTML='';bar.innerHTML='';return;
+   bar.innerHTML='';return;
   }
   renderedDay=jstToday();
   const me=data.me||{};
-  const rows=[...(data.entries||[])];
-  if(data.me&&!rows.some(e=>e.id===data.me_id))rows.push({...data.me,id:data.me_id,games:0}); // not played yet this season
-  const placed=rows.filter(e=>e.position).length;
+  const placed=Number.isSafeInteger(me.position)&&me.position>0&&me.games>0;
+  const place=placed?'#'+fmt(me.position):'—';
   const needTutorial=!tutorialDone();
   if(!needTutorial&&!opts.tutorialDone&&opts.onTutorialDone){opts.tutorialDone=true;opts.onTutorialDone();} // already played ranked (beta)
   card.innerHTML=`<div class="rk-id"><img src="${esc(iconSrc(opts.myIcon||me.icon_id))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><span class="rk-me-name">${esc(opts.myName||me.name||'Player')}</span></div>
-   <span class="rk-rating${milestone(me.rp)}"><small>DUEL RATING</small><b>${fmt(me.rp??1000)}</b></span>
-   <span class="rk-sub-line">${me.games?`${wl(me)} W–L · #${me.position||'—'} of ${placed}`:'No duels yet this season'}</span>
+   <span class="rk-rating rk-personal"><small>YOUR RANK</small><b>${place}</b></span>
+   <span class="rk-sub-line">${placed?'全学年での順位':'Complete a ranked duel to place'}</span>
    ${duelsToday(me)?`<span class="rk-day-line${resting(me)?' is-full':''}">Ranked duels today: <b>${fmt(Math.min(duelsToday(me),dayCap()))} / ${fmt(dayCap())}</b></span>`:''}
-   <div class="rk-view" role="status" hidden><b>VIEW ONLY</b><span lang="ja">ランキング閲覧のみ</span></div>
+   <div class="rk-view" role="status" hidden><b>VIEW ONLY</b><span lang="ja">自分の順位のみ確認できます</span></div>
    ${needTutorial?'<button type="button" class="rk-play rk-tut-main">TUTORIAL <span aria-hidden="true">▶</span></button>'
      :seasonClosed()?`<button type="button" class="rk-play rk-find is-closed">SEASON ENDED</button><span class="rk-closed-note">Season ${fmt(data.season)} is over. Wait for Season ${fmt((data.season||1)+1)}!</span><button type="button" class="rk-tut">TUTORIAL</button>`
      :resting(me)?`<button type="button" class="rk-play rk-find is-closed is-rest">BACK TOMORROW</button><span class="rk-closed-note">You played ${fmt(dayCap())} ranked duels today. Ranked opens again at midnight.</span><button type="button" class="rk-tut">TUTORIAL</button>`
@@ -276,15 +270,10 @@
   updateActions(card);
   if(needTutorial&&!viewOnly()){firstVisitGuide();void preloadTutorial();}
   awayNotice(card,data);
-  list.innerHTML=rows.length?rows.map(e=>rowHtml(e,data.me_id)).join(''):'<li class="rk-empty">No duels yet.</li>';
 
   bar.innerHTML=`<span class="rk-bar-box rk-season-num">Season ${fmt(data.season)}</span>${seasonBox()}
-   <span class="rk-bar-box rk-total${milestone(me.rp)}"><i aria-hidden="true">♥</i><b>${fmt(me.rp??1000)}</b> rating</span>
-   <span class="rk-bar-box rk-count"><b>${fmt(rows.length)}</b> players</span>
    <span class="rk-bar-box rk-games"><b>${fmt(me.games)}</b> duels</span>
    <span class="rk-bar-box rk-record"><b>${fmt(wins(me))}</b> W <i aria-hidden="true">/</i> <b>${fmt(losses(me))}</b> L</span>`;
-  root.querySelector('.rk-bar-pos').textContent=me.position?`#${me.position}`:'—';
-  scrollToMe(list);
   if(!ladderRequest)boardTimer();
   seasonTimer();
  }
@@ -309,20 +298,21 @@
    request.cancel=()=>resolve(null);
    timeout=setTimeout(()=>{
     if(fresh){reject(Error('Connection timed out.'));return;}
-    if(live(owner)&&ladderRequest===request){request.slow=true;render(null,'Standings are taking longer than usual.');}
+    if(live(owner)&&ladderRequest===request){request.slow=true;render(null,'Your rank is taking longer than usual.');}
    },fresh?30000:12000);
   });
   try{
    const data=await Promise.race([call('/api/ranked/ladder',fresh?{fresh:true}:retry?{retry:true}:{}),ended]);
    if(!live(owner)||ladderRequest!==request)return;
-   if(!data||!Array.isArray(data.entries))throw Error('Standings unavailable.');
+   if(!data||data.ok===false||(!data.me&&!Array.isArray(data.entries))||(data.me_id&&data.me?.id&&data.me_id!==data.me.id)||(data.me_id&&window.ADVENTURE_PLAYER?.public_id&&data.me_id!==window.ADVENTURE_PLAYER.public_id))throw Error('Your rank is unavailable.');
    if(fresh&&(owner.inert||seasonClosed()||document.hidden))return;
-   lastData=data;missedBoard=false;recoveryReloaded=false;
-   render(data);
+   const {me,me_id,season,endsAt,rules,builtAt,away,defence}=data;
+   lastData={me,me_id,season,endsAt,rules,builtAt,away,defence};missedBoard=false;recoveryReloaded=false;
+   render(lastData);
    if(!fresh)resumeAfterSpeedCheck(owner);
   }catch(e){
    // Background updates must never erase a playable lobby on a spotty connection.
-   if(live(owner)&&!fresh&&!request.slow)render(null,'Could not load the ladder: '+String(e?.message||e).slice(0,90));
+   if(live(owner)&&!fresh&&!request.slow)render(null,'Could not load your rank. '+String(e?.message||e).slice(0,90));
   }finally{
    clearTimeout(timeout);
    if(ladderRequest===request){
@@ -371,7 +361,7 @@
   document.removeEventListener('visibilitychange',lobbyVisibility);
   removeEventListener('rpg-v66-offline',boardOffline);removeEventListener('rpg-v66-online',boardOnline);
   cancelPrompt?.();matchCancel?.();matchCancel=null;missedBoard=false;recoveryReloaded=false;
-  entrance?.stop();meObs?.disconnect();meObs=null;
+  entrance?.stop();lastData=null;
   root?.remove();root=null;document.removeEventListener('keydown',onKey,true);
   if(menu)menu.inert=menuWasInert;menu=null;
   window.RPG_TUTORIAL_GUIDE?.clear?.();
@@ -383,7 +373,7 @@
   if(pending){pending.cancel();return;}
   if(!tutorialOwner&&!root.inert)close();
  }
- // ---- v148.79 FIND DUEL = matchmaking: the classmate just above you first; if nobody above you fits,
+ // ---- v148.79 FIND DUEL = matchmaking: search the eligible ghosts first; if no recording fits,
  // a training ghost built from your own pattern (pace, accuracy, how close your last duels were).
  // The search shows what it is doing; there is no "another ghost" reroll.
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -449,7 +439,7 @@
   const mm=mmWindow(cancel),t0=Date.now();matchCancel=()=>{cancel();mm.close();};
   let ghost=null,why='';
   try{
-   const done=mm.step('Checking higher ratings first, then nearby players…');
+   const done=mm.step('Checking for a classmate’s ghost…');
    let r=null;try{r=await Promise.race([call('/api/duel/find',{pace,placement,cancelled:()=>finding!==search||mm.cancelled||!live(owner)||viewOnly()}),expiry]);}catch(err){console.warn('Duel search:',err);}
    if(!r||r.ok===false||window.RPG_V66_DISCONNECTED){
     if(!mm.cancelled&&live(owner))matchNotice('Match search failed · try again');
@@ -461,7 +451,7 @@
    match={season:r.season??s.season,reset:r.reset??0,id:ghost?.id||'bot',bot:!ghost||!!ghost.bot};
    if(r?.closed){mm.close();release();if(lastData){lastData={...lastData,endsAt:r.endsAt??lastData.endsAt};render(lastData);}seasonOverWindow();return;}
    if(r?.rest){mm.close();release();if(lastData){lastData={...lastData,me:{...(lastData.me||{}),day:jstToday(),dayGames:r.today}};render(lastData);}return;} // v148.91 daily limit
-   done(ghost?`${ghost.name} · ${fmt(ghost.rating)}`:'');
+   done(ghost?ghost.name:'');
    if(!ghost){
     mm.step(why==='top'?'No classmate in range yet.':why==='pace'?'No classmate in range matches your speed yet.':why==='rules'?'Classmate ghosts are not switched on yet.':'No suitable recording in range yet.')(false);
     await wait(500);if(mm.cancelled||!live(owner))return;
@@ -500,7 +490,7 @@
   const note=bot&&stakes?.trainingWins!=null?'Training wins today · '+fmt(stakes.trainingWins)+(stakes.softCap?' · Soft cap applied':'')
    :stakes?.bonus?'Includes a +'+fmt(stakes.bonus)+' RP comeback bonus on a win.'
    :stakes?.softCap?'Soft cap applied · Wins still earn RP.'
-   :ghost.rating<mine?'Lower rating · smaller reward, more RP at risk.':'';
+   :'';
 
   // Only the challenger sees the quoted stakes and personal adjustments.
   const w=document.createElement('div');w.className='rk-result rk-vs';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Ghost duel');
@@ -508,7 +498,7 @@
    <div class="rk-res-in"><small>RANKED · GHOST DUEL</small>
     <div class="rk-vs-row"><span class="rk-vs-side"><img src="${esc(iconSrc(opts.myIcon))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(opts.myName||'You')}</b><small>${fmt(mine)}</small></span>
      <i class="rk-vs-x" aria-hidden="true">VS</i>
-     <span class="rk-vs-side is-ghost"><img src="${esc(iconSrc(ghost.ops?.[0]))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(ghost.name||'Ghost')}</b><small>${ghost.bot?'TRAINING GHOST':`${fmt(ghost.rating)} · ${ghost.rating>mine?'higher rating':ghost.rating<mine?'lower rating':'same rating'}`}</small>${gradeChip(ghost.grade)}</span></div>
+     <span class="rk-vs-side is-ghost"><img src="${esc(iconSrc(ghost.ops?.[0]))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(ghost.name||'Ghost')}</b><small>${ghost.bot?'TRAINING GHOST':'CLASSMATE GHOST'}</small>${gradeChip(ghost.grade)}</span></div>
     <p class="rk-vs-stakes"><span class="is-up">WIN +${Math.max(0,win)}</span><span class="is-down">LOSE ${lose<0?'−':''}${Math.abs(Math.min(0,lose))}</span></p>
     ${note?`<p class="rk-vs-note">${esc(note)}</p>`:''}
     <div class="rk-confirm-btns"><button type="button" class="rk-play rk-vs-go">PICK SQUAD <span aria-hidden="true">▶</span></button></div>
@@ -642,7 +632,7 @@
   if(viewOnly()||!g||guided||!root||root.inert||tutorialOwner||!introDone||!lastData||tutorialDone()||!root.querySelector('.rk-tut-main'))return;
   guided=true;const K='KURO CH. RANKED';
   const steps=[
-   {target:'.rk-comments',title:'The board',text:'Your class ranking.'},
+   {target:'.rk-personal',title:'Your rank',text:'Your first ranked duel sets your rank.'},
    {target:'.rk-tut-main',title:'Tutorial first',text:'Tap TUTORIAL first!',last:true}];
   const owner=root;
   const show=i=>{const st=steps[i];if(!st||!live(owner)||owner.inert||viewOnly())return;
@@ -681,9 +671,8 @@
      <p class="rk-say"><b>Kurone</b><span>${esc(justTrained?'Tutorial done. Now it counts!':pick(st.lines))}</span></p>
      <div class="rk-card"></div>
     </div></section>
-    <section class="rk-comments" aria-label="Leaderboard"><header><i aria-hidden="true"></i>LEADERBOARD <small>RATING</small></header><ol class="rk-list" tabindex="0" aria-label="Class standings"></ol><footer class="rk-lb-foot" hidden><span><i aria-hidden="true">⟳</i>UPDATES IN</span><b class="rk-lb-left" aria-live="off">--:--</b></footer></section>
    </div>
-   <footer class="rk-bar"><span class="rk-bar-tag">RANKED</span><span class="rk-bar-stats"></span><span class="rk-bar-pos"></span></footer>`;
+   <footer class="rk-bar"><span class="rk-bar-tag">RANKED</span><span class="rk-bar-stats"></span><span class="rk-lb-foot" hidden><span lang="ja">順位更新まで</span><b class="rk-lb-left" aria-live="off">--:--</b></span></footer>`;
   mountStream(owner);
   document.body.appendChild(root);
   owner.inert=withIntro;
@@ -937,18 +926,15 @@
    if(r&&r.quota){box.innerHTML=`<p class="rk-res-change is-held">RATING NOT SAVED</p><p class="rk-res-line">${esc(r.error)}</p>`;return;} // v148.90 class Firebase daily limit
    if(!r||r.ok===false){box.innerHTML='<p class="rk-res-change is-held">RATING NOT SAVED</p><p class="rk-res-line">The duel was not ranked (offline or the save failed).</p>';return;}
    const up=r.delta>=0,sign=r.delta>0?'+':r.delta<0?'−':'±';
-   const kind=r.won?((r.opp||0)>(r.rp-r.delta)+40?'upset':'win'):o.reason==='duel-time'?'time':'loss';
+   const kind=r.won?'win':o.reason==='duel-time'?'time':'loss';
    const pos=r.after?.position,was=r.before?.position;
-   const moved=was&&pos&&pos!==was?(pos<was?`#${was} ➜ #${pos}`:`#${was} ➜ #${pos}`):pos?`#${pos} on the board`:'';
-   // v148.89 upset banner: you beat a classmate's ghost rated 40+ above you
-   if(kind==='upset'&&!r.bot){const gap=Math.round((r.opp||0)-(r.rp-r.delta));w.querySelector('.rk-res-verdict')?.insertAdjacentHTML('afterend',`<p class="rk-res-upset"><b>⚡ UPSET!</b><span>You beat a ghost rated ${fmt(gap)} above you</span></p>`);window.RPG_SFX?.burst?.();}
+   const moved=was&&pos&&pos!==was?`#${was} ➜ #${pos}`:pos?`Your rank · #${pos}`:'';
    const benefit=r.bonus>0?`<div class="rk-comeback" role="status"><span>${r.won?'Duel +':'Duel −'}${fmt(Math.abs(r.baseDelta))}</span><b>${r.won?'COMEBACK BONUS':'LOSS PROTECTION'}</b><strong>${r.won?'+':''}${fmt(r.bonus)} RP${r.won?'':' saved'}</strong></div>`:'';
    box.innerHTML=`${benefit}<p class="rk-res-rp is-${up?'up':'down'}">${sign}${Math.abs(r.delta)} <span class="rk-final-rating${milestone(r.rp)}">RATING ${fmt(r.rp)}${r.softCap>0?' · SOFT CAP APPLIED':''}</span></p>
     <p class="rk-res-change is-${r.change==='up'||r.change==='first'?'up':r.change==='down'?'down':'held'}">${esc(moved)}</p>
     <p class="rk-res-line rk-res-wl">${fmt(r.wins)}–${fmt(r.losses)} this season</p>
     ${r.halfGain&&r.delta>0?'<p class="rk-res-line rk-res-note">先生 · Half RP gain</p>':''}
     ${r.bot?`<p class="rk-res-line rk-res-note">Training wins today · ${fmt(r.trainingWins)}</p>`:''}
-    ${r.ghostChange?`<p class="rk-res-line rk-res-ghost">${esc(d?.name||'Their')}'s rating ${r.ghostChange>0?'+':'−'}${fmt(Math.abs(r.ghostChange))} <span>(their ghost ${r.ghostChange>0?'won':'lost'})</span></p>`:''}
     ${r.today?`<p class="rk-res-line rk-res-day">${r.today>=(r.dailyDuels||20)?`That was ranked duel ${fmt(r.dailyDuels||20)} of ${fmt(r.dailyDuels||20)} today. Ranked rests until midnight.`:`Ranked duels today: ${fmt(r.today)} / ${fmt(r.dailyDuels||20)}`}</p>`:''}
     <p class="rk-res-line">${sticker(STICKERS[RESULT_MOOD[kind]].file,'rk-res-kurone rk-reaction')}<span><b>Kurone:</b> ${esc(pick(KURONE[kind]))}</span></p>`;
   }).catch(()=>{box.innerHTML='<p class="rk-res-change is-held">RATING NOT SAVED</p>';}).finally(()=>{btn.disabled=false;btn.focus();});

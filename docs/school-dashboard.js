@@ -145,7 +145,7 @@
   function rule(){
    const type=$('Type').value;
    $('Rule').textContent=type==='open'?'No scheduled limits on this date.':type==='full'?'All modes locked for the entire date.':
-    'All new battles, including Ranked duels, stop 3 minutes before each lock. Students can still view standings and finish a battle until the lock starts.'+
+    'All new battles, including Ranked duels, stop 3 minutes before each lock. Students can still view their own rank and finish a battle until the lock starts.'+
     (type==='custom'?'':' An 8-minute break allows 5 minutes to start. At lunch, start before 13:45.');
   }
   function template(base){

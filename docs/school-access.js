@@ -333,6 +333,7 @@
   if(onlineSession&&navigator.onLine&&!unsub&&!busy&&perf()>=retryAt){retryAt=perf()+20000;void revalidate();}
  },250);
  w.RPG_SCHOOL={start,game,track,refresh,allow,requireBattle,waitLesson,
+  verifiedTime:()=>active&&server&&sampled&&!staff&&!staleClock&&!unverified?trustedNow():NaN,
   bind(callbacks){hook=callbacks;refresh();},
   registerContext(c){for(const old of contexts)if(old.state==='closed')contexts.delete(old);contexts.add(c);},
   get paused(){return paused;},get active(){return active;},get state(){return snapshot;},

@@ -3617,7 +3617,7 @@ function showModeSelectScreen(opts){
     lockedReason:'Needs internet',onClick:()=>{
       leaveWithMusicFade('collection.html');
     }});
-  // v148.31: the Rankings tile is retired; All Grades Challenge (Ranked) has its own leaderboard.
+  // v148.31: the Rankings tile is retired; Ranked shows your own placement.
   // Offline only, so it never appears together with Tournament (both use slot 08).
 
   // Refresh only the network-dependent tiles. Rebuilding the menu here would
@@ -3676,7 +3676,7 @@ function showModeSelectScreen(opts){
    clearInterval(waitShown);
    const g=window.RPG_TUTORIAL_GUIDE,key='rpgRankedUnlockSeen:'+tutorialPlayerId();
    try{if(!g||g.active()||localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');}catch(_){return;}
-   g.show({target:rankedTile,chibi:RANKED_CHIBI(),kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Tap here to see the leaderboard.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
+   g.show({target:rankedTile,chibi:RANKED_CHIBI(),kicker:'NEW MODE UNLOCKED',title:'All Grades Challenge',text:'Tap here to check your rank.',allowTarget:true,clearOnTarget:true,button:{label:'OK',onClick:()=>g.clear()}});
   },400);}
   if(SHOW_TOURNAMENT_TILE)addMode('Tournament', {disabled:true,
     lockedReason:'Scan your teacher’s tournament QR code to join'});
@@ -7843,7 +7843,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   function duelView(){
     if(!duelInfo)return null;
     const g=duelInfo.ghost,st=duelRt?.stats||{};
-    return {won:!!duelResult?.won,how:endlessEndReason,name:g?.name||'Ghost',rating:g?.rating??1000,bot:!!g?.bot,ops:g?.ops||[],
+    return {won:!!duelResult?.won,how:endlessEndReason,name:g?.name||'Ghost',bot:!!g?.bot,ops:g?.ops||[],
       sent:Math.round(st.sent||0),blocked:Math.round(st.blocked||0),attacks:Math.round(st.attacks||0),marksHit:st.marksHit||0,marksMissed:st.marksMissed||0,
       fill:Math.round((duelRt?.view?.().fill||0)*100)};
   }
@@ -8484,6 +8484,7 @@ runCmd.addEventListener("click", () => {
     },
     restore(){lastTs=0;backgroundStage=null;if(currentMode==='shared'&&gameState==='playing')rankedPendingSave();}
   });
+  window.RPG_MAIL_HOME=()=>gameState==='modeselect'&&!startingBattle&&!rankedSelectOpen&&!normalSelectOpen&&modeSelectVisible();
   bootGame();
   window.RPG_ADVENTURE_READY=true;
   if(window.RPG_SIM_MODE){try{window.parent.postMessage({source:'rpg-sim',type:'ready'},location.origin);}catch(_){}}

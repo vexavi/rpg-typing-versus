@@ -18,18 +18,6 @@
 .rk-emblem--m i{font-size:12px;bottom:10%}
 .rk-emblem.is-unranked{--tier:#5b4a63}.rk-emblem.is-unranked b{color:#fff}
 .rk-emblem.has-art{background:none;clip-path:none}.rk-emblem.has-art img{width:100%;height:100%;object-fit:contain}
-/* ladder */
-.rk-list{flex:1;min-height:0;overflow:auto;margin:0;padding:8px;list-style:none;scrollbar-color:var(--pink) transparent}
-.rk-row{display:grid;grid-template-columns:38px 32px minmax(0,1fr) auto 70px;align-items:center;gap:10px;padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px}
-.rk-row.is-me{background:linear-gradient(90deg,rgba(255,61,154,.35),rgba(122,44,255,.2));border-left:4px solid var(--pink)}
-.rk-pos{font:900 16px/1 var(--ak-display,inherit);color:var(--pink2)}
-.rk-ava{width:34px;height:34px;border-radius:6px;object-fit:cover;background:#2a1830}
-.rk-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rk-name em{font-style:normal;font-size:11px;font-weight:900;letter-spacing:.1em;padding:2px 5px;margin-left:6px;background:var(--pink);border-radius:3px}
-.rk-pill{padding:4px 8px;border-radius:999px;border:1px solid var(--tier,#888);color:var(--tier,#ddd);font:800 12px/1 var(--ak-display,inherit);letter-spacing:.06em;white-space:nowrap}
-.rk-pill.is-placing{--tier:#a991b6}
-.rk-rp{text-align:right;font-variant-numeric:tabular-nums;color:#e6d4df}
-.rk-empty{padding:18px;color:#cbb7c4}
 /* result window */
 .rk-result{position:fixed;inset:0;z-index:9700;display:grid;place-items:center;background:rgba(6,2,9,.72)}
 .rk-res-win{width:min(520px,calc(100% - 32px));border:2px solid var(--pink);background:var(--panel);box-shadow:10px 10px 0 rgba(122,44,255,.6);animation:rk-pop .35s cubic-bezier(.2,.9,.3,1.2)}
@@ -85,13 +73,6 @@
 .rk-win-bar i{font-style:normal;letter-spacing:.3em;opacity:.9}
 .rk-result .rk-continue,.rk-confirm .rk-confirm-yes{width:100%}
 
-/* v148.31 leaderboard: full name on its own line, tier badge under it */
-.rk-row{grid-template-columns:36px 34px minmax(0,1fr) auto;align-items:center}
-.rk-who{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
-.rk-row .rk-name{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.2;font-weight:700}
-.rk-row .rk-pill{padding:2px 8px 2px 3px;font-size:11px}
-.rk-row .rk-pill.is-placing{padding-left:8px}
-.rk-row .rk-emblem--s{width:18px;height:18px;margin-right:4px}
 
 /* v148.43 Kuro Ch. Ranked crest (top-left, overlapping the stream window like a channel badge) */
 .rk-logo{position:absolute;left:8px;top:2px;z-index:4;height:min(156px,24vh);width:auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));transform:rotate(-6deg);transform-origin:30% 30%;pointer-events:none}
@@ -171,7 +152,7 @@
 @media (prefers-reduced-motion:reduce){.rk-gi,.rk-gi-win,.rk-gi-card,.rk-gi-fight,.rk-gi-ranks li,.rk-gi-chibi{animation:none!important;opacity:1;transform:none}.rk-gi-ribbon{transform:skewX(-8deg)}.rk-gi-line{stroke-dashoffset:0}.rk-gi-head-ar{opacity:1}}
 
 /* v148.54 grade chip on the leaderboard */
-.rk-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+/* Opponent grade in the match confirmation */
 .rk-grade{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;font-weight:900;font-size:12px;line-height:1.4;letter-spacing:.04em;color:#1a0b14;background:#ffd21f}
 .rk-grade[data-g="2"]{background:#35c8ff}.rk-grade[data-g="3"]{background:#ff7dbb}.rk-grade[data-g="t"]{background:#f4f0ff;color:#2b1a4f;box-shadow:inset 0 0 0 1.5px #a98bff}
 
@@ -180,8 +161,6 @@
 .rk-rating small{font:800 12px/1 var(--ak-display,inherit);letter-spacing:.28em;color:var(--pink2)}
 .rk-rating b{font:900 clamp(52px,9vh,78px)/1 var(--ak-display,inherit);color:#fff;letter-spacing:.02em;font-variant-numeric:tabular-nums;
  text-shadow:4px 0 0 rgba(255,61,154,.55),-4px 0 0 rgba(122,44,255,.55)}
-.rk-row .rk-pill.rk-wl{--tier:#c9a8ff;padding:2px 8px;font-size:11px;font-variant-numeric:tabular-nums}
-.rk-rp{font:900 16px/1 var(--ak-display,inherit);color:#fff}
 .rk-vs .rk-res-win{width:min(600px,calc(100% - 32px));background:#140812}
 .rk-vs-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;width:100%}
 .rk-vs-side{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
@@ -289,7 +268,7 @@
 @media (prefers-reduced-motion:reduce){.rk-gd-side,.rk-gd-match,.rk-gd-fight,.rk-gd-vs{transition:none!important}.rk-gd-ghost img,.rk-gd-roll.is-flip{animation:none!important}}
 .rk-gd-roll{white-space:nowrap;flex:0 0 auto}
 @media (max-width:600px){.rk-gi.is-p2 .rk-gi-chibi{display:none}.rk-gd-match{padding:0}.rk-gd-side figcaption{min-width:0;padding:5px 10px;font-size:15px}.rk-gd-vs{font-size:38px}}
-/* v148.96 board update countdown, flush under the leaderboard */
+/* Personal rank refresh */
 .rk-lb-foot{display:flex;align-items:center;justify-content:center;gap:12px;padding:7px 0 3px;color:#fff;font:900 14px/1 var(--ak-display,"Roboto Condensed",system-ui,sans-serif);letter-spacing:.16em}
 .rk-lb-foot[hidden]{display:none}
 .rk-lb-foot span{display:flex;align-items:center;gap:7px}
@@ -317,8 +296,8 @@
 .rk-close{position:absolute;right:var(--edge);top:6px;z-index:5;width:42px;height:38px;min-height:0;padding:0;border-radius:9px;border:2px solid #ff5c9b;background:#2d142e;color:#fff;font:900 19px/1 var(--ch-font);cursor:pointer}
 .rk-close:hover,.rk-close:focus-visible{background:#cb155a;outline:2px solid white}
 .rk .rk-logo{left:calc(var(--edge) - 38px);top:2px;height:clamp(82px,calc(17 * var(--vh,1vh)),130px);transform:rotate(-9deg)}
-.rk-stage{position:relative;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(285px,28.5%);gap:clamp(12px,calc(1.6 * var(--vw,1vw)),28px);padding:50px var(--edge) 14px}
-.rk-screen,.rk-comments{min-height:0;min-width:0;position:relative;padding:4px;border-radius:26px;
+.rk-stage{position:relative;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(12px,calc(1.6 * var(--vw,1vw)),28px);padding:50px var(--edge) 14px}
+.rk-screen{min-height:0;min-width:0;position:relative;padding:4px;border-radius:26px;
  background:linear-gradient(126deg,#fff 0,#59f5ff 10%,#ff65aa 26%,#fb4583 58%,#6ff9ff 79%,#ff498d 94%);
  box-shadow:0 0 0 2px #0a0713,0 0 16px #bb41ff4a,0 9px 0 #07071266}
 .rk-screen:after{content:'';position:absolute;right:4%;bottom:-5px;width:14%;height:11px;transform:skew(-32deg);background:repeating-linear-gradient(90deg,#ff4b91 0 7px,#120b1c 7px 11px)}
@@ -410,32 +389,12 @@
 .rk-card .rk-tut:hover,.rk-card .rk-tut:focus-visible{color:white;background:#82204d;outline:2px solid #ff85bd}
 .rk-card .rk-closed-note{line-height:1.2}
 .rk-card .rk-wait{overflow-wrap:anywhere;max-width:100%;padding:12px}
-.rk-comments{display:flex;flex-direction:column;padding:4px;background:linear-gradient(141deg,#fa4e9b 5%,#ff75b5 43%,#78f7ff 76%,#bd71ff)}
-.rk-comments>header{display:flex;align-items:center;flex:none;gap:8px;padding:11px 12px 12px;background:transparent;color:#1a0b24;font:950 italic 17px/1 var(--ch-font);letter-spacing:.04em;text-align:left}
-.rk-comments header i{width:19px;height:15px;border-radius:60%;background:#fff;position:relative}
-.rk-comments header i:after{content:'';position:absolute;left:3px;bottom:-4px;border:6px solid transparent;border-left-color:#fff}
-.rk-comments header small{margin-left:auto;color:#321032;font:900 11px/1 var(--ch-font);letter-spacing:.1em}
-.rk-comments .rk-list{padding:7px;border-radius:9px 9px 18px 18px;background:#0c0b15;scrollbar-width:thin;overscroll-behavior:contain}
-.rk-list:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
-.rk-comments .rk-row{position:relative;grid-template-columns:32px 36px minmax(0,1fr) auto;gap:8px;margin:4px 0;padding:8px;background:linear-gradient(108deg,#251d34,#151521);border:1px solid #ffffff0b;border-radius:13px 13px 13px 3px}
-.rk-comments .rk-pos{font:850 14px/1 var(--ch-font);letter-spacing:-.02em;color:#fd98c6}
-.rk-comments .rk-ava{border:1px solid #ad8cbd;border-radius:50%;width:36px;height:36px}
-.rk-comments .rk-name{color:#f8f4ff;font:760 15px/1.1 var(--ch-font)}
-.rk-comments .rk-rp{font:900 italic 18px/1 var(--ch-font);letter-spacing:-.035em}
-.rk-comments .rk-grade,.rk-comments .rk-wl{font-size:11px;padding:2px 6px;line-height:1.2}
-.rk-comments .rk-row.is-me{background:linear-gradient(105deg,#641d50,#382057 60%,#22203b);border:1px solid #ff77b3;box-shadow:inset 4px 0 #ff489e}
-.rk-comments .is-me .rk-pos,.rk-comments .is-me .rk-rp{color:#89f7ff}
-.rk-comments .rk-lb-foot{color:#171029;padding:5px 0 2px;font-size:12px;letter-spacing:.12em}
-.rk-comments .rk-lb-left{font-size:16px}
 .rk-bar{display:flex;align-items:center;gap:8px;min-width:0;position:relative;margin:0 var(--edge);padding:6px 26px;background:linear-gradient(103deg,#ff3e89,#ff75b3 68%,#f73789);clip-path:polygon(0 50%,21px 0,calc(100% - 21px) 0,100% 50%,calc(100% - 21px) 100%,21px 100%)}
-.rk-bar-tag,.rk-bar-pos,.rk-bar-box{background:#13101f;color:#fff;padding:6px 13px;border-radius:5px;font:800 14px/1 var(--ch-font);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rk-bar-tag,.rk-bar-box{background:#13101f;color:#fff;padding:6px 13px;border-radius:5px;font:800 14px/1 var(--ch-font);white-space:nowrap;font-variant-numeric:tabular-nums}
 .rk-bar-tag{font:900 italic 16px/1 var(--ch-font);letter-spacing:.12em;border-radius:18px}
 .rk-bar-stats{display:flex;flex:1;align-items:center;gap:6px;min-width:0}
 .rk-bar-box{display:flex;align-items:center;gap:6px;color:#eedaf5}
 .rk-bar-box i{font-style:normal;color:#ff72b7}.rk-bar-box b{color:#fff}
-.rk-bar-pos{display:flex;align-items:center;gap:12px;font:950 italic 21px/1 var(--ch-font);letter-spacing:.02em;padding:4px 18px}
-.rk-bar-pos:not(:empty):before{content:'CLASS RANK';color:#71f2ff;font:850 12px/1 var(--ch-font);letter-spacing:.12em}
-.rk-bar-pos:empty{visibility:hidden}
 .rk-bar:after{content:'';flex:0 0 37px;height:22px;background:repeating-linear-gradient(-62deg,#1b1023 0 4px,transparent 4px 8px);order:2}
 
 /* Entry: power-on, loading trio, ring and rays, layered reaction stickers, iris. */
@@ -507,31 +466,24 @@
 .rk-res-line .rk-reaction{right:auto;left:calc(100% - 15px);object-position:bottom left}
 .rk-result .rk-res-in{min-width:0}
 @media(max-width:1200px){
- .rk-bar{gap:5px;padding-inline:21px}.rk-bar-tag,.rk-bar-box,.rk-bar-pos{padding-inline:8px}.rk-bar:after{display:none}
- .rk-bar-box.rk-count{display:none}.rk-comments .rk-row{gap:6px;padding:7px 5px}
+ .rk-bar{gap:5px;padding-inline:21px}.rk-bar-tag,.rk-bar-box{padding-inline:8px}.rk-bar:after{display:none}
  .rk-result .rk-reaction{width:calc(50 * var(--vw,1vw) - 304px)}
 }
 @media(max-width:960px){
  .rk-bar-box.rk-games,.rk-bar-tag{display:none}
- .rk-stage{grid-template-columns:minmax(0,1fr) 272px}
- .rk-screen,.rk-comments{border-radius:19px}
+ .rk-screen{border-radius:19px}
  .rk-screen-in{border-radius:16px}
- .rk-comments header{font-size:15px}
- .rk-bar-pos:before{letter-spacing:0}
  .rk-say{padding:14px 10px 9px}
  .rk-card{right:2%;width:39%;padding:10px 8px;top:24%}
- .rk-comments .rk-grade,.rk-comments .rk-row .rk-wl{padding:2px 4px;font-size:10px}
 }
 @media(max-width:850px){
  .rk-result .rk-reaction{position:static;width:64px;height:60px;max-height:60px;object-fit:contain}
  .rk-result .rk-res-win>.rk-reaction{position:absolute;top:36px;right:5px;width:49px;height:49px}
  .rk-result .rk-res-win:has(>.rk-reaction) .rk-res-in{padding-top:22px}
- .rk-bar-pos:not(:empty):before{content:'RANK';font-size:11px}
 }
 @media(max-width:775px){
  .rk{padding-bottom:6px;--edge:12px}
- .rk-stage{grid-template-columns:1fr;grid-template-rows:minmax(330px,56%) minmax(245px,1fr);overflow:auto;padding-bottom:10px;gap:12px}
- .rk-comments{border-radius:18px}
+ .rk-stage{grid-template-columns:1fr;grid-template-rows:minmax(330px,1fr);overflow:auto;padding-bottom:10px;gap:12px}
  .rk .rk-logo{left:2px;height:84px}.rk-top{left:92px;font-size:11px;gap:9px}
  .rk-bar-box.rk-total,.rk-bar-box.rk-season-num{display:none}
  .rk-bar{padding-inline:15px}.rk-bar-box{font-size:12px;padding-inline:6px}
@@ -549,11 +501,10 @@
  .rki-rush img{width:min(75cqw,90cqh)}
 }
 @media(max-width:530px){
- .rk-bar-pos:not(:empty):before,.rk-bar .rk-season-end i{display:none}
- .rk-bar-pos{padding:5px 6px;gap:0;font-size:14px}
+ .rk-bar .rk-season-end i{display:none}
  .rk-bar .rk-season-end{gap:3px;font-size:10px;padding:5px}.rk-bar .rk-season-left{font-size:11px}
  .rk-bar .rk-record{gap:3px;font-size:11px}
- .rk-meter{gap:2px}.rk-meter i{width:2px}.rk-comments>header{padding-block:7px}
+ .rk-meter{gap:2px}.rk-meter i{width:2px}
  .rk-card{width:42%;right:2%;padding:7px 3px}.rk-card .rk-rating b{font-size:33px}.rk-card .rk-rating small{letter-spacing:.09em;font-size:10px}
  .rk-card .rk-play{font-size:14px;letter-spacing:.01em}.rk-card .rk-tut{padding:9px;letter-spacing:.03em}
  .rk-card .rk-id{gap:4px}.rk-id .rk-me-name{font-size:14px}
@@ -589,15 +540,12 @@
  .rk-float,.rki-chat{display:none}
 }
 
-/* v158.4 ghost defence */
-.rk-res-ghost{color:#ffd6ea;font-size:13px}.rk-res-ghost span{opacity:.75}
-.rk-away{position:absolute;z-index:20;left:8px;right:8px;top:8px;padding:10px 12px 12px;border:1px solid #ff4fa3;border-radius:10px;background:#1a0b1c;opacity:1;animation:rk-away-in .25s ease-out both;box-shadow:0 8px 28px rgba(0,0,0,.5);color:#fff;font:600 13px/1.35 var(--ak-display,inherit);text-align:left}
-.rk-away>b{display:block;letter-spacing:.12em;font-size:11px;color:#ff8cc6;margin-bottom:6px}
-.rk-away ul{list-style:none;margin:0 0 6px;padding:0}.rk-away li{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
-.rk-away-t{flex:1;min-width:0}.rk-away-t b{color:#fff}.rk-away-v{font-weight:800;white-space:nowrap}.rk-away li.is-up .rk-away-v{color:#7dffb1}.rk-away li.is-down .rk-away-v{color:#ff7a8a}
-@keyframes rk-away-in{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
-.rk-away p{margin:0;font-weight:800}.rk-away.is-up p{color:#7dffb1}.rk-away.is-down p{color:#ff9aa8}.rk-away p small{color:#cdb6c6;font-weight:600}
-.rk-away-ok{margin-top:8px;min-width:72px;padding:6px 14px;border:0;border-radius:6px;background:#ff4fa3;color:#fff;font:800 13px/1 var(--ak-display,inherit);cursor:pointer}
+/* v184 · Only the net loss appears. */
+.rk-away{position:absolute;z-index:20;inset:6px 6px auto;display:grid;justify-items:center;gap:10px;padding:16px 10px;border-radius:12px;border:1px solid #ff639a;background:linear-gradient(115deg,#30132a,#161126 80%);box-shadow:0 10px 40px #090718aa;color:#ffe2f0;font:800 clamp(11px,1.5cqw,15px)/1.2 var(--ch-font)}
+.rk-away>b{letter-spacing:.11em}
+.rk-away p{margin:0;font:950 italic clamp(22px,5.4cqw,54px)/1 var(--ch-font);color:#ff9ebf;font-variant-numeric:tabular-nums}
+.rk-away-ok{min-width:84px;padding:9px 16px;border:0;border-radius:6px;color:#210c24;background:#ff9fce;font:900 14px/1 var(--ch-font);cursor:pointer}
+.rk-away-ok:focus-visible{outline:3px solid white;outline-offset:2px}
 
 /* v175 Personal RP breakdown. The rows always show the actual credited change. */
 .rk-result .rk-comeback{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;max-width:100%;box-sizing:border-box;padding:8px 14px;border:1px solid #66f0f4b8;background:linear-gradient(108deg,#10323c,#1f1b34 52%,#35203c);border-radius:9px;box-shadow:inset 3px 0 0 var(--cyan),0 2px 0 #0b0a16;color:#f5fdff;font:700 13px/1.25 var(--ch-font);font-variant-numeric:tabular-nums}
@@ -621,12 +569,7 @@
 @media(max-width:490px){.rk-result .rk-comeback{gap:5px 8px}.rk-comeback span{width:100%;border:0;padding:0}}
 
 /* v177 · Gold numbers mark 1,200 RP without changing the layout. */
-.rk-card .rk-rating.is-gold b{
- color:#ffe899;
- text-shadow:2px 3px 0 #a44145,-2px -1px 0 #7b3364,0 0 .23em #ffab485e
-}
-.rk-card .rk-rating.is-gold small,.rk-comments .rk-row .rk-rp.is-gold,
-.rk-bar-box.rk-total.is-gold b,.rk-res-rp .rk-final-rating.is-gold{color:#ffe090}
+.rk-res-rp .rk-final-rating.is-gold{color:#ffe090}
 @media(prefers-reduced-motion:no-preference){
  .rk-res-rp.is-up .rk-final-rating.is-gold{animation:rk-gold-in .65s ease-out both}
  @keyframes rk-gold-in{
@@ -636,8 +579,19 @@
  }
 }
 
-/* v180 School hours allow the class board to remain visible. */
+/* v180 School hours allow the personal placement to remain visible. */
 .rk-card .rk-play[hidden],.rk-card .rk-tut[hidden],.rk-card .rk-view[hidden]{display:none!important}
 .rk-card .rk-view{width:96%;display:grid;place-items:center;gap:4px;padding:clamp(7px,1.6cqh,15px) 5px;margin-top:4px;background:linear-gradient(105deg,#10293e,#172239);color:#90f2ff;border:1px solid #54cfe47d;border-radius:5px;box-shadow:inset 3px 0 #75edfa}
 .rk-view b{font:900 italic clamp(15px,2.25cqw,23px)/1.1 var(--ch-font);letter-spacing:.1em}
 .rk-view span{font:700 clamp(12px,1.45cqw,15px)/1.35 system-ui,sans-serif;color:#e6faff}
+
+/* Single full-width stream with one rank and a quiet refresh timer. */
+.rk-bar .rk-lb-foot{padding:0;gap:8px;color:#1e0f23;font:800 12px/1 system-ui,sans-serif;letter-spacing:.04em;white-space:nowrap}
+.rk-bar .rk-lb-foot[hidden]{display:none}
+.rk-bar .rk-lb-left{font-size:15px;border-radius:6px}
+.rk-card .rk-personal b{font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.rk-card .rk-personal small{letter-spacing:.24em}
+.rk-card .rk-sub-line{font-family:system-ui,sans-serif}
+@media(min-width:960px){.rk-screen-in .rk-card{top:17%;bottom:5%;right:3%;width:33%;padding-inline:16px}.rk-card:has(.rk-closed-note){top:8%;bottom:3%}}
+@media(max-width:680px){.rk-bar .rk-lb-foot{display:none}}
+@container (max-height:470px){.rk-screen-in .rk-card{top:8%;bottom:2%}}

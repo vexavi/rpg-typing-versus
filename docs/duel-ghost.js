@@ -382,7 +382,7 @@
   function spawnMs(t){const share=(TU.spawnFrom??D.spawnFrom)+((TU.spawnTo??D.spawnTo)-(TU.spawnFrom??D.spawnFrom))*clamp(t/D.durSec,0,1);return Math.round(clamp(1000/(gRate*share*(tut?0.8:1)),D.minSpawnMs,D.maxSpawnMs));}
   function view(){
    const c=cap();
-   return {name:g.name,rating:g.rating,bot:g.bot,ops:g.ops.slice(),active:Math.min(down,1),down,justKo:T-koAt<1.4,back:Math.min(back,c),hard:Math.min(hard,c),cap:c,fill:Math.min(1,back/c),
+   return {name:g.name,bot:g.bot,ops:g.ops.slice(),active:Math.min(down,1),down,justKo:T-koAt<1.4,back:Math.min(back,c),hard:Math.min(hard,c),cap:c,fill:Math.min(1,back/c),
     immune:immune>0,frozen:frozen>0||hold>0,held,final:fin(),left:Math.max(0,(tut?D.tutorialSec:D.durSec)-T),viewers:opNow()==='kurone'?st.kur:null,
     note:T-noteAt<3.2?note:'',pp:bucket/D.bucketMax,streak,marks:marks.size,finished,sent:stats.sent,cleared:Math.round(stats.ghostCleared),blocked:stats.blocked,sentBasic:stats.sentBasic,
     gCount,gLastT,gLastOk,gNextT:ei<ev.length?ev[ei].t:synthT};
@@ -415,7 +415,7 @@
   }
   const L=R.last,set=(k,val,fn)=>{if(L[k]!==val){L[k]=val;fn(val);}};
   set('user',v.name,x=>{R.user.textContent=x;R.name.textContent=x;});
-  set('rating',v.bot?'TRAINING GHOST':`${v.rating} rating`,x=>{R.rating.textContent=x;});
+  set('rating',v.bot?'TRAINING GHOST':'CLASSMATE GHOST',x=>{R.rating.textContent=x;});
   set('time',clock(v.left),x=>{R.time.textContent=x;});
   set('active',v.active,a=>{
    const id=v.ops[a]||v.ops[0];R.art.src=artUrl(id);R.art.alt=opName(id);window.RPG_FACE?.frame(R.art,GHOST[id]?id:'mc','full');
