@@ -33,11 +33,11 @@
      <input id="saLink" type="text" readonly hidden aria-label="Remote link">
      <p>Only this Google account can use the link during these dates. Saving or revoking access clears the co-teacher’s timers.</p>
      <hr>
-     <strong>Grade overrides · ON blocks play, OFF allows play</strong>
+     <strong>Grade overrides</strong>
      <div id="saBands">${Object.keys(P.bands).map(k=>`<div class="sa-band">
       <b>${k}年生${k==='2'?'':' + '+k+'B'}</b><span id="saStatus${k}"></span>
       <label>Until <input id="saTime${k}" type="time" lang="ja" aria-label="Grade ${k} end time"></label>
-      <div class="sa-buttons">${btn('Block'+k,'ON','danger')}${btn('Allow'+k,'OFF','primary')}${btn('Restore'+k,'Restore schedule')}</div>
+      <div class="sa-buttons">${btn('Block'+k,'BLOCK','danger')}${btn('Allow'+k,'UNBLOCK','primary')}${btn('Restore'+k,'Restore schedule')}</div>
      </div>`).join('')}</div>
      <p>Your override takes priority until the selected time today. Restore schedule clears all timers and class exceptions for that grade.</p>
     </div>
@@ -221,7 +221,7 @@
    else if(s.ranked.closed)summary+=' · Ranked duels reopen '+labelTime(s.ranked.until);
    write($('Summary'),ready?summary:'Checking the current timetable…');
    const list=P.groups.filter(g=>data.grants?.[g]?.until>ms).map(g=>groupNames[g]+' until '+labelTime(data.grants[g].until)+(data.grants[g].ranked?' incl. Ranked duels':''));
-   const timers=some?keys.map(k=>{const b=P.bandState(data,k,ms);return b.timer?'Grade '+k+' '+(b.timer.closed?'ON':'OFF')+' to '+labelTime(b.timer.until)+(b.owner?' (dashboard)':' (remote)'):'';}).filter(Boolean):[];
+   const timers=some?keys.map(k=>{const b=P.bandState(data,k,ms);return b.timer?'Grade '+k+' '+(b.timer.closed?'BLOCK':'UNBLOCK')+' to '+labelTime(b.timer.until)+(b.owner?' (dashboard)':' (remote)'):'';}).filter(Boolean):[];
    write($('Granted'),[list.length?'Temporary access · '+list.join('  /  '):'',...timers].filter(Boolean).join('  /  '));
    write($('Period'),period?'Period ends '+labelTime(period.until):'No active period');
    $('Period').disabled=!period;
@@ -296,7 +296,7 @@
    $('CopyRemote').disabled=!accessReady||!permission||t>=permission.until||io.demo||dirty;
    for(const k of keys){
     const s=P.bandState(data,k,t);
-    const label=s.closed===null?'Mixed':s.closed?'ON':'OFF';
+    const label=s.closed===null?'Mixed':s.closed?'BLOCK':'UNBLOCK';
     const who=data.lockAt?'Manual lock':s.owner?'Dashboard':s.timer?'Remote':'Schedule';
     const status=$('Status'+k);status.dataset.status=s.closed===null?'warning':s.closed?'locked':'open';
     write(status,ready?label+' · '+who+(!data.lockAt&&s.timer?' to '+labelTime(s.timer.until):''):'Checking…');

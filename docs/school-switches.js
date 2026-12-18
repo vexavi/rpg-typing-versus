@@ -4,7 +4,7 @@
  const P=w.RPG_SCHOOL_POLICY,$=id=>document.getElementById(id);
  const names={'1':'１年生','2':'２年生','3':'３年生'};
  const icon=on=>`<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4.5" y="10" width="15" height="11" rx="2.6"/><path d="M8 10V7a4 4 0 0 1 8 0${on?'v3':''}M12 14v3"/></svg>`;
- const label=c=>c?'ON':'OFF';
+ const label=c=>c?'BLOCK':'UNBLOCK';
  const write=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
  w.schoolSwitches=function(io){
   let data,permit,edit,busy=false,valid=false;
@@ -67,7 +67,7 @@
    const t=clock(),s=P.bandState(data,key,t);
    if(s.disabled)return;
    const day=P.start(t),cap=Math.min(day+P.DAY,permit.until);
-   // OFF never asks for a time. Remove a manual block during a break.
+   // UNBLOCK never asks for a time. Remove a manual block during a break.
    // During a scheduled lock, open this period only, bounded by the invitation.
    if(!closed){
     if(!s.closed)return;
