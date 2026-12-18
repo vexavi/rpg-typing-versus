@@ -93,13 +93,15 @@
  // ---- recording: one int per typed answer = tenths*4 + ok + 2*long
  const enc=(t,ok,long)=>Math.round(clamp(t,0,600)*10)*4+(ok?1:0)+(long?2:0);
  const dec=v=>({t:Math.floor(int(v)/4)/10,ok:!!(int(v)&1),long:!!(int(v)&2)});
+ // A recording can contain a legacy username. Only a numeric place may label a real rival.
+ const opponentLabel=g=>g?.bot?'Training Ghost':Number.isSafeInteger(g?.position)&&g.position>0?'#'+g.position:'—';
  function cleanGhost(g){
   if(!g||typeof g!=='object')return null;
   const w=Array.isArray(g.w)?g.w.filter(v=>Number.isInteger(v)&&v>=0).slice(0,D.maxEvents).sort((a,b)=>a-b):[];
   const ops=(Array.isArray(g.ops)?g.ops:[]).map(String).filter(id=>GHOST[id]).slice(0,2);
   while(ops.length<2)ops.push(ops[0]==='mc'?'alden':'mc');
-  return {id:String(g.id||g.public_id||''),name:String(g.name||'Ghost').slice(0,24),rating:g.rating!=null&&Number.isFinite(+g.rating)?int(g.rating):D.startRating,ops,w,
-   swap:Number.isInteger(g.swap)&&g.swap>=0?g.swap/10:null,dur:clamp(int(g.dur)||0,0,600),bot:!!g.bot,grade:String(g.grade||'')};
+  return {id:String(g.id||g.public_id||''),name:opponentLabel(g),position:!g.bot&&Number.isSafeInteger(g.position)&&g.position>0?g.position:null,rating:g.rating!=null&&Number.isFinite(+g.rating)?int(g.rating):D.startRating,ops,w,
+   swap:Number.isInteger(g.swap)&&g.swap>=0?g.swap/10:null,dur:clamp(int(g.dur)||0,0,600),bot:!!g.bot};
  }
  /** A built-in ghost for a rating (nobody close enough yet, or the tutorial). */
  function botGhost(rating=D.startRating,seed=Date.now(),o={}){
@@ -382,7 +384,7 @@
   function spawnMs(t){const share=(TU.spawnFrom??D.spawnFrom)+((TU.spawnTo??D.spawnTo)-(TU.spawnFrom??D.spawnFrom))*clamp(t/D.durSec,0,1);return Math.round(clamp(1000/(gRate*share*(tut?0.8:1)),D.minSpawnMs,D.maxSpawnMs));}
   function view(){
    const c=cap();
-   return {name:g.name,bot:g.bot,ops:g.ops.slice(),active:Math.min(down,1),down,justKo:T-koAt<1.4,back:Math.min(back,c),hard:Math.min(hard,c),cap:c,fill:Math.min(1,back/c),
+   return {name:g.name,position:g.position,bot:g.bot,ops:g.ops.slice(),active:Math.min(down,1),down,justKo:T-koAt<1.4,back:Math.min(back,c),hard:Math.min(hard,c),cap:c,fill:Math.min(1,back/c),
     immune:immune>0,frozen:frozen>0||hold>0,held,final:fin(),left:Math.max(0,(tut?D.tutorialSec:D.durSec)-T),viewers:opNow()==='kurone'?st.kur:null,
     note:T-noteAt<3.2?note:'',pp:bucket/D.bucketMax,streak,marks:marks.size,finished,sent:stats.sent,cleared:Math.round(stats.ghostCleared),blocked:stats.blocked,sentBasic:stats.sentBasic,
     gCount,gLastT,gLastOk,gNextT:ei<ev.length?ev[ei].t:synthT};
@@ -396,7 +398,7 @@
  const media=p=>root.RPG_MEDIA?.url?.(p)||p;
  const icon=id=>media(`assets/profile-icons/${GHOST[id]?id:'mc'}.webp`);
  const clock=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
- // v148.74 the opponent's panel mirrors your squad panel: its character, its username, its 2
+ // v148.74 the opponent's panel mirrors your squad panel: its character, its rank, its 2
  // operators (ACTIVE / NEXT / KO) and the time left. Backlog, sent / cleared, phase and score are
  // not shown here: the ghost's screen itself shows the backlog.
  const artUrl=id=>media(id&&id!=='mc'&&GHOST[id]?`assets/recruitment/${id}.webp`:'assets/characters/mc.webp');
@@ -406,16 +408,15 @@
   if(!R||el.dataset.duel!=='2'){
    el.dataset.duel='2';el.className='storySquadVisual ghostSquadVisual';el.hidden=false;el.setAttribute('aria-label','Opponent');
    el.innerHTML=`<div class="storySquadHeading"><span class="gs-who">👻 <b class="gs-user"></b></span><span class="gs-time"></span></div>
-    <div class="storySquadHero"><img class="gs-art" alt="" decoding="async"><div class="storySquadHeroName"><span class="gs-name"></span><small class="gs-rating"></small></div></div>
+    <div class="storySquadHero"><img class="gs-art" alt="" decoding="async"><div class="storySquadHeroName"><span class="gs-name"></span></div></div>
     <div class="storySquadRoster gs-roster">${v.ops.map((id,i)=>`<div class="storySquadCell" data-i="${i}"><img alt="" src="${esc(icon(id))}" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><span>${esc(opName(id))}</span><small></small></div>`).join('')}</div>`;
    const q=s=>el.querySelector(s);
-   R=el._dh={user:q('.gs-user'),time:q('.gs-time'),art:q('.gs-art'),name:q('.gs-name'),rating:q('.gs-rating'),cells:[...el.querySelectorAll('.gs-roster .storySquadCell')],last:{}};
+   R=el._dh={user:q('.gs-user'),time:q('.gs-time'),art:q('.gs-art'),name:q('.gs-name'),cells:[...el.querySelectorAll('.gs-roster .storySquadCell')],last:{}};
    R.art.onerror=()=>{R.art.onerror=null;R.art.src='assets/characters/mc.webp';};
    R.art.onload=()=>{const w=R.art.naturalWidth,h=R.art.naturalHeight;R.art.classList.toggle('storySquadArtWide',h>0&&w/h>=0.78);};
   }
   const L=R.last,set=(k,val,fn)=>{if(L[k]!==val){L[k]=val;fn(val);}};
-  set('user',v.name,x=>{R.user.textContent=x;R.name.textContent=x;});
-  set('rating',v.bot?'TRAINING GHOST':'CLASSMATE GHOST',x=>{R.rating.textContent=x;});
+  set('user',opponentLabel(v),x=>{R.user.textContent=x;R.name.textContent=x;});
   set('time',clock(v.left),x=>{R.time.textContent=x;});
   set('active',v.active,a=>{
    const id=v.ops[a]||v.ops[0];R.art.src=artUrl(id);R.art.alt=opName(id);window.RPG_FACE?.frame(R.art,GHOST[id]?id:'mc','full');
@@ -499,7 +500,7 @@
   function destroy(){ro?.disconnect();wrap.remove();}
   return {frame,attack,destroy,el:wrap};
  }
- const api={D,GHOST,LIVE,OP_IDS,opName,createDuel,botGhost,cleanGhost,elo,paceOf,myPace,rememberPace,accOf,mySpeed,speedOf,rememberPlacement,createMeter,closeness,myForm,rememberDuel,matchBot,renderPanel,createLane,enc,dec,rng,hash};
+ const api={D,GHOST,LIVE,OP_IDS,opName,opponentLabel,createDuel,botGhost,cleanGhost,elo,paceOf,myPace,rememberPace,accOf,mySpeed,speedOf,rememberPlacement,createMeter,closeness,myForm,rememberDuel,matchBot,renderPanel,createLane,enc,dec,rng,hash};
  root.RPG_DUEL=Object.freeze(api);
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -1323,7 +1323,30 @@ async function rankedLadder(b={}){
 // duelGhosts/{publicId}: each player's newest good duel (2 operators + when each word was typed).
 // Read current ladder ratings in pages and load replays only for eligible opponents.
 const DUEL_MARK='v148-71';
-const ghostOut=(id,d)=>d?{id,name:d.name,grade:d.grade||'',season:d.season,rating:d.rating,ops:d.ops,w:d.w,swap:d.swap,dur:d.dur}:null;
+// Keep the chosen opponent's position fixed from match confirmation to results.
+// The lobby already has the other entries. Reuse them and refresh the two
+// participants from matchmaking, including the game count used for ties.
+async function duelPosition(me,peer,season,reset){
+ const cached=ladderCache();
+ const current=cached?.me_id===me.id&&cached.season===season&&cached.defence?.reset===reset&&
+  Array.isArray(cached.entries)&&Date.now()-cached.builtAt<RANKED.snapshotMs;
+ // A search can also start before the lobby has filled its in-memory cache.
+ // Reuse the existing season snapshot in that case. Only the lobby rebuilds it.
+ let rows=current?cached.entries:null;
+ if(!rows){
+  const snapshot=await read('ladderSnapshots','s'+season);
+  if(snapshot?.season===season&&Array.isArray(snapshot.entries)&&snapshot.builtAt?.toMillis?.()>=reset){
+   rows=snapshot.entries;
+  }else{
+   const list=await getDocsFromServer(query(collection(db,'rankLadder'),where('season','==',season)));
+   rows=list.docs.map(doc=>ladderEntry(doc.id,doc.data()));
+  }
+ }
+ const others=rows.filter(e=>e&&e.id!==peer.id&&e.id!==me.id);
+ const ranked=rankedStandings([...others,me,peer],season);
+ return ranked.find(e=>e.id===peer.id)?.position??null;
+}
+const ghostOut=(id,d)=>({id,season:d.season,ops:d.ops,w:d.w,swap:d.swap,dur:d.dur});
 // Rank by live ladder RP. Recording.rating is a snapshot and can lag ghost defence.
 // Keep only public opponent IDs and counters on this device, scoped by player and season.
 const duelHistoryMemory=new Map();
@@ -1419,8 +1442,10 @@ async function duelFind(b={}){
     if((ceiling&&gp>ceiling*2)||(pace&&gp<pace*0.75)){why='pace';continue;}
     // Widen only when both sides have comparable in-duel typing data.
     if(myRp-e.rp>RANKED.belowStandard&&(!pace||Math.abs(gp-pace)>pace*RANKED.closePace+1e-9)){why='pace';continue;}
+    const position=await duelPosition(me,e,season,reset);
+    checkSearch();
     if(info.endsAt&&Date.now()>=info.endsAt)return {...result,closed:true,endsAt:info.endsAt,why:'closed'};
-    return {...result,why:e.rp>myRp?'above':e.rp<myRp?'below':'equal',stakes:preview(e.rp,false),ghost:{...ghostOut(e.id,g),rating:e.rp,name:e.name||g.name,grade:e.grade||g.grade||''}};
+    return {...result,why:e.rp>myRp?'above':e.rp<myRp?'below':'equal',stakes:preview(e.rp,false),ghost:{...ghostOut(e.id,g),rating:e.rp,position}};
    }
   }
   return null;
@@ -1457,7 +1482,7 @@ async function duelFind(b={}){
     }
     seen.add(snap.id);
     if(why==='top')why='no-ghost';
-    const past=history.rows.get(snap.id),row={id:snap.id,rp:e.rp,name:e.name,grade:e.grade,at:past?.at||0};
+    const past=history.rows.get(snap.id),row={id:snap.id,rp:e.rp,name:e.name,games:e.games,season,at:past?.at||0};
     if(past?.losses>=2)protectedPool.push(row);
     else if(past&&past.at===history.seq)repeat.push(row);
     else if(past)deferred.push(row);
@@ -1895,8 +1920,8 @@ async function route(path,body={}){
  if(path==='/api/duel/find'){
   const found=await duelFind(body);
   if(!found?.ghost)return found;
-  const {rating,...ghost}=found.ghost;
-  return {...found,ghost,why:'matched'};
+  const {id,position,season,ops,w,swap,dur}=found.ghost;
+  return {...found,ghost:{id,position,season,ops,w,swap,dur},why:'matched'};
  }
  if(path==='/api/duel/ghost/save')return duelGhostSave(body);
  if(path==='/api/rankings/rebuild')return rebuildRankings(body);

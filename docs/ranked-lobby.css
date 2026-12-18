@@ -151,11 +151,6 @@
 @media (max-width:820px){.rk-gi-chibi.rk-res-chibi{display:none}}
 @media (prefers-reduced-motion:reduce){.rk-gi,.rk-gi-win,.rk-gi-card,.rk-gi-fight,.rk-gi-ranks li,.rk-gi-chibi{animation:none!important;opacity:1;transform:none}.rk-gi-ribbon{transform:skewX(-8deg)}.rk-gi-line{stroke-dashoffset:0}.rk-gi-head-ar{opacity:1}}
 
-/* v148.54 grade chip on the leaderboard */
-/* Opponent grade in the match confirmation */
-.rk-grade{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;font-weight:900;font-size:12px;line-height:1.4;letter-spacing:.04em;color:#1a0b14;background:#ffd21f}
-.rk-grade[data-g="2"]{background:#35c8ff}.rk-grade[data-g="3"]{background:#ff7dbb}.rk-grade[data-g="t"]{background:#f4f0ff;color:#2b1a4f;box-shadow:inset 0 0 0 1.5px #a98bff}
-
 /* ---- v148.71 GHOST DUELS: rating card, W–L pills, VS window, duel result ---------------------- */
 .rk-rating{display:flex;flex-direction:column;align-items:center;gap:2px;margin:6px 0 2px}
 .rk-rating small{font:800 12px/1 var(--ak-display,inherit);letter-spacing:.28em;color:var(--pink2)}
@@ -163,7 +158,9 @@
  text-shadow:4px 0 0 rgba(255,61,154,.55),-4px 0 0 rgba(122,44,255,.55)}
 .rk-vs .rk-res-win{width:min(600px,calc(100% - 32px));background:#140812}
 .rk-vs-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;width:100%}
-.rk-vs-side{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.rk-vs-side{display:flex;flex-direction:column;align-items:center;align-self:stretch;gap:4px;min-width:0}
+.rk-vs-side.is-ghost .rk-vs-rank{display:grid;place-items:center;flex:1;font:950 30px/1 var(--ch-font);letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:#fff}
+.rk-vs-side.is-ghost .rk-vs-training{display:grid;place-items:center;flex:1;font:900 14px/1.12 var(--ch-font);text-transform:uppercase;white-space:normal;text-align:center}
 .rk-vs-side img{width:72px;height:72px;border-radius:12px;object-fit:cover;border:3px solid var(--pink);background:#2a1830}
 .rk-vs-side.is-ghost img{border-color:#b07cff;filter:grayscale(.4) hue-rotate(235deg) saturate(1.5);box-shadow:0 0 18px rgba(176,124,255,.6)}
 .rk-vs-side b{max-width:100%;font:900 18px/1.1 var(--ak-display,inherit);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

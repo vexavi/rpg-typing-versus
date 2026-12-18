@@ -32,12 +32,12 @@
  let opts={},root=null,returnPending=false,autoFind=false,lastData=null;
  function ensureCss(){
   if(document.getElementById('rkCss'))return;
-  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=184';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='rkCss';l.rel='stylesheet';l.href='ranked-lobby.css?v=185';document.head.appendChild(l);
  }
  const milestone=rp=>Number(rp)>=1200?' is-gold':'';
  const wins=e=>e?.wins??Math.min(e?.games||0,e?.avg||0),losses=e=>e?.losses??Math.max(0,(e?.games||0)-wins(e));
- // v148.54 grade beside each player (B groups show their year too)
- const gradeChip=g=>{const n=String(g||'')[0];return n==='t'?'<span class="rk-grade" data-g="t">先生</span>':['1','2','3'].includes(n)?`<span class="rk-grade" data-g="${n}">${n}年生</span>`:'';}; // v158.5 teacher accounts: 先生
+ // The standalone preview and older clients may lack the battle helper.
+ const opponentLabel=g=>DUEL()?.opponentLabel?.(g)??(g?.bot?'Training Ghost':Number.isSafeInteger(g?.position)&&g.position>0?'#'+g.position:'—');
  // ---- v148.84 season timer: "ENDS IN …" in the bar; at 0 the season is over and FIND DUEL is closed ----
  let seasonTick=0;
  const seasonEnd=()=>Number(lastData?.endsAt)>0?Number(lastData.endsAt):null;
@@ -439,7 +439,7 @@
   const mm=mmWindow(cancel),t0=Date.now();matchCancel=()=>{cancel();mm.close();};
   let ghost=null,why='';
   try{
-   const done=mm.step('Checking for a classmate’s ghost…');
+   const done=mm.step('Finding an opponent…');
    let r=null;try{r=await Promise.race([call('/api/duel/find',{pace,placement,cancelled:()=>finding!==search||mm.cancelled||!live(owner)||viewOnly()}),expiry]);}catch(err){console.warn('Duel search:',err);}
    if(!r||r.ok===false||window.RPG_V66_DISCONNECTED){
     if(!mm.cancelled&&live(owner))matchNotice('Match search failed · try again');
@@ -451,9 +451,14 @@
    match={season:r.season??s.season,reset:r.reset??0,id:ghost?.id||'bot',bot:!ghost||!!ghost.bot};
    if(r?.closed){mm.close();release();if(lastData){lastData={...lastData,endsAt:r.endsAt??lastData.endsAt};render(lastData);}seasonOverWindow();return;}
    if(r?.rest){mm.close();release();if(lastData){lastData={...lastData,me:{...(lastData.me||{}),day:jstToday(),dayGames:r.today}};render(lastData);}return;} // v148.91 daily limit
-   done(ghost?ghost.name:'');
+   if(ghost){
+    // Discard identity fields even when an older bridge returns them.
+    const {name,grade,...replay}=ghost;
+    ghost=replay;
+   }
+   done(ghost?opponentLabel(ghost):'');
    if(!ghost){
-    mm.step(why==='top'?'No classmate in range yet.':why==='pace'?'No classmate in range matches your speed yet.':why==='rules'?'Classmate ghosts are not switched on yet.':'No suitable recording in range yet.')(false);
+    mm.step(why==='top'?'No classmate in range yet.':why==='pace'?'No classmate in range matches your speed yet.':why==='rules'?'Opponent replays are not switched on yet.':'No suitable recording in range yet.')(false);
     await wait(500);if(mm.cancelled||!live(owner))return;
     const read=mm.step('Reading your last duels…');
     const f=D?.myForm?.(card)||{n:0,last:[],acc:0};
@@ -472,7 +477,7 @@
   if(!ghost||!live(owner)||viewOnly())return;
   vsWindow({...ghost,match},mine,halfGain,stakes);
  }
- // VS window: who the ghost is and what a win / loss is worth.
+ // VS window: opponent placement and the challenger's stakes.
  function vsWindow(ghost,mine,halfGain=false,stakes){
   const owner=root;owner.inert=true;
   ensureCss();window.RPG_SFX?.windowOpen?.();
@@ -498,7 +503,7 @@
    <div class="rk-res-in"><small>RANKED · GHOST DUEL</small>
     <div class="rk-vs-row"><span class="rk-vs-side"><img src="${esc(iconSrc(opts.myIcon))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(opts.myName||'You')}</b><small>${fmt(mine)}</small></span>
      <i class="rk-vs-x" aria-hidden="true">VS</i>
-     <span class="rk-vs-side is-ghost"><img src="${esc(iconSrc(ghost.ops?.[0]))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b>${esc(ghost.name||'Ghost')}</b><small>${ghost.bot?'TRAINING GHOST':'CLASSMATE GHOST'}</small>${gradeChip(ghost.grade)}</span></div>
+     <span class="rk-vs-side is-ghost"><img src="${esc(iconSrc(ghost.ops?.[0]))}" alt="" onerror="this.onerror=null;this.src='assets/profile-icons/mc.webp'"><b class="${bot?'rk-vs-training':'rk-vs-rank'}">${esc(opponentLabel(ghost))}</b></span></div>
     <p class="rk-vs-stakes"><span class="is-up">WIN +${Math.max(0,win)}</span><span class="is-down">LOSE ${lose<0?'−':''}${Math.abs(Math.min(0,lose))}</span></p>
     ${note?`<p class="rk-vs-note">${esc(note)}</p>`:''}
     <div class="rk-confirm-btns"><button type="button" class="rk-play rk-vs-go">PICK SQUAD <span aria-hidden="true">▶</span></button></div>
@@ -908,7 +913,7 @@
   if(o.tutorial)justTrained=true;
   const d=o.duel||null,won=!!d?.won;
   const headline=d?(won?'GHOST KO!':o.reason==='duel-time'?'TIME UP':o.reason==='quit'?'YOU LEFT':'DEFEAT'):'RUN OVER';
-  const detail=d?`VS ${esc(d.name)} · ${esc(o.time||'')}`:`${esc(o.time||'')}`;
+  const detail=d?`VS ${esc(opponentLabel(d))} · ${esc(o.time||'')}`:`${esc(o.time||'')}`;
   const stats=d?`<ul class="rk-res-stats"><li><b>${fmt(d.sent)}</b><span>words sent</span></li><li><b>${fmt(d.fill)}%</b><span>its backlog</span></li><li><b>${fmt(d.attacks)}</b><span>attacks taken</span></li><li><b>${fmt(d.marksHit)}/${fmt(d.marksHit+d.marksMissed)}</b><span>marks cleared</span></li></ul>`:'';
   w.innerHTML=`<div class="rk-res-win"><div class="rk-win-bar"><span>${o.tutorial?'TUTORIAL_RESULT.exe':'RESULT.exe'}</span><i>— □ ×</i></div>
    <div class="rk-res-in"><small>${o.tutorial?'RANKED TUTORIAL · NOT SAVED':'RANKED · GHOST DUEL'}</small><p class="rk-res-score rk-res-verdict is-${won?'win':'loss'}"><b>${headline}</b></p><p class="rk-res-lv">${detail}</p>${stats}

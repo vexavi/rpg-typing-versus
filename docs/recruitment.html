@@ -117,7 +117,7 @@
     function finishLoading(){clearTimeout(timeout);retryPanel?.remove();retryPanel=null;}
     addEventListener('rpg-recruitment-ready',finishLoading,{once:true});
     try{
-      await import('./online-spark.js?v=184');
+      await import('./online-spark.js?v=185');
       const s=document.createElement('script');s.src='recruitment.js?v=178';
       s.onerror=retryRecruitment;document.body.appendChild(s);
     }catch(error){clearTimeout(timeout);retryRecruitment();}

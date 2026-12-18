@@ -3275,7 +3275,7 @@ async function startRankedWithSquad(opts={}){
   document.body.classList.add('ranked-run');
   const g=window.RPG_TUTORIAL_GUIDE,K='RANKED TUTORIAL';
   let picked=null;
-  try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':`GHOST DUEL · VS ${String(ghost?.name||'GHOST').toUpperCase()}`,title:'SELECT 2 OPERATORS',
+  try{picked=await chooseStorySquad(undefined,{slots:2,eyebrow:tutorial?'RANKED TUTORIAL':`GHOST DUEL · VS ${(D?.opponentLabel?.(ghost)||'—').toUpperCase()}`,title:'SELECT 2 OPERATORS',
     // v148.98 tap box 01 -> the list pops out -> tap an operator -> READY -> tap box 02 -> ...
     onOpen:tutorial&&g?({slot})=>g.show({target:()=>slot(),park:true,chibi:RANKED_CHIBI(),kicker:K,title:'Pick 2 operators',text:'Pick 2 operators. Tap box 01!'}):undefined,
     onExpand:tutorial&&g?(n,{roster})=>g.show({target:()=>{const box=__uiBox(roster);return [...roster.querySelectorAll('.storySquadRosterCard:not([disabled]):not(.kurone-blocked)')].filter(c=>{const r=__uiBox(c);return r.bottom<=box.bottom+1&&r.top>=box.top-1;});},park:true,chibi:RANKED_CHIBI(),kicker:K,title:n?'Pick your 2nd operator':'Pick 2 operators',
@@ -7667,7 +7667,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(!duelHpEl){const slot=document.getElementById('storyEnemySlot');if(!slot)return;
       duelHpEl=document.createElement('div');duelHpEl.className='statRow duelHpRow';
       duelHpEl.innerHTML='<div class="name"></div><div class="bars"><div class="barLine"><span>HP</span><div class="meter"><div class="duelHpFill"></div><div class="duelHpSoft"></div></div><span><b class="duelHpText"></b></span></div></div>';
-      duelHpEl.querySelector('.name').textContent=v.name;slot.prepend(duelHpEl);duelHpEl._last='';}
+      duelHpEl.querySelector('.name').textContent=window.RPG_DUEL.opponentLabel(v);slot.prepend(duelHpEl);duelHpEl._last='';}
     // v148.75 solid = HP left; pale part = words still on its pile that it may yet clear (they harden after 5 s)
     const cap=Math.round(v.cap),hp=Math.max(0,Math.min(cap,Math.ceil(v.cap-v.back-1e-6))),soft=Math.max(0,Math.round((v.back-(v.hard||0))*2)/2),key=hp+'/'+cap+'/'+soft;
     if(duelHpEl._last===key)return;duelHpEl._last=key;
@@ -7686,7 +7686,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     // v148.73 two lanes: yours, and the ghost's screen showing what your attacks do
     document.body.classList.add('duel-run','duel-split');
     const pool=typeof SHARED_WORDS!=='undefined'&&SHARED_WORDS.length?SHARED_WORDS:[];
-    duelLane=window.RPG_DUEL.createLane?.(document.getElementById('battlefield'),{name:duelInfo.ghost?.name||'Ghost',
+    duelLane=window.RPG_DUEL.createLane?.(document.getElementById('battlefield'),{name:window.RPG_DUEL.opponentLabel(duelInfo.ghost),
       spawnMs:t=>duelRt?duelRt.spawnMs(t):1600,lastTyped:()=>duelLastTyped,
       pickWord:()=>pool.length?pool[Math.floor(Math.random()*pool.length)]:null})||null;
     requestAnimationFrame(()=>{try{laneResized();}catch(_){}}); // your lane just got narrower
@@ -7843,7 +7843,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   function duelView(){
     if(!duelInfo)return null;
     const g=duelInfo.ghost,st=duelRt?.stats||{};
-    return {won:!!duelResult?.won,how:endlessEndReason,name:g?.name||'Ghost',bot:!!g?.bot,ops:g?.ops||[],
+    return {won:!!duelResult?.won,how:endlessEndReason,position:g?.position??null,bot:!!g?.bot,ops:g?.ops||[],
       sent:Math.round(st.sent||0),blocked:Math.round(st.blocked||0),attacks:Math.round(st.attacks||0),marksHit:st.marksHit||0,marksMissed:st.marksMissed||0,
       fill:Math.round((duelRt?.view?.().fill||0)*100)};
   }
@@ -7902,7 +7902,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   if(currentMode==='shared'){ // v148.26 Endless → v148.71 ghost duel
     const g=duelInfo?.ghost,won=!!duelResult?.won;
     title = duelInfo ? (won?"GHOST KO!":"DEFEAT") : endlessEndReason==='cap' ? "TIME CAP!" : "RUN OVER";
-    desc = duelInfo ? `VS ${String(g?.name||'GHOST').toUpperCase()} · ${endlessClock(endlessEndAt)}${endlessEndReason==='duel-time'?' · TIME UP':endlessEndReason==='quit'?' · LEFT':''}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`
+    desc = duelInfo ? `VS ${window.RPG_DUEL.opponentLabel(g).toUpperCase()} · ${endlessClock(endlessEndAt)}${endlessEndReason==='duel-time'?' · TIME UP':endlessEndReason==='quit'?' · LEFT':''}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`
       : `LEVEL ${endlessLevelReached} · ${endlessClock(endlessEndAt)}${runLocalOnly?' · UNRANKED · NOT SAVED':''}`;
     if(duelInfo&&duelRt){duelInfo.recording=duelRt.recording();const v=duelRt.view(),D=window.RPG_DUEL; // v148.79 matchmaking learns your pattern (pace, accuracy, how close it was)
       if(D?.rememberDuel)D.rememberDuel(ADVENTURE_CONTEXT.card_code,duelInfo.recording,{won,how:duelResult?.how==='ko'?'ko':endlessEndReason,t:endlessEndAt,hp:duelHpFrac(),down:v.down,fill:v.fill,bot:!!g?.bot,tutorial:!!duelInfo.tutorial,meter:duelMeter?.result?.()});
