@@ -1,4 +1,4 @@
-/* v182 shared School Access policy. All intervals are [start,end) in Japan. */
+/* v187 shared School Access policy. All intervals are [start,end) in Japan. */
 (function(root){
  'use strict';
  const DAY=86400000,MIN=60000,JST=9*60*MIN,WARN=3*MIN;
@@ -36,6 +36,15 @@
   if(typeof value!=='string'||!Object.hasOwn(presets,value))throw Error('Unknown school timetable.');
   return {kind:value,slots:presets[value]};
  }
+ // Whole-grade controls intentionally exclude 2B. The dashboard can still
+ // manage it independently through the existing class controls.
+ const bands=Object.freeze({'1':['1','1b'],'2':['2'],'3':['3','3b']});
+ const bandOf=g=>Object.keys(bands).find(k=>bands[k].includes(g));
+ function validateTimer(timer){
+  if(!timer||typeof timer.closed!=='boolean'||!Number.isSafeInteger(timer.since)||timer.since<0||
+   !Number.isSafeInteger(timer.until)||timer.until<=timer.since||timer.until>start(timer.since)+DAY)
+   throw Error('Invalid school timer.');
+ }
  function validate(p){
   if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Unable to verify school schedule.');
   if(p.rev!==undefined&&(!Number.isSafeInteger(p.rev)||p.rev<0))throw Error('Invalid schedule revision.');
@@ -46,6 +55,13 @@
   }
   if(p.lockAt!=null&&(!Number.isSafeInteger(p.lockAt)||p.lockAt<0))throw Error('Invalid lock time.');
   for(const [g,v] of Object.entries(p.grants||{}))if(!groups.includes(g)||!Number.isSafeInteger(v?.until)||typeof v.ranked!=='boolean')throw Error('Invalid temporary access.');
+  for(const m of [p.remote,p.holds])if(m!==undefined){
+   if(!m||typeof m!=='object'||Array.isArray(m))throw Error('Invalid timers.');
+   for(const [g,v] of Object.entries(m)){
+    if(!Object.hasOwn(bands,g))throw Error('Invalid timer grade.');
+    validateTimer(v);
+   }
+  }
   return p;
  }
  function period(p,ms){
@@ -56,13 +72,16 @@
  // Build merged ranges, including the next date for midnight warnings.
  function plan(p,grade,ms,teacher=false){
   const base=start(ms),general=[],rank=[],scheduled=[],grant=p?.grants?.[grade],until=grant?.until||0;
-  const emergency=p?.lockAt||0;
+  const emergency=p?.lockAt||0,key=bandOf(grade);
+  const hold=p?.holds?.[key],override=p?.remote?.[key];
+  const timer=hold?.until>ms?hold:override?.until>ms?override:null;
+  const release=timer&&!timer.closed?timer.until:0;
   // All battles use the same schedule, including saved custom days.
   // Only a temporary class unlock can leave Ranked restricted separately.
   function add(a,b){
-   const from=Math.max(a,until);
+   const from=Math.max(a,until,release);
    if(from<b)general.push([from,b]);
-   const rankedFrom=grant?.ranked?from:a;
+   const rankedFrom=grant?.ranked?from:Math.max(a,release);
    if(rankedFrom<b)rank.push([rankedFrom,b]);
   }
   if(!teacher&&grade!=='t'){
@@ -77,6 +96,10 @@
      // message at expiry or between touching slots in a continuous lock.
      if(d.kind!=='full')scheduled.push([at,end]);
     }
+   }
+   if(timer?.closed){
+    const range=[Math.min(ms,timer.since),timer.until];
+    general.push([...range]);rank.push([...range]);
    }
    if(emergency){general.push([emergency,Infinity]);rank.push([emergency,Infinity]);}
   }
@@ -101,11 +124,51 @@
   const preparing=all.closed&&!emergency&&plan.scheduled.some(([a,b])=>ms>=a&&ms<b&&ms-a<2*MIN);
   return {all,ranked:one(plan.rank),emergency,preparing};
  }
+ function bandState(p,key,ms){
+  const members=bands[key];
+  if(!Object.hasOwn(bands,key))throw Error('Unknown grade.');
+  const states=members.map(g=>state(plan(p,g,ms),ms).all);
+  const hold=p.holds?.[key],remote=p.remote?.[key];
+  const owner=hold?.until>ms||members.some(g=>p.grants?.[g]?.until>ms);
+  const timer=hold?.until>ms?hold:remote?.until>ms?remote:null;
+  const mixed=states.some(s=>s.closed!==states[0].closed);
+  const closed=mixed?null:states[0].closed;
+  const changes=states.map(s=>s.closed?s.until:s.at);
+  return {closed,owner,disabled:!!p.lockAt||owner,timer,change:timer?.until||Math.min(...changes)};
+ }
+ function delegation(d){
+  if(!d||typeof d.email!=='string'||!/^\S+@[^@\s]+\.[^@\s]+$/.test(d.email)||d.email.split('@').length!==2||
+    d.email!==d.email.trim().toLowerCase()||d.email.length>254||!Number.isSafeInteger(d.from)||!Number.isSafeInteger(d.until)||
+    d.from<0||d.from>=d.until)throw Error('Enter a Google email and valid dates.');
+  return d;
+ }
+ function timerFor(op,ms){
+  if(!Object.hasOwn(bands,op.key))throw Error('Unknown grade.');
+  const timer={since:ms,until:op.until,closed:op.closed};
+  validateTimer(timer);
+  return timer;
+ }
+ // All remote writes are updates to an existing schedule, with an exact
+ // revision check. Retrying after a dashboard action cannot undo that action.
+ function remoteEdit(p,op,ms,permit,email){
+  validate(p);delegation(permit);
+  if(permit.email!==email||ms<permit.from||ms>=permit.until||op.until>permit.until)throw Error('permission');
+  if(op.rev!==p.rev||bandState(p,op.key,ms).disabled)throw Error('stale');
+  const remote={...p.remote};
+  if(op.reset){
+   if(!(remote[op.key]?.until>ms))throw Error('stale');
+   delete remote[op.key];
+  }else remote[op.key]=timerFor(op,ms);
+  return {rev:p.rev+1,remote};
+ }
  function edit(old,op,ms){
   const p={version:1,rev:(Number(old?.rev)||0)+1,days:{...old?.days},grants:{...old?.grants},lockAt:old?.lockAt||0};
+  p.remote={...old?.remote};p.holds={...old?.holds};
+  for(const map of [p.remote,p.holds])for(const [k,v] of Object.entries(map))if(v.until<=ms)delete map[k];
   for(const [g,grant] of Object.entries(p.grants))if(grant.until<=ms)delete p.grants[g];
   if(op.type==='dates'){
    if(!op.keys?.length)throw Error('Select at least one date.');
+   if(op.keys.includes(date(ms)))p.remote={};
    for(const k of op.keys){
     if(op.value==='weekday'){
      const dow=new Date(k+'T00:00:00Z').getUTCDay();
@@ -115,9 +178,16 @@
    }
   }else if(op.type==='lock'||op.type==='delay'){
    if(op.type==='delay'&&p.lockAt)throw Error('A manual lock is already active or scheduled.');
-   p.lockAt=ms+(op.type==='delay'?5*MIN:0);p.grants={};
+   p.lockAt=ms+(op.type==='delay'?5*MIN:0);p.grants={};p.holds={};p.remote={};
   }
-  else if(op.type==='scheduled'){p.lockAt=0;p.grants={};}
+  else if(op.type==='scheduled'){p.lockAt=0;p.grants={};p.holds={};p.remote={};}
+  else if(op.type==='delegate'){p.remote={};}
+  else if(op.type==='restoreBand'||op.type==='hold'){
+   if(!Object.hasOwn(bands,op.key)||p.lockAt)throw Error('Check grade and manual lock.');
+   delete p.remote[op.key];delete p.holds[op.key];
+   for(const g of bands[op.key])delete p.grants[g];
+   if(op.type==='hold')p.holds[op.key]=timerFor(op,ms);
+  }
   else if(op.type==='grant'||op.type==='revoke'){
    if(!op.groups?.length)throw Error('Select a grade or class.');
    if(op.type==='grant'&&p.lockAt)throw Error('Return to Scheduled before granting access.');
@@ -125,6 +195,7 @@
    if(op.type==='grant'&&(!Number.isFinite(end)||end<=ms||end>start(ms)+DAY))throw Error('Select a later time today or choose a current period.');
    for(const g of op.groups){
     if(!groups.includes(g))throw Error('Unknown class.');
+    const key=bandOf(g);if(key){delete p.remote[key];delete p.holds[key];}
     if(op.type==='revoke')delete p.grants[g];
     else p.grants[g]={until:end,ranked:op.ranked===true};
    }
@@ -133,7 +204,7 @@
   if(JSON.stringify(p).length>420000)throw Error('Remove older dates before adding more.');
   return p;
  }
- const api=Object.freeze({DAY,MIN,WARN,groups,labels,presets,date,start,time,hhmm,parse,custom,day,validate,period,plan,state,edit});
+ const api=Object.freeze({DAY,MIN,WARN,groups,labels,presets,date,start,time,hhmm,parse,custom,day,validate,period,plan,state,edit,bands,bandState,delegation,remoteEdit});
  root.RPG_SCHOOL_POLICY=api;
  if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

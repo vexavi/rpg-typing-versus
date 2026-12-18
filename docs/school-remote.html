@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>利用制限</title>
+<link rel="stylesheet" href="school-remote.css?v=187">
+<script src="school-policy.js?v=187"></script>
+<script src="school-clock.js?v=187"></script>
+<script src="school-switches.js?v=187"></script>
+</head>
+<body>
+<main>
+ <header>
+  <h1>利用制限</h1>
+  <time id="clock"></time>
+  <button id="exit" hidden aria-label="ログアウト" title="ログアウト"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H4v16h6M10 12h11m-4-4 4 4-4 4"/></svg></button>
+ </header>
+ <p id="notice" role="status">接続中…</p>
+ <button id="signin" class="confirm" hidden>Google でログイン</button>
+ <button id="retry" hidden>再接続</button>
+ <div id="grades" hidden></div>
+</main>
+<dialog id="editor" aria-labelledby="which">
+ <form id="timer">
+  <h2 id="which"></h2>
+  <div class="until"><select id="hour" aria-label="終了時"></select><span>:</span><select id="minute" aria-label="終了分"></select> まで</div>
+  <div id="issue" role="alert"></div>
+  <div class="actions"><button type="button" id="cancel">キャンセル</button><button id="apply" class="confirm" type="submit">決定</button></div>
+  <button type="button" id="restore" hidden>予定に戻す</button>
+ </form>
+</dialog>
+<script>
+ // Show a retry button if the sign-in module or its SDK cannot load.
+ setTimeout(()=>{if(!window.remoteLoaded){
+  document.getElementById('notice').textContent='接続を確認してください';
+  const retry=document.getElementById('retry');retry.hidden=false;retry.onclick=()=>location.reload();
+ }},12000);
+</script>
+<script type="module" src="school-remote.js?v=187"></script>
+</body>
+</html>

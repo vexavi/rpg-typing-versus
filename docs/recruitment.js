@@ -115,9 +115,14 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   btn.setAttribute('aria-label',`${btn.dataset.pull==='10'?'Recruit 10':'Recruit 1'} · costs ${label}`);
  }
  function permitCount(){const b=playerState?.beginner||{};return Math.max(0,Number(b.ready)||0)+(guided&&!tutorialState?.tutorialClaimed?1:0);}
+ // v186: the receipt can already contain the next pity count while the
+ // banner is still fading out. Only render it at initial load or after dismissal.
+ function updatePity(){
+  if(playerState)$('walletPity').textContent=Number(playerState.pity_six||0);
+ }
  function updateWallet(){
   if(!playerState)return;
-  $('walletPermits').textContent=String(permitCount());$('walletCoins').textContent=Number(playerState.coins||0).toLocaleString();$('walletPity').textContent=Number(playerState.pity_six||0);
+  $('walletPermits').textContent=String(permitCount());$('walletCoins').textContent=Number(playerState.coins||0).toLocaleString();
   // v148.16: the daily free 10-pull is replaced by the beginner bonus (free 10-pulls at account
   // levels 2–20) and by Battle Pass tiers, which pay Guild Coins. v148.57: shown as permits.
   const b=playerState.beginner||{},free=!guided&&b.ready>0;
@@ -135,7 +140,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const note=document.querySelector('.pity-note');if(note)note.textContent=spent?'STARTER PERMIT USED':guided?'STARTER PERMIT':free?`${b.ready} PERMIT${b.ready>1?'S':''} READY`:b.nextLevel?`NEXT PERMIT AT LV.${b.nextLevel}`:'';
  }
  async function showPull(n){
-  if(pullBusy||finishBusy||document.querySelector('#revealRoot:not(.is-leaving)'))return;
+  if(pullBusy||finishBusy||document.querySelector('#revealRoot'))return;
   if(n===1&&permitCount()>0)return; // v158.1 permits first
   if(guided){
    if(n!==10)return;
@@ -154,7 +159,11 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     try{
      const fresh=await window.RPG_V66.call('/api/tutorial/state',{card_code:playerCode});
      tutorialState=fresh;
-     if(fresh.tutorialClaimed){await showSavedTutorialDraw();return;}
+     if(fresh.tutorialClaimed){
+      // When only the acknowledgement was lost, the saved rows have no pity field.
+      // Show them immediately and reconcile the count when the player returns.
+      await showSavedTutorialDraw(null,true);return;
+     }
     }catch(_){/* keep retry option */}
     tutorialGuide(String(e?.message||e),'TRY AGAIN',()=>showPull(10));
    }
@@ -179,14 +188,20 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    }
    const result=await window.RPG_V66.call('/api/recruitment/pull',{card_code:playerCode,mode,count:n,request_id:requestId});
    // A wallet refresh failure should not hide a successfully committed draw.
-   try{playerState=await window.RPG_V66.call('/api/recruitment/state',{card_code:playerCode});updateWallet();}catch(e){
+   try{playerState=await window.RPG_V66.call('/api/recruitment/state',{card_code:playerCode});}catch(e){
     console.warn('Wallet refresh after saved draw:',e);
-    if(playerState&&Number.isFinite(Number(result.coins)))playerState.coins=Number(result.coins);
-    updateWallet();
+    playerState??={};
+    if(Number.isFinite(Number(result.coins)))playerState.coins=Number(result.coins);
    }
+   // A reset to zero is a valid result, including on a retried receipt.
+   if(playerState&&Number.isSafeInteger(result.pity_six))playerState.pity_six=result.pity_six;
+   updateWallet();
    // v148.37: duplicates' shards appear on the ITEMS ACQUIRED screen once the results are closed.
    const shardItems=[4,5,6].map(r=>({kind:'shard'+r,amount:(result.results||[]).filter(x=>x.duplicate&&x.rarity===r).reduce((a,x)=>a+(Number(x.shards)||0),0)})).filter(x=>x.amount>0);
-   window.RPG_RECRUITMENT_REVEAL.openResults(result.results,banners[0]?.title||'RECRUITMENT',shardItems.length?{onComplete:()=>window.RPG_ACQUIRE?.add(shardItems,{now:true})}:{});
+   window.RPG_RECRUITMENT_REVEAL.openResults(result.results,banners[0]?.title||'RECRUITMENT',{
+    onDismiss:updatePity,
+    onComplete:shardItems.length?()=>window.RPG_ACQUIRE?.add(shardItems,{now:true}):null
+   });
    if(mode==='paid')sessionStorage.removeItem(pendingKey);
   }catch(e){modal({eyebrow:'RECRUITMENT',title:'PULL UNAVAILABLE',body:`<p>${esc(e.message||'Recruitment failed. Please retry.')}</p>`});}
   finally{pullBusy=false;}
@@ -287,7 +302,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   }catch(e){tutorialGuide(String(e?.message||e),'RETRY COMPLETION',()=>tutorialFinish());}
   finally{finishBusy=false;}
  }
- async function showSavedTutorialDraw(rows=null){
+ async function showSavedTutorialDraw(rows=null,refreshPity=false){
   updateWallet();
   let saved=rows||tutorialState?.lastDraw||playerState?.lastDrawResults;
   if(!Array.isArray(saved)||saved.length!==10){
@@ -300,7 +315,14 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   }
   stopTutorialWait();
   if(G())G().clear();else tutorialGuide('Your ten characters are saved. View all results to finish.');
-  try{window.RPG_RECRUITMENT_REVEAL.openResults(saved,banners[0]?.title||'FEATURED',{lockUntilResults:true,onComplete:()=>void tutorialFinish()});guideResults();}
+  async function restorePity(){
+   if(refreshPity){
+    try{playerState=await window.RPG_V66.call('/api/recruitment/state',{card_code:playerCode});}
+    catch(e){console.warn('Could not refresh the starter pull counter:',e);return;}
+   }
+   updatePity();
+  }
+  try{window.RPG_RECRUITMENT_REVEAL.openResults(saved,banners[0]?.title||'FEATURED',{lockUntilResults:true,onDismiss:restorePity,onComplete:()=>void tutorialFinish()});guideResults();}
   catch(e){tutorialGuide('Results unavailable: '+String(e?.message||e),'RETRY VIEWING',()=>void showSavedTutorialDraw());}
  }
  async function initGuided(){
@@ -321,7 +343,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    updateWallet();
    if(tutorialState.tutorialClaimed){
     tutorialGuide('Your first pull was already saved. View the results to continue.','VIEW SAVED RESULTS',()=>void showSavedTutorialDraw());
-   }else guideCoins();
+   }else{updatePity();guideCoins();}
   }catch(e){tutorialGuide('Could not load tutorial status.','RETRY',()=>void initGuided());}
  }
  async function loadBannerConfig(signal){
@@ -375,6 +397,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     window.RPG_AURA?.setPlayer(data); // show equipped auras on operators you pull again
     playerState=await cloud.call('/api/recruitment/state',{card_code:playerCode});
     updateWallet();
+    if(!guided)updatePity();
    }
   }catch(e){console.warn('Recruitment balance unavailable:',e);}
   if(guided){

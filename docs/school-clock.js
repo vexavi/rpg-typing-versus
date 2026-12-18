@@ -50,16 +50,16 @@
  }
  // ReadTime is supplied by Firestore, even for a missing schedule document.
  // No client clock writes, extra database or external time service.
- async function sample(user,project){
+ async function sample(user,project,path='cloudConfig/schoolAccess'){
   if(!user||!project)throw Error('Sign in to verify the school time.');
   const token=await user.getIdToken(),base='projects/'+project+'/databases/(default)/documents';
-  const name=base+'/cloudConfig/schoolAccess';
+  const name=base+'/'+path;
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8500);
   try{
    const sent=performance.now();
    const response=await fetch('https://firestore.googleapis.com/v1/'+base+':batchGet',{
     method:'POST',cache:'no-store',signal:controller.signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-    body:JSON.stringify({documents:[name],mask:{fieldPaths:['rev']}})});
+    body:JSON.stringify({documents:[name],mask:{fieldPaths:[path==='cloudConfig/schoolAccess'?'rev':'until']}})});
    if(!response.ok)throw Error('Could not verify school time ('+response.status+').');
    const rows=await response.json(),received=performance.now();
    const row=rows.find(x=>x?.found?.name===name||x?.missing===name),ms=Date.parse(row?.readTime);

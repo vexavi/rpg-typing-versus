@@ -183,7 +183,13 @@
   snapshot=s;
   if(changed)hook?.changed?.();
   const expired=lostAt!==null&&t-lostAt>=GRACE;
+  // A schedule snapshot can beat the card snapshot on a slow connection.
+  // Hold input while a grade lock might apply. Only a verified grade can
+  // establish who is locked or exempt, so never end a duel just for this wait.
+  const pendingGrade=onlineSession&&!grade&&[policy?.remote,policy?.holds].some(map=>
+   map&&Object.values(map).some(v=>v.closed&&v.until>now));
   if(!staff&&s?.all.closed)reason=s.emergency?'emergency':'school';
+  else if(pendingGrade)reason=t-offlineStart<8000?'checking':'connection';
   else if(!staff&&(!s||unverified||expired||staleClock))reason=(!s||unverified)&&t-offlineStart<8000&&lostAt===null?'checking':'connection';
   else if(ranked&&s?.ranked.closed)reason='ranked';
   else if(needLesson&&s?.all.blocked)reason='wait';

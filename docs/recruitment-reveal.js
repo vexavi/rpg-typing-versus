@@ -382,7 +382,8 @@
  // ---- Lifecycle -----------------------------------------------------------------------
  function start(operators,banner,real,options={}){
   close(true);priorFocus=document.activeElement;
-  session={count:operators.length,banner:String(banner||'FEATURED').slice(0,60),operators,real,stage:'intro',index:0,stepDone:false,replay:false,lockUntilResults:!!options.lockUntilResults,skipLineup:!!options.skipLineup,onComplete:typeof options.onComplete==='function'?options.onComplete:null};
+  session={count:operators.length,banner:String(banner||'FEATURED').slice(0,60),operators,real,stage:'intro',index:0,stepDone:false,replay:false,lockUntilResults:!!options.lockUntilResults,skipLineup:!!options.skipLineup,onComplete:typeof options.onComplete==='function'?options.onComplete:null,
+   onDismiss:typeof options.onDismiss==='function'?options.onDismiss:null};
   root=document.createElement('section');root.id='revealRoot';root.className='reveal-overlay rv';
   root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',real?'Recruitment results':'Recruitment visual preview');
   document.body.appendChild(root);document.documentElement.classList.add('rv-open');
@@ -405,12 +406,13 @@
   if(!session)return;
   if(session.lockUntilResults&&!force&&session.stage!=='lineup'){lineup();return;}
   const callback=session.real&&session.stage==='lineup'&&!force?session.onComplete:null;
+  // Unlike lineup rewards, the banner must refresh even after an early close.
+  const onDismiss=session.onDismiss;
   clearTimers();document.removeEventListener('keydown',keyboard);
   const old=root;root=null;session=null;document.documentElement.classList.remove('rv-open');
-  if(old){
-   if(force||reducedMotion())old.remove();
-   else{old.classList.add('is-leaving');old.inert=true;setTimeout(()=>old.remove(),520);}
-  }
+  const removeReveal=()=>{old?.remove();onDismiss?.();};
+  if(!old||force||reducedMotion())removeReveal();
+  else{old.classList.add('is-leaving');old.inert=true;setTimeout(removeReveal,520);}
   priorFocus?.focus?.({preventScroll:true});priorFocus=null;callback?.();
  }
  window.RPG_RECRUITMENT_REVEAL={open,openResults,close,configure,setFeatured};

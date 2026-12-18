@@ -20,6 +20,28 @@
    </div>
    <div class="sa-strip"><div id="saSummary"></div><div id="saGranted"></div></div>
    <div id="saAlert" role="status"></div>
+   <details id="saRemote">
+    <summary>Co-teacher remote <span id="saRemoteBadge"></span></summary>
+    <div class="sa-remote-body">
+     <div class="sa-rem-head"><strong>Remote access · JST</strong><span id="saPermStatus" role="status">Checking…</span></div>
+     <div class="sa-rem-fields">
+      <label>Co-teacher’s Google email<input id="saEmail" type="email" autocomplete="off" spellcheck="false" required maxlength="254"></label>
+      <label>From<input id="saFrom" type="datetime-local" step="60" required></label>
+      <label>Until<input id="saTo" type="datetime-local" step="60" required></label>
+     </div>
+     <div class="sa-buttons">${btn('SaveRemote','Save access','primary')}${btn('CopyRemote','Copy remote link')}${btn('RemoveRemote','Revoke access','danger')}</div>
+     <input id="saLink" type="text" readonly hidden aria-label="Remote link">
+     <p>Only this Google account can use the link during these dates. Saving or revoking access clears the co-teacher’s timers.</p>
+     <hr>
+     <strong>Grade overrides · ON blocks play, OFF allows play</strong>
+     <div id="saBands">${Object.keys(P.bands).map(k=>`<div class="sa-band">
+      <b>${k}年生${k==='2'?'':' + '+k+'B'}</b><span id="saStatus${k}"></span>
+      <label>Until <input id="saTime${k}" type="time" lang="ja" aria-label="Grade ${k} end time"></label>
+      <div class="sa-buttons">${btn('Block'+k,'ON','danger')}${btn('Allow'+k,'OFF','primary')}${btn('Restore'+k,'Restore schedule')}</div>
+     </div>`).join('')}</div>
+     <p>Your override takes priority until the selected time today. Restore schedule clears all timers and class exceptions for that grade.</p>
+    </div>
+   </details>
    <details id="saDetails"><summary>Calendar &amp; temporary access</summary>
     <div class="sa-columns">
      <section>
@@ -65,8 +87,9 @@
   function controls(){
    const blocked=busy||!ready;
    for(const id of ['Lock','Delay','Scheduled','Apply','Open','Grant','Revoke'])$(id).disabled=blocked;
+   remoteStatus();
    if(!blocked){
-    $('Scheduled').disabled=!data.lockAt&&!Object.values(data.grants||{}).some(g=>g.until>clock());
+    $('Scheduled').disabled=!data.lockAt&&![data.grants,data.remote,data.holds].some(m=>Object.values(m||{}).some(g=>g.until>clock()));
     $('Delay').disabled=!!data.lockAt;
     $('Lock').disabled=!!data.lockAt&&data.lockAt<=clock();
     $('Apply').disabled=$('Open').disabled=selected.size===0;
@@ -178,7 +201,16 @@
     const el=$(id);el.dataset.status=!ready?'unknown':view?'warning':mode.closed?'locked':mode.warning?'warning':'open';
     write(el,title+' · '+(!ready?'Checking':view?'View only':mode.closed?'Locked':mode.warning?'No new battles':'Open'));
    }
-   let summary=P.labels[day.kind]+' today';
+   const some=keys.some(k=>Object.hasOwn(data.remote||{},k)&&data.remote[k].until>ms||data.holds?.[k]?.until>ms);
+   if(some&&ready){
+    for(const [id,mode,title] of [['All','all','Game'],['Rank','ranked','Ranked']]){
+     const actual=P.groups.map(g=>P.state(P.plan(data,g,ms),ms)[mode]);
+     if(actual.some(a=>a.closed!==s[mode].closed||a.blocked!==s[mode].blocked)){
+      $(id).dataset.status='warning';write($(id),title+' · By grade');
+     }
+    }
+   }
+   let summary=(some?'Calendar · ':'')+P.labels[day.kind]+' today';
    if(s.emergency)summary='Manual lock · active until you return to schedule';
    else if(data.lockAt)summary+=' · Manual lock at '+labelTime(data.lockAt);
    else if(s.all.closed)summary+=' · Opens '+labelTime(s.all.until);
@@ -189,7 +221,8 @@
    else if(s.ranked.closed)summary+=' · Ranked duels reopen '+labelTime(s.ranked.until);
    write($('Summary'),ready?summary:'Checking the current timetable…');
    const list=P.groups.filter(g=>data.grants?.[g]?.until>ms).map(g=>groupNames[g]+' until '+labelTime(data.grants[g].until)+(data.grants[g].ranked?' incl. Ranked duels':''));
-   write($('Granted'),list.length?'Temporary access · '+list.join('  /  '):'');
+   const timers=some?keys.map(k=>{const b=P.bandState(data,k,ms);return b.timer?'Grade '+k+' '+(b.timer.closed?'ON':'OFF')+' to '+labelTime(b.timer.until)+(b.owner?' (dashboard)':' (remote)'):'';}).filter(Boolean):[];
+   write($('Granted'),[list.length?'Temporary access · '+list.join('  /  '):'',...timers].filter(Boolean).join('  /  '));
    write($('Period'),period?'Period ends '+labelTime(period.until):'No active period');
    $('Period').disabled=!period;
    if(!durationChosen)$('End').value=period?'period':'10';
@@ -212,7 +245,8 @@
     P.edit(data,op,clock());
     const result=await io.write(op);
     if(op.type==='dates')selected.clear();
-    receive(result);message(ok);
+    if(op.type==='delegate')permission=op.permission;
+    receive(result);message(ok);return true;
    }catch(e){message('Could not save. '+e.message,true);}
    finally{busy=false;controls();}
   }
@@ -238,6 +272,84 @@
    return commit({type:'grant',groups:groups(),ranked:$('Include').checked,end},'Temporary access saved.');
   };
   $('Revoke').onclick=()=>commit({type:'revoke',groups:groups()},'Calendar restored for the selected classes.');
+  let permission=null,accessReady=false,accessError='',dirty=false;
+  const keys=Object.keys(P.bands);
+  const toLocal=t=>P.date(t)+'T'+P.time(t);
+  function receiveAccess(d){
+   permission=d?P.delegation(d):null;accessReady=true;accessError='';
+   if(!dirty){
+    $('Email').value=d?.email||'';
+    $('From').value=d?toLocal(d.from):toLocal(clock());
+    $('To').value=d?toLocal(d.until):'';
+   }
+   remoteStatus();
+  }
+  function remoteStatus(){
+   const t=clock(),blocked=busy||!ready;
+   const tag=accessError||(!accessReady?'Checking…':!permission?'Off':t<permission.from?'Scheduled':t>=permission.until?'Expired':'Active');
+   const count=keys.filter(k=>data.remote?.[k]?.until>t).length;
+   write($('RemoteBadge'),accessReady?(tag+(count?' · '+count+' remote timer'+(count===1?'':'s'):'')):'');
+   write($('PermStatus'),tag+(permission&&accessReady?' · '+permission.email:''));
+   for(const key of ['Email','From','To'])$(key).disabled=blocked||!accessReady;
+   $('SaveRemote').disabled=blocked||!accessReady;
+   $('RemoveRemote').disabled=blocked||!accessReady||!permission;
+   $('CopyRemote').disabled=!accessReady||!permission||t>=permission.until||io.demo||dirty;
+   for(const k of keys){
+    const s=P.bandState(data,k,t);
+    const label=s.closed===null?'Mixed':s.closed?'ON':'OFF';
+    const who=data.lockAt?'Manual lock':s.owner?'Dashboard':s.timer?'Remote':'Schedule';
+    const status=$('Status'+k);status.dataset.status=s.closed===null?'warning':s.closed?'locked':'open';
+    write(status,ready?label+' · '+who+(!data.lockAt&&s.timer?' to '+labelTime(s.timer.until):''):'Checking…');
+    $('Block'+k).disabled=$('Allow'+k).disabled=blocked||!!data.lockAt;
+    $('Restore'+k).disabled=blocked||!!data.lockAt||!(s.timer||s.owner);
+    if(!$('Time'+k).dataset.edited&&document.activeElement!==$('Time'+k))$('Time'+k).value=P.time(s.timer?.until||P.period(data,t)?.until||Math.min(P.start(t)+P.DAY,t+30*P.MIN));
+   }
+  }
+  function parseLocal(input){
+   if(!input.value||!input.validity.valid)throw Error('Choose dates and times in Japan.');
+   const t=Date.parse(input.value+':00+09:00');
+   if(!Number.isFinite(t)||toLocal(t)!==input.value)throw Error('Check dates and times.');
+   return t;
+  }
+  for(const k of ['Email','From','To'])$(k).oninput=()=>{dirty=true;remoteStatus();};
+  async function permitChange(remove){
+   if(!accessReady||busy||!ready)return;
+   try{
+    const d=remove?null:P.delegation({email:$('Email').value.trim().toLowerCase(),from:parseLocal($('From')),until:parseLocal($('To'))});
+    if(d&&(d.until<=clock()||!$('Email').validity.valid||d.email===io.owner))throw Error('Use a different Google account and an end time in the future.');
+    if(remove&&!confirm('Revoke remote access and clear its timers?'))return;
+    const ok=await commit({type:'delegate',permission:d},remove?'Remote access revoked.':'Remote access saved.');
+    if(ok){dirty=false;receiveAccess(d);$('Link').hidden=true;}
+   }catch(e){message(e.message,true);}
+  }
+  $('SaveRemote').onclick=()=>permitChange(false);
+  $('RemoveRemote').onclick=()=>permitChange(true);
+  $('CopyRemote').onclick=async()=>{
+   const url=new URL('school-remote.html',location.href).href;
+   try{await navigator.clipboard.writeText(url);message('Remote link copied.');}
+   catch{$('Link').value=url;$('Link').hidden=false;$('Link').select();}
+  };
+  for(const k of keys){
+   const field=$('Time'+k);
+   field.oninput=()=>{field.dataset.edited='1';};
+   for(const [id,closed] of [['Block',true],['Allow',false]]){
+    $(id+k).onclick=async()=>{
+     if(!field.value)return message('Choose an end time for Grade '+k+'.',true);
+     const ms=clock(),until=P.start(ms)+(P.parse(field.value)||1440)*P.MIN;
+     if(until<=ms)return message('Choose a later time today.',true);
+     if(await commit({type:'hold',key:k,closed,until},'Grade '+k+' override saved.'))delete field.dataset.edited;
+    };
+   }
+   $('Restore'+k).onclick=async()=>{
+    if(await commit({type:'restoreBand',key:k},'Grade '+k+' returned to schedule.'))delete field.dataset.edited;
+   };
+  }
+  let offAccess;
+  if(io.demo){receiveAccess(null);}
+  else offAccess=io.watchAccess?.(receiveAccess,e=>{
+   accessReady=false;accessError=String(e?.code||'').includes('permission-denied')?'Publish the v187 Firestore rules.':'Connection unavailable';
+   remoteStatus();
+  });
   function connect(){
    const gen=++listener;
    unsubscribe?.();ready=false;controls();
@@ -246,6 +358,6 @@
   }
   controls();connect();
   const tick=setInterval(live,1000),retry=setInterval(()=>{if(!ready&&!busy)connect();},20000);
-  return {refresh(){month=today().slice(0,7);calendar();live();},destroy(){listener++;clearInterval(tick);clearInterval(retry);unsubscribe?.();}};
+  return {refresh(){month=today().slice(0,7);calendar();live();},destroy(){listener++;clearInterval(tick);clearInterval(retry);offAccess?.();unsubscribe?.();}};
  };
 })(window);

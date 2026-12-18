@@ -35,7 +35,7 @@ function studentRow(code,cardData,p){
 }
 // v158.5 Firebase saver: the class list (about 2 reads per student), the setup check and the Ranked table are kept for a
 // few minutes in this tab, so reopening the dashboard does not download them again. Refresh always reloads them.
-const TD_KEY=k=>'rpgTd:'+(k==='ranked'?'ranked175':k==='health'?'health183':k);
+const TD_KEY=k=>'rpgTd:'+(k==='ranked'?'ranked175':k==='health'?'health187':k);
 function tdGet(k,ms){try{const v=JSON.parse(sessionStorage.getItem(TD_KEY(k))||'null');return v&&Date.now()-v.at>=0&&Date.now()-v.at<ms?v.v:null;}catch(_){return null;}}
 function tdSet(k,v){try{sessionStorage.setItem(TD_KEY(k),JSON.stringify({at:Date.now(),v}));}catch(_){}}
 const tdKeepStudents=()=>tdSet('students',students);
@@ -229,8 +229,8 @@ async function health(force=true){
  const metaWords=missing.length?'Some lists missing':`${words[0]} · ${words[1]} · ${words[2]} · B ${words[3]} · All ${words[4]} active words`;
  // v148.49: are the newest Firestore rules published? (rulesInfo/<mark> is readable only under them)
  let rules='unknown';
- try{await getDocFromServer(doc(db,'rulesInfo','v183'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
- items.unshift(rules==='current'?{text:'Firebase rules up to date (v183)'}:rules==='old'?{bad:true,text:'Publish FIRESTORE_RULES_V183_COMPLETE.txt in Firestore → Rules to enable Kurone Mail.'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
+ try{await getDocFromServer(doc(db,'rulesInfo','v187'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
+ items.unshift(rules==='current'?{text:'Firebase rules up to date (v187)'}:rules==='old'?{bad:true,text:'Publish FIRESTORE_RULES_V187_COMPLETE.txt in Firestore → Rules to enable the co-teacher remote.'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
  const config=await read('systemConfig','current');
  items.push(config?{text:'Game settings ready'}:{bad:true,text:'Game settings not set up',href:'setup-spark.html',link:'Run Firebase setup'});
  const story=await read('storyContent','published');
@@ -510,7 +510,14 @@ function schoolPanel(){
  let anchor;
  const now=()=>anchor?Math.round(anchor.ms+performance.now()-anchor.at):Date.now();
  const sample=async()=>{anchor=await window.RPG_SCHOOL_CLOCK.sample(getAuth(getApp()).currentUser,getApp().options.projectId);};
- window.RPG_SCHOOL_PANEL(root,{now,
+ const access=doc(db,'schoolDelegates','current');
+  window.RPG_SCHOOL_PANEL(root,{now,owner:teacher.email?.trim().toLowerCase(),
+  watchAccess(next,error){
+   return onSnapshot(access,{includeMetadataChanges:true},snap=>{
+    if(snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;
+    next(snap.data()||null);
+   },error);
+  },
   watch(next,error){
    let stop,closed=false,live=false;
    sample().then(()=>{
@@ -528,6 +535,10 @@ function schoolPanel(){
    return runTransaction(db,async tx=>{
     const snap=await tx.get(school);
     const p=P.edit(P.validate(snap.data()||{}),op,now());
+    if(op.type==='delegate'){
+     if(op.permission)tx.set(access,P.delegation(op.permission));
+     else tx.delete(access);
+    }
     tx.set(school,{...p,updatedAt:serverTimestamp()});
     return p;
    });
