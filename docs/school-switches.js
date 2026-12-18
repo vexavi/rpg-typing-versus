@@ -53,7 +53,7 @@
     write(info,s.disabled?what+'・管理者設定':when||what);
     buttons.forEach((b,i)=>{
      b.setAttribute('aria-pressed',String(s.closed===(i===0)));
-     b.disabled=busy||s.disabled||!valid;
+     b.disabled=busy||s.disabled||!valid||(i===1&&s.closed===false);
     });
    }
   }
@@ -67,7 +67,14 @@
    const t=clock(),s=P.bandState(data,key,t);
    if(s.disabled)return;
    const day=P.start(t),cap=Math.min(day+P.DAY,permit.until);
-   const hint=s.timer?.until||P.period(data,t)?.until||Math.min(s.change,Math.ceil(t/P.MIN+30)*P.MIN);
+   // OFF never asks for a time. Remove a manual block during a break.
+   // During a scheduled lock, open this period only, bounded by the invitation.
+   if(!closed){
+    if(!s.closed)return;
+    const period=P.period(data,t);
+    return save({key,closed:false,rev:data.rev,reset:!period,until:period?Math.min(period.until,cap):0});
+   }
+   const hint=(s.timer?.closed?s.timer.until:0)||P.period(data,t)?.until||Math.min(s.change,Math.ceil(t/P.MIN+30)*P.MIN);
    const limit=Math.floor((Math.min(cap,hint)-day)/P.MIN);
    const min=Math.floor((t-day)/P.MIN)+1,max=Math.floor((cap-day)/P.MIN);
    edit={key,closed,rev:data.rev,day,cap,min,max,snapshot:snapshot(key,t)};
@@ -89,9 +96,13 @@
      $('issue').textContent=until<=clock()?'今より後の時刻を選んでください。':P.time(cap)+'までの時刻を選んでください。';return;
     }
    }
-   busy=true;edit=null;box.close();write($('notice'),'保存中…');render();
+   edit=null;box.close();
+   return save({key,closed,rev,until,reset});
+  }
+  async function save(op){
+   busy=true;write($('notice'),'保存中…');render();
    try{
-    const result=await io.write({key,closed,rev,until,reset});
+    const result=await io.write(op);
     if(data&&result.rev>=data.rev)data=P.validate(result);
     if(data)write($('notice'),'');
    }catch(e){
