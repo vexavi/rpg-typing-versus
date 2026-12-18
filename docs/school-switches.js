@@ -53,7 +53,7 @@
     write(info,s.disabled?what+'・管理者設定':when||what);
     buttons.forEach((b,i)=>{
      b.setAttribute('aria-pressed',String(s.closed===(i===0)));
-     b.disabled=busy||s.disabled||!valid||(i===1&&s.closed===false);
+     b.disabled=busy||s.disabled||!valid||(i===0&&s.closed===true)||(i===1&&!s.closed&&!s.timer);
     });
    }
   }
@@ -67,37 +67,39 @@
    const t=clock(),s=P.bandState(data,key,t);
    if(s.disabled)return;
    const day=P.start(t),cap=Math.min(day+P.DAY,permit.until);
-   // UNBLOCK never asks for a time. Remove a manual block during a break.
-   // During a scheduled lock, open this period only, bounded by the invitation.
-   if(!closed){
-    if(!s.closed)return;
-    const period=P.period(data,t);
-    return save({key,closed:false,rev:data.rev,reset:!period,until:period?Math.min(period.until,cap):0});
+   const period=P.period(data,t);
+   if(closed){
+    if(s.closed)return;
+    // One tap cancels the previous exception. Inside a calendar lock the
+    // calendar itself is sufficient. Outside one, bridge to the next opening.
+    if(period)return save({key,closed:true,rev:data.rev,reset:true,until:0});
+    const next=P.day(data,P.date(t)).slots.find(([a])=>day+a*P.MIN>t);
+    const until=next?Math.min(cap,day+next[1]*P.MIN):cap;
+    return save({key,closed:true,rev:data.rev,until});
    }
-   const hint=(s.timer?.closed?s.timer.until:0)||P.period(data,t)?.until||Math.min(s.change,Math.ceil(t/P.MIN+30)*P.MIN);
+   if(!s.closed&&!s.timer)return;
+   // Only a confirmed end time can open a grade. Do not carry an old
+   // block's deadline into the next unlock.
+   const hint=(!s.timer?.closed&&s.timer?.until)||Math.min(period?.until||s.change,Math.ceil(t/P.MIN+30)*P.MIN);
    const limit=Math.floor((Math.min(cap,hint)-day)/P.MIN);
    const min=Math.floor((t-day)/P.MIN)+1,max=Math.floor((cap-day)/P.MIN);
-   edit={key,closed,rev:data.rev,day,cap,min,max,snapshot:snapshot(key,t)};
+   edit={key,rev:data.rev,day,cap,min,max,snapshot:snapshot(key,t)};
    fill(hour,Math.floor(min/60),Math.floor(max/60),Math.floor(limit/60));
    minutes(limit%60);
-   $('which').textContent=names[key]+'　'+label(closed)+'（'+(closed?'利用停止':'利用可')+'）';
+   $('which').textContent=names[key]+'　UNBLOCK（利用可）';
    $('issue').textContent='';$('notice').textContent='';
-   $('restore').hidden=!s.timer;box.showModal();hour.focus();
+   box.showModal();hour.focus();
   }
-  async function commit(reset){
+  async function commit(){
    if(!valid||busy||!edit)return;
-   render();if(!edit)return;
-   const {key,closed,rev,day,cap}=edit;
-   let until=0;
-   if(!reset){
-    if(!hour.value||!minute.value)return;
-    until=day+(Number(hour.value)*60+Number(minute.value))*P.MIN;
-    if(until<=clock()||until>cap){
-     $('issue').textContent=until<=clock()?'今より後の時刻を選んでください。':P.time(cap)+'までの時刻を選んでください。';return;
-    }
+   render();if(!edit||!hour.value||!minute.value)return;
+   const {key,rev,day,cap}=edit;
+   const until=day+(Number(hour.value)*60+Number(minute.value))*P.MIN;
+   if(until<=clock()||until>cap){
+    $('issue').textContent=until<=clock()?'今より後の時刻を選んでください。':P.time(cap)+'までの時刻を選んでください。';return;
    }
    edit=null;box.close();
-   return save({key,closed,rev,until,reset});
+   return save({key,closed:false,rev,until});
   }
   async function save(op){
    busy=true;write($('notice'),'保存中…');render();
@@ -109,8 +111,7 @@
     if(data)write($('notice'),e.message==='stale'?'設定が変わりました。もう一度選んでください。':'保存できませんでした。設定を確認してください。');
    }finally{busy=false;render();}
   }
-  $('timer').onsubmit=e=>{e.preventDefault();void commit(false);};
-  $('restore').onclick=()=>void commit(true);
+  $('timer').onsubmit=e=>{e.preventDefault();void commit();};
   $('cancel').onclick=()=>box.close();
   box.onclose=()=>{if(!box.open)edit=null;};
   hour.onchange=()=>{if(edit)minutes(Number(minute.value));write($('issue'),'');};
