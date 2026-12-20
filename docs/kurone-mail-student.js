@@ -15,14 +15,16 @@
   const messages=()=>due(index,now()).filter(([id])=>validId(id));
   const usable=([id,q])=>q.ticket&&receipt(id).claimed&&!receipt(id).used;
   const unclaimed=([id,q])=>q.gift&&!receipt(id).claimed&&active(q,now());
-  const count=()=>messages().filter(([id])=>!receipt(id).read).length;
+  const count=(rows=messages())=>rows.filter(([id])=>!receipt(id).read).length;
   if(!preview)try{notified=sessionStorage.getItem(sentKey)||'';}catch{}
   function hideToast(){clock.clearTimeout(noticeTimer);toast?.remove();toast=null;}
   function notice(text='',failure=false){
    hideToast();
    toast=document.createElement('button');toast.type='button';toast.className='km-toast';
-   toast.innerHTML=`<img alt="" src="${image(failure?k.stickers.confused:k.stickers.excited)}"><span><small>KURO CH.　/　${failure?'CHECK MAIL':'MAIL'}</small><b>${esc(text||'新着メールが届きました！')}</b><em>${text?'Open inbox':count()+' unread · Tap to open'}</em></span>${k.envelope}`;
-   toast.onclick=()=>{hideToast();open();};document.body.appendChild(toast);
+   const receiptOnly=text&&!chip;
+   if(receiptOnly)toast.dataset.receipt='true';
+   toast.innerHTML=`<img alt="" src="${image(failure?k.stickers.confused:k.stickers.excited)}"><span><small>KURO CH.　/　${failure?'CHECK MAIL':'MAIL'}</small><b>${esc(text||'新着メールが届きました！')}</b><em>${receiptOnly?'Tap to dismiss':text?'Open inbox':count()+' unread · Tap to open'}</em></span>${k.envelope}`;
+   toast.onclick=()=>{hideToast();if(!receiptOnly)open();};document.body.appendChild(toast);
    if(!text)g.RPG_SFX?.windowOpen?.();
    noticeTimer=clock.setTimeout(hideToast,5200);
   }
@@ -42,16 +44,24 @@
     if(q.at>t)next=Math.min(next,q.at);
     if(q.until>t)next=Math.min(next,q.until);
    }
+   const unread=count(rows),gifts=rows.some(unclaimed);
+   // Keep the current letter open and scheduled deliveries running. Claimed
+   // selectors and reward reveals must still finish without a Mail button.
+   if(!unread&&!gifts){
+    chip?.remove();chip=null;
+    if(toast&&!toast.dataset.receipt)hideToast();
+    syncTicket();
+    return;
+   }
    if(!chip||!hud.contains(chip)){
     chip=document.createElement('button');chip.type='button';chip.className='km-chip';chip.setAttribute('aria-haspopup','dialog');
     chip.innerHTML=k.envelope+'<span>Mail</span><b hidden></b>';chip.onclick=()=>open();
     hud.insertBefore(chip,qs(hud,'.ak-hud-link'));
    }
    chip.hidden=false;
-   const unread=rows.filter(([id])=>!receipt(id).read).length,b=qs(chip,'b'),gifts=rows.some(unclaimed)||rows.some(usable);
-   const badge=unread>99?'99+':unread?String(unread):gifts?'!':'';
+   const b=qs(chip,'b'),badge=unread>99?'99+':unread?String(unread):'!';
    if(b.textContent!==badge)b.textContent=badge;
-   b.hidden=!badge;chip.setAttribute('aria-label','Kurone Mail · '+unread+' unread'+(gifts?' · rewards available':''));
+   b.hidden=false;chip.setAttribute('aria-label','Kurone Mail · '+unread+' unread'+(gifts?' · rewards available':''));
    if(syncTicket()||dialog){hideToast();return;}
    const latest=rows.find(([id])=>!receipt(id).read);
    if(!latest||document.hidden||(!preview&&(!quiet()||g.RPG_SCHOOL?.state?.all?.warning))){hideToast();return;}
@@ -118,7 +128,7 @@
    if(focus&&chip?.isConnected)chip.focus({preventScroll:true});
   }
   function open(){
-   if(!home()||!allowed()||busy||dialog||using||syncTicket()||(!preview&&!quiet()))return;
+   if(!home()||!allowed()||busy||dialog||using||syncTicket()||!chip?.isConnected||chip.hidden||(!preview&&!quiet()))return;
    hideToast();page='inbox';selected='';status='';
    dialog=document.createElement('section');dialog.className='km-screen';dialog.setAttribute('aria-label','Kurone Mail');
    dialog.setAttribute('aria-modal','true');dialog.setAttribute('role','dialog');
