@@ -36,9 +36,10 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const rarityOf=id=>Number(RULES()[id]?.rarity)||0;
   const nameOf=id=>String(RULES()[id]?.name||'').toUpperCase();
   function theme(id){
+    if(id==='ember')return {id,tier:rarityOf(id),kind:'thrust',c1:'#ed3247',c2:'#fff2e0',c3:'#ffc56c',bg:'#34111e',band:'#67172a'};
     const r=rarityOf(id);
     const t=r>=5&&THEMES[id]?THEMES[id]:THEMES.std;
-    return {...t,id,tier:r>=6?6:r>=5?5:4};
+    return {...(window.RPG_S2_FX?.styles[id]||t),id,tier:r>=6?6:r>=5?5:4};
   }
 
   // ---------- layers ----------
@@ -274,13 +275,15 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     if(o.ranked){if(r&&!quiet)ghost(r,th);return {ms:0,land(){},point:null};}
     if(r&&!quiet)ghost(r,th);
     const type=o.effect?.type||'';
-    const special=['lupa-complete','nitrate-release','hound-complete','kurone-burst','cassian-decree','foxfire-start','heart-omerta'].includes(type);
-    let painted=null;
-    if(!quiet&&to&&th.tier===6&&window.RPG_SIX?.has(th.id)){
+    const special=['ember-slash','ember-clear','lupa-complete','nitrate-release','hound-complete','kurone-burst','cassian-decree','foxfire-start','heart-omerta'].includes(type);
+    let painted=!quiet&&to&&th.id==='ember'?window.RPG_EMBER_FX?.launch(layer,{from,to,n:th.tier,type,lite:lite()}):null;
+    const s2=window.RPG_S2_FX?.styles[th.id];
+    const cue=s2?window.RPG_S2_FX.take(th.id):null;
+    if(!painted&&!quiet&&to&&(th.tier===6||s2)&&window.RPG_SIX?.has(th.id)){
       const lane=laneRect();
       const edge=lane&&lane.x+lane.w<to.x?lane.x+lane.w+2:0;
-      const big=special||type==='hound-next'||type==='lupa-hit'||/operator-(?:hound-(prey|chain)|lupa-weakpoint)/.test(o.classes||'');
-      painted=window.RPG_SIX.launch(layer,{id:th.id,from,to,big,crit:!!o.crit,edge,lite:lite()});
+      const big=!!cue?.big||special||type==='hound-next'||type==='lupa-hit'||/operator-(?:hound-(prey|chain)|lupa-weakpoint)/.test(o.classes||'');
+      painted=window.RPG_SIX.launch(layer,{id:th.id,from,to,big,cue,crit:!!o.crit,edge,lite:lite()});
     }
     const ms=painted?painted.ms:!quiet&&from&&to?(PROJ[th.kind]||PROJ.std)(from,to,th,o):0;
     if(ms&&!o.immune&&special)window.RPG_SFX?.launch149?.(th.id);
@@ -289,7 +292,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
       if(!o.immune&&Number(o.damage)>0)chip('bossMeter','bossFill',reduced()?0:108);
       if(!to)return;
       if(!quiet&&!reduced()){
-        const intensity=lethal||special?3:o.crit||type==='boss-bonus'||type==='lupa-hit'?2:1;
+        const intensity=lethal||special||(cue?.big&&!cue.sustain)?3:o.crit||type==='boss-bonus'||type==='lupa-hit'?2:1;
         const begin=layer.lastElementChild;
         if(painted)painted.land(lethal);
         else (IMPACT[th.kind]||IMPACT.std)(to,th,o);
@@ -303,7 +306,8 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
         if(o.crit)life(node('fx-critflash',layer,{x:to.x,y:to.y,...colors(th)}),440);
         if(!lite()||intensity>1)auraBurst(to,o.operatorId);
       }
-      if(!o.immune&&(special||lethal||o.crit))window.RPG_SFX?.contact149?.(th.id,lethal);
+      if(!o.immune&&s2&&!quiet)window.RPG_SFX?.season2?.(th.id,'impact',cue?.big||lethal);
+      else if(!o.immune&&(special||lethal||o.crit))window.RPG_SFX?.contact149?.(th.id,lethal);
       showNumber();
     };
     if(o.defer)return {ms,land,point:to};
@@ -428,7 +432,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
     const face=FACE[id]||[50,14];
     const artW=Math.min(a.w*0.46,h*1.05),imgH=h*2.7,imgW=imgH*480/900;
     e.innerHTML=`<div class="fx-cutin-band"></div><div class="fx-cutin-deco"></div>
-      <div class="fx-cutin-art" style="width:${Math.round(artW)}px"><img alt="" decoding="async" src="assets/deployment/${id}.webp"
+      <div class="fx-cutin-art" style="width:${Math.round(artW)}px"><img alt="" decoding="async" src="assets/deployment/${id==='ember'?'ember'+window.RPG_EMBER.level():id}.webp"
         style="height:${Math.round(imgH)}px;left:${Math.round(artW*0.5-imgW*face[0]/100)}px;top:${Math.round(h*0.40-imgH*face[1]/100)}px"></div>
       <div class="fx-cutin-text"><small>${'★'.repeat(6)} · ${nameOf(id)}</small><b>${skill}</b>${sub?`<em>${sub}</em>`:''}</div>`;
     e.classList.add('ta-signature','ta-op-'+id);
@@ -538,7 +542,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const preloaded=new Set();
   function prepare(id){
     if(!id||preloaded.has(id)||rarityOf(id)<6)return;
-    preloaded.add(id);const i=new Image();i.decoding='async';i.src=`assets/deployment/${id}.webp`;
+    preloaded.add(id);const i=new Image();i.decoding='async';i.src=id==='ember'&&window.RPG_EMBER?window.RPG_EMBER.asset('deployment'):`assets/deployment/${id}.webp`;
   }
 
   document.documentElement.classList.add('fx-on');

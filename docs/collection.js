@@ -11,7 +11,7 @@
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const safeId=s=>typeof s==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(s);
  // Face centres [x%, y%] in the 480×900 deployment art (same values as the recruitment lineup).
- const FACE={heart:[51.0,35.0],alden:[45.2,10.7],anodyne:[46.7,9.0],aveline:[59.8,10.2],cassian:[59.4,19.9],crossbow:[51.2,10.7],elise:[48.5,12.2],hexaxe:[51.7,10.0],hound:[65.2,33.7],isolde:[50.6,14.3],kade:[49.4,10.0],livia:[44.2,14.7],lupa:[79.2,20.0],mira:[51.7,10.2],nitrate:[40.8,19.7],nora:[48.1,12.4],seraphine:[57.3,9.9],shield:[38.5,12.2],tavi:[52.5,21.3],vern:[39.8,15.9],vex:[56.2,9.7],kurone:[55.0,22.8]};
+ const FACE={heart:[51.0,35.0],alden:[45.2,10.7],anodyne:[46.7,9.0],aveline:[59.8,10.2],cassian:[59.4,19.9],crossbow:[51.2,10.7],elise:[48.5,12.2],hexaxe:[51.7,10.0],hound:[65.2,33.7],isolde:[50.6,14.3],kade:[49.4,10.0],livia:[44.2,14.7],lupa:[79.2,20.0],mira:[51.7,10.2],nitrate:[40.8,19.7],nora:[48.1,12.4],seraphine:[57.3,9.9],shield:[38.5,12.2],tavi:[52.5,21.3],vern:[39.8,15.9],vex:[56.2,9.7],kurone:[55.0,22.8],falcone:[50.0,7.0],freya:[50.0,10.0],proxy:[58.0,44.0],strix:[50.0,9.0],lappi:[50.0,16.0],spite:[50.0,11.0],atlas:[50.0,10.0],atone:[50.0,15.0],cadence:[50.0,15.0]}; // v191 Season 2 added
  const NAMES=['NONE','WHITE','AZURE','VIOLET','GOLD'];
  let player=null,code='',catalog=[],filter='all',ownedOnly=false,current=-1,lastFocus=null,openId='',working=false,armed=-1,armTimer=0,hover=null;
 
@@ -20,17 +20,19 @@
  const stars=n=>'★'.repeat(n);
  const notice=t=>{$('message').textContent=t;};
 
+ // v191 Season 2 operators are listed once Season 2 has started and they are released (or owned).
+ const inSeason=c=>window.RPG_SEASON?.visible(c,owned(c.id)>0)??(c.season!==2);
  function list(){
-  return catalog.filter(c=>(filter==='all'||String(c.rarity)===filter)&&(!ownedOnly||owned(c.id)>0))
+  return catalog.filter(c=>inSeason(c)&&(filter==='all'||String(c.rarity)===filter)&&(!ownedOnly||owned(c.id)>0))
    .sort((a,b)=>(owned(b.id)>0)-(owned(a.id)>0)||b.rarity-a.rarity||a.name.localeCompare(b.name));
  }
  function portrait(c){
-  const [fx,fy]=FACE[c.id]||[50,14];
-  return `<img class="cl-card-img" style="--fx:${fx};--fy:${fy}" src="assets/deployment/${esc(c.id)}.webp" data-fallback="${esc(c.art||'')}" alt="" loading="lazy" decoding="async" draggable="false">`;
+  const [fx,fy]=(c.id==="ember"?[50,c.rarity<5?45:c.rarity===5?15:26]:FACE[c.id])||[50,14];
+  return `<img class="cl-card-img" style="--fx:${fx};--fy:${fy}" src="assets/deployment/${esc(c.id)}${c.id==="ember"?c.rarity:""}.webp" data-fallback="${esc(c.art||'')}" alt="" loading="lazy" decoding="async" draggable="false">`;
  }
  function render(){
-  const items=list(),have=catalog.filter(c=>owned(c.id)>0).length;
-  $('ownedCount').innerHTML=`${have}<small> / ${catalog.length}</small>`;
+  const items=list(),shown=catalog.filter(inSeason),have=shown.filter(c=>owned(c.id)>0).length;
+  $('ownedCount').innerHTML=`${have}<small> / ${shown.length}</small>`;
   document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
   $('grid').innerHTML=items.length?items.map((c,i)=>{
    const n=owned(c.id),a=auraOf(c.id),got=n>0;
@@ -39,7 +41,7 @@
     <span class="cl-card-head"><i class="cl-card-gem" aria-hidden="true"></i><span class="cl-card-stars">${stars(c.rarity)}</span></span>
     ${got&&a.equipped?`<span class="cl-card-aura" title="${NAMES[a.equipped]} aura">${NAMES[a.equipped]}</span>`:''}
     <span class="cl-card-foot"><span class="cl-card-stripe" aria-hidden="true"></span>
-     <span class="cl-card-copies">${got?`<small>COPIES</small><b>${n}</b>`:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'}</span>
+     <span class="cl-card-copies">${c.id==='ember'?'<small>MAIL</small>':got?`<small>COPIES</small><b>${n}</b>`:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'}</span>
      <span class="cl-card-name">${esc(c.name)}</span></span>
    </button>`;}).join(''):'<p class="cl-empty">No operators match this filter yet.</p>';
   $('grid').querySelectorAll('img[data-fallback]').forEach(img=>img.addEventListener('error',()=>{if(img.dataset.fallback&&!img.dataset.used){img.dataset.used='1';img.src=img.dataset.fallback;img.classList.add('is-banner');}},{once:false}));
@@ -53,14 +55,15 @@
   current=i;const c=items[i],n=owned(c.id);
   if(openId!==c.id){armed=-1;hover=null;clearTimeout(armTimer);delete $('dImg').dataset.auraForce;$('dAuraMsg').textContent='';$('dAuraMsg').dataset.kind='';}
   openId=c.id;
-  const rule=window.RPG_OPERATOR_PASSIVES?.RULES?.[c.id];
+  const ember=c.id==='ember',rule=ember?window.RPG_EMBER.info(c.rarity):window.RPG_OPERATOR_PASSIVES?.RULES?.[c.id];
   const d=$('detail');d.className=`cl-detail r${c.rarity}`;d.hidden=false;document.body.classList.add('cl-open');
   $('dEmblem').textContent=c.rarity;
   $('dRarityLabel').textContent=`${c.rarity}★ OPERATOR`;$('dStars').textContent=stars(c.rarity);
   $('dName').textContent=c.name;
 
   $('dCopies').textContent=`RECRUITED ×${n}`;
-  renderAura(c);
+  for(const node of [d.querySelector('.cl-d-aura-h'),$('dAuras'),$('dAuraMsg')])if(node)node.style.display=ember?'none':'';
+  if(ember){$('dAura').textContent=rule.hp+' HP';$('dCopies').textContent='KURONE MAIL';}else renderAura(c);
   const art=$('dArt');art.dataset.operatorId=c.id;
   // Full-body original (transparent, high-res); the 480×900 deployment crop is only a fallback.
   const img=$('dImg');img.dataset.used='';img.src=c.art||`assets/deployment/${c.id}.webp`;img.dataset.fallback=c.art?`assets/deployment/${c.id}.webp`:'';
@@ -68,15 +71,15 @@
   const row=(k,v)=>`<div><dt>[${esc(k)}]</dt><dd>${v}</dd></div>`;
   $('dInfo').innerHTML=row('Code Name',esc(c.name))+row('Rarity',`<span class="cl-d-rs">${stars(c.rarity)}</span> ${c.rarity}-star`)+
    row('Recruited',`×${n}${n>1?` · ${n-1} duplicate${n>2?'s':''}`:''}`);
-  // v148.51: name only. Long descriptions pushed WHO AM I? out of the panel (and broke the guide);
-  // WHO AM I? is where the skill is explained.
   $('dPassive').innerHTML=rule?row('Skill',esc(rule.title)):'<p class="cl-d-desc">No passive.</p>';
   $('dIndex').textContent=`${i+1} / ${items.length}`;
   d.querySelectorAll('[data-step]').forEach(b=>b.disabled=items.length<2);
   if(!d.contains(document.activeElement))d.querySelector('[data-close]').focus({preventScroll:true});
   window.RPG_AURA?.refresh?.();
-  // v148.9: 5★/6★ operators have a "Who Am I?" lesson.
-  $('dWho').hidden=c.rarity<5;
+  if(ember){
+   $('dInfo').innerHTML=row('Progress',esc(window.RPG_EMBER.progress(player)))+row('HP',rule.hp);
+   $('dPassive').innerHTML=row('Skill',esc(rule.title))+'<p class="em-description">'+esc(rule.description)+'</p>';
+  }
  }
 
  // ---- Aura row (former Aura Workshop) -------------------------------------------
@@ -118,6 +121,7 @@
   }
  }
  function auraTap(i){
+  if(openId==='ember')return;
   const c=catOf(openId);if(!c||working||!player)return;
   const a=auraOf(c.id),st=tierState(i,a),r=c.rarity;
   if(st==='equipped'){auraMsg(i?`${NAMES[i]} aura is already equipped.`:'No aura is equipped.');return;}
@@ -156,7 +160,6 @@
  // Hovering an aura previews it on the art without saving.
  $('dAuras').addEventListener('pointerover',e=>{const b=e.target.closest('[data-tier]');if(!b||armed>=0)return;const i=Number(b.dataset.tier);if(hover!==i){hover=i;showAura(i);}});
  $('dAuras').addEventListener('pointerleave',()=>{if(hover===null||armed>=0)return;hover=null;showAura(null);});
- $('dWho').addEventListener('click',()=>{if(!openId)return;{const u=`who-am-i.html?op=${encodeURIComponent(openId)}`;if(!window.RPG_MUSIC_LEAVE?.(u))location.href=u;}});
  $('dImg').addEventListener('error',e=>{const img=e.currentTarget;if(img.dataset.fallback&&!img.dataset.used){img.dataset.used='1';img.src=img.dataset.fallback;}});
  document.addEventListener('keydown',e=>{
   if($('detail').hidden)return;
@@ -168,7 +171,7 @@
 
  async function loadCatalog(){
   const d=window.RPG_GACHA_CATALOG||await fetch('gacha_catalog.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}));
-  catalog=(d.characters||[]).filter(x=>safeId(x?.id)&&[4,5,6].includes(x.rarity)).map(x=>({id:x.id,name:String(x.name||x.id).slice(0,40),rarity:x.rarity,
+  catalog=(d.characters||[]).filter(x=>safeId(x?.id)&&[4,5,6].includes(x.rarity)).map(x=>({id:x.id,name:String(x.name||x.id).slice(0,40),rarity:x.rarity,season:Number(x.season)>=2?2:1,
    art:/^assets\/recruitment\/[a-z0-9_-]+\.(?:png|webp|jpg|avif)$/.test(x.art||'')?x.art:null}));
  }
  async function initialize(){
@@ -177,7 +180,12 @@
   const context=(()=>{try{return JSON.parse(sessionStorage.getItem('rpgAdventureContext')||'{}')}catch{return {}}})();
   code=String(context.card_code||'').toUpperCase().replace(/[^A-Z2-9]/g,'');
   if(!/^[A-HJ-NP-Z2-9]{16}$/.test(code)){notice('Open Adventure with your card first.');return;}
-  try{player=await cloud.call('/api/profile',{card_code:code});window.RPG_AURA?.setPlayer?.(player);render();
+  try{player=await cloud.call('/api/profile',{card_code:code});window.RPG_AURA?.setPlayer?.(player);
+   if(owned('ember')&&window.RPG_EMBER){
+    const n=window.RPG_EMBER.level(player);
+    catalog.push({id:'ember',name:'Ember',season:1,rarity:n,art:window.RPG_EMBER.asset('recruitment',n)});
+   }
+   render();
    const want=new URLSearchParams(location.search).get('op');if(safeId(want)&&owned(want)>0)openDetail(want);}
   catch(e){notice(e?.message||'Could not load your operators.');}
  }

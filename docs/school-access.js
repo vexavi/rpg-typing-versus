@@ -6,7 +6,7 @@
  if(!P||!C)throw Error('School access files missing.');
  const STORE='typing.school.schedule.v1',OFF='typing.school.offline.v1',GRACE=60000;
  const game=C.gameClock(w,()=>{if(active&&performance.now()>=nextCheck)refresh();});
- const perf=()=>performance.now(),handout=location.pathname.endsWith('/who-am-i.html')||location.pathname.endsWith('/tutorial.html');
+ const perf=()=>performance.now(),handout=location.pathname.endsWith('/tutorial.html');
  let active=false,grade='',cardId='',staff=false,policy=null,plan=null,anchor=null,server=false,onlineSession=false,latestSerial=0;
  let sampled=false,seenServer=false,lostAt=null,network=null,unsub=null,busy=null,lastProbe=-Infinity,unverified=true;
  let host,notice,screen,paused=false,reason='',retryAt=0,resuming=0,awaitResume=false,hook=null,priorFocus=null;

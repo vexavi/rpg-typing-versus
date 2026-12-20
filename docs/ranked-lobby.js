@@ -11,7 +11,7 @@
  const fmt=n=>Math.max(0,Math.trunc(Number(n)||0)).toLocaleString();
  const media=p=>window.RPG_MEDIA?.url?.(p)||p;
  // v148.33: the picture is an operator (first of the squad last played); anything else shows the default operator.
- const iconSrc=id=>{id=String(id||'');const op=`assets/profile-icons/${/^[a-z][a-z0-9_]{0,39}$/.test(id)?id:'mc'}.webp`;return media(window.RPG_ASSET_MANIFEST?.[op]?op:'assets/profile-icons/mc.webp');};
+ const iconSrc=id=>{if(window.RPG_SEASON&&!window.RPG_SEASON.usable(id))id='mc';if(id==='ember'&&window.RPG_EMBER)return media(window.RPG_EMBER.asset('profile-icons'));id=String(id||'');const op=`assets/profile-icons/${/^[a-z][a-z0-9_]{0,39}$/.test(id)?id:'mc'}.webp`;return media(window.RPG_ASSET_MANIFEST?.[op]?op:'assets/profile-icons/mc.webp');};
  const call=(path,body={})=>window.RPG_V66.call(path,{card_code:window.ADVENTURE_PLAYER?.card_code,...body});
  const pick=a=>a[Math.floor(Math.random()*a.length)];
  const DUEL=()=>window.RPG_DUEL;

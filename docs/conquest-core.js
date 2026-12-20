@@ -19,7 +19,7 @@ const pool=Object.freeze([
  {id:'recovery',name:'Recovery',label:'HEAL AFTER VICTORY',values:[1,2,3],format:v=>`+${displayed(v)}`}
 ]);
 const caps={hp:12,atk:1,def:.6,crit:.55,critDmg:2,recovery:6};
-const names={mc:'Main Character',alden:'Alden',livia:'Livia',elise:'Elise',vern:'Vern',kade:'Kade',nora:'Nora',mira:'Mira',vex:'Vex',aveline:'Aveline',isolde:'Isolde',shield:'Mara',hexaxe:'Nyx',crossbow:'Fletcher',anodyne:'Anodyne',seraphine:'Seraphine',tavi:'Tavi',lupa:'Lupa',nitrate:'Nitrate',hound:'Hound',cassian:'Cassian',kurone:'Kurone',heart:'Heart'};
+const names={mc:'Main Character',alden:'Alden',livia:'Livia',elise:'Elise',vern:'Vern',kade:'Kade',nora:'Nora',mira:'Mira',vex:'Vex',aveline:'Aveline',isolde:'Isolde',shield:'Mara',hexaxe:'Nyx',crossbow:'Fletcher',anodyne:'Anodyne',seraphine:'Seraphine',tavi:'Tavi',lupa:'Lupa',nitrate:'Nitrate',hound:'Hound',cassian:'Cassian',kurone:'Kurone',heart:'Heart',falcone:'Falcone',freya:'Freya',proxy:'Proxy',strix:'Strix',lappi:'Lappi',spite:'Spite',atlas:'Atlas',atone:'Atone',cadence:'Cadence'};
 const rewardScale=id=>id==='hp'||id==='recovery'?10:100;
 const defaultRewardValues=id=>pool.find(e=>e.id===id)?.values.map(n=>Math.round(n*rewardScale(id)));
 const rewardMax=id=>Math.round(caps[id]*rewardScale(id));
@@ -115,7 +115,7 @@ function finishEncounter(state,random=Math.random){
  // Max HP upgrades give living members the added capacity immediately.
  // Recovery cannot revive a KO or erase existing overheal.
  run.hp=q(run.hp+Math.max(0,after.hp-before.hp));
- const heal=Math.min(after.recovery,Math.max(0,after.hp-run.hp));
+ const heal=state.noHeal?0:Math.min(after.recovery,Math.max(0,after.hp-run.hp)); // v192 Atone can't be healed
  run.hp=q(run.hp+heal);
  run.position++;
  return {final:false,reward,hp:run.hp,next:run.encounters[run.position],healed:displayed(heal)};

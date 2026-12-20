@@ -51,6 +51,7 @@
  });
  // ---- ghost side: one entry per operator (game ids). M = price multiplier for its PP costs.
  const GHOST=Object.freeze({
+  ember:{name:'Ember',M:0.58,move:'Pawn strike',text:'Sends a word when its PP is full.'},
   mc:{name:'Recruit',M:0.58,move:'Basic attacks',text:'Sends a word at you whenever its PP is full.'},
   alden:{name:'Alden',M:0.79,move:'Second Wind',text:'Once a duel, at 60 % full: removes 2 unlocked words and clears twice as fast for 5 s.'},
   livia:{name:'Livia',M:1.15,move:'Gentle Pace',text:'Blocks 1 of your words every 20 s and clears a little faster.'},
@@ -73,16 +74,22 @@
   hound:{name:'Hound',M:0.25,move:'Blood Hunt',text:'4-word streak: a chain of up to 4 🎯 marks (5 s, then 3.5 s). Miss one: 1 HP and the hunt ends.'},
   cassian:{name:'Cassian',M:0.71,move:'Decree',text:'Every 6 words: 3 words at you (6 s cooldown). 4 sends within 2 s: immune for 3 s.'},
   heart:{name:'Heart',M:1.22,move:'Omertà / Made Men',text:'Every 20 s: removes 1 unlocked word. Bodyguards block 1 of your words a minute. Once per life at 60 % full: immune for 4 s.'},
-  kurone:{name:'Kurone',M:0.25,move:'Live Chat',text:'Viewers grow with its words; more viewers = more attacks. At 30+ viewers your sends hit DOUBLE (max 2 extra a minute).'}
+  kurone:{name:'Kurone',M:0.25,move:'Live Chat',text:'Viewers grow with its words; more viewers = more attacks. At 30+ viewers your sends hit DOUBLE (max 2 extra a minute).'},
+  // v192 Season 2 operators
  });
  const OP_IDS=Object.keys(GHOST);
+ const future=new Set(['falcone','freya','proxy','strix','lappi','spite','atlas','atone','cadence']);
+ const allowed=id=>root.RPG_SEASON?.usable?.(id)??(!root.document||!future.has(id));
+ const released=id=>allowed(id)&&(root.RPG_SEASON?.pullable?.(id)??true);
  // ---- your side: price of passive bonus sends (lm) and a PP tax for always-on passives.
  // ---- your side (v148.89 both-sides re-fit): lm = PP price of each send while that operator is out
  // (default 1.3), tax = PP per minute an always-on passive costs, cap = most words ONE typed word can
  // send from a passive. Sends that land together beat steady ones (the ghost can't clear them before they
  // harden), so burst passives pay more; defence barely decides duels, so Mara and Heart lost their tax.
  const LIVE=Object.freeze({shield:{tax:0.5},heart:{tax:0},aveline:{lm:1.85},lupa:{lm:1.4},hound:{lm:1.9},
-  nitrate:{lm:2.1,cap:4},crossbow:{lm:1.45},kurone:{lm:1.5},anodyne:{lm:1.25},isolde:{lm:1.2}});
+  nitrate:{lm:2.1,cap:4},crossbow:{lm:1.45},kurone:{lm:1.5},anodyne:{lm:1.25},isolde:{lm:1.2},
+  // v192 Season 2: burst damage passives pay more per send, defensive ones keep the default
+  spite:{lm:1.7},lappi:{lm:1.6},falcone:{lm:1.5},atone:{lm:1.5},proxy:{lm:1.4},strix:{tax:0.3},cadence:{tax:0.2}});
  const lmOf=id=>LIVE[id]?.lm||1.3;
  const opName=id=>GHOST[id]?.name||'Operator';
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -98,7 +105,7 @@
  function cleanGhost(g){
   if(!g||typeof g!=='object')return null;
   const w=Array.isArray(g.w)?g.w.filter(v=>Number.isInteger(v)&&v>=0).slice(0,D.maxEvents).sort((a,b)=>a-b):[];
-  const ops=(Array.isArray(g.ops)?g.ops:[]).map(String).filter(id=>GHOST[id]).slice(0,2);
+  const ops=(Array.isArray(g.ops)?g.ops:[]).map(String).filter(id=>GHOST[id]&&allowed(id)).slice(0,2); // v191
   while(ops.length<2)ops.push(ops[0]==='mc'?'alden':'mc');
   return {id:String(g.id||g.public_id||''),name:opponentLabel(g),position:!g.bot&&Number.isSafeInteger(g.position)&&g.position>0?g.position:null,rating:g.rating!=null&&Number.isFinite(+g.rating)?int(g.rating):D.startRating,ops,w,
    swap:Number.isInteger(g.swap)&&g.swap>=0?g.swap/10:null,dur:clamp(int(g.dur)||0,0,600),bot:!!g.bot};
@@ -118,7 +125,7 @@
   const w=[];let t=1.5+R(),next=6+R()*8;
   while(t<D.durSec&&w.length<D.maxEvents){w.push(enc(t,R()<acc,R()<0.14));t+=(0.55+R()*0.9)/r;
    if(--next<=0){t+=0.8+R()*2.2;next=6+R()*8;}} // a pause every 6–14 answers
-  const pool=OP_IDS.filter(id=>id!=='mc');
+  const pool=OP_IDS.filter(id=>id!=='ember'&&id!=='mc'&&released(id)); // v191 no Season 2 operator before Season 2
   const a=o.ops?.[0]||pool[Math.floor(R()*pool.length)];let b=o.ops?.[1]||pool[Math.floor(R()*pool.length)];if(b===a)b=pool[(pool.indexOf(a)+7)%pool.length];
   return cleanGhost({id:'bot',name:o.name||`Training Ghost · ${opName(a)}`,rating:int(rating),ops:[a,b],w,swap:-1,dur:D.durSec,bot:true});
  }
@@ -237,7 +244,7 @@
   let down=0,koAt=-9;
   const opNow=()=>g.ops[Math.min(down,1)];
   const paceScale=tut?1:Math.pow(clamp(gRate/0.6,0.6,1.8),TU.capPace??D.capPace);
-  const cap=()=>D.cap*capMul*paceScale*(tut?1:(TU.life??D.lifeShare))*(opNow()==='vern'?1.15:opNow()==='shield'?1.1:1);
+  const cap=()=>D.cap*capMul*paceScale*(tut?1:(TU.life??D.lifeShare))*(opNow()==='vern'?1.15:opNow()==='shield'?1.1:opNow()==='proxy'?0.33:1); // v192 Proxy: 3 HP
   // the pile: soft words (the ghost can still clear them, newest first) on top of hardened ones
   const addPile=v=>{if(v<=0)return;softQ.push({t:T,v});softSum+=v;back=hard+softSum;};
   const clearSoft=n=>{let left=n;while(left>1e-9&&softQ.length){const e=softQ[softQ.length-1],k=Math.min(e.v,left);e.v-=k;left-=k;softSum-=k;if(e.v<=1e-9)softQ.pop();}softSum=Math.max(0,softSum);back=hard+softSum;return n-left;};
@@ -301,6 +308,7 @@
     case 'lupa':if(streakAt(6)&&pay(4)){mark(3,4.5,'lupa',()=>hurt(1,'lupa'));say('LUPA · MOONLIT AMBUSH · clear all 3 marks!');}break;
     case 'hound':if(streakAt(4)&&!st.hunt&&pay(3)){st.hunt=1;huntMark(4);say('HOUND · BLOOD HUNT · type the Prey!');}break;
     case 'cassian':if(every(6)&&T>=st.cassCd&&pay(3)){st.cassCd=T+6;dropRaw(3,'cassian');say('CASSIAN · DECREE · 3 words at you');}break;
+    // v192 Season 2
    }
   };
   const hurt=(n,op)=>{if(!neutral)out.push({type:'damage',n,op});};
@@ -340,6 +348,7 @@
     if(op==='crossbow'&&st.adren&&T>st.adrenT&&Math.floor(T/5)!==Math.floor((T-dt)/5))dropPaid(1,'overdrive');
     if(op==='cassian'){st.lastSends=st.lastSends.filter(x=>T-x<2);if(st.lastSends.length>=4&&immune<=0&&pay(3)){immune=3;st.lastSends=[];say('CASSIAN · ROYAL AUTHORITY · immune for 3 s');}}
     if(op==='nitrate'){st.nitrT-=dt;if(st.nitrT<=0){st.nitrT=4+R()*2;st.nitr++;if(st.nitr>=6){st.nitr=1;dropPaid(3,'nitrate');say('NITRATE · WRATH · 3 words at you');}}}
+    if(g.ops.includes('proxy')&&op!=='proxy'){st.proxyT=(st.proxyT??18)-dt;if(st.proxyT<=0){st.proxyT=18;if(softSum>=1&&pay(1)){stats.ghostCleared+=clearSoft(1);say('PROXY · TAG IN · −1 backlog');}}} // v192
     if(op==='kurone'&&Math.floor(T)!==Math.floor(T-dt)){const v=st.kur,per=v>=50?4:v>=20?5:v>=10?7:0,n=v>=30?2:1;
      st.kTimer++;if(per&&st.kTimer>=per){st.kTimer=0;dropPaid(n,'kurone');if(v>=50){st.trend=3;effect('rush',3,{mult:1.1});}say(`KURONE · ${v} VIEWERS · ${n} word${n>1?'s':''} at you`);}
      if(!st.rage&&back>=0.8*c){st.rage=true;dropRaw(3,'rage');say('KURONE · RAGE QUIT · 3 words at you');}}

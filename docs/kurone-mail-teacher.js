@@ -3,11 +3,12 @@
  'use strict';
  const k=g.KuroMail;
  if(!k)return;
- const {esc,fmt,roster,groups,stickers,types,image,letter,date,jst,compose,audience,error,assert}=k;
+ const {esc,fmt,roster:all,inSeason,groups,stickers,types,image,letter,date,jst,compose,audience,error,assert}=k;
+ const roster=()=>all.filter(inSeason); // v191 Season 2 operators once released
  function mount(root,{store,students,refresh,now,verifyTime,preview=false}){
-  let busy=false,active=false,history=[],templates=[],edit=null,pending=null,recipients=[],checked=false;
+  let savedTicket=null,busy=false,active=false,history=[],templates=[],edit=null,pending=null,recipients=[],checked=false;
   const $=id=>root.querySelector('#km-'+id);
-  const opChoices=(list,group)=>list.map(c=>`<label><input type="checkbox" name="${group}" value="${c.id}"><span>${esc(c.name)} ${group==='ops'?c.rarity+'★':''}${c.limited?' · limited':''}</span></label>`).join('');
+  const opChoices=(list,group)=>list.map(c=>`<label><input type="checkbox" name="${group}" value="${c.id}"><span>${esc(c.name)} ${group==='ops'?c.rarity+'★':''}${c.mailOnly?' · Mail only':c.limited?' · limited':''}</span></label>`).join('');
   const numbered=[['coins','Guild Coins'],['shards','4★ shards'],['shards5','5★ shards'],['shards6','6★ shards']];
   const action=(what,title,clazz='',id='')=>`<button type="button" data-action="${what}" data-id="${id}" class="td-btn ${clazz}">${title}</button>`;
   root.classList.add('kt');
@@ -29,12 +30,12 @@
     <fieldset><legend>Attachments <small>Optional</small></legend>
      <div class="kt-amounts">${numbered.map(([key,label])=>`<label>${label}<input id="km-${key}" min="0" max="${key==='coins'?1000000:1000}" type="number" step="1" inputmode="numeric" placeholder="0"></label>`).join('')}</div>
      <details><summary>Specific operators <b id="km-opcount"></b></summary>
-     <div class="kt-choices">${opChoices(roster,'ops')}</div><p class="td-sub">Select up to three. Duplicates give one shard of the same rarity.</p></details>
+     <div class="kt-choices" id="km-operators">${opChoices(roster(),'ops')}</div><p class="td-sub">Select up to three. Duplicate 4–6★ gifts give one shard. Ember keeps her progress and gives no shards.</p></details>
      <label>6★ selection ticket<select id="km-type">
       <option value="">No ticket</option><option value="premium">Premium · all released 6★ operators</option>
       <option value="standard">Standard · excludes limited operators</option><option value="custom">Custom · choose the eligible operators</option></select></label>
-      <div class="kt-choices" id="km-pool" hidden>${opChoices(roster.filter(c=>c.rarity===6),'custom')}</div>
-     <p class="td-sub">One ticket per recipient. Its operator list is fixed when sent. Claimed tickets never expire.</p></fieldset>
+      <div class="kt-choices" id="km-pool" hidden>${opChoices(roster().filter(c=>c.rarity===6),'custom')}</div>
+     <p class="td-sub">Each student chooses one operator as soon as they claim.</p></fieldset>
      <fieldset><legend>Delivery</legend><div class="kt-line">
      <label>When<select id="km-when"><option value="now">Send now</option><option value="later">Schedule</option></select></label>
      <label id="km-dateRow" hidden>Send at · JST<input id="km-date" type="datetime-local"></label>
@@ -47,6 +48,22 @@
   const checkedVals=name=>Array.from(root.querySelectorAll('input[name="'+name+'"]:checked'),el=>el.value);
   const setChecks=(name,values)=>{for(const node of root.querySelectorAll('input[name="'+name+'"]'))node.checked=values.includes(node.value);};
   const tell=(txt,bad=false)=>{const el=$('status');el.hidden=!txt;el.textContent=txt;el.classList.toggle('kt-bad',bad);};
+  // Mount can precede the dashboard's live season read.
+  let rosterKey=roster().map(c=>c.id).join(',');
+  g.addEventListener?.('rpg:season',()=>{
+   const list=roster(),key=list.map(c=>c.id).join(',');
+   if(key===rosterKey||!root.isConnected)return;
+   rosterKey=key;
+   const ops=checkedVals('ops'),custom=checkedVals('custom');
+   $('operators').innerHTML=opChoices(list,'ops');
+   $('pool').innerHTML=opChoices(list.filter(c=>c.rarity===6),'custom');
+   setChecks('ops',ops);setChecks('custom',custom);
+   // Preserve the dispatch key while a send has an uncertain result.
+   if(ops.some(id=>!checkedVals('ops').includes(id))||($('type').value==='custom'&&custom.some(id=>!checkedVals('custom').includes(id)))){
+    tell('Season availability changed. Check the attached operators and ticket choices before sending.',true);
+   }
+   paint();
+  });
   function options(values=[]){
    const kind=$('kind').value;
    const choices=kind==='all'?[]:kind==='grades'?['1','2','3'].map(id=>[id,groups[id]]):kind==='classes'?Object.entries(groups):
@@ -57,7 +74,14 @@
    return {title:$('title').value,body:$('body').value,face:checkedVals('face')[0],type:$('type').value,days:$('days').value,
     ...Object.fromEntries(numbered.map(([key])=>[key,$(key).value])),ops:checkedVals('ops'),custom:checkedVals('custom'),schedule:$('when').value==='later'?$('date').value:''};
   }
-  function fill(d={},a={kind:'all',values:[]}){
+  function validateDraft(d){
+   const available=new Set(roster().map(c=>c.id));
+   const chosen=[...(d.ops||[]),...(d.type==='custom'?d.custom||[]:[])];
+   assert(chosen.every(id=>available.has(id)),'This draft contains unavailable operators. Check the season before editing.');
+   assert(!d.face||Object.hasOwn(stickers,d.face),'Update the game before editing a message with this sticker.');
+  }
+  function fill(d={},a={kind:'all',values:[]},ticket=null){
+   savedTicket=ticket;
    $('kind').value=a.kind;options(a.values);
    for(const key of ['title','body','type',...numbered.map(([key])=>key)])$(key).value=d[key]||'';
    $('days').value=String(d.days??7);$('when').value=d.schedule?'later':'now';$('date').value=d.schedule||'';
@@ -82,7 +106,8 @@
    $('send').textContent=edit?'Review changes':later?'Review schedule':'Review and send';
    $('send').disabled=busy||!checked||!recipients.length;
    try{
-    const m=compose({...d,schedule:d.schedule||'',title:d.title||'Your subject',body:d.body||'Your message will appear here.'},now());
+    const m=compose({...d,schedule:d.schedule||'',title:d.title||'Subject',body:d.body||'Message'},now(),savedTicket);
+    if(later&&!d.schedule)$('send').disabled=true;
     $('preview').innerHTML=letter(m,{},now(),true);
     $('detail').textContent=recipients.length+' students · '+(later?(d.schedule?date(m.at)+' JST':'Select a time'):'Send now')+' · '+(m.gift?'Gifts attached':'Announcement only');
    }catch(e){$('preview').textContent=error(e);$('detail').textContent='';$('send').disabled=true;}
@@ -95,11 +120,12 @@
   }
   async function editor(row){
    await ready();if(!students().length)await refresh();templates=await store.templates();templateOptions();
-   $('pane').hidden=false;$('history').hidden=true;active=true;
    if(row){
-    edit=row;const m=row.m,a=m.grant;
-    fill({...m,...a,ops:a.ops.map(o=>o.id),custom:a.pool,days:m.until?(m.until-m.at)/k.DAY:0,schedule:jst(m.at)},row.audience);
-   }else if(!$('caption').dataset.built){fill();}else{options(checkedVals('targets'));paint();}
+    const m=row.m,a=m.grant;
+    const draft={...m,...a,ops:a.ops.map(o=>o.id),custom:a.type==='custom'?a.pool:[],days:m.until?(m.until-m.at)/k.DAY:0,schedule:jst(m.at)};
+    validateDraft(draft);edit=row;fill(draft,row.audience,a);
+   }else if(edit||!$('caption').dataset.built){edit=null;fill();}else{options(checkedVals('targets'));}
+   $('pane').hidden=false;$('history').hidden=true;active=true;paint();
    $('caption').dataset.built='1';
   }
 
@@ -136,7 +162,7 @@
    }
    if(what==='load'||what==='delete'){
     assert(saved,'Select a template first.');
-    if(what==='load'){edit=null;fill(saved);tell('Template loaded. Check recipients and delivery time.');return;}
+    if(what==='load'){validateDraft(saved);const a=currentAudience();edit=null;fill(saved,a);tell('Template loaded. Check recipients and delivery time.');return;}
     if(!g.confirm('Delete template “'+saved.title+'”?'))return;
     await store.template(saved.key,null);templates=await store.templates();templateOptions();tell('Template deleted.');return;
    }
@@ -145,29 +171,32 @@
     await store.template(id,d);templates=await store.templates();templateOptions();$('templates').value=id;tell('Template saved without recipients or delivery date.');return;
    }
    if(what!=='send')return;
-   const d=draft(),old=edit;
+   const d=draft(),old=edit,reviewed=currentAudience(),shown=recipients.join('|');
    assert($('when').value!=='later'||d.schedule,'Choose a delivery date and time.');
    await ready();await refresh();
    const a=currentAudience();assert(a.ids.length,'Choose one or more eligible students.');
-   if(a.ids.join('|')!==recipients.join('|')){options(a.values);throw Error('The student list changed. Review the new recipients and try again.');}
-   const m=compose(d,now());
+   if(a.ids.join('|')!==shown||a.ids.join('|')!==reviewed.ids.join('|')){options(a.values);throw Error('The student list changed. Review the new recipients and try again.');}
+   assert(JSON.stringify(d)===JSON.stringify(draft()),'The available gifts changed. Review the message again.');
+   const m=compose(d,now(),savedTicket);
    const rewards=k.items(m).map(it=>it.kind==='operator'?it.name:it.name||fmt(it.amount)+' '+({coins:'Guild Coins',shard4:'4★ shards',shard5:'5★ shards',shard6:'6★ shards'})[it.kind]);
    if(!g.confirm([old?'Update scheduled mail?':d.schedule?'Schedule this message?':'Send this message now?',m.title,
     a.ids.length+' recipients · '+targetLabel(a),d.schedule?date(m.at)+' JST':'Immediate delivery',
     rewards.length?'Each student receives '+rewards.join(', '):'No rewards attached.',
     m.grant.type?'Ticket choices · '+m.grant.pool.map(v=>k.find(v).name).join(', '):'',
     preview?'Offline preview only. No real students will receive this.':'Delivered mail cannot be recalled.'].filter(Boolean).join('\n\n')))return;
-   await verifyTime();const final=compose(d,now());
+   await verifyTime();const final=compose(d,now(),savedTicket);
+   assert(JSON.stringify(final.grant)===JSON.stringify(m.grant)&&JSON.stringify(d)===JSON.stringify(draft()),'The available gifts changed. Review the message again.');
    // Reuse the dispatch ID across uncertain retries. A successful prior commit
    // will be detected by the revision check rather than duplicating gifts.
    pending=pending||old?.key||k.id();
-   await store.save(pending,old?.rev||0,final,a);
+   await store.save(pending,old?.rev||0,final,a,false,!!d.schedule);
    const note=(preview?'Preview · ':'')+(d.schedule?'Scheduled for '+date(final.at)+' JST':'Sent')+' · '+a.ids.length+' students.';
    edit=null;fill();tell(note);$('status').scrollIntoView?.({block:'nearest'});
   }
   root.addEventListener('input',e=>{
    if(busy)return;
    if(e.target===$('kind'))options();
+   if(e.target===$('type'))savedTicket=null;
    paint();
   });
   root.addEventListener('change',e=>{if(!busy&&e.target===$('kind')){options();paint();}});

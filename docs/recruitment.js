@@ -89,7 +89,8 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const b=banners[0];if(!b)return;
   $('bannerTitle').textContent=b.title;$('bannerKicker').textContent=b.kicker;$('bannerSubline').textContent=b.subtitle;$('bannerDesc').textContent=b.description;
   const art=$('bannerArt');art.style.backgroundImage=validArt(b.art)?`url("${b.art}")`:'';
-  const featured=catalog.find(x=>x.id===b.featured_character_id&&x.rarity===6);
+  const featured=catalog.find(x=>x.id===b.featured_character_id&&x.rarity===6&&
+   (window.RPG_SEASON?.recruitable(x)??(x.season!==2&&!x.limited)));
   const portrait=$('featuredOperatorArt');portrait.hidden=!featured;portrait.src=featured&&safeRosterArt(featured.art)?featured.art:'';
   $('featuredOperatorName').textContent=featured?`6★ FEATURED · ${featured.name.toUpperCase()}`:'6★ FEATURED OPERATOR';
   art.querySelector('.art-guide').hidden=!!validArt(b.art)||!!featured;
@@ -352,7 +353,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    const data=await r.json();
    // Ignore any old Standard banner still present in a cached file.
    const b=Array.isArray(data.banners)?data.banners.find(x=>x?.id==='featured'):null;
-   if(!b||!b.title||!b.tab)return;
+   if(!b||!b.title||!b.tab||!window.RPG_SEASON?.recruitable(b.featured_character_id))return;
    banners=[{id:'featured',tab:String(b.tab).slice(0,22),title:String(b.title).slice(0,70),kicker:String(b.kicker||'RECRUITMENT').slice(0,50),subtitle:String(b.subtitle||'').slice(0,110),description:String(b.description||'').slice(0,260),featured_character_id:/^[a-z][a-z0-9_]{0,39}$/.test(b.featured_character_id)?b.featured_character_id:'tavi',art:validArt(b.art)?b.art:null}];
    paint();
   }catch(e){console.warn('Featured banner configuration unavailable, showing built-in preview.',e);}
@@ -380,7 +381,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   // Text-only cloud overrides. A missing config doc means use the versioned JSON defaults.
   try{
    const result=await cloud.call('/api/recruitment/banners');
-   if(Array.isArray(result.banners)&&result.banners.length){
+   if(Array.isArray(result.banners)&&result.banners.length&&window.RPG_SEASON?.recruitable(result.banners[0].featured_character_id)){
     banners=window.RPG_RECRUITMENT_BANNERS.merge(banners,result.banners);
     paint();
     window.RPG_RECRUITMENT_REVEAL?.setFeatured?.(banners[0]?.featured_character_id);

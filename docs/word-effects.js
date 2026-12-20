@@ -3,6 +3,8 @@
   'use strict';
   // Each emblem uses a 24-unit grid. Only the accent path moves.
   const symbols = {
+    emberBlade:['M7 14 16 4 22 2 20 8 10 17ZM4 11l9 9M8 16l-5 5','M11 13l7-7M2 18l4 4M5 2v6M2 5h6'],
+    emberCut:['M2 6l6 6-6 6M22 6l-6 6 6 6','M15 2 9 22'],
     comet:['M17 2 5 13a5 5 0 1 0 7 7L22 6 11 15a3 3 0 1 1-4 0Z','M21 1 10 12M11 2 3 10M22 11l-5 7'],
     sun:['M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M9 12l3-3 3 3-3 3Z','M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2'],
     star:['M12 1 15 8 23 9 17 14 19 22 12 18 5 22 7 14 1 9 9 8Z','M12 8v7M9 11h6'],
@@ -56,6 +58,9 @@
     'duel-attack':['GHOST','shade','#bfadff','haze']
   };
   const skills = {
+    'operator-ember-ready':['SLASH','emberBlade','#ffdf77','ember-ready'],
+    'operator-ember-short':['CUT','emberCut','#ffaf98','ember-cut'],
+    'operator-ember-slow':['CUT ½','emberCut','#b6f9ff','ember-slow'],
     'operator-hound-prey':['PREY','wolf','#f7b4b4','hunt'],
     'operator-lupa-weakpoint':['WEAK POINT','moon','#ffe1b0','orbit'],
     'operator-chain-hex':['HEX','chain','#d5abff','haze'],
@@ -75,6 +80,14 @@
   // The two 144 x 28 half-bars meet under the badge. Each motif has a solid
   // silhouette, a steady contour, and a moving highlight. No text is drawn here.
   const patterns = {
+    emberBlade:['#ffcb41','arc',
+      'M0 5 106 14 0 16ZM30 21 141 12 38 25Z',
+      'M1 7 92 14 0 16M27 22 139 12 57 22',
+      'M0 15 109 14M25 22 137 12M89 9l3 9M86 15l10-3'],
+    emberCut:['#ff5c4a','claw',
+      'M0 2H18L31 14 18 26H0L12 14ZM34 2H46L60 14 46 26H34L48 14Z',
+      'M3 1 17 14 3 27M19 1 33 14 19 27M39 1 53 14 39 27M52 14H144',
+      'M8 2 22 14 8 26M35 2 49 14 35 26M63 21 129 10'],
     venom:['#8fee21','bubbles',
       'M0 9Q13 26 28 17T53 17Q68 26 79 21T104 21Q126 29 144 21V28H0Z M10 6a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M64 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
       'M0 9Q13 26 28 17T53 17Q68 26 79 21T104 21Q126 29 144 21 M26 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M84 14a5 5 0 1 0 10 0a5 5 0 1 0-10 0',
@@ -191,6 +204,7 @@
 
   // Operators and stages that share a small icon still get different bars.
   const variants = {
+    'operator-ember-slow':['#59dcff',...patterns.emberCut.slice(1)],
     'operator-hound-prey':['#ee254c','focus',
       'M3 3 42 9 66 21 33 17 12 11ZM72 21 98 9 141 3 129 11 107 17ZM29 0 56 4 64 14ZM108 0 83 4 75 14Z',
       'M8 5 39 10 62 20 30 15ZM78 20 101 10 134 5 110 15ZM22 19 53 27M85 27 119 19',

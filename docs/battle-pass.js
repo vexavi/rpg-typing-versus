@@ -84,7 +84,7 @@
  }
  const lockSvg='<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M3 6V4a3 3 0 0 1 6 0v2h1v8H2V6zm1.5 0h3V4a1.5 1.5 0 0 0-3 0z" fill="currentColor"/></svg>';
  function exclusive(){
-  const lim=state?.limited,cfg=state?.config||{};
+  const raw=state?.limited,lim=raw&&window.RPG_SEASON?.usable(raw.id)?raw:null,cfg=state?.config||{};
   const owned=!!(state?.limitedOwned||state?.pass?.limited);
   return {lim,owned,tier:cfg.limitedTier||30,art:lim?.art?media(lim.art):media(EXCLUSIVE_PLACEHOLDER),name:lim?.name||'???',
    ready:!!lim&&!owned&&(state?.pass?.tier||0)>=(cfg.limitedTier||30)};
@@ -183,13 +183,27 @@
  }
  // v148.38: the exclusive operator gets the same single-pull reveal as Recruitment (it is not
  // a pull: no coins, no pity). The reveal files are loaded only when needed.
- const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2','recruitment-reveal-sc.css?v=5'],js:'recruitment-reveal.js?v=178'};
+ const REVEAL_FILES={css:['recruitment-reveal.css?v=86.19','recruitment-reveal-op.css?v=1','recruitment-reveal-ef.css?v=2','recruitment-reveal-sc.css?v=5'],js:'recruitment-reveal.js?v=192'};
  let revealLoad=null;
  function loadReveal(){
-  if(window.RPG_RECRUITMENT_REVEAL)return Promise.resolve(true);
   if(revealLoad)return revealLoad;
-  for(const href of REVEAL_FILES.css)if(!document.querySelector(`link[href="${href}"]`)){const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.appendChild(l);}
-  revealLoad=new Promise(res=>{const sc=document.createElement('script');sc.src=REVEAL_FILES.js;sc.onload=()=>res(!!window.RPG_RECRUITMENT_REVEAL);sc.onerror=()=>{revealLoad=null;res(false);};document.head.appendChild(sc);});
+  if(window.RPG_RECRUITMENT_REVEAL)return Promise.resolve(true);
+  // Wait for the theme too. Otherwise a cold load can play the stars before the scene is styled.
+  const styles=REVEAL_FILES.css.map(href=>new Promise(done=>{
+   const existing=document.querySelector('link[href="'+href+'"]');
+   if(existing?.sheet){done(true);return;}
+   const l=existing||document.createElement('link');
+   l.onload=()=>done(true);
+   l.onerror=()=>{l.remove();done(false);};
+   if(!existing){l.rel='stylesheet';l.href=href;document.head.appendChild(l);}
+  }));
+  const script=new Promise(done=>{
+   const sc=document.createElement('script');sc.src=REVEAL_FILES.js;
+   sc.onload=()=>done(!!window.RPG_RECRUITMENT_REVEAL);
+   sc.onerror=()=>done(false);
+   document.head.appendChild(sc);
+  });
+  revealLoad=Promise.all([script,...styles]).then(([loaded])=>{if(!loaded)revealLoad=null;return loaded;});
   return revealLoad;
  }
  async function revealOperator(op){
@@ -326,13 +340,17 @@
  }
  // Use the normal operator reveal for mail, without touching pity or rolling a pull.
  async function revealMail(op,items){
+  const queue=Array.isArray(op)?[...op]:[op];
   const done=()=>window.RPG_ACQUIRE?.add(items,{now:true});
-  try{
-   if(!await loadReveal()||window.RPG_SCHOOL?.paused||!window.RPG_MAIL_HOME?.()){done();return;}
-   const R=window.RPG_RECRUITMENT_REVEAL;
-   R.configure({characters:[{id:op.id,name:op.name,rarity:6,art:op.art}]});
-   R.openResults([{id:op.id,rarity:6,duplicate:false,shards:0}],'KURO CH. · MAIL',{onComplete:done,skipLineup:true});
-  }catch(_){done();}
+  const next=()=>{
+   if(!queue.length||window.RPG_SCHOOL?.paused||!window.RPG_MAIL_HOME?.()){done();return;}
+   try{
+    const R=window.RPG_RECRUITMENT_REVEAL,c=queue.shift();
+    R.configure({characters:[{id:c.id,name:c.name,rarity:6,art:c.art}]});
+    R.openResults([{id:c.id,rarity:6,duplicate:false,shards:0}],'KURO CH. · MAIL',{onComplete:next,skipLineup:true});
+   }catch(_){done();}
+  };
+  try{if(await loadReveal())next();else done();}catch(_){done();}
  }
- window.RPG_PASS=Object.freeze({afterRun,open,load,revealMail,state:()=>state});
+ window.RPG_PASS=Object.freeze({afterRun,open,load,revealMail,loadReveal,state:()=>state});
 })(globalThis.RPG_SCHOOL?.game||{performance:{now:()=>performance.now()},setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a),setInterval:(...a)=>setInterval(...a),requestAnimationFrame:(...a)=>requestAnimationFrame(...a)});

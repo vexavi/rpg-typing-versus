@@ -4,8 +4,8 @@
 // Firebase is loaded separately AFTER local chapters are displayed.
 // Static Firebase imports blocked the entire editor if the CDN was unavailable.
 import './conquest-map.js?v=135.0';
-import './conquest-core.js?v=136.0';
-import {cleanStory,safeStoryImage,safeStoryAudio} from './story-format.mjs?v=141.0';
+import './conquest-core.js?v=192';
+import {cleanStory,safeStoryImage,safeStoryAudio} from './story-format.mjs?v=192';
 import {referencedImages,referencedMusic} from './story-asset-names.mjs?v=131.0';
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1';
 const DRAFT_KEY='rpg_story_teacher_draft_v87';

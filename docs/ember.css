@@ -1,0 +1,36 @@
+/* Ember • scarlet enamel, ivory edges and gilt chess pieces */
+#inputBar:has(.em-controls:not([hidden])) form,#inputBar:has(.em-controls:not([hidden])) input{min-width:0;flex:1}
+.em-controls{display:flex;align-items:center;gap:7px;flex:none}
+.em-controls[hidden],.em-controls button[hidden]{display:none!important}
+.em-controls span{color:#ffd998;text-shadow:0 0 7px #ff4528;font:bold 17px/1 system-ui;letter-spacing:1px}
+.em-controls button{border:1px solid #ffcf8e;background:linear-gradient(120deg,#a32138,#66192c);padding:7px 12px;color:#fff5df;font:900 12px/1.2 system-ui;letter-spacing:.08em;cursor:pointer;box-shadow:inset 0 0 0 2px #4d1724;border-radius:4px}
+.em-controls button:disabled{opacity:.53;filter:grayscale(.7);cursor:default}
+.em-controls button:enabled:hover{background:#b62e41}
+#wordLane .operator-ember-short{box-shadow:inset 4px 0 #ff735f,inset -4px 0 #ff735f,inset 0 0 15px #ff3d423d!important}
+#wordLane .operator-ember-slow{box-shadow:inset 4px 0 #87edff,inset -4px 0 #87edff,inset 0 0 15px #32cffa42!important}
+#wordLane .operator-ember-ready{outline:1px solid #ffcf62;outline-offset:-2px}
+#wordLane .wf-chip[data-action=ember-ready]{background:#40270b;border-color:#ffcc52;color:#ffe085}
+#wordLane .wf-chip[data-action=ember-cut]{background:#50151f;border-color:#ff8975;color:#ffcab8}
+#wordLane .wf-chip[data-action=ember-slow]{background:#092e40;border-color:#74e6ff;color:#bcf6ff}
+.cl-d-panel .em-description{font:500 clamp(12px,calc(1.1 * var(--vw, 1vw)),16px)/1.5 system-ui;color:#332d35;margin:10px 0}
+.cl-detail:has(#dArt[data-operator-id="ember"]) .cl-d-panel{overflow:auto}
+.em-fx{position:absolute;display:block;z-index:4;pointer-events:none;will-change:transform,opacity;font-style:normal}
+.em-blade{height:9px;background:linear-gradient(#ff2141,#ffaf77 22%,#fffdeb 42% 59%,#ff7e45 71%,#d00326);clip-path:polygon(0 80%,52% 0,100% 20%,43% 100%);filter:drop-shadow(0 0 4px #ff2800)}
+.em-trail{height:5px;transform-origin:14% 50%}
+.em-fx.em-word-cut{position:fixed;z-index:12000;height:6px}
+.em-spark{width:14px;height:3px;background:#ffefbd;box-shadow:0 0 6px 2px #ff491e;border-radius:100%}
+.em-chess,.em-small-sword,.em-pawn{font:normal 78px/1.2 'DejaVu Sans','Segoe UI Symbol',serif;color:#260f1b;-webkit-text-stroke:1.6px #ffc984;text-shadow:0 0 13px #fa4a35}
+.em-small-sword,.em-pawn{font-size:37px;color:#fff4d7;-webkit-text-stroke:1px #b13d26}
+.em-echo{width:clamp(160px,calc(19 * var(--vw, 1vw)),246px);aspect-ratio:2;filter:drop-shadow(0 0 5px #ff5647a3)}
+.em-echo.em-after{filter:sepia(1) saturate(8) hue-rotate(316deg) brightness(1.36);mix-blend-mode:screen}
+.em-echo img{display:block;width:100%;height:100%;object-fit:contain}
+.em-retry{position:fixed;z-index:25000;bottom:10%;left:50%;transform:translateX(-50%);background:#351423;color:#fff2dd;padding:14px 20px;border:1px solid #e49665;font:600 14px system-ui}
+
+.em-pout{pointer-events:none;position:fixed;z-index:2147483647;top:19%;left:50%;transform:translateX(-50%);display:flex;align-items:center;font-family:system-ui,sans-serif;animation:em-bounce .38s cubic-bezier(.22,1.65,.48,1);filter:drop-shadow(0 9px 11px #160b2659)}
+.em-pout img{position:relative;z-index:1;width:clamp(112px,calc(14 * var(--vw, 1vw)),180px);height:auto;transform:rotate(-7deg)}
+.em-pout div{position:relative;z-index:2;margin:-24% 0 0 -13px;color:#331521;background:#fffaf0;border:3px solid #401d27;border-radius:50%;font:900 30px/1 Arial,sans-serif;letter-spacing:4px;padding:0 17px 12px 21px;box-shadow:0 0 0 3px #fff}
+.em-pout div::before{content:"";position:absolute;width:11px;height:11px;bottom:0;left:5px;border-left:3px solid #401d27;border-bottom:3px solid #401d27;background:#fffaf0;transform:skew(-28deg) rotate(-12deg)}
+@keyframes em-bounce{from{transform:translate(-50%,-30px) scale(.4);opacity:0}to{transform:translate(-50%,0) scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.em-pout{animation:none}}
+
+:root.ak-theme body.adventure-client #inputBar:has(.em-controls:not([hidden])) #answerInput::placeholder{letter-spacing:.11em;font-size:clamp(13px,calc(1.3 * var(--vw, 1vw)),18px)}

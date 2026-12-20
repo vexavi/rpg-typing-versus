@@ -382,7 +382,8 @@ const META_KEY=k=>'rpgSparkMeta:'+k;
 const metaMs=c=>c==='vocabPools'?60*60000:META_MS;
 function sharedRead(c,id,fresh=false){const key=c+'/'+id,hit=metaCache.get(key),ttl=metaMs(c);
  if(!fresh&&hit&&Date.now()-hit.at<ttl)return hit.promise;
- if(!fresh&&!hit){try{const v=JSON.parse(localStorage.getItem(META_KEY(key))||sessionStorage.getItem(META_KEY(key))||'null');if(v&&Date.now()-v.at>=0&&Date.now()-v.at<ttl){const e={at:v.at,promise:Promise.resolve(v.data)};metaCache.set(key,e);return e.promise;}}catch(_){}}
+ if(!fresh&&!hit){try{const v=JSON.parse(localStorage.getItem(META_KEY(key))||sessionStorage.getItem(META_KEY(key))||'null');if(v&&Date.now()-v.at>=0&&Date.now()-v.at<ttl&&
+   !(key==='systemConfig/current'&&v.data?.season2?.on===true)){const e={at:v.at,promise:Promise.resolve(v.data)};metaCache.set(key,e);return e.promise;}}catch(_){}}
  const entry={at:Date.now(),pending:true,promise:read(c,id)};metaCache.set(key,entry);entry.promise.catch(()=>{if(metaCache.get(key)===entry)metaCache.delete(key);});
  entry.promise.then(data=>{entry.pending=false;if(metaCache.get(key)===entry&&data!=null)try{localStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(_){try{sessionStorage.setItem(META_KEY(key),JSON.stringify({at:entry.at,data}));}catch(__){/* full: memory only */}}}).catch(()=>{});
  return entry.promise;}
@@ -427,6 +428,14 @@ async function recruitmentBanners(){
  if(data===undefined){data=await read('recruitmentConfig','banners');try{localStorage.setItem(BANNER_KEY,JSON.stringify({at:Date.now(),data}));}catch(_){}}
  return {ok:true,revision:Number(data?.revision)||0,banners:Array.isArray(data?.banners)?data.banners.filter(b=>b?.id==='featured').slice(0,1):[]};
 }
+async function studentBanners(){
+ const season=await seasonState(),cfg=await recruitmentBanners();
+ return {...cfg,banners:cfg.banners.filter(b=>{
+  const id=b.featured_character_id;
+  if(id==='cadence'||id==='heart')return false;
+  return !LOCKED_IDS.has(id)||season.season===2&&season.released.includes(id);
+ })};
+}
 async function recruitmentBannersAdmin(body={}){
  await teacher();
  const action=body.action||'load';
@@ -453,6 +462,14 @@ async function recruitmentBannersAdmin(body={}){
   if(theme){if(!/^#[0-9a-f]{6},#[0-9a-f]{6},#[0-9a-f]{6}$/.test(theme))err('Invalid animation colors.');obj.intro_theme=theme;}
   return obj;
  });
+ // v191 a Season 2 operator can only be featured in Season 2, and featuring one releases it for good
+ // (it stays in the Recruitment pool when the banner moves on).
+ {const fid=safe[0].featured_character_id,c=((await rosterCatalog()).characters||[]).find(x=>x.id===fid);
+  if(c&&opSeason(c)>=2){
+   const st=await seasonState(true);
+   if(st.season<2)err(`${c.name||fid} is a Season 2 operator. Start Season 2 on the Teacher Dashboard first.`);
+   if(!st.released.includes(fid))await seasonPatch(cur=>{cur.released[fid]=true;return cur;});
+  }}
  const target=ref('recruitmentConfig','banners');
  // v148.11: featured_since = the revision at which the current featured operator was put on
  // the banner. A re-run (Kurone → Tavi → Kurone) gets a new value, so the Recruitment intro
@@ -477,8 +494,8 @@ async function recruitmentBannersAdmin(body={}){
   // Older rules (v148.9) do not know the new optional fields: save the banner text anyway.
   result=await write(false);
   warning=safe[0].intro_theme
-   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V187_COMPLETE.txt (Firebase setup page), then save again.'
-   :'Banner text saved. Publish FIRESTORE_RULES_V187_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
+   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V200_COMPLETE.txt (Firebase setup page), then save again.'
+   :'Banner text saved. Publish FIRESTORE_RULES_V200_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
  }
  return {ok:true,revision:result.revision,banners:result.rows,warning};
 }
@@ -769,8 +786,6 @@ async function rankSubmit(b){const p=await currentPlayer(b,RANKED_COPY);
  * Claims are idempotent per ranking token / Story attempt; no daily cap. */
 const GUILD_MAX_BALANCE=1000000000;
 const guildUUID=x=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(x||''));
-// v148.9: finishing an operator's "Who Am I?" lesson pays once per operator (5★/6★ only).
-const WHOAMI_COINS=100;
 // ---- v148.85 Adventure territory rewards + Heat (territory-ramp.js) ----
 // First full clear of a territory: 1000 coins. Repeats: 100 (5 a day per territory), then 50.
 // The Heat state lives on the player (adventure.hard.<territory>); only this player writes it.
@@ -873,29 +888,10 @@ async function flushRewards(b){
 async function guildClaim(b){
  // v169 Firebase saver: Normal / Adventure coins only need who you are here (every one of these claims re-reads the
  // player inside its own transaction), so a player copy up to 10 minutes old is used, as Ranked and the Battle Pass
- // claim already do. A run longer than 5 minutes no longer reads the player again first. Who Am I? keeps the
- // 5-minute copy: it checks the operator you own before its transaction.
- const p=await currentPlayer(b,String(b.mode||'')==='whoami'?{}:RANKED_COPY),mode=String(b.mode||'');
- if(!['normal','story','territory'].includes(mode)&&mode!=='whoami')err('This mode does not earn Guild Coins.');
+ // claim already do.
+ const p=await currentPlayer(b,RANKED_COPY),mode=String(b.mode||'');
+ if(!['normal','story','territory'].includes(mode))err('This mode does not earn Guild Coins.');
  if(mode==='territory')return territoryClaim(p,b); // v148.85
- if(mode==='whoami'){
-  const id=String(b.character_id||'');
-  if(!auraId(id)||!p.player.recruitment?.owned?.[id])err('Recruit this operator first.');
-  if(await operatorRarity(id)<5)err('Who Am I? rewards are for 5★ and 6★ operators.');
-  const refKey=`whoami-${id}`,receiptRef=ref('guildClaims',`${p.id}__${refKey}`);
-  return {...await runTransaction(db,async tx=>{
-   const playerSnap=await tx.get(p.playerRef);
-   if(!playerSnap.exists()||playerSnap.data().disabled)err('Player no longer active.');
-   const oldCoins=Number(playerSnap.data().recruitment?.coins);
-   if(!Number.isSafeInteger(oldCoins)||oldCoins<0)err('Guild Coin wallet is invalid.');
-   if((await tx.get(receiptRef)).exists())return {ok:true,awarded:0,coins:oldCoins,duplicate:true};
-   if(oldCoins+WHOAMI_COINS>GUILD_MAX_BALANCE)err('Guild Coin storage limit reached.');
-   const correct=Math.max(1,Math.min(1000000,Math.trunc(Number(b.correct)||1))),incorrect=Math.max(0,Math.min(1000000,Math.trunc(Number(b.incorrect)||0)));
-   tx.set(receiptRef,{publicId:p.id,claimKey:refKey,mode,coins:WHOAMI_COINS,correct,incorrect,runToken:null,stageId:id,attemptId:null,firstClear:true,createdAt:serverTimestamp()});
-   tx.update(p.playerRef,{'recruitment.coins':oldCoins+WHOAMI_COINS,'recruitment.lastClaimId':`${p.id}__${refKey}`});
-   return {ok:true,awarded:WHOAMI_COINS,coins:oldCoins+WHOAMI_COINS,duplicate:false};
-  }),provisional:true};
- }
  if(!p.player.recruitment||!Number.isInteger(p.player.recruitment.coins))err('Guild Coin wallet is missing. Ask teacher to migrate this card.');
  const correct=Number(b.correct),incorrect=Number(b.incorrect);
  if(!Number.isSafeInteger(correct)||!Number.isSafeInteger(incorrect)||correct<0||incorrect<0||correct>1000000||incorrect>1000000||!correct)err('Invalid run answer counts.');
@@ -1067,13 +1063,79 @@ async function namesOnBoards(id,final){
 }
 // Mode Select asks every 5 minutes: a player copy older than 4 minutes is read again (at most 1 read per check).
 async function nameCheck(b){const p=await currentPlayer(b,{maxAge:4*60000});return {ok:true,name_reset:needsName(p),name:shownName(p),was:String(p.player.nameReset?.was||'')};}
-async function profile(b,verifiedPlayer=null){const p=verifiedPlayer||await currentPlayer(b),d=p.player;const owned=Object.keys(d.recruitment?.owned||{}).filter(id=>auraId(id)&&!RETIRED_OPERATORS.has(id));const safe=sanitizedCosmetics(d);
- return {ok:true,public_id:p.id,name:d.username,selected_character:safe.featured,cosmetics:safe,adventure:activeAdventure(d.adventure),tournament:d.tournament||{},collection:{owned:['mc',...owned],available:['mc',...owned]},recruitment:{coins:Math.max(0,Math.trunc(Number(d.recruitment?.coins)||0)),permits:0,pity_six:Math.max(0,Number(d.recruitment?.pity_six)||0),pity_five:Math.max(0,Number(d.recruitment?.pity_five)||0),featured_guarantee:!!d.recruitment?.featured_guarantee,status:'classroom-browser-reported',daily_claimed:d.recruitment?.lastDailyDate===getJstDate(),...shardWallet(d.recruitment),auras:d.recruitment?.auras||{},owned:Object.fromEntries(Object.entries(d.recruitment?.owned||{}).filter(([id])=>!RETIRED_OPERATORS.has(id)))},tutorial:d.tutorial||{version:1,step:5}};}
+async function finishEmber(b){
+ const p=await currentPlayer(b);
+ if(!b.card_code||b.pid!==p.id||!window.RPG_EMBER)err('Reopen Adventure with the correct card.');
+ return runTransaction(db,async tx=>{
+  const snap=await tx.get(p.playerRef),player=snap.data();
+  if(!player||player.disabled||!window.RPG_EMBER.owned(player))err('Claim Ember in Kurone Mail first.');
+  if((player.ember?.runs||0)>b.base)return {ok:true,ember:player.ember,stale:player.ember.last!==b.id};
+  const ember=window.RPG_EMBER.advance(player.ember,b);
+  if(ember!==player.ember)tx.update(p.playerRef,{ember});
+  return {ok:true,ember};
+ });
+}
+async function profile(b,verifiedPlayer=null){
+ const p=verifiedPlayer||await currentPlayer(b);
+ // Shared with bootstrap and the subpages. A failed settings read cannot open the next season.
+ const gate=await seasonState().catch(()=>({season:1,released:[]}));
+ const original=p.player,rec=original.recruitment||{};
+ const available=values=>Object.fromEntries(Object.entries(values||{}).filter(([id])=>window.RPG_SEASON?.usable(id,gate)??!LOCKED_IDS.has(id)));
+ const d={...original,recruitment:{...rec,owned:available(rec.owned),auras:available(rec.auras)}};
+ const owned=Object.keys(d.recruitment?.owned||{}).filter(id=>auraId(id)&&!RETIRED_OPERATORS.has(id));const safe=sanitizedCosmetics(d);
+ return {ok:true,public_id:p.id,name:d.username,selected_character:safe.featured,cosmetics:safe,adventure:activeAdventure(d.adventure),tournament:d.tournament||{},collection:{owned:['mc',...owned],available:['mc',...owned]},recruitment:{coins:Math.max(0,Math.trunc(Number(d.recruitment?.coins)||0)),permits:0,pity_six:Math.max(0,Number(d.recruitment?.pity_six)||0),pity_five:Math.max(0,Number(d.recruitment?.pity_five)||0),featured_guarantee:!!d.recruitment?.featured_guarantee,ember:d.ember||null,status:'classroom-browser-reported',daily_claimed:d.recruitment?.lastDailyDate===getJstDate(),...shardWallet(d.recruitment),auras:d.recruitment?.auras||{},owned:Object.fromEntries(Object.entries(d.recruitment?.owned||{}).filter(([id])=>!RETIRED_OPERATORS.has(id)))},tutorial:d.tutorial||{version:1,step:5}};}
 
 // Share one freshly verified account snapshot only within this login request.
 // v148.63: teacher game-mode switches. Missing = open, so older setups keep every mode.
 const FEATURE_KEYS=['normal','practice','adventure','ranked'];
 function featureFlags(data){const f=data?.features&&typeof data.features==='object'?data.features:{};return Object.fromEntries(FEATURE_KEYS.map(k=>[k,f[k]!==false]));}
+// v191 Season 2: systemConfig/current.season2 = {on:true, released:{<id>:true}, startedAt}. Missing = Season 1.
+// Operators marked "season":2 in gacha_catalog.json join the Recruitment pool only once released, and cannot be
+// used (battles, showcase, Ranked ghosts) before Season 2 starts. Students get it with the bootstrap they already load.
+const LOCKED_IDS=new Set(['falcone','freya','proxy','strix','lappi','spite','atlas','atone','cadence']);
+function seasonInfo(){return {season:1,released:[]};}
+function syncClassSeason(st){
+ const before=window.RPG_SEASON?.state?.()?.season||1;
+ try{
+  const last=localStorage.getItem('rpgClassSeasonSeen');
+  if((last==='2')!==(st.season===2)||before===2&&st.season===1){
+   localStorage.removeItem(BANNER_KEY);localStorage.removeItem('rpgSparkPassCfg');
+   passConfigCache=null;rankedConfigCache=null;clearRankedMemo();
+  }
+  localStorage.removeItem('rpgSeason');
+  localStorage.setItem('rpgClassSeasonSeen',String(st.season));
+ }catch(_){}
+ window.RPG_SEASON?.set?.(st);
+}
+async function seasonState(fresh=false){
+ let data=null;try{data=await sharedRead('systemConfig','current',fresh);}catch(e){syncClassSeason(seasonInfo(null));if(transportFailure(e)||isQuota(e))throw e;}
+ const st=seasonInfo(data);syncClassSeason(st);
+ return st;
+}
+const opSeason=c=>Number(c?.season)>=2?2:1;
+const seasonPullable=(c,st)=>opSeason(c)<2||(st.season>=2&&st.released.includes(c.id));
+// Teacher: change systemConfig/current.season2 (one transaction; like the mode switches it bumps the settings
+// revision, and a class without per-mode revisions gets them pinned at today's value so no duel in progress is voided).
+async function seasonPatch(fn){
+ const target=ref('systemConfig','current');
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(target);if(!snap.exists())err('Firebase setup incomplete. Open Firebase setup on the Teacher Dashboard first.');
+  const old=snap.data(),cur=old.season2&&typeof old.season2==='object'?old.season2:{};
+  const next=fn({on:cur.on===true,released:{...(cur.released&&typeof cur.released==='object'?cur.released:{})},...(cur.startedAt?{startedAt:cur.startedAt}:{})});
+  if(!next)return;
+  const rev=Number(old.revision)||1,patch={season2:next,revision:rev+1,updatedAt:serverTimestamp()};
+  if(!old.modeRevisions)patch.modeRevisions={normal:rev,challenge:rev,shared:rev};
+  tx.update(target,patch);
+ });
+ forgetMeta();
+}
+// (limited Season 2 operators such as Cadence are Battle Pass rewards, so they have no Recruitment switch)
+async function seasonRoster(){return ((await rosterCatalog()).characters||[]).filter(c=>opSeason(c)>=2&&!c.limited&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id)&&[4,5,6].includes(c.rarity));}
+async function seasonAdmin(b={}){
+ await teacher();
+ if(b.action&&b.action!=='load')err('Install the full v201 game before starting the next season.');
+ return {ok:true,season:1,released:[],operators:[]};
+}
 async function bootstrapPlayer(b){
  const player=await currentPlayer(b),details=await profile(b,player);
  // Card identity lets a same-tab return to Mode Select skip a separate card check.
@@ -1086,7 +1148,8 @@ async function bootstrapPlayer(b){
   // the game can mark them as hidden from students.
   const flags=featureFlags(cfg);
   const features=player?.player?.staffBypass===true?{...Object.fromEntries(FEATURE_KEYS.map(k=>[k,true])),bypass:true,closed:FEATURE_KEYS.filter(k=>!flags[k])}:flags;
-  return {ok:true,card,profile:details,progress:{ok:true,...details.adventure},vocab:words,features};
+  const season=seasonInfo(cfg);try{window.RPG_SEASON?.set?.(season);}catch(_){}
+  return {ok:true,card,profile:details,progress:{ok:true,...details.adventure},vocab:words,features,season}; // v191
  }finally{clearTimeout(timer);}
 }
 // Each new profile has tutorial.version=0. Profiles created in older builds do not,
@@ -1124,7 +1187,7 @@ async function recruitmentState(b={}){
  return {ok:true,coins:Math.max(0,Math.trunc(Number(r.coins)||0)),...shardWallet(r),pity_six:Number(r.pity_six)||0,pity_five:Number(r.pity_five)||0,featured_guarantee:!!r.featured_guarantee,
    // v148.16: the daily free 10-pull was replaced by the Battle Pass (coins per tier) and the beginner bonus.
    dailyClaimed:false,dailyEligible:false,beginner:Number(p.player.tutorial?.version??1)>=1?beginnerReady(p.player.adventure?.xp,r.beginnerClaims):{...beginnerReady(0,r.beginnerClaims),ready:0},tutorialClaimed:!!r.tutorialClaimed,
-   lastDrawId:r.lastDrawId||null,lastDrawMode:r.lastDrawMode||null,lastDrawResults:r.lastDrawResults||[]};
+   lastDrawId:r.lastDrawId||null,lastDrawMode:r.lastDrawMode||null,lastDrawResults:r.lastDrawResults||[],season:await seasonState()}; // v191
 }
 async function recruitmentPull(b={}){
  // v148.49: a card scanned in another tab must not make the pull's receipt fail the rules. v158.3: the remembered
@@ -1141,9 +1204,11 @@ async function recruitmentPull(b={}){
  if(mode!=='paid'&&count!==10)err('Only ten-pulls are free.');
  const roster=await rosterCatalog();
  // Limited (Battle Pass) operators are never in the recruitment pool.
- const pool=(roster.characters||[]).filter(c=>[4,5,6].includes(c.rarity)&&!c.limited&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id));
- const config=await recruitmentBanners();
+ // v191 Season 2 operators only once the teacher has released them (the featured one counts as released).
+ const config=await studentBanners(),season=await seasonState();
  const featured=String(config.banners?.[0]?.featured_character_id||roster.featured_character_id||'tavi');
+ const pool=(roster.characters||[]).filter(c=>[4,5,6].includes(c.rarity)&&!c.limited&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id)&&
+  (seasonPullable(c,season)||(c.id===featured&&season.season>=2)));
  if(!pool.some(c=>c.id===featured&&c.rarity===6))err('The featured 6-star operator is missing from the roster.');
  const date=getJstDate(),now=Date.now();
  const clientId=String(b.request_id||'');
@@ -1374,7 +1439,8 @@ function noteDuel(id,season,reset,opponent,won){
 }
 function duelPace(g,season){
  if(!g||g.season!==season||!Array.isArray(g.ops)||g.ops.length!==2||
-    !g.ops.every(op=>typeof op==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(op)&&(!window.RPG_DUEL?.OP_IDS||window.RPG_DUEL.OP_IDS.includes(op)))||
+    !g.ops.every(op=>typeof op==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(op)&&(!window.RPG_DUEL?.OP_IDS||window.RPG_DUEL.OP_IDS.includes(op))&&
+     (window.RPG_SEASON?.usable(op)??!LOCKED_IDS.has(op)))|| // v199 reject locked ghost operators before Season 2
     !Number.isInteger(g.dur)||g.dur<=0||g.dur>600||!Array.isArray(g.w)||g.w.length<20||g.w.length>1000)return 0;
  let correct=0,last=-1;
  for(const event of g.w){
@@ -1599,28 +1665,33 @@ async function rankedAdmin(body={}){
  const list=rankedStandings(raw,season).map(e=>({...e,lastScore:extra.get(e.id)?.lastScore||0,updatedAt:extra.get(e.id)?.updatedAt||0}));
  return {ok:true,season,resetAt:rankedConfigCache?.resetAt?.toMillis?.()||null,endsAt:rankedConfigCache?.endsAt??null,awayCap:rankedConfigCache?.awayCap??RANKED.awayCap,teacherGain:await readTeacherGain(),lean:await lean(),entries:list};
 }
+function passSettings(c){
+ // v148.19: Season 1's exclusive is Heart at pass level 15 until a teacher saves other settings.
+ return {season:Number.isInteger(c?.season)&&c.season>=1?c.season:1,limitedId:!c?PASS_DEFAULT_LIMITED:typeof c?.limitedId==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(c.limitedId)?c.limitedId:'',
+  limitedTier:Number.isInteger(c?.limitedTier)&&c.limitedTier>=1?c.limitedTier:PASS.limitedTier,
+  // v148.18: the season countdown on the pass is hidden unless a teacher turns it on.
+  showTimeLeft:c?.showTimeLeft===true,endsAt:typeof c?.endsAt==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(c.endsAt)?c.endsAt:''};
+}
 async function passConfig(fresh=false){
  const PASS_CFG_MS=30*60000; // v158.3 30 min in localStorage (was 5 min per tab): the season settings rarely change
  if(!fresh&&passConfigCache&&Date.now()-passConfigCache.at<PASS_CFG_MS)return passConfigCache.data;
  if(!fresh&&!passConfigCache){try{const v=JSON.parse(localStorage.getItem('rpgSparkPassCfg')||'null');if(v&&Date.now()-v.at>=0&&Date.now()-v.at<PASS_CFG_MS){passConfigCache=v;return v.data;}}catch(_){}} // v148.88
  let c=null;try{c=await read('passConfig','current');}catch(e){if(transportFailure(e)||isQuota(e))throw e;c=null;}
- // v148.19: Season 1's exclusive is Heart at pass level 15 until a teacher saves other settings.
- const data={season:Number.isInteger(c?.season)&&c.season>=1?c.season:1,limitedId:!c?PASS_DEFAULT_LIMITED:typeof c?.limitedId==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(c.limitedId)?c.limitedId:'',
-  limitedTier:Number.isInteger(c?.limitedTier)&&c.limitedTier>=1?c.limitedTier:PASS.limitedTier,
-  // v148.18: the season countdown on the pass is hidden unless a teacher turns it on.
-  showTimeLeft:c?.showTimeLeft===true,endsAt:typeof c?.endsAt==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(c.endsAt)?c.endsAt:''};
+ const data=passSettings(c);
  passConfigCache={at:Date.now(),data};try{localStorage.setItem('rpgSparkPassCfg',JSON.stringify(passConfigCache));}catch(_){}return data;
 }
 async function passLimitedInfo(cfg){
  if(!cfg.limitedId)return null;
  const c=((await rosterCatalog()).characters||[]).find(x=>x.id===cfg.limitedId);
+ if(c&&opSeason(c)>=2&&!window.RPG_SEASON?.pullable(c,await seasonState()))return null;
  return c?{id:c.id,name:c.name||c.id,rarity:c.rarity,art:c.art||`assets/recruitment/${c.id}.webp`}:null;
 }
 async function passState(b={}){
  const p=await currentPlayer(b),cfg=await passConfig(),date=getJstDate();
  const pass=passCurrent(p.player.pass,cfg.season,date);
- return {ok:true,pass,missions:missionProgress(pass),rules:PASS,config:cfg,limited:await passLimitedInfo(cfg),
-  limitedOwned:!!p.player.recruitment?.owned?.[cfg.limitedId],beginner:beginnerReady(p.player.adventure?.xp,p.player.recruitment?.beginnerClaims),
+ const limited=await passLimitedInfo(cfg);
+ return {ok:true,pass,missions:missionProgress(pass),rules:PASS,config:limited?cfg:{...cfg,limitedId:''},limited,
+  limitedOwned:!!limited&&!!p.player.recruitment?.owned?.[cfg.limitedId],beginner:beginnerReady(p.player.adventure?.xp,p.player.recruitment?.beginnerClaims),
   coins:Math.max(0,Math.trunc(Number(p.player.recruitment?.coins)||0))};
 }
 async function passClaim(b={}){
@@ -1687,6 +1758,8 @@ async function passConfigAdmin(body={}){
   if(!(season>=1&&season<=999))err('Season must be 1–999.');
   if(!(limitedTier>=1&&limitedTier<=500))err('Limited tier must be 1–500.');
   if(limitedId&&!/^[a-z][a-z0-9_]{0,39}$/.test(limitedId))err('Invalid operator.');
+  // v192 a Season 2 operator (Cadence) can be the pass exclusive only once Season 2 has started
+  {const c=((await rosterCatalog()).characters||[]).find(x=>x.id===limitedId);if(c&&opSeason(c)>=2&&(await seasonState(true)).season<2)err(`${c.name||limitedId} is a Season 2 operator. Start Season 2 on the Teacher Dashboard first.`);}
  }else{
   // Teacher Dashboard: only the countdown display changes.
   showTimeLeft=body.showTimeLeft===true;endsAt=String(body.endsAt||'');
@@ -1830,7 +1903,7 @@ async function storyProgress(b){
   delete out._stages;return out;
  },e=>{try{localStorage.removeItem(TERRITORY_KEY);}catch(_){}throw e;});
 }
-const READ_ONLY_PATHS=new Set(['ping','/api/player/name-check','/api/rules/status','/api/ranked/ladder','/api/ranked/season','/api/duel/find','/api/pass/state','/api/oppass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners']);
+const READ_ONLY_PATHS=new Set(['ping','/api/player/name-check','/api/rules/status','/api/ranked/ladder','/api/ranked/season','/api/duel/find','/api/pass/state','/api/oppass/state','/api/config/version','/api/adventure/resume','/api/adventure/bootstrap','/api/profile','/api/tutorial/state','/api/recruitment/state','/api/vocab/load','/api/rankings','/api/recruitment/banners','/api/season']);
 const readOnly=(path,body)=>READ_ONLY_PATHS.has(path)||(path==='/api/rankings/icon'&&body?.action!=='set')||(path==='/api/adventure/progress'&&body?.action==='load');
 // v148.49 Which Firebase rules are published? rulesInfo/<version> may only be read under the
 // newest rules (the document itself never exists). 'current' | 'old' | 'unknown'.
@@ -1879,6 +1952,7 @@ async function route(path,body={}){
  if(path==='/api/adventure/resume')return resumeCard();
  if(path==='/api/adventure/progress')return adventureProgress(body);
  if(path==='/api/adventure/bootstrap')return bootstrapPlayer(body);
+ if(path==='/api/ember/finish')return finishEmber(body);
  if(path==='/api/profile')return profile(body);
  if(path==='/api/player/name-check')return nameCheck(body); // v161 name reset
  if(path==='/api/player/rename')return renameSelf(body);
@@ -1902,8 +1976,10 @@ async function route(path,body={}){
  if(path==='/api/aura/change')return auraChange(body);
  if(path==='/api/vocab/load')return vocab(body);
  if(path==='/api/vocab/admin')return vocabAdmin(body);
- if(path==='/api/recruitment/banners')return recruitmentBanners();
+ if(path==='/api/recruitment/banners')return studentBanners();
  if(path==='/api/recruitment/banners/admin')return recruitmentBannersAdmin(body);
+ if(path==='/api/season')return seasonState(body.fresh===true).then(st=>({ok:true,...st})); // v191
+ if(path==='/api/season/admin')return seasonAdmin(body); // v191
  if(path==='/api/cards/list')return cardsList();
  if(path==='/api/cards/set-class')return setClass(body);
  if(path==='/api/rankings/start')return rankStart(body);

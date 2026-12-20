@@ -1970,6 +1970,7 @@ const achOverlay = document.getElementById("achOverlay");
     return cardName || localName || "Player";
   }
 
+  function emberMedia(s){return window.RPG_EMBER?.path(s)||s;}
   function getIntroCharacterMeta(){
     const charId = getSelectedOperator(); // Equipped operator is the only visual character selection.
     const map = {
@@ -1978,8 +1979,8 @@ const achOverlay = document.getElementById("achOverlay");
     };
     // The player may feature any operator they have actually recruited.
     const owned = window.ADVENTURE_PLAYER?.recruitment?.owned || {};
-    if(Object.prototype.hasOwnProperty.call(owned,charId) && /^[a-z][a-z0-9_]{0,39}$/.test(charId)){
-      map[charId] = {name:window.RPG_OPERATOR_PASSIVES?.RULES?.[charId]?.name||charId.replace(/_/g,' '),path:`assets/recruitment/${charId}.webp`};
+    if(Object.prototype.hasOwnProperty.call(owned,charId) && /^[a-z][a-z0-9_]{0,39}$/.test(charId) && (window.RPG_SIM_MODE||(window.RPG_SEASON?.usable(charId)??!!(window.RPG_OPERATOR_PASSIVES?.RULES?.[charId]&&!window.RPG_OPERATOR_PASSIVES.RULES[charId].placeholder)))){
+      map[charId] = {name:window.RPG_OPERATOR_PASSIVES?.RULES?.[charId]?.name||charId.replace(/_/g,' '),path:emberMedia(`assets/recruitment/${charId}.webp`)};
     }
     const meta = map[charId] || map.mc;
     return { id: map[charId] ? charId : "mc", name: meta.name, src: window.RPG_MEDIA?.url(meta.path) || meta.path };
@@ -2726,7 +2727,7 @@ function setBgm(src, loop=true, autoplay=true){
   });
   // Recruitment brings its own music: stop the menu track first.
   window.RPG_MENU_BGM_STOP=()=>{if(isMenuTrack(currentBgm))stopBgm();};
-  // v148.23: leaving for another page (Collection, Tutorial, Who Am I?…) fades the music out first.
+  // v148.23: leaving for another page (Collection, Tutorial…) fades the music out first.
   function leaveWithMusicFade(url,ms=450){
     const current=window.RPG_MOTION?.leave(url);
     if(current===false)return;
@@ -3056,7 +3057,8 @@ async function completeConquestEncounter(reveal){
   const core=window.RPG_CONQUEST,run=core?.run;
   if(!run||gameState!=='playing')return;
   gameState='stageclear';setInputsEnabled(false);stopBgm();pauseStageClock();
-  const step=core.finishEncounter({index:storySquad.index,knockedOut:storySquad.knockedOut,hp:playerHp,passiveHp:operatorPassive?.getMaxHpBonus?.()||0,damage:Math.ceil(damageTakenThisStage-1e-8),correct:guildCorrectThisRun,incorrect:mistakes,attemptId:guildStoryAttemptId,unranked:runLocalOnly||!!window.RPG_V66_DISCONNECTED||!navigator.onLine});
+  s2StageClear(); // v192 Proxy steps back, Atlas's revive, Season 2 progress saved for the next stage
+  const step=core.finishEncounter({noHeal:!s2Healable(),index:storySquad.index,knockedOut:storySquad.knockedOut,hp:playerHp,passiveHp:operatorPassive?.getMaxHpBonus?.()||0,damage:Math.ceil(damageTakenThisStage-1e-8),correct:guildCorrectThisRun,incorrect:mistakes,attemptId:guildStoryAttemptId,unranked:runLocalOnly||!!window.RPG_V66_DISCONNECTED||!navigator.onLine});
   if(!step)return;
   if(!step.final){
     if(!await reveal||core.run!==run||gameState!=='stageclear')return;
@@ -3066,6 +3068,7 @@ async function completeConquestEncounter(reveal){
     if(choice==='retreat'){core.abort();resetGame(false);window.RPG_STORY.openMap(launchStoryStage);return;}
     return launchStoryStage(step.next);
   }
+  emberFinish();
   let saved=false,coins=0,heatNote='';
   // v161 coins and pass points of the territory wait for its result screen (they used to show before it)
   const releaseRewards=window.RPG_ACQUIRE?.hold?.()||(()=>{});
@@ -3474,8 +3477,8 @@ function showModeSelectScreen(opts){
     return {id,name:id==='mc'?adventurePlayerDisplayName():(rule?.name||id.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())),
       rarity:rule?.rarity||0,passive:rule?.title||'No passive',
       description:rule?.description||'Default character · No operator passive.',
-      fullArt:id==='mc'?'assets/characters/mc.webp':`assets/recruitment/${id}.webp`,
-      icon:`assets/profile-icons/${id}.webp`};
+      fullArt:id==='mc'?'assets/characters/mc.webp':emberMedia(`assets/recruitment/${id}.webp`),
+      icon:emberMedia(`assets/profile-icons/${id}.webp`)};
   };
   const operatorImgSrc=path=>window.RPG_MEDIA?.url?.(path)||path;
   const addOperatorImg=(element,path)=>{
@@ -3501,8 +3504,9 @@ function showModeSelectScreen(opts){
     const info=operatorMeta(getShowcaseOperator());
     hero.querySelector('.operator-hero-name').textContent=info.name;
     hero.querySelector('.operator-hero-rarity').textContent=info.rarity?'★'.repeat(info.rarity):'DEFAULT';
-    if(shownId!==info.id){
-      shownId=info.id;
+    const key=info.id==='ember'?info.fullArt:info.id;
+    if(shownId!==key){
+      shownId=key;
       heroImg.classList.remove('operator-art-visible');
       heroImg.dataset.fallback='';
       addOperatorImg(heroImg,info.fullArt);
@@ -3510,6 +3514,7 @@ function showModeSelectScreen(opts){
       requestAnimationFrame(()=>heroImg.classList.add('operator-art-visible'));
     }
   };
+  hero.emRefresh=refreshHero;
   const openOperatorSelector=()=>{
     if(overlay.querySelector('.operator-selection-backdrop'))return;
     const ids=ownedOperatorIds();
@@ -4000,11 +4005,11 @@ function showModeSelectScreen(opts){
   const storyBgmRow=document.querySelector('#storyStatusPanel .bgmRow');
   const storyContinuesLine=document.getElementById('storyContinuesLine');
   const storyOperatorName=id=>id==='mc'?adventurePlayerDisplayName():String(window.RPG_OPERATOR_PASSIVES?.RULES?.[id]?.name||id).replace(/_/g,' ');
-  const storyArtUrl=id=>window.RPG_MEDIA?.url?.(id==='mc'?'assets/characters/mc.webp':`assets/recruitment/${id}.webp`)|| (id==='mc'?'assets/characters/mc.webp':`assets/recruitment/${id}.webp`);
-  const storyIconUrl=id=>window.RPG_MEDIA?.url?.(`assets/profile-icons/${id}.webp`)||`assets/profile-icons/${id}.webp`;
+  const storyArtUrl=id=>window.RPG_MEDIA?.url?.(id==='mc'?'assets/characters/mc.webp':emberMedia(`assets/recruitment/${id}.webp`))|| (id==='mc'?'assets/characters/mc.webp':emberMedia(`assets/recruitment/${id}.webp`));
+  const storyIconUrl=id=>window.RPG_MEDIA?.url?.(emberMedia(`assets/profile-icons/${id}.webp`))||emberMedia(`assets/profile-icons/${id}.webp`);
   // v119: smaller pre-framed lineup art, independently cropped from the originals.
   // Original recruitment art and boss sprites remain untouched.
-  const storyDeploymentArtUrl=id=>window.RPG_MEDIA?.url?.(`assets/deployment/${id}.webp`)||`assets/deployment/${id}.webp`;
+  const storyDeploymentArtUrl=id=>window.RPG_MEDIA?.url?.(emberMedia(`assets/deployment/${id}.webp`))||emberMedia(`assets/deployment/${id}.webp`);
   function clearStorySquadSwitch(){
     window.RPG_SQUAD_TUTORIAL?.cancelKnockout();
     if(storySquadSwitchTimer!==null){clearTimeout(storySquadSwitchTimer);storySquadSwitchTimer=null;}
@@ -4054,7 +4059,7 @@ function showModeSelectScreen(opts){
         const portrait=document.createElement('img');portrait.alt='';portrait.src=storyIconUrl(id);
         portrait.onerror=()=>{portrait.onerror=null;portrait.src='assets/profile-icons/mc.webp';};
         const name=document.createElement('span');name.textContent=storyOperatorName(id);
-        const state=document.createElement('small');state.textContent=storySquad.knockedOut.includes(i)?'KO':i===storySquad.index?'ACTIVE':storySquad.bench&&Number.isFinite(storySquad.bench[i])?'BENCH':'NEXT';
+        const state=document.createElement('small');state.textContent=storySquad.knockedOut.includes(i)?'KO':id==='proxy'&&s2Proxy?(s2Proxy.in?'ON FIELD':'SUPPORT'):i===storySquad.index?(s2ProxyIn()?'WAITING':'ACTIVE'):storySquad.bench&&Number.isFinite(storySquad.bench[i])?'BENCH':'NEXT';
         cell.append(portrait,name,state);storySquadRoster.appendChild(cell);
       });
     }
@@ -4071,10 +4076,12 @@ function showModeSelectScreen(opts){
     // Selection is restricted to genuinely owned operators plus the same three starter trials.
     // v148.9: opts.slots=1 turns the same screen into Normal Mode's single Operator Select.
     const SLOTS=[1,2,3].includes(opts.slots)?opts.slots:3,single=SLOTS===1; // v148.27: 2 = Ranked
-    const owned=ownedOperatorIds();
+    const owned=ownedOperatorIds().filter(id=>!(SLOTS===1&&id==='proxy')); // v192 Proxy supports a squad: not in single-operator modes
+    // Ranked uses two places and always retains free choice.
+    const emberLead=owned.includes('ember')&&window.RPG_EMBER?.leads(SLOTS);
     const available=[...new Set(owned)];
     if(!single)for(const id of ['alden','livia','kade']){
-      if(available.length<3&&window.RPG_OPERATOR_PASSIVES?.RULES?.[id]&&!available.includes(id))available.push(id);
+      if(available.filter(op=>!emberLead||op!=='kurone').length<3&&window.RPG_OPERATOR_PASSIVES?.RULES?.[id]&&!available.includes(id))available.push(id);
     }
     if(available.length<SLOTS)return null;
     return await new Promise(resolve=>{
@@ -4111,9 +4118,10 @@ function showModeSelectScreen(opts){
         rarity:id==='mc'?0:Number(window.RPG_OPERATOR_PASSIVES?.RULES?.[id]?.rarity||4),
         trial:!owned.includes(id)
       })).sort((a,b)=>Number(a.trial)-Number(b.trial)||b.rarity-a.rarity||a.name.localeCompare(b.name));
-      // Start with all three slots empty: selections must be made 1 -> 2 -> 3.
+      // Use the normal READY flow. The first slot is prefilled for a newly claimed Ember.
       let selected=[];
-      if(single&&opts.preselect&&available.includes(opts.preselect))selected=[opts.preselect];
+      if(emberLead)selected=['ember'];
+      else if(single&&opts.preselect&&available.includes(opts.preselect))selected=[opts.preselect];
       let activeSlot=0;
       let lockedCount=0; // number of confirmed operators; only the next slot can be edited
       let rarityFilter='all';
@@ -4143,7 +4151,8 @@ function showModeSelectScreen(opts){
         card.append(number,image,label);
         // v148.98 tap the current box to open the operator list (it expands out of the box)
         const plus=make('span','storySquadSlotPlus','+');plus.setAttribute('aria-hidden','true');card.appendChild(plus);
-        card.addEventListener('click',()=>{if(i!==lockedCount)return;activeSlot=i;message.textContent='';openPop();});
+        if(i===0&&emberLead)card.addEventListener('click',()=>window.RPG_EMBER.pout(selectScreen));
+        else card.addEventListener('click',()=>{if(i!==lockedCount)return;activeSlot=i;message.textContent='';openPop();});
         const slotAction=make('div','storySquadSlotAction');
         holder.append(card,slotAction);
         lineup.appendChild(holder);
@@ -4229,13 +4238,16 @@ function showModeSelectScreen(opts){
           card.append(pic,details,status);
           // v148.10: Kurone must lead the squad (slot 1), so her Shoutout always has teammates.
           const kuroneBlocked=!single&&op.id==='kurone'&&lockedCount!==0&&pos<0;
+          const proxyBlocked=op.id==='proxy'&&lockedCount===0&&pos<0; // v192 Proxy can't lead the squad
           // v148.94 operators already locked into an earlier slot are greyed out and can't be picked again.
           const taken=pos>=0&&pos<lockedCount;
           if(taken){card.classList.add('is-taken');card.disabled=true;card.setAttribute('aria-disabled','true');card.title=`${op.name} is already in your squad.`;}
           if(kuroneBlocked){card.classList.add('kurone-blocked');status.textContent='1ST ONLY';card.title='Kurone can only be the 1st operator.';}
+          if(proxyBlocked){card.classList.add('kurone-blocked');status.textContent='NOT 1ST';card.title='Proxy supports the squad: pick him 2nd or 3rd.';}
           card.addEventListener('click',()=>{
             if(lockedCount>SLOTS-1)return;
             if(kuroneBlocked){message.textContent='Kurone must be 1st!';window.RPG_KURONE_NOTIFY?.();return;}
+            if(proxyBlocked){message.textContent='Proxy supports the squad: pick him 2nd or 3rd!';return;}
             const occupied=selected.indexOf(op.id);
             if(occupied>=0 && occupied!==lockedCount){
               message.textContent='Already selected.';return;
@@ -4259,7 +4271,7 @@ function showModeSelectScreen(opts){
           holder.classList.toggle('confirmed',confirmed);
           holder.classList.toggle('empty',!id);
           holder.classList.toggle('locked',locked && !confirmed);
-          card.disabled=locked;
+          card.disabled=locked&&!(i===0&&emberLead);
           card.setAttribute('aria-pressed',String(i===activeSlot));
           card.setAttribute('aria-label',`Life ${i+1}: ${op?.name||'Empty'}${locked?', select previous operator first':i===activeSlot?', selected':''}`);
           if(id){
@@ -4277,6 +4289,11 @@ function showModeSelectScreen(opts){
           name.textContent=op?.name||(locked?'LOCKED':single?'SELECT OPERATOR':`SELECT ${['FIRST','SECOND','THIRD'][i]}`);
           stars.textContent=op?'★'.repeat(op.rarity):'';
           state.textContent=confirmed?'LOCKED IN':op?(op.trial?'TRIAL · TAP TO CHANGE':'TAP TO CHANGE'):(locked?'':'TAP TO CHOOSE');
+          if(i===0&&emberLead){
+            state.textContent='FIRST UNTIL 2★';
+            card.setAttribute('aria-label','Ember · First until 2 stars');
+            card.classList.add('em-first');
+          }
           // There is only one READY button. It physically moves under the current slot.
           slotAction.replaceChildren();
           if(i===lockedCount)slotAction.appendChild(ready);
@@ -4301,6 +4318,7 @@ function showModeSelectScreen(opts){
           await new Promise(resolve=>setTimeout(resolve,250));
           selectMount.inert=false;
         }
+        selectScreen.querySelector('.em-pout')?.remove();
         selectMount.replaceChildren();
         selectScreen.hidden=true;
         overlay.inert=previousInert;
@@ -4315,7 +4333,9 @@ function showModeSelectScreen(opts){
       window.addEventListener('keydown',keys);
       cancel.addEventListener('click',()=>{globalThis.RPG_SFX?.slideOut?.();finish(null);}); // v148.43
       reset.addEventListener('click',()=>{
-        closePop(false);selected=[];lockedCount=0;activeSlot=0;message.textContent='';render();
+        closePop(false);selected=[];lockedCount=0;activeSlot=0;message.textContent='';
+        if(emberLead){selected=['ember'];window.RPG_EMBER.pout(selectScreen);}
+        render();
         cards[0].card.focus();
       });
       ready.addEventListener('click',()=>{
@@ -4336,7 +4356,8 @@ function showModeSelectScreen(opts){
         opts.onLocked?.(lockedCount,{roster:rosterList,ready,slot:slotNow}); // v148.54 guides can follow each slot
       });
       render();cards[0].card.focus();
-      opts.onOpen?.({roster:rosterList,ready,slot:slotNow});
+      if(emberLead)opts.onPick?.('ember',ready);
+      else opts.onOpen?.({roster:rosterList,ready,slot:slotNow});
       window.RPG_MOTION?.stagger(lineup.children,26,46);
     });
   }
@@ -4355,7 +4376,7 @@ function showModeSelectScreen(opts){
   // v148.10: the next operator is the first squad member that is neither active nor
   // knocked out. Without Shoutout swaps this is exactly index+1 (the old order).
   function storyNextAvailable(){
-    for(let i=0;i<storySquad.ids.length;i++)if(i!==storySquad.index&&!storySquad.knockedOut.includes(i))return i;
+    for(let i=0;i<storySquad.ids.length;i++)if(i!==storySquad.index&&!storySquad.knockedOut.includes(i)&&storySquad.ids[i]!=='proxy')return i; // v192 Proxy is support, not a life
     return -1;
   }
   // Kurone's helpers live outside this squad block; tolerate their absence.
@@ -4378,6 +4399,7 @@ function showModeSelectScreen(opts){
       if(currentMode==='shared'&&typeof duelRt!=='undefined'&&duelRt)duelRt.swap(stageElapsedSec(),activeOperatorId); // v148.71 the ghost remembers when your 1st operator fell
       operatorPassive=window.RPG_OPERATOR_PASSIVES?.create(activeOperatorId,currentMode,undefined,!!window.RPG_CONQUEST?.run)||null;
       globalThis.RPG_FX?.prepare?.(activeOperatorId);
+      s2Make(); // v192
       playerMaxHp=BASE_PLAYER_MAX_HP+(operatorPassive?.getMaxHpBonus?.()||0);
       if(window.RPG_CONQUEST?.run)playerMaxHp=window.RPG_CONQUEST.stats(activeOperatorId,operatorPassive?.getMaxHpBonus?.()||0).hp;
       // A swapped-out (benched) operator returns with the HP they left with.
@@ -4396,6 +4418,7 @@ function showModeSelectScreen(opts){
         resumeStageClock();storySquadGraceUntil=kind==='swap'?0:stageElapsedSec()+2;
         window.RPG_CH1_SPECIAL?.start(currentMode,storySelectedStage?.id||'',stageElapsedSec());
         const stageEffect=operatorPassive?.onStageStart?.(playerHp,stageElapsedSec(),wordsOnField);
+        s2StageStart(); // v192
         if(stageEffect?.type==='fletcher-last-stand')renderFletcherStatus(stageElapsedSec());
         if(typeof heartDeployed==='function')heartDeployed(stageElapsedSec());
         gameState='playing';setInputsEnabled(true);renderStorySquad();renderProfileHeader();
@@ -4411,12 +4434,275 @@ function showModeSelectScreen(opts){
   const operatorModeEligible=()=>['normal','practice','story','challenge','shared'].includes(currentMode);
   const ownedOperatorIds=()=>{
     const data=window.ADVENTURE_PLAYER?.recruitment?.owned||{};
-    const safe=Object.keys(data).filter(id=>/^[a-z][a-z0-9_]{0,39}$/.test(id)&&!['mc','crimson_knight','silver_knight'].includes(id));
+    const safe=Object.keys(data).filter(id=>/^[a-z][a-z0-9_]{0,39}$/.test(id)&&!['mc','crimson_knight','silver_knight'].includes(id)&&
+      (window.RPG_SIM_MODE||(window.RPG_SEASON?.usable(id)??!!(window.RPG_OPERATOR_PASSIVES?.RULES?.[id]&&!window.RPG_OPERATOR_PASSIVES.RULES[id].placeholder)))); // v191 Season 2 operators only once Season 2 has started (Stage Test: all)
     return ['mc',...safe.sort()];
   };
   let selectedOperatorId=null;
   let activeOperatorId='mc';
   let operatorPassive=null;
+  // ---- v192 Season 2 passives (season2-passives.js) --------------------------------------------------------
+  // `s2` is the active Season 2 operator's controller (Atone, Spite, Atlas, Lappi, Falcone, Freya, Strix, Cadence).
+  // Squad support lives here: Proxy's tag-ins and Friendship, Strix's Gentle Care from reserve, Atlas's revive.
+  let s2=null,s2Shield=0,s2SilenceUntil=0,s2HudEl=null,s2HudText='',s2DepthEl=null,s2DepthKey='',s2HudAt=-1;
+  let s2Proxy=null,s2Care=0,s2Atlas={clears:0,used:false};
+  const S2=()=>window.RPG_S2;
+  // Penalties a benched operator's own passive deals keep ticking against that operator (not Proxy).
+  const S2_OWN_PENALTY=new Set(['Moonlit Ambush timeout','Contract debt','Pending damage']);
+  const s2Healable=()=>!s2ProxyIn()&&activeOperatorId!=='atone';
+  function s2ProxyIn(){return !!s2Proxy?.in;}
+  function s2Api(){return {
+    words:()=>wordsOnField,depth:w=>s2Depth(w),msg:t=>pushMsg(t,true),fx:s2Signal,
+    mark:(w,kind,emoji)=>s2MarkWord(w,kind,emoji),unmark:w=>s2UnmarkWord(w),
+    hurt:(n,why)=>damagePlayer(n,why),heal:(n,src)=>s2HealActive(n,src),healLowest:(n,src)=>s2HealLowest(n,src),
+    shield:(n,cap,src)=>s2AddShield(n,cap,src),silence:sec=>s2Silence(sec),cleanse:w=>s2Cleanse(w),negative:w=>s2Negative(w)};}
+  function s2Signal(id,event,details){s2HudAt=-1;try{window.RPG_S2_FX?.cue(id,event,details);}catch(_){}}
+  function s2Make(){
+    window.RPG_S2_FX?.reset();
+    try{s2?.cleanup?.();}catch(_){}
+    s2=null;
+    const lib=S2();if(!lib||!lib.isS2(activeOperatorId)||activeOperatorId==='proxy'||!operatorModeEligible())return;
+    s2=lib.create(activeOperatorId,{mode:currentMode,api:s2Api()});
+    const run=window.RPG_CONQUEST?.run;
+    if(s2&&run&&currentMode==='story'){const saved=run.s2?.ops?.[activeOperatorId];if(saved)s2.restore?.(saved);}
+  }
+  function s2Drop(){window.RPG_S2_FX?.reset();wordLane?.classList?.remove('s2-proxy-in','s2-silence');try{s2?.cleanup?.();}catch(_){}s2=null;s2Shield=0;s2HudText='';s2HudEl?.remove();s2HudEl=null;s2DepthEl?.remove();s2DepthEl=null;s2DepthKey='';}
+  // Squad state at the start of a run (Conquest keeps it between stages in run.s2).
+  function s2SquadInit(){
+    s2Proxy=null;s2Care=0;s2Atlas={clears:0,used:false};s2SilenceUntil=0;
+    if(!storySquad.enabled)return;
+    const run=currentMode==='story'?window.RPG_CONQUEST?.run:null,saved=run?.s2||{};
+    const idx=storySquad.ids.indexOf('proxy');
+    if(idx>0){const p=saved.proxy||{};s2Proxy={idx,hp:Number.isFinite(p.hp)?p.hp:S2().RULES.proxy.hp,friend:Math.max(0,Math.min(60,Number(p.friend)||0)),
+      ko:!!p.ko||storySquad.knockedOut.includes(idx)||(Number.isFinite(p.hp)&&p.hp<=0),in:false,streak:0,wait:S2().proxyTagDelay(),prog:0,boost:0};
+      if(s2Proxy.ko&&!storySquad.knockedOut.includes(idx))storySquad.knockedOut.push(idx);}
+    s2Care=Number(saved.care)||0;
+    if(saved.atlas)s2Atlas={clears:Number(saved.atlas.clears)||0,used:!!saved.atlas.used};
+  }
+  function s2SaveRun(){
+    const run=currentMode==='story'?window.RPG_CONQUEST?.run:null;if(!run)return;
+    const ops={...(run.s2?.ops||{})};
+    if(s2&&!s2ProxyIn()){const v=s2.save?.();if(v)ops[s2.id]=v;else delete ops[s2.id];}
+    for(const i of storySquad.knockedOut){const id=storySquad.ids[i];if(id)delete ops[id];} // a knocked-out operator loses its passive progress
+    run.s2={ops,care:s2Care,atlas:{...s2Atlas},proxy:s2Proxy?{hp:s2Proxy.hp,friend:s2Proxy.friend,ko:s2Proxy.ko}:null};
+  }
+  function s2StageStart(){
+    wordLane?.removeAttribute?.('data-sw-paused');
+    window.RPG_S2_FX?.reset();
+    const t=stageElapsedSec();
+    if(s2ProxyIn())s2TagOut('stage');
+    wordLane?.classList?.remove('s2-silence');
+    s2Shield=0;
+    if(s2Proxy){s2Proxy.streak=0;s2Proxy.wait=S2().proxyTagDelay();}
+    try{s2?.stageStart?.(t);}catch(e){console.warn('s2 stageStart',e);}
+    s2HudAt=-1;
+  }
+  // Stage won: Proxy steps back without a shield, Atlas counts the clear and may revive a fallen teammate (Conquest).
+  function s2StageClear(){
+    if(s2ProxyIn())s2TagOut('stage');
+    const run=currentMode==='story'?window.RPG_CONQUEST?.run:null;
+    if(run&&storySquad.enabled&&storySquad.ids.includes('atlas')){
+      const ai=storySquad.ids.indexOf('atlas');
+      if(activeOperatorId==='atlas'&&storySquad.index===ai)s2Atlas.clears++;
+      if(!s2Atlas.used&&s2Atlas.clears>=S2().RULES.atlas.reviveAfter&&!storySquad.knockedOut.includes(ai)){
+        const i=storySquad.knockedOut.find(k=>k!==ai&&storySquad.ids[k]!=='proxy');
+        if(i!==undefined){
+          const id=storySquad.ids[i],bonus=window.RPG_OPERATOR_PASSIVES?.RULES?.[id]?.maxHpBonus||0;
+          const max=window.RPG_CONQUEST.stats(id,bonus).hp;
+          storySquad.knockedOut=storySquad.knockedOut.filter(k=>k!==i);
+          storySquad.bench[i]=window.RPG_CONQUEST.q(Math.ceil(max*S2().RULES.atlas.revivePct*10-1e-9)/10);
+          s2Atlas.used=true;s2Signal('atlas','rescue');pushMsg(`ATLAS · GUARDIAN OF THE FALLEN · ${storyOperatorName(id).toUpperCase()} RETURNS`,true);
+          if(typeof kuroneSave==='function')kuroneSave();renderStorySquad();
+        }
+      }
+    }
+    s2SaveRun();
+  }
+  // A typed word was cleared (after the engine's own passive). Returns extra boss damage.
+  function s2Correct(w){
+    const t=stageElapsedSec();let bonus=0;
+    if(s2ProxyIn()){ // Proxy's own words: no Friendship and no progress for the benched operator
+      s2Proxy.streak++;s2HudAt=-1;
+      if(s2Proxy.streak>=S2().RULES.proxy.back)s2TagOut('back');
+      return 0;
+    }
+    let fx=null;try{fx=s2?.correct?.(w,t)||null;}catch(e){console.warn('s2 correct',e);}
+    if(fx?.bonus)bonus+=fx.bonus;
+    if(fx?.pushOthers)s2PushAll(fx.pushOthers,w);
+    if(fx?.terror)s2PushOne(fx.terror,w);
+    if(fx?.spawnPause)spawnAccMs=0;
+    const p=s2Proxy;
+    if(p&&!p.ko){
+      const R=S2().RULES.proxy,before=S2().friendTier(p.friend);
+      p.friend=Math.min(R.friendMax,p.friend+1);
+      const tier=S2().friendTier(p.friend);
+      if(tier>before){s2Signal('proxy','friend');pushMsg(`PROXY · ${['ACQUAINTANCE','COMPANION','CLOSE FRIEND','BEST FRIEND'][tier]}`,true);}
+      if(p.boost>0){bonus+=1;p.boost--;}
+      if(tier>=1){p.prog++;if(p.prog>=R.healEvery){p.prog=0;if(s2HealActive(1,'PROXY · COMPANION'))s2Signal('proxy','heal');if(tier>=2){p.boost=R.boostWords;s2Signal('proxy','boost');pushMsg('PROXY · CLOSE FRIEND (+1 × 3)',true);}}}
+    }
+    const si=storySquad.enabled?storySquad.ids.indexOf('strix'):-1;
+    if(si>=0&&si!==storySquad.index&&!storySquad.knockedOut.includes(si)){
+      s2Care++;if(s2Care>=S2().RULES.strix.careEvery){s2Care=0;if(s2HealActive(1,'STRIX · GENTLE CARE'))s2Signal('strix','heal');}
+    }
+    if(bonus>0&&operatorStageWithoutBoss()){addScore(Math.round(bonus*10));bonus=0;}
+    return bonus;
+  }
+  // A wrong answer. true = the typo costs no HP (Cadence's Encore).
+  function s2Mistake(){
+    if(s2ProxyIn()){s2Proxy.streak=0;s2HudAt=-1;return false;}
+    try{return !!s2?.mistake?.(stageElapsedSec())?.guard;}catch(_){return false;}
+  }
+  // Incoming damage before HP: shields, then the operator's own absorbers. Returns what is left.
+  function s2Absorb(amount,reason){
+    if(!(amount>0))return amount;
+    const t=stageElapsedSec();
+    if(s2ProxyIn()){
+      if(S2_OWN_PENALTY.has(reason)){
+        s2Proxy.regHp=Math.max(0,s2Proxy.regHp-amount);
+        pushMsg(`${storyOperatorName(s2Proxy.regId).toUpperCase()} takes ${operatorUnits(amount)} (${reason})`,true);
+        if(s2Proxy.regHp<=0){s2TagOut('regular-down');playerHp=0;onPlayerDeath();}
+        return 0;
+      }
+      return amount; // Proxy takes it himself: no shields, no Barrier
+    }
+    if(s2Shield>0){const a=Math.min(s2Shield,amount);s2Shield-=a;amount-=a;globalThis.RPG_FX?.guard?.('block',operatorUnits(a));if(amount<=1e-9)return 0;}
+    let a=0;try{a=s2?.absorb?.(amount,reason,t)||0;}catch(_){}
+    if(a>0){amount-=a;globalThis.RPG_FX?.guard?.('block',operatorUnits(a));}
+    return amount>1e-9?amount:0;
+  }
+  function s2HpDamage(n,reason){if(s2ProxyIn())return;try{s2?.hpDamage?.(n,reason,stageElapsedSec());}catch(_){}}
+  function s2HealActive(n,src){
+    if(!s2Healable()||!(playerHp>0)||playerHp>=playerMaxHp)return false;
+    playerHp=Math.min(playerMaxHp,playerHp+n);if(window.RPG_CONQUEST?.run)playerHp=window.RPG_CONQUEST.q(playerHp);
+    pushMsg(`${src} (+${operatorUnits(n)} HP)`,true);uiCache.playerHpStr=null;updateUI();return true;
+  }
+  // The living squad member with the lowest HP (never Atone, never Proxy).
+  function s2HealLowest(n,src){
+    const cands=[];
+    if(s2Healable()&&playerHp>0&&playerHp<playerMaxHp)cands.push({i:storySquad.enabled?storySquad.index:-1,hp:playerHp,active:true});
+    if(storySquad.enabled)storySquad.ids.forEach((id,i)=>{
+      if(i===storySquad.index||storySquad.knockedOut.includes(i)||id==='atone'||id==='proxy')return;
+      const b=storySquad.bench?.[i];if(!Number.isFinite(b))return;
+      const bonus=window.RPG_OPERATOR_PASSIVES?.RULES?.[id]?.maxHpBonus||0;
+      const max=window.RPG_CONQUEST?.run?window.RPG_CONQUEST.stats(id,bonus).hp:BASE_PLAYER_MAX_HP+bonus;
+      if(b<max)cands.push({i,hp:b,max,id});
+    });
+    if(!cands.length)return false;
+    const c=cands.sort((a,b)=>a.hp-b.hp)[0];
+    if(c.active)return s2HealActive(n,src);
+    storySquad.bench[c.i]=Math.min(c.max,c.hp+n);if(typeof kuroneSave==='function')kuroneSave();
+    pushMsg(`${src} · ${storyOperatorName(c.id).toUpperCase()} (+${operatorUnits(n)} HP)`,true);renderStorySquad();return true;
+  }
+  function s2AddShield(n,cap,src){
+    const before=s2Shield;s2Shield=Math.max(s2Shield,Math.min(cap,s2Shield+n));
+    if(s2Shield>before)pushMsg(`${src} (🛡 ${operatorUnits(s2Shield)})`,true);updateUI();return s2Shield>before;
+  }
+  function s2Silence(sec){s2SilenceUntil=Math.max(s2SilenceUntil,stageElapsedSec()+sec);wordLane?.classList?.add('s2-silence');}
+  function s2Silenced(t=stageElapsedSec()){return s2SilenceUntil>0&&t<s2SilenceUntil;}
+  // Removable negative word effects: Ranked ghost 🎯 marks and Chapter 1 Repression mist.
+  function s2Negative(w){return !!(w&&(w.duelMark||w.el?.classList?.contains('rift-repressed')));}
+  function s2Cleanse(w){
+    if(!w)return false;let done=false;
+    if(w.duelMark){duelMarkCleared(w);w.el?.classList?.remove('duel-mark');duelTag(w,w.duelAttack?'👻':'');done=true;}
+    if(w.el?.classList?.contains('rift-repressed')){window.RPG_CH1_SPECIAL?.clearRepression?.(w);w.el?.classList?.remove('rift-repressed');done=true;}
+    if(done){w.el?.classList?.add('s2-cleansed');setTimeout(()=>w.el?.classList?.remove('s2-cleansed'),600);}
+    return done;
+  }
+  function s2MarkWord(w,kind,emoji){
+    if(!w?.el)return;
+    let tag=w.el.querySelector(':scope > .s2-tag');
+    if(!tag){tag=document.createElement('span');tag.className='s2-tag';tag.setAttribute('aria-hidden','true');w.el.appendChild(tag);}
+    if(!window.RPG_S2_FX?.mark(tag,kind))tag.textContent=emoji||'';
+    w.el.dataset.s2=kind;w.el.classList.add('s2-marked');
+  }
+  function s2UnmarkWord(w){if(!w?.el)return;w.el.querySelector(':scope > .s2-tag')?.remove();delete w.el.dataset.s2;w.el.classList.remove('s2-marked');}
+  // How far a falling word has travelled toward the place it will land (0 = top, 1 = landing on the stack).
+  function s2Depth(w){
+    if(!w||!Number.isFinite(w.y))return 0;
+    const h=laneHeight();
+    const landed=wordsOnField.reduce((n,x)=>n+(x.state==='landed'?wordRows(x):0),0);
+    const base=Number.isFinite(w.spawnBaseCount)?w.spawnBaseCount:landed;
+    const target=w.ignoreCollision?h-30*wordRows(w):h-30*(base+(w.groupIndex||0)+wordRows(w));
+    return target>0?Math.max(0,w.y)/target:1;
+  }
+  function s2Push(w,frac){if(!w||w.state!=='falling'||!Number.isFinite(w.y))return;w.y=Math.max(0,w.y-frac*laneHeight());setWordY(w.el,w.y);w.el?.classList?.add('s2-pushed');setTimeout(()=>w.el?.classList?.remove('s2-pushed'),500);}
+  function s2PushAll(frac,except){for(const w of wordsOnField)if(w!==except&&w.state==='falling'&&!w.duelAttack)s2Push(w,frac);}
+  function s2PushOne(frac,except){const w=wordsOnField.filter(x=>x!==except&&x.state==='falling'&&!x.duelAttack&&x.el?.dataset?.s2!=='wolf'&&Number.isFinite(x.y)).sort((a,b)=>b.y-a.y)[0];if(w)s2Push(w,frac);}
+  function s2WordFall(w,t){if(!s2)return 1;try{const m=s2.wordFall(w,t);return Number.isFinite(m)&&m>0?m:1;}catch(_){return 1;}}
+  function s2SpawnPaused(t){try{return !!s2?.spawnPaused?.(t);}catch(_){return false;}}
+  function s2SpawnMult(t){try{return s2?.spawnMult?.(t)||1;}catch(_){return 1;}}
+  function s2HasteMult(m,t){try{return s2?s2.hasteMult(m,t):m;}catch(_){return m;}}
+  function s2StatusIn(kind,sec){if(!s2||s2ProxyIn())return sec;try{const v=s2.statusIn(kind,sec,stageElapsedSec());return Number.isFinite(v)?v:sec;}catch(_){return sec;}}
+  // ---- Proxy: a support who tags in on a timer (squad slot 2 or 3, never a combat life) ----
+  function s2TagIn(){
+    const p=s2Proxy,R=S2().RULES.proxy;
+    p.in=true;p.streak=0;p.regId=activeOperatorId;p.regHp=playerHp;p.regMax=playerMaxHp;p.stash=s2Shield;s2Shield=0;
+    try{s2?.bench?.(true);}catch(_){}
+    activeOperatorId='proxy';playerMaxHp=R.hp;playerHp=Math.max(0,Math.min(R.hp,p.hp));
+    globalThis.RPG_FX?.prepare?.('proxy');wordLane?.classList?.add('s2-proxy-in');
+    s2Signal('proxy','enter');
+    pushMsg(`PROXY · TAG IN! ${R.back} CORRECT IN A ROW TO SWAP BACK`,true);
+    uiCache.playerHpStr=null;renderStorySquad();renderProfileHeader();updateUI();
+  }
+  // kind: 'back' (5 in a row) · 'ko' (Proxy is down) · 'stage' (the stage ended) · 'regular-down'
+  function s2TagOut(kind){
+    const p=s2Proxy;if(!p?.in)return;
+    p.in=false;p.streak=0;p.hp=kind==='ko'?0:Math.max(0,playerHp);
+    activeOperatorId=p.regId;playerMaxHp=p.regMax;playerHp=p.regHp;s2Shield=p.stash||0;p.stash=0;
+    try{s2?.bench?.(false);}catch(_){}
+    wordLane?.classList?.remove('s2-proxy-in');
+    if(kind==='ko'||kind==='back')s2Signal('proxy',kind);
+    if(kind==='back'){const n=S2().proxyShield(p.friend);s2AddShield(n,n,'PROXY · SWAP BACK');}
+    if(kind==='ko'){p.ko=true;if(!storySquad.knockedOut.includes(p.idx))storySquad.knockedOut.push(p.idx);pushMsg('PROXY IS DOWN · SQUAD SUPPORT LOST',true);}
+    p.wait=S2().proxyTagDelay();
+    globalThis.RPG_FX?.prepare?.(activeOperatorId);
+    uiCache.playerHpStr=null;renderStorySquad();renderProfileHeader();updateUI();
+  }
+  function s2ProxyTick(t,dt){
+    const p=s2Proxy;if(!p||p.ko||p.in||!storySquad.enabled||gameState!=='playing'||!(playerHp>0))return;
+    p.wait-=dt;if(p.wait<=0)s2TagIn();
+  }
+  let s2SpiteLines=null;
+  function s2Tick(t,dt){
+    s2SpiteLines=null;
+    if(!s2&&!s2Proxy){if(s2HudEl)s2Drop();return;}
+    try{s2?.tick?.(t,dt);}catch(e){console.warn('s2 tick',e);}
+    if(gameState!=='playing')return;
+    s2ProxyTick(t,dt);
+    if(s2?.id==='spite'&&!s2ProxyIn())s2SpiteLines=s2.depthLines();
+    if(s2SilenceUntil&&t>=s2SilenceUntil){s2SilenceUntil=0;wordLane?.classList?.remove('s2-silence');}
+    if(t-s2HudAt>=0.2){s2HudAt=t;s2RenderHud(t);}
+  }
+  function s2RenderHud(t){
+    if(!wordLane)return;
+    const parts=[];
+    const h=s2ProxyIn()?null:s2?.hud?.(t);
+    if(h)parts.push(`<b>${h.label}</b> ${h.text}`);
+    if(s2Shield>0)parts.push(`🛡 ${operatorUnits(Math.round(s2Shield*10)/10)}`);
+    const p=s2Proxy;
+    if(p&&!p.ko){const tier=['ACQUAINTANCE','COMPANION','CLOSE FRIEND','BEST FRIEND'][S2().friendTier(p.friend)];
+      parts.push(p.in?`<b>PROXY</b> ON FIELD · ${p.streak}/${S2().RULES.proxy.back} IN A ROW`:`<b>PROXY</b> ♥${operatorUnits(p.hp)} · 🤝 ${p.friend} ${tier} · TAG-IN ${Math.max(0,Math.ceil(p.wait))}s`);}
+    if(s2Silenced(t))parts.push('<b>SILENCE</b>');
+    const text=parts.join(' <i>·</i> ');
+    if(text!==s2HudText){s2HudText=text;
+      if(!text){s2HudEl?.remove();s2HudEl=null;}
+      else{if(!s2HudEl||!s2HudEl.isConnected){s2HudEl=document.createElement('div');s2HudEl.className='s2-status';s2HudEl.setAttribute('role','status');wordLane.appendChild(s2HudEl);}s2HudEl.innerHTML=text;}}
+    // Use the same clock and targets as the passive. Effects do not affect play.
+    try{
+      const state=s2?.debug?.(),id=p?.in?'proxy':s2?.id||'reserve';
+      window.RPG_S2_FX?.sync(wordLane,s2HudEl,id,state,t,p,currentMode==='shared',s2?.visualTime?.(t));
+      window.RPG_S2_WORDS?.field(wordsOnField,id,state,t,p,s2Depth,s2?.depthLines?.());
+    }catch(_){}
+    // Spite's depth lines (60 % / 85 %, or 40 % / 65 % while her wolf is out), measured to where words land now
+    const lines=!s2ProxyIn()&&s2?.depthLines?.();
+    const landed=wordsOnField.reduce((n,x)=>n+(x.state==='landed'?wordRows(x):0),0);
+    const key=lines?lines.join(',')+':'+landed:'';
+    if(key!==s2DepthKey){s2DepthKey=key;
+      if(!lines){s2DepthEl?.remove();s2DepthEl=null;}
+      else{if(!s2DepthEl||!s2DepthEl.isConnected){s2DepthEl=document.createElement('div');s2DepthEl.className='s2-depth';s2DepthEl.setAttribute('aria-hidden','true');wordLane.appendChild(s2DepthEl);}
+        const land=Math.max(30,laneHeight()-30*(landed+1));
+        s2DepthEl.innerHTML=lines.map((f,i)=>`<span class="s2-depth-line${i?' deep':''}" style="top:${(f*land/laneHeight()*100).toFixed(2)}%"><em>${Math.round(f*100)}%</em></span>`).join('');}}
+  }
   let operatorPendingLupa=false,operatorPendingHound=false,operatorPendingCrossbow=null;
   function operatorEventRestricted(){
     return !!(window.RPG_CH1_SPECIAL?.isFullyClosed()||window.RPG_VALCREST?.busy?.()||window.RPG_VESPER?.executing?.());
@@ -4576,7 +4862,7 @@ function showModeSelectScreen(opts){
   }
   function kuroneShoutout(){
     if(activeOperatorId!=='kurone'||!storySquad.enabled||gameState!=='playing'||storyNextAvailable()<0)return;
-    const choices=storySquad.ids.map((id,i)=>({id,i})).filter(o=>o.i!==storySquad.index&&!storySquad.knockedOut.includes(o.i));
+    const choices=storySquad.ids.map((id,i)=>({id,i})).filter(o=>o.i!==storySquad.index&&!storySquad.knockedOut.includes(o.i)&&o.id!=='proxy');
     gameState='kurone-swap';setInputsEnabledSoft(false);pauseStageClock();window.RPG_CH1_SPECIAL?.suspend?.();
     const precise=!!kuroneConquest();
     const preview=window.RPG_OPERATOR_PASSIVES.kuroneExit(operatorPassive?.getViewers?.()||0,'swap',precise);
@@ -4709,7 +4995,8 @@ function showModeSelectScreen(opts){
   }
   function equippedOperatorIconSrc(){
     const id=getSelectedOperator();
-    if(storySquad.enabled&&storyThreeLifeStage())return `assets/profile-icons/${activeOperatorId}.webp`;
+    if(storySquad.enabled&&storyThreeLifeStage())return emberMedia(`assets/profile-icons/${activeOperatorId}.webp`);
+    if(id==='ember'&&window.RPG_EMBER)return window.RPG_EMBER.asset('profile-icons');
     return `assets/profile-icons/${id}.webp`;
   }
   function getSelectedOperator(){
@@ -4742,11 +5029,105 @@ function showModeSelectScreen(opts){
     // Immediately refresh both the in-game HUD and the Adventure intro portrait.
     renderProfileHeader();
   }
+  // One ticket per completed game (all encounters of a territory share it).
+  // A word belongs to whoever was on the field at the moment of the accepted submission.
+  var emberRun,emberBar,emberKey;
+  function emberBegin(){
+    const lib=window.RPG_EMBER,run=currentMode==='story'?window.RPG_CONQUEST?.run:null;
+    emberRun=null;
+    if(!lib||!(storySquad.enabled?storySquad.ids.includes('ember'):activeOperatorId==='ember'))return;
+    if(run?.emberRun){emberRun=run.emberRun;return;}
+    const n=lib.level();
+    if(n===6)window.RPG_EMBER_FX?.prepare?.();
+    const ticket={id:crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(18)),x=>x.toString(16).padStart(2,'0')).join(''),pid:ADVENTURE_CONTEXT.public_id};
+    emberRun={n,ticket,total:0,battle:lib.battle(n,currentMode==='shared')};
+    if(run)run.emberRun=emberRun;
+  }
+  function emberActive(){return !!emberRun&&activeOperatorId==='ember'&&!s2ProxyIn();}
+  function emberFinish(){
+    if(!emberRun?.total||unverifiedRun()||window.RPG_SIM_MODE||ADVENTURE_CONTEXT.simulator||
+       !['normal','story','shared','practice'].includes(currentMode)||rankedRun?.schoolCancelled||
+       (currentMode==='story'&&window.RPG_CONQUEST?.run?.unranked)||
+       (currentMode==='shared'&&(rankedTutorialActive||rankedCalibActive||endlessEndReason==='quit')))return;
+    void window.RPG_EMBER.finish(emberRun.ticket,emberRun.total);
+  }
+  function emberCorrect(best){
+    if(!emberActive()||emberRun.n<5)return null;
+    const pool=currentMode==='shared'?SHARED_WORDS:operatorStageWordEntries();
+    const other=wordsOnField.filter(w=>!w.ex2Hacked&&!w.foxfireHidden&&!w.ex3ExpiredGhost&&
+        !w.vesperExecution&&w.valcrestKind!=='duel'&&!window.RPG_VESPER?.locked(w));
+    const fx=emberRun.battle.correct(best.answer,other,pool.length?pool:WORDS,operatorEventRestricted());
+    if(!fx)return null;
+    let top=wordsOnField.reduce((y,w)=>w.state==='falling'?Math.min(y,w.y):y,0);
+    for(const {word,entry,speed} of fx.replacements){
+      top-=36;
+      const fresh=spawnOneWord({...entry,countSpawn:false,skipMechanicHooks:true,heartReturn:true,forceOperatorSpawn:true,y:top});
+      if(!fresh)continue;
+      fresh.emberSpeed=speed;
+      fresh.el?.classList.add(speed<1?'operator-ember-slow':'operator-ember-short');
+      window.RPG_EMBER_FX?.cut(word.el);
+      removeWord(word.id);
+    }
+    if(operatorStageWithoutBoss())fx.bonusDamage=0;
+    return fx;
+  }
+  function emberClear(){
+    if(!emberActive()||gameState!=='playing'||answerInput.disabled||operatorEventRestricted()||(currentMode!=='shared'&&bossHp<=0&&!operatorStageWithoutBoss()))return;
+    const conquest=currentMode==='story'&&window.RPG_CONQUEST?.run;
+    const fx=emberRun.battle.clear(bossHp,wordsOnField.length,operatorStageWithoutBoss(),conquest?.1:1);
+    answerInput.focus({preventScroll:true});
+    if(!fx)return;
+    const rect=__uiBox(emberBar);
+    for(const [i,w] of wordsOnField.slice().entries()){
+      if(i<12)window.RPG_EMBER_FX?.cut(w.el,i*9);
+      removeWord(w.id);
+    }
+    let strike;
+    try{strike=globalThis.RPG_FX?.attack?.({defer:true,ranked:currentMode==='shared',rect,operatorId:'ember',
+      effect:fx,damage:fx.damage,display:operatorUnits(fx.damage)});}catch(_){}
+    if(fx.damage>0)damageBoss(fx.damage,strike);else strike?.land?.(false);
+    updateUI();
+  }
+  // Recheck even when the HUD is unchanged. Spawns, armor and stage locks can change independently.
+  var emberMarked;
+  function emberMarks(ready){
+    if(!ready&&!emberMarked)return;
+    emberMarked=ready;
+    for(const w of wordsOnField){
+      w.el?.classList.toggle('operator-ember-ready',!!ready&&window.RPG_EMBER.eligible(w));
+    }
+  }
+  function emberHud(){
+    if(!emberActive()||emberRun.n<5||gameState!=='playing'||answerInput.disabled){
+      emberMarks(false);
+      if(emberBar&&!emberBar.hidden)emberBar.hidden=true;
+      return;
+    }
+    if(!emberBar){
+      emberBar=document.createElement('div');
+      emberBar.className='em-controls';
+      emberBar.innerHTML='<span role="img"></span><button type="button" title="Checkmate · Clear the field once this run">CLEAR</button>';
+      emberBar.lastElementChild.addEventListener('click',emberClear);
+      document.getElementById('inputBar').append(emberBar);
+    }
+    emberBar.hidden=false;
+    const s=emberRun.battle.state(),blocked=operatorEventRestricted(),disabled=s.used||!wordsOnField.length||blocked;
+    emberMarks(s.charge>0&&!blocked);
+    const key=[s.n,s.charge,s.used,disabled].join('/');
+    if(key===emberKey)return;
+    emberKey=key;
+    const pips=emberBar.firstElementChild,button=emberBar.lastElementChild;
+    pips.textContent='◆'.repeat(s.charge)+'◇'.repeat(s.limit-s.charge);
+    pips.setAttribute('aria-label',s.charge+' charges');
+    button.hidden=s.n!==6;button.disabled=disabled;button.textContent=s.used?'USED':'CLEAR';
+  }
+
   function prepareOperatorForRun(){
     clearStorySquadSwitch();
     storySquad.enabled=storyThreeLifeStage()&&storySquad.ids.length===(currentMode==='shared'?2:3);
     storySquad.index=0;storySquad.knockedOut=[];
     activeOperatorId=storySquad.enabled?storySquad.ids[0]:(operatorModeEligible()?getSelectedOperator():'mc');
+    if(!storySquad.enabled&&currentMode==='story'&&window.RPG_EMBER?.leads(1))activeOperatorId='ember';
     const operation=window.RPG_CONQUEST?.run;
     if(operation&&currentMode==='story'){
       storySquad.index=operation.index;storySquad.knockedOut=operation.knockedOut.slice();
@@ -4754,6 +5135,7 @@ function showModeSelectScreen(opts){
     }
     operatorPassive=window.RPG_OPERATOR_PASSIVES?.create(activeOperatorId,currentMode,undefined,!!operation)||null;
     globalThis.RPG_FX?.prepare?.(activeOperatorId);
+    s2SquadInit();s2Make(); // v192
     heartResetRun();
     kuroneRestore();kuroneHudKey='';
     renderStorySquad();
@@ -4797,7 +5179,8 @@ function showModeSelectScreen(opts){
   let heartStatusEl=null,heartStatusText='';
   const heartActive=()=>operatorPassive?.rule?.id==='heart';
   function heartNeutral(t=stageElapsedSec()){return heartOmertaUntil>0&&t<heartOmertaUntil;}
-  window.RPG_HEART_NEUTRAL=()=>gameState==='playing'&&heartNeutral();
+  window.RPG_HEART_NEUTRAL=()=>gameState==='playing'&&(heartNeutral()||s2Silenced()); // v192 + Lappi's Silence
+  window.RPG_S2_DEBUG=()=>({id:s2?.id||null,state:s2?.debug?.()||null,shield:s2Shield,silence:s2SilenceUntil,proxy:s2Proxy?{...s2Proxy}:null,care:s2Care,atlas:{...s2Atlas},active:activeOperatorId});
   // v161 name reset (name-reset.js): only on Mode Select, and the new name shows straight away.
   window.RPG_MODE_SELECT_IDLE=()=>gameState==='modeselect'&&modeSelectVisible()&&!window.RPG_TUTORIAL_GUIDE?.active();
   window.RPG_NAME_CHANGED=n=>{ADVENTURE_CONTEXT.name=n;if(profile){profile.name=String(n).slice(0,16);saveProfile(profile);}renderProfileHeader();renderIntroProfileCard();
@@ -4851,6 +5234,7 @@ function showModeSelectScreen(opts){
         return true;
       }
     }
+    if(s2Silenced(t)){window.RPG_CH1_SPECIAL?.hold?.(t,dt);window.RPG_VALCREST?.hold?.(t,dt);window.RPG_VESPER?.hold?.(t,dt);return true;} // v192 Lappi's Silence
     const rule=HEART_RULE();
     if(rule&&heartActive()&&!heartOmertaSpent&&playerHp>0&&playerHp<playerMaxHp*rule.omertaHpPct/100){heartStartOmerta(t);return true;}
     return false;
@@ -4935,6 +5319,7 @@ function showModeSelectScreen(opts){
   function resetOperatorForStage(){
     clearChainCleaveHex();
     cancelFoxfireRewind();
+    if(window.RPG_EMBER)emberRun?.battle.reset();
     operatorPassive?.reset();
     resetOperatorPending();
     lastFletcherPhase='off';
@@ -4950,8 +5335,10 @@ function showModeSelectScreen(opts){
   // The squad knockout is not a stage reset: the field survives. Retire
   // every operator-owned word flag and visual that could outlive its rules.
   function clearOutgoingSquadEffects(){
+    if(window.RPG_EMBER)emberRun?.battle.reset();
     resetOperatorPending();
     operatorPassive=null;
+    if(s2ProxyIn())s2TagOut('stage');s2Drop(); // v192
     // Foxfire's hidden queue would otherwise remain untypeable forever: the
     // old Tavi controller (the only thing that releases it) is gone.
     let queueY=wordsOnField.reduce((y,w)=>w.state==='falling'&&!w.foxfireHidden&&Number.isFinite(w.y)?Math.min(y,w.y):y,0);
@@ -4962,7 +5349,7 @@ function showModeSelectScreen(opts){
         word.el?.classList?.remove('landed');
         if(word.el)setWordY(word.el,word.y);
       }
-      delete word.foxfireHidden;delete word.foxfireOrigin;
+      delete word.foxfireHidden;delete word.foxfireOrigin;delete word.emberSpeed;
       // All operator decorations are local to this life, unlike stage tags.
       const classes=word.el?.classList;
       if(classes){for(const name of Array.from(classes))if(name.startsWith('operator-'))classes.remove(name);}
@@ -5126,7 +5513,8 @@ function showModeSelectScreen(opts){
     return effect;
   }
   function operatorOnCorrect(clearedWord){
-    if(!operatorPassive?.rule)return null;
+    if(!operatorPassive?.rule||s2ProxyIn())return null; // v192 a benched operator gains no progress while Proxy is in
+    if(activeOperatorId==='ember')return emberCorrect(clearedWord);
     const effect=operatorPassive.onCorrect(wordsOnField,stageElapsedSec(),{
       hp:playerHp,maxHp:playerMaxHp,clearedWord,nonBoss:operatorStageWithoutBoss()
     });
@@ -5141,13 +5529,13 @@ function showModeSelectScreen(opts){
     }else if(effect.type==='slowdown'){
       pushMsg('ELISE · QUICK RECOVERY (3s)',true);
     }else if(effect.type==='heal'){
-      playerHp=Math.min(playerMaxHp,playerHp+effect.hp);
+      if(s2Healable())playerHp=Math.min(playerMaxHp,playerHp+effect.hp);
       if(window.RPG_CONQUEST?.run)playerHp=window.RPG_CONQUEST.q(playerHp);
       pushMsg(`VEX · ENDURANCE (+${operatorUnits(effect.hp)} HP)`,true);
       updateUI();
     }else if(effect.type==='anodyne-serum'){
       // Overheal is intentionally allowed. Preserve the base max HP for each stage.
-      playerHp+=effect.hp;
+      if(s2Healable())playerHp+=effect.hp;
       if(window.RPG_CONQUEST?.run)playerHp=window.RPG_CONQUEST.q(playerHp);
       pushMsg(`ANODYNE · RECOVERY SERUM (+${operatorUnits(effect.hp)} HP)`,true);
       updateUI();
@@ -5428,6 +5816,7 @@ function showModeSelectScreen(opts){
 
   function setInputsEnabled(enabled){
     answerInput.disabled = !enabled;
+    emberHud();
     if(enabled){
       answerInput.focus();
     }else{
@@ -5440,6 +5829,7 @@ function showModeSelectScreen(opts){
   // (Useful for Pause: keep what the user was typing.)
   function setInputsEnabledSoft(enabled){
     answerInput.disabled = !enabled;
+    emberHud();
     if(enabled){
       answerInput.focus();
     }else{
@@ -5514,6 +5904,7 @@ function computePlayerHpSegments(hp,maxHp,maraEquipped){
 }
 
 function updateUI(){
+    emberHud();
     const stage = STAGES[stageIndex] || null;
     // Menu destinations are safe only outside an active run.
     const accountBlocked=['playing','paused','countdown','dialogue','stageclear','continuePrompt'].includes(gameState);
@@ -6203,6 +6594,7 @@ if(state === "landed"){
     if(!operatorHexSummoned&&opts.valcrestEvent!=='duel'&&operatorPassive?.isChainCleaveActive(stageElapsedSec()))hexWord(obj);
     setWordY(el,obj.y);
     fitAnswerToRight(el);
+    if(emberMarked&&emberActive()&&window.RPG_EMBER.eligible(obj)&&!operatorEventRestricted())el.classList.add('operator-ember-ready');
     return obj;
   }
 
@@ -6386,7 +6778,7 @@ if(state === "landed"){
       return false;
     }
 
-    if(window.RPG_VALCREST?.armorHit(best)){globalThis.RPG_FX?.armorBreak?.(best.el);pushMsg('ARMOR BROKEN',true);return true;}
+    if(window.RPG_VALCREST?.armorHit(best)){globalThis.RPG_FX?.armorBreak?.(best.el);pushMsg('ARMOR BROKEN',true);if(emberMarked)emberHud();return true;}
     // v148.48 Ranked keeps Nyx's passive exactly as it is but not her scoring edge: a hexed word
     // scores as the short word you actually typed (normal height bonus), and the extra summoned
     // hex words score nothing. Tested with typing bots: unchanged she scored +25–39% over a
@@ -6394,6 +6786,8 @@ if(state === "landed"){
     const nyxFair=currentMode==='shared'&&window.RPG_NYX_RANKED_FAIR!==false;
     const pts = best.chainHexed ? (nyxFair ? (best.chainHexSummoned ? 0 : calcWordScore(best)) : calcMaximumHexWordScore(best)) : calcWordScore(best);
     guildCorrectThisRun++; // Counts real successful submitted words only.
+    if(emberActive())emberRun.total++;
+    if(emberActive()&&currentMode==='shared')window.RPG_EMBER_FX?.cut(best.el);
     addScore(pts);
     // XP gain: 1 XP per correct word
     if(currentMode !== "shared") addXp(1);
@@ -6407,12 +6801,16 @@ if(state === "landed"){
     if(currentMode !== 'shared') mechanicEvent('onCorrect',best);
     // Battle effects need the word's screen position before it leaves the field.
     const fxRect=__uiBox(best.el),fxClasses=best.el?.className||'';
+    if(s2||s2ProxyIn())try{window.RPG_S2_WORDS?.release(best,wordLane,laneK);}catch(_){}
     removeWord(best.id);
     // v148.89 a 👻 word (the ghost's attack) only protects you in a duel: it sends nothing AND your
     // operator's passive ignores it (no charge, no viewers, no Hype used). Passives never mark 👻 words.
     const ghostWord=currentMode==='shared'&&!!duelRt&&!!best.duelAttack;
     const passiveEffect=ghostWord?null:operatorOnCorrect(best);
-    let bonusDamage=0,clearDamage=0; // clearDamage: words a passive cleared for you (not sent to a ghost)
+    if(emberActive()&&emberRun.n>=5)emberHud(); // Update charged words before the delayed impact.
+    const strikeOperator=activeOperatorId; // Proxy can tag out on this exact clear.
+    const s2Bonus=ghostWord?0:s2Correct(best); // v192 Season 2 passives and squad support
+    let bonusDamage=s2Bonus||0,clearDamage=0; // clearDamage: words a passive cleared for you (not sent to a ghost)
     // Show-Off and Adrenaline Rush can both bonus the same manually typed word.
     // Only manual onCorrect awards these, never automatic clears or spawns.
     if(passiveEffect?.bonusDamage)bonusDamage+=passiveEffect.bonusDamage;
@@ -6453,12 +6851,13 @@ if(state === "landed"){
     let strike;
     try{
       const fxStage=STAGES[stageIndex]||null;
-      strike=globalThis.RPG_FX?.attack?.({defer:true,ranked:currentMode==='shared',rect:fxRect,classes:fxClasses,operatorId:activeOperatorId,damage:dmg,crit:fxCrit,effect:passiveEffect,score:pts,
+      strike=globalThis.RPG_FX?.attack?.({defer:true,ranked:currentMode==='shared',rect:fxRect,classes:fxClasses,operatorId:strikeOperator,damage:dmg,crit:fxCrit,effect:passiveEffect,score:pts,
         immune:currentMode==='practice'||!!fxStage?.bossInvulnerable,
         display:currentMode==='story'&&window.RPG_CONQUEST?.run?window.RPG_CONQUEST.displayed(dmg):Math.round(dmg*10)/10});
     }catch(_){}
     damageBoss(dmg,strike);
     if(duelRt&&currentMode==='shared'){ // v148.71 every typed word SENDS pressure to the ghost
+      if(!ghostWord)duelFx.proxyStrike=strikeOperator==='proxy'&&activeOperatorId!=='proxy';
       duelLastTyped=String(best.answer||'').slice(0,24); // v148.73 shown on the block it sends
       const duelBonus=Math.max(0,bonusDamage-clearDamage); // every boss-damage passive (incl. Nitrate's release, Kurone, Hype) → sends
       duelRt.word(stageElapsedSec(),{long:String(best.answerNorm||best.answer||'').replace(/\s+/g,'').length>=9,bonus:duelBonus,fieldFrac:duelFieldFrac(),attack:!!best.duelAttack});
@@ -6467,7 +6866,9 @@ if(state === "landed"){
       applyOperatorFieldEffect({type:'hound-force-spawn'});
     }
 
-    pushMsg(`HIT! 「${best.prompt}」→ ${best.answer} (+${pts})`);
+    if(passiveEffect?.type==='ember-slash'&&passiveEffect.replacements.length){
+      pushMsg('✂ CUT · '+passiveEffect.replacements.map(({word,entry})=>word.answer+' → '+entry.answer).join('  ·  '),true);
+    }else pushMsg(`HIT! 「${best.prompt}」→ ${best.answer} (+${pts})`);
 
     // Boss can be invulnerable, so ensure score UI updates even if no HP changes.
     if(dmg <= 0) updateUI();
@@ -6523,9 +6924,11 @@ if(state === "landed"){
   }
 
   function pauseStageClock(){
+    document.getElementById('wordLane')?.setAttribute?.('data-sw-paused','');
     if(stagePauseStartMs == null) stagePauseStartMs = nowMs();
   }
   function resumeStageClock(){
+    document.getElementById('wordLane')?.removeAttribute?.('data-sw-paused');
     if(stagePauseStartMs != null){
       stagePausedTotalMs += (nowMs() - stagePauseStartMs);
       stagePauseStartMs = null;
@@ -6561,6 +6964,10 @@ if(state === "landed"){
       if(act === "modes"){
         // Leave from pause deliberately; cancel must keep the current battle paused.
         if(endlessQuitCounts()){ void rankedConfirmEnd().then(ok=>{if(ok&&endlessQuitCounts()){cleanupPauseListeners();endlessFinish('quit');}}); return; }
+        if(currentMode==='practice'){
+          if(window.confirm('Leave this run and return to Mode Select?')){emberFinish();resetGame(false);}
+          return;
+        }
         if(window.confirm('Leave this run and return to Mode Select?')) resetGame(false);
       }
     };
@@ -6742,7 +7149,7 @@ function storyIncomingDamage(key,fallback){
     // on purpose (4+ falling words) made overflow harmless. It still blocks every other kind of damage.
     if(kuroneClutchActive()){globalThis.RPG_FX?.guard?.('immune');return;} // v148.83 Not On Stream! (3 s)
     const cassianOverflow=reason==='overflow'&&currentMode==='shared'&&activeOperatorId==='cassian';
-    if(operatorPassive?.isInvulnerable(stageElapsedSec())&&gameState==='playing'&&!cassianOverflow){
+    if(!s2ProxyIn()&&operatorPassive?.isInvulnerable(stageElapsedSec())&&gameState==='playing'&&!cassianOverflow){
       // Invulnerability means no lost HP and no recorded damage (including
       // special mechanics, overflow and incorrect submissions).
       globalThis.RPG_FX?.guard?.('immune');
@@ -6750,10 +7157,12 @@ function storyIncomingDamage(key,fallback){
     }
 
     const conquest=currentMode==='story'&&window.RPG_CONQUEST?.run;
-    const scaled = conquest?window.RPG_CONQUEST.incomingDamage(amount*kuroneMult,window.RPG_CONQUEST.stats(activeOperatorId,operatorPassive?.getMaxHpBonus?.()||0)):(kuroneMult>1?Math.max(1,Math.ceil(amount*kuroneMult-1e-9)):Math.max(1, Math.round(amount)));
+    let scaled = conquest?window.RPG_CONQUEST.incomingDamage(amount*kuroneMult,window.RPG_CONQUEST.stats(activeOperatorId,operatorPassive?.getMaxHpBonus?.()||0)):(kuroneMult>1?Math.max(1,Math.ceil(amount*kuroneMult-1e-9)):Math.max(1, Math.round(amount)));
     // Wrath's Shield HP absorbs first; only the remainder reaches ordinary HP.
     // No player-damage stage hooks fire on a fully shielded hit.
-    const shieldAbsorbed=operatorPassive?.nitrateAbsorbDamage?.(scaled)||0;
+    scaled=s2Absorb(scaled,reason); // v192 Proxy / Cadence shields, Atone's Barrier, Atlas's Pending Damage
+    if(!(scaled>0)){updateUI();return;}
+    const shieldAbsorbed=s2ProxyIn()?0:(operatorPassive?.nitrateAbsorbDamage?.(scaled)||0);
     const hpDamage=conquest?window.RPG_CONQUEST.q(scaled-shieldAbsorbed):scaled-shieldAbsorbed;
     if(shieldAbsorbed){nitrateBlockVisual(shieldAbsorbed);globalThis.RPG_FX?.guard?.('block',conquest?window.RPG_CONQUEST.displayed(shieldAbsorbed):shieldAbsorbed);}
     if(hpDamage<=0){updateUI();return;}
@@ -6763,7 +7172,8 @@ function storyIncomingDamage(key,fallback){
     const previousHp=playerHp;
     playerHp = Math.max(0, playerHp - hpDamage);
     if(conquest)playerHp=window.RPG_CONQUEST.q(playerHp);
-    const passiveEffect=operatorPassive?.onPlayerDamage(previousHp,playerHp,stageElapsedSec(),wordsOnField);
+    const passiveEffect=s2ProxyIn()?null:operatorPassive?.onPlayerDamage(previousHp,playerHp,stageElapsedSec(),wordsOnField);
+    s2HpDamage(hpDamage,reason); // v192
     globalThis.RPG_FX?.player?.({amount:hpDamage,reason,display:conquest?window.RPG_CONQUEST.displayed(hpDamage):hpDamage});
     if(passiveEffect?.type==='slowdown'||passiveEffect?.type==='fletcher-last-stand')globalThis.RPG_FX?.passive?.(passiveEffect);
     if(passiveEffect?.type==='slowdown')pushMsg('ALDEN · SECOND WIND (5s)',true);
@@ -6837,6 +7247,7 @@ function storyIncomingDamage(key,fallback){
     overlayChoices.innerHTML = "";
   }
   function returnFromDefeatToModes(){
+    emberFinish();
     // v148.9: a knocked-out Adventure squad returns to that territory's Stage Select,
     // where the cleared stages grey out again (the run restarts from Stage 01).
     const failedRun=currentMode==='story'?window.RPG_CONQUEST?.run:null;
@@ -6956,6 +7367,7 @@ function storyIncomingDamage(key,fallback){
     defeatFinishTimer = setTimeout(resumeAfterContinue,2800);
   }
   function hardLoseNoContinues(){
+    emberFinish();
     cleanupContinueListeners();
     cancelDefeatAnimation();
     gameState = "gameover";
@@ -7000,6 +7412,7 @@ function storyIncomingDamage(key,fallback){
     window.RPG_CH1_SPECIAL?.suspend(); // Never obscure Continue / Game Over.
     setSleepyBgmGain(1);
     if(gameState !== "playing") return;
+    if(s2ProxyIn()){s2TagOut('ko');return;} // v192 Proxy is down: the operator he replaced comes straight back
     if(storySquad.enabled){
       if(swapToNextStoryOperator())return;
       if(currentMode==='shared'){ if(rankedCalibActive){calibFinish('knockout');return;} endlessFinish('knockout'); return; } // v148.27: both Ranked operators down
@@ -7269,6 +7682,7 @@ function storyIncomingDamage(key,fallback){
     // Mara queues Emergency Readiness if already below her HP threshold.
     // Both are initialized after the countdown, with a fresh stage clock.
     const fletcherStageEffect=operatorPassive?.onStageStart?.(playerHp,stageElapsedSec(),wordsOnField);
+    s2StageStart(); // v192
     heartStageStart(stageElapsedSec());kuroneClutchUntil=-1;kuroneShoutBtn?.classList.remove('is-urgent');
     if(fletcherStageEffect?.type==='fletcher-last-stand'){
       spawnAccMs=0;
@@ -7305,7 +7719,7 @@ function storyIncomingDamage(key,fallback){
     // Every mode's squad (Adventure, Normal, Practice, Ranked): each operator's battle art, icon and attack cut-in.
     // v158.1 was Adventure only, so in other modes the operator panel art popped in after the battle had started.
     const ids=storySquad?.ids?.length?storySquad.ids:[activeOperatorId||getSelectedOperator?.()].filter(Boolean);
-    for(const id of ids)if(/^[a-z][a-z0-9_]{0,39}$/.test(id))list.push(id==='mc'?'assets/characters/mc.webp':`assets/recruitment/${id}.webp`,`assets/profile-icons/${id}.webp`,...(id==='mc'?[]:[`assets/deployment/${id}.webp`]));
+    for(const id of ids)if(/^[a-z][a-z0-9_]{0,39}$/.test(id))list.push(id==='mc'?'assets/characters/mc.webp':emberMedia(`assets/recruitment/${id}.webp`),emberMedia(`assets/profile-icons/${id}.webp`),...(id==='mc'?[]:[emberMedia(`assets/deployment/${id}.webp`)]));
     return [...new Set(list.filter(Boolean))];
   }
   async function startGame(){
@@ -7388,6 +7802,7 @@ function storyIncomingDamage(key,fallback){
     const hitLabel=document.getElementById('conquestLastHit');if(hitLabel)hitLabel.textContent='';
     if(currentMode === "shared") resetSharedBuckets();
     prepareOperatorForRun();
+    emberBegin();
     if(storySquad.enabled)document.body.classList.add('story-squad-layout');
     if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle(currentMode)){resetGame(false);return;}
     startRankedRun();
@@ -7487,6 +7902,7 @@ setMode("normal");
   function resetGame(reopenStoryMap = false){
     if(gameState!=='modeselect'&&gameState!=='idle'&&!window.RPG_SIM_MODE)window.RPG_MOTION?.back();
     cancelPendingRun();
+    if(window.RPG_EMBER){emberRun=null;if(emberBar)emberBar.hidden=true;}
     window.RPG_ADVENTURE_FX?.cancel?.();
     rankedCalibActive=false; // v148.81 leaving the speed check: nothing saved, back to Ranked
     if(rankedTutorialActive&&gameState!=='victory'){rankedTutorialActive=false;if(tutorialHolding){tutorialHolding=false;window.RPG_TUTORIAL_GUIDE?.clear?.();}} // v148.44
@@ -7586,6 +8002,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       if(!await reveal||!isUiFlow(transitionToken)||gameState!=='stageclear')return;
       pushMsg("✅ Boss defeated!");
       if(currentMode === "story"){
+        emberFinish();
         if(!await showStageClearScreen(clearedStage)) return;
         await completeStoryStage(storySelectedStage,damageTakenThisStage);
         return;
@@ -7708,16 +8125,16 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       const y0=Math.min(-30,Number.isFinite(top)?top-36:-30);
       for(let i=0;i<a.n;i++){
         const w=spawnOneWord({forceOperatorSpawn:true,countSpawn:false,skipMechanicHooks:true,y:y0-i*36});
-        if(!w)break;w.duelAttack=true;w.el.classList.add('duel-attack');duelTag(w,'👻');
+        if(!w)break;w.duelAttack=true;w.el.classList.add('duel-attack');w.el.classList.remove('operator-ember-ready');duelTag(w,'👻');
       }
       window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,n:a.n,tag:'👻'}); // v148.78 its operator throws the words at you
       globalThis.RPG_SFX?.whoosh?.();
     }else if(a.type==='ghost-ko'){pushMsg(`KO! ${String(D?.opName(a.op)||'ITS 2ND OPERATOR').toUpperCase()} TAKES OVER`,true);globalThis.RPG_SFX?.whoosh?.(); // v148.76 its 1st operator is down
     }else if(a.type==='damage'){damagePlayer(a.n,'ghost '+(D?.opName(a.op)||''));}
-    else if(a.type==='fog'){duelFx.fogUntil=t+a.sec;window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,tag:'🌫'});}
-    else if(a.type==='hide'){duelFx.hideUntil=t+a.sec;window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,tag:'🦊'});}
-    else if(a.type==='haste'){duelFx.hasteUntil=t+a.sec;duelFx.hasteMult=a.mult||1.3;window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,tag:'⏩'});}
-    else if(a.type==='rush'){duelFx.rushUntil=t+a.sec;duelFx.rushMult=a.mult||1.1;}
+    else if(a.type==='fog'){const sec=s2StatusIn('fog',a.sec);if(!(sec>0))return;duelFx.fogUntil=t+sec;window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,tag:'🌫'});}
+    else if(a.type==='hide'){const sec=s2StatusIn('hide',a.sec);if(!(sec>0))return;duelFx.hideUntil=t+sec;window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,tag:'🦊'});}
+    else if(a.type==='haste'){const sec=s2StatusIn('haste',a.sec);if(!(sec>0))return;duelFx.hasteUntil=t+sec;duelFx.hasteMult=a.mult||1.3;window.RPG_DUEL_FX?.throwWord?.({from:'ghost',op:a.op,tag:'⏩'});}
+    else if(a.type==='rush'){const sec=s2StatusIn('rush',a.sec);if(!(sec>0))return;duelFx.rushUntil=t+sec;duelFx.rushMult=a.mult||1.1;}
     else if(a.type==='mark'){
       let w=duelMarkTarget();
       if(!w){const top=wordsOnField.reduce((m,x)=>x.state==='falling'&&Number.isFinite(x.y)?Math.min(m,x.y):m,Infinity);
@@ -7755,7 +8172,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     // v148.78 your active operator throws what you send (batched: at most one throw every 0.35 s)
     window.RPG_DUEL_FX?.frame?.();
     if((v.sent||0)>(duelFx.sentSeen||0)){duelFx.sendQ=(duelFx.sendQ||0)+(v.sent-(duelFx.sentSeen||0));duelFx.sentSeen=v.sent;}
-    if(duelFx.sendQ>0&&t-(duelFx.lastThrow??-9)>=0.35){window.RPG_DUEL_FX?.throwWord?.({from:'player',op:activeOperatorId,n:duelFx.sendQ,text:duelLastTyped,fill:v.fill});duelFx.sendQ=0;duelFx.lastThrow=t;}
+    if(duelFx.sendQ>0&&t-(duelFx.lastThrow??-9)>=0.35){window.RPG_DUEL_FX?.throwWord?.({from:'player',op:duelFx.proxyStrike?'proxy':activeOperatorId,n:duelFx.sendQ,text:duelLastTyped,fill:v.fill});duelFx.proxyStrike=false;duelFx.sendQ=0;duelFx.lastThrow=t;}
     wordLane?.classList?.toggle('duel-fog',(duelFx.fogUntil||0)>t);
     wordLane?.classList?.toggle('duel-hide',(duelFx.hideUntil||0)>t);
     const f=duelRt.finished;
@@ -7804,7 +8221,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     const lv=endlessLevelAt(t);
     if(lv>endlessLevel){
       endlessLevel=lv;endlessLevelReached=Math.max(endlessLevelReached,lv);
-      if(E.healPerLevel>0)playerHp=Math.min(playerMaxHp,playerHp+E.healPerLevel);
+      if(E.healPerLevel>0&&s2Healable())playerHp=Math.min(playerMaxHp,playerHp+E.healPerLevel);
       pushMsg(`LEVEL ${lv}! FASTER WORDS${E.healPerLevel>0?` · +${E.healPerLevel} HP`:''}`,true);
       updateUI();
     }
@@ -7848,6 +8265,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       fill:Math.round((duelRt?.view?.().fill||0)*100)};
   }
   function onVictory(){
+    emberFinish();
   if(window.RPG_V66_DISCONNECTED||!navigator.onLine||!ADVENTURE_CONTEXT.online)setLocalOnlyRun(true);
   if(runLocalOnly){try{window.RPG_LOCAL_PRACTICE?.record({mode:currentMode,score:getActiveScore()});}catch(_){}}
   cleanupContinueListeners();
@@ -8009,7 +8427,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       mistakes++;
       if(duelRt&&currentMode==='shared')duelRt.miss(stageElapsedSec()); // v148.71 breaks your send streak
       pushMsg(`MISS: ${raw || "(blank)"}`);
-      if(!operatorOnMistake())damagePlayer(storyIncomingDamage("missDamage",1), "input miss");
+      if(!s2Mistake()&&(s2ProxyIn()||!operatorOnMistake()))damagePlayer(storyIncomingDamage("missDamage",1), "input miss"); // v192 Encore / Proxy
       updateUI();
     }
 
@@ -8129,7 +8547,7 @@ if(gameState === "paused"){
       // v148.67: from ranked level 15 an overflow no longer stops new words; the stack keeps growing
       // (extra rows queue above the top edge and slide into view as words are cleared).
       const overflowSpawnPaused = (overflow && !(currentMode==='shared' && !rankedTutorialActive && endlessLevelNow() >= OVERFLOW_SPAWN_LAST_RANKED_LEVEL+1)) || (ts < overflowSpawnGraceUntilMs);
-      const operatorPause = operatorSpawnPaused(elapsed);
+      const operatorPause = operatorSpawnPaused(elapsed) || s2SpawnPaused(elapsed);
       const vesperDebug=window.RPG_VESPER?.active()?operatorPassive?.debug?.():null;
       const vesperEvent=heartNeutralNow?false:window.RPG_VESPER?.frame(elapsed,{words:wordsOnField,field:wordLane,height:readableHeight,lupaActive:!!vesperDebug?.lupaActive,lupaTargets:vesperDebug?.lupaTargets||[],paused:elapsed<storySquadGraceUntil||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),grace:elapsed<storySquadGraceUntil,hold:!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),spawn:spawnOneWord,damage:damagePlayer,notify:text=>pushMsg(text,true)})??false;
       if(gameState!=='playing'){scheduleTick(true);return;}
@@ -8154,7 +8572,7 @@ if(gameState === "paused"){
       }
       // Spawn frequency: Last Stand -90% => 10x interval; Overdrive +20% => /1.2 interval.
       // Apply after stage mechanics so both phases scale the actual stage pace.
-      spawnMs = Math.max(80, Math.round(spawnMs * (operatorPassive?.getSpawnIntervalMultiplier?.(elapsed)||1)));
+      spawnMs = Math.max(80, Math.round(spawnMs * (operatorPassive?.getSpawnIntervalMultiplier?.(elapsed)||1) * s2SpawnMult(elapsed)));
         let loops = 0;
         if(!overflowSpawnPaused && !operatorPause && !chapterBlackout && !valcrestEvent && !vesperEvent){
           while(spawnAccMs >= spawnMs && loops < 6){
@@ -8186,6 +8604,7 @@ if(gameState === "paused"){
       // Do this AFTER updateField so a timeout removes the marks immediately.
       operatorRefreshLupaVisuals(elapsed);
       heartField(elapsed,frameLaneHeight);renderHeartStatus(elapsed);
+      s2Tick(elapsed,dt);if(gameState!=='playing'){scheduleTick(true);return;} // v192
       if(fieldEffect?.type==='auto-eliminate'){
         const autoDamage=operatorAutoEliminate(fieldEffect.wordId,true);
         if(autoDamage>0)damageBoss(autoDamage);
@@ -8206,7 +8625,7 @@ if(gameState === "paused"){
       if(currentMode === "challenge"){
         fallSpeed *= challengeRampMultiplier(elapsed);
       }
-      if(currentMode==='shared'&&duelRt&&duelFx.hasteUntil>elapsed)fallSpeed*=duelFx.hasteMult||1.3; // v148.71 ghost Nora
+      if(currentMode==='shared'&&duelRt&&duelFx.hasteUntil>elapsed)fallSpeed*=s2HasteMult(duelFx.hasteMult||1.3,elapsed); // v148.71 ghost Nora
       // PERF: Avoid repeated .filter() inside the per-word loop.
       const words = wordsOnField;
       if(window.RPG_VALCREST?.active())words.sort((a,b)=>b.y-a.y);
@@ -8228,11 +8647,11 @@ if(gameState === "paused"){
 
         let v = (Number.isFinite(w.fallSpeedOverride)
           ? w.fallSpeedOverride
-          : (fallSpeed * (w.fallMult || 1))) * (operatorPassive?.getFallMultiplier(elapsed)||1);
+          : (fallSpeed * (w.fallMult || 1) * (w.emberSpeed||1))) * (operatorPassive?.getFallMultiplier(elapsed)||1) * s2WordFall(w,elapsed);
         // Only Panic and Duel have the two-second readability cap. Infiltration retains its configured speed.
         if(w.chapterPanic||w.valcrestKind==='duel')v=Math.min(v,Math.max(1,h-30*wordRows(w))/2);
         const frozenByOperator=!!operatorPassive?.isWordFrozen(w,elapsed);
-        const wordMotion=w.chapterPanic?panicMotion:riftMotion;
+        const wordMotion=s2HasteMult(w.chapterPanic?panicMotion:riftMotion,elapsed); // v192 Freya halves Disorientation's rush
         const valcrestMotion=window.RPG_VALCREST?.motion(w,elapsed)??1;
         if(vesperEvent){setWordY(w.el,w.y);continue;}
         if(valcrestMotion===0){if(window.RPG_VALCREST?.active()&&!w.ignoreCollision)valcrestCeiling=Math.min(valcrestCeiling,w.y);setWordY(w.el,w.y);continue;}
@@ -8247,6 +8666,8 @@ if(gameState === "paused"){
         const ignoreCollide = !!w.ignoreCollision;
         const targetY = ignoreCollide ? (h - 30*wordRows(w)) : (h - 30 * (baseCount + gIdx + wordRows(w)));
 
+        // Use the existing collision plane, including grouped words. No layout reads.
+        if(s2SpiteLines)try{window.RPG_S2_WORDS?.track(w,targetY>0?w.y/targetY:1,s2SpiteLines);}catch(_){}
         if(w.challengeComet){
           challengeUpdateCometGlow(w, (w.y || 0) / Math.max(1, h - 30));
         }
@@ -8375,6 +8796,7 @@ runCmd.addEventListener("click", () => {
     if(endlessQuitCounts()){ void rankedConfirmEnd().then(ok=>{if(ok&&endlessQuitCounts())endlessFinish('quit');}); return; }
     if(currentMode==='shared'&&['playing','squad-deploy'].includes(gameState)){ resetGame(false); return; } // under 10 s: not counted
     if(gameState === 'playing' && !window.RPG_TUTORIAL_GUIDE?.active?.() && !window.confirm('Leave this run and return to Mode Select?')) return;
+    if(currentMode==='practice')emberFinish();
     resetGame(false);
   });
 
@@ -8484,7 +8906,12 @@ runCmd.addEventListener("click", () => {
     },
     restore(){lastTs=0;backgroundStage=null;if(currentMode==='shared'&&gameState==='playing')rankedPendingSave();}
   });
-  window.RPG_MAIL_HOME=()=>gameState==='modeselect'&&!startingBattle&&!rankedSelectOpen&&!normalSelectOpen&&modeSelectVisible();
+  window.addEventListener?.('ember-evolved',()=>{
+    document.querySelector('.operator-hero-name')?.closest('.operator-showcase')?.emRefresh?.();
+    if(gameState==='modeselect')renderProfileHeader();
+  });
+  void window.RPG_EMBER?.flush();
+  window.RPG_MAIL_HOME=()=>gameState==='modeselect'&&!startingBattle&&!rankedSelectOpen&&!normalSelectOpen&&!practiceSelectOpen&&!document.body.classList.contains('story-squad-picker-open')&&modeSelectVisible();
   bootGame();
   window.RPG_ADVENTURE_READY=true;
   if(window.RPG_SIM_MODE){try{window.parent.postMessage({source:'rpg-sim',type:'ready'},location.origin);}catch(_){}}

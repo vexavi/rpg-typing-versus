@@ -19,7 +19,7 @@
 <link rel="preload" as="image" href="assets/bosses/tutorial-bg.webp">
 <link rel="preload" as="image" href="assets/bosses/tutorial.webp">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ak-roboto-var.woff2" crossorigin>
-<link rel="stylesheet" href="ui-readable.css?v=1"><script src="sfx.js?v=178" defer></script><script src="recruit-warmup.js?v=174" defer></script>
+<link rel="stylesheet" href="ui-readable.css?v=1"><script src="sfx.js?v=178" defer></script><script src="season-core.js?v=192"></script><script src="recruit-warmup.js?v=174" defer></script>
 <link rel="stylesheet" href="motion.css?v=150"><script src="motion.js?v=178"></script>
 </head>
 <body class="adventure-client tutorial-client tutorial-battle">
@@ -111,7 +111,7 @@ function offerRetry(){
 }
 const timeout=setTimeout(offerRetry,15000);
 try{
- await import('./online-spark.js?v=185');
+ await import('./online-spark.js?v=192');
  await import('./tutorial.js?v=178');
 }catch(error){offerRetry();}
 finally{clearTimeout(timeout);}

@@ -97,3 +97,24 @@
 }
 /* dark outline keeps the white stars readable over bright art */
 .rv .rk-stars-b .rk-star svg{stroke:#111;stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+
+/* Ember's early forms use the same star timings and reveal, each with its own accent. */
+.rv-ember .rk-op.r1{--rc:#e4edf7;--glow:#acbad0}
+.rv-ember .rk-op.r2{--rc:#93eab1;--glow:#48d59a}
+.rv-ember .rk-op.r3{--rc:#76c8ff;--glow:#529bff}
+.rv-ember .rk-op:is(.r1,.r2,.r3,.r4) .rk-art{height:min(calc(77 * var(--vh, 1vh)),calc(42 * var(--vw, 1vw)));bottom:11%;left:56%}
+.rv-ember .rk-op:is(.r1,.r2,.r3,.r4) .rk-sil{height:min(calc(77 * var(--vh, 1vh)),calc(48 * var(--vw, 1vw)));bottom:11%}
+.rv-ember .rk-op.r5 .rk-art{height:97%;bottom:0}
+.rv-ember .rk-op.r6 .rk-art{height:min(calc(100 * var(--vh, 1vh)),calc(60 * var(--vw, 1vw)));bottom:0}
+@media(max-aspect-ratio:1/1){
+ .rv-ember .rk-op .rk-art,.rv-ember .rk-op .rk-sil{height:min(calc(64 * var(--vh, 1vh)),calc(97 * var(--vw, 1vw)))!important;left:50%!important;bottom:35%!important}
+ .rv-ember .rk-op.r5 .rk-art,.rv-ember .rk-op.r5 .rk-sil{height:min(calc(59 * var(--vh, 1vh)),calc(127 * var(--vw, 1vw)))!important}
+ .rv-ember .rv-top{padding:10px 12px}
+ .rv-ember .rv-top-actions{gap:5px}
+ .rv-ember .rv-top .rv-btn{font-size:10px;padding:8px;letter-spacing:.08em;white-space:nowrap}
+ .rv-ember .rk-op .rk-stars-b{top:66%}
+ .rv-ember .rk-op .rk-stars-b .rk-star{width:calc(9 * var(--vw, 1vw));height:calc(9 * var(--vw, 1vw))}
+ .rv-ember .rk-op .rk-name{top:72%;font-size:calc(14 * var(--vw, 1vw))}
+ .rv-ember .rk-op .rk-reward{right:3%;bottom:9%;top:auto}
+ .rv-ember .rk-op .rv-hint{bottom:3%}
+}

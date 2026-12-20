@@ -24,7 +24,8 @@
 
  function roster(){
   const owned=player?.recruitment?.owned||{};
-  return Object.keys(owned).filter(id=>safeId(id)&&!retired.has(id)).map(id=>{
+  return Object.keys(owned).filter(id=>safeId(id)&&!retired.has(id)&&
+   (window.RPG_SEASON?.visible(id,true)??catalog.some(x=>x.id===id&&x.season!==2))).map(id=>{
    const c=catalog.find(x=>x.id===id);
    return {id,name:c?.name||id.replaceAll('_',' ').replace(/\b\w/g,m=>m.toUpperCase()),rarity:c?.rarity||4,art:`assets/deployment/${id}.webp`,fallback:c?.art||'assets/characters/mc.webp',icon:`assets/profile-icons/${id}.webp`};
   }).sort((a,b)=>b.rarity-a.rarity||a.name.localeCompare(b.name));
@@ -121,7 +122,7 @@
 
  async function loadCatalog(){
   const d=window.RPG_GACHA_CATALOG||await fetch('gacha_catalog.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}));
-  catalog=(d.characters||[]).filter(x=>safeId(x?.id)&&[4,5,6].includes(x.rarity)).map(x=>({id:x.id,name:String(x.name||x.id).slice(0,40),rarity:x.rarity,
+  catalog=(d.characters||[]).filter(x=>safeId(x?.id)&&[4,5,6].includes(x.rarity)).map(x=>({id:x.id,season:Number(x.season)||1,name:String(x.name||x.id).slice(0,40),rarity:x.rarity,
    art:/^assets\/recruitment\/[a-z0-9_-]+\.(?:png|webp|jpg|avif)$/.test(x.art||'')?x.art:null}));
  }
  async function refresh(){player=await cloud.call('/api/profile',{card_code:code});window.RPG_AURA?.setPlayer(player);preview=stateOf(selected).equipped;render();}

@@ -2,7 +2,7 @@
  * Automatic word clears are never counted as manually typed answers. */
 (() => {
   'use strict';
-  const RULES = Object.freeze({
+  const RULES = Object.freeze(Object.defineProperty({
     alden: Object.freeze({id:'alden',name:'Alden',rarity:4,title:'Second Wind',triggerHp:1,durationSec:5,slowPct:15,oncePerStage:true,
       description:'Once per stage, reaching 1 HP slows falling words by 15% for 5 seconds.'}),
     livia: Object.freeze({id:'livia',name:'Livia',rarity:4,title:'Gentle Pace',fallMultiplier:0.95,
@@ -57,8 +57,10 @@
       bonus:Object.freeze([0,0.3,0.5,1]),every:Object.freeze([0,3,2,1]),bonusStep:0.2,
       takenStep:0.5,speedFrom:50,speedStep:0.15,
       burst:Object.freeze([0,3,6,10]),burstStep:2,burstCap:20,hype:Object.freeze([0,3,6,10]),
-      description:'Glass cannon with the lowest HP. Live Chat: every correct word adds 1 viewer (no limit). Up to 30 viewers a typo makes 5 leave; past 30 a typo makes HALF leave. 10 / 20 / 30 viewers: more damage per word, and every 10 more viewers past 30 adds even more. DANGER past 30: every 10 viewers makes Kurone take +50% damage, and from 50 viewers words fall and appear 15% faster per 10. Shoutout (Adventure): swap out to any available squad member; the boss takes a half-strength parting post and the next operator gets Hype (+1 damage on up to 10 words). Rage Quit: if knocked out, the parting post is full strength (up to 20). Not On Stream!: once per run, a hit that would knock Kurone out leaves her at 1 HP and she takes no damage for 3 seconds (press Shoutout!). Kurone must be the 1st squad member.'})
-  });
+      description:'Glass cannon with the lowest HP. Live Chat: every correct word adds 1 viewer (no limit). Up to 30 viewers a typo makes 5 leave; past 30 a typo makes HALF leave. 10 / 20 / 30 viewers: more damage per word, and every 10 more viewers past 30 adds even more. DANGER past 30: every 10 viewers makes Kurone take +50% damage, and from 50 viewers words fall and appear 15% faster per 10. Shoutout (Adventure): swap out to any available squad member; the boss takes a half-strength parting post and the next operator gets Hype (+1 damage on up to 10 words). Rage Quit: if knocked out, the parting post is full strength (up to 20). Not On Stream!: once per run, a hit that would knock Kurone out leaves her at 1 HP and she takes no damage for 3 seconds (press Shoutout!). Kurone must be the 1st squad member.'}),
+    // v191/v192 Season 2 operators: names, titles and descriptions only. placeholder:true = their rules run in
+    // season2-passives.js (window.RPG_S2), so create() leaves them alone.
+  },'ember',{get(){return window.RPG_EMBER?.info();}}));
   // Kurone tier: 0 below 10 viewers, then 1 / 2 / 3 (30+). kuroneSteps: whole tens past 30.
   const kuroneTier=v=>{const t=RULES.kurone.tiers;return v>=t[2]?3:v>=t[1]?2:v>=t[0]?1:0;};
   const kuroneSteps=v=>Math.max(0,Math.floor((Math.max(0,Number(v)||0)-30)/10));
@@ -87,7 +89,7 @@
   const markTarget=words=>houndTarget(words)||lowestWord(words);
 
   function create(characterId,mode,random=Math.random,preciseHp=false){
-    const rule=ALLOWED_MODES.has(mode)?RULES[characterId]||null:null;
+    const rule=ALLOWED_MODES.has(mode)&&RULES[characterId]&&!RULES[characterId].placeholder?RULES[characterId]:null; // v191
     const lowHp=(hp,threshold)=>preciseHp?Number(hp)>0&&Number(hp)<=threshold:Number(hp)===threshold;
     // v148.71 Ranked ghost duels: the field-clearing passives (Mira, Seraphine, Cassian) trigger
     // 2.5–4× less often, because clearing your own field is worth much more against a ghost.

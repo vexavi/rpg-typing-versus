@@ -1,4 +1,4 @@
-import './conquest-core.js?v=136.0';
+import './conquest-core.js?v=192';
 /* Pure validation/normalization; imported by the teacher editor and testable in Node.
  * Stable identifiers are essential to player progress and Game Settings overrides.
  */

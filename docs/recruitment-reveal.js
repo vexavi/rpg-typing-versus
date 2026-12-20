@@ -17,7 +17,7 @@
  // Lineup cards use the portrait full-body art (assets/deployment, 480×900). Face centres
  // [x%, y%] were measured by matching each profile-icon portrait against that art, so the
  // crop can always keep the face in view. Characters not listed fall back to [50, 14].
- const FACE={heart:[51.0,35.0],alden:[45.2,10.7],anodyne:[46.7,9.0],aveline:[59.8,10.2],cassian:[59.4,19.9],crossbow:[51.2,10.7],elise:[48.5,12.2],hexaxe:[51.7,10.0],hound:[65.2,33.7],isolde:[50.6,14.3],kade:[49.4,10.0],livia:[44.2,14.7],lupa:[79.2,20.0],mira:[51.7,10.2],nitrate:[40.8,19.7],nora:[48.1,12.4],seraphine:[57.3,9.9],shield:[38.5,12.2],tavi:[52.5,21.3],vern:[39.8,15.9],vex:[56.2,9.7],kurone:[55.0,22.8]};
+ const FACE={heart:[51.0,35.0],alden:[45.2,10.7],anodyne:[46.7,9.0],aveline:[59.8,10.2],cassian:[59.4,19.9],crossbow:[51.2,10.7],elise:[48.5,12.2],hexaxe:[51.7,10.0],hound:[65.2,33.7],isolde:[50.6,14.3],kade:[49.4,10.0],livia:[44.2,14.7],lupa:[79.2,20.0],mira:[51.7,10.2],nitrate:[40.8,19.7],nora:[48.1,12.4],seraphine:[57.3,9.9],shield:[38.5,12.2],tavi:[52.5,21.3],vern:[39.8,15.9],vex:[56.2,9.7],kurone:[55.0,22.8],falcone:[50.0,7.0],freya:[50.0,10.0],proxy:[58.0,44.0],strix:[50.0,9.0],lappi:[50.0,16.0],spite:[50.0,11.0],atlas:[50.0,10.0],atone:[50.0,15.0],cadence:[50.0,15.0]}; // v191 Season 2 added
  const faceOf=id=>FACE[id]||[50,14];
  const deployArt=id=>/^[a-z][a-z0-9_]{0,39}$/.test(id)&&id!=='unknown'?`assets/deployment/${id}.webp`:null;
  const safeArt=p=>typeof p==='string'&&/^assets\/recruitment\/[a-z0-9_-]+\.webp$/.test(p);
@@ -26,8 +26,9 @@
  let catalog=[],featuredId='tavi',session=null,root=null,priorFocus=null,timers=[],generation=0;
 
  function configure(data){if(!Array.isArray(data?.characters))return;catalog=data.characters.filter(c=>c&&[4,5,6].includes(c.rarity)&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id)&&safeArt(c.art));if(/^[a-z][a-z0-9_]{0,39}$/.test(data.featured_character_id))featuredId=data.featured_character_id;}
- function setFeatured(id){if(catalog.some(c=>c.id===id&&c.rarity===6))featuredId=id;}
- function previewOperators(rarities){const index={4:0,5:0,6:0};return rarities.map(r=>{const list=catalog.filter(c=>c.rarity===r);if(!list.length)return {id:'unknown',name:'OPERATOR',rarity:r,art:null,duplicate:false,shards:0};if(r===6){const featured=list.find(c=>c.id===featuredId);if(featured)return {...featured,duplicate:false,shards:0};}return {...list[index[r]++%list.length],duplicate:false,shards:0};});}
+ const visible=c=>window.RPG_SEASON?.usable?.(c)??(c?.season!==2);
+ function setFeatured(id){if(catalog.some(c=>c.id===id&&c.rarity===6&&visible(c)))featuredId=id;}
+ function previewOperators(rarities){const index={4:0,5:0,6:0};return rarities.map(r=>{const list=catalog.filter(c=>c.rarity===r&&visible(c)&&!c.limited&&(window.RPG_SEASON?.pullable?.(c)??true));if(!list.length)return {id:'unknown',name:'OPERATOR',rarity:r,art:null,duplicate:false,shards:0};if(r===6){const featured=list.find(c=>c.id===featuredId);if(featured)return {...featured,duplicate:false,shards:0};}return {...list[index[r]++%list.length],duplicate:false,shards:0};});}
  function vars(r){const t=tiers[r]||tiers[4];return `--rc:${t.color};--rd:${t.deep};--rs:${t.soft}`;}
  function reducedMotion(){return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;}
  function clearTimers(){timers.forEach(clearTimeout);timers=[];generation++;}
@@ -254,6 +255,7 @@
   return {shafts,bits,hex};
  }
  function rewardPanel(op){
+  if(op.evolved)return '<div class="rk-item is-new"><span class="rk-gem"><b>'+op.rarity+'★</b></span><div><small>NEW FORM</small><strong>EVOLVED</strong><span>HP '+(op.rarity+4)+'</span></div></div>';
   if(!session.real)return '<div class="rk-item is-preview"><span class="rk-gem"><b>?</b></span><div><small>PREVIEW</small><strong>NO REWARD</strong></div></div>';
   if(!op.duplicate)return '<div class="rk-item is-new"><span class="rk-gem"><b>NEW</b></span><div><small>NEW OPERATOR</small><strong>RECRUITED</strong><span>Added to Collection</span></div></div>';
   const n=Math.max(0,op.shards|0);
@@ -298,7 +300,8 @@
     if(e.animationName==='rkStar'){const k=stars.indexOf(e.target);if(k>=0)setTimeout(()=>{if(generation===gen)window.RPG_SFX?.star(k,r,k===stars.length-1);},60);}
     else if(e.animationName==='rkWhite'&&e.target.classList.contains('rk-white'))window.RPG_SFX?.whoosh();
    });}
-  live(`${op.name}, ${r} stars${session.real?(op.duplicate?`, duplicate, +${op.shards} ${r}-star shard${op.shards===1?'':'s'}`:', new recruit'):''}.`);
+  if(op.evolved)live(op.name+' evolved to '+r+' stars.');
+  else live(`${op.name}, ${r} stars${session.real?(op.duplicate?`, duplicate, +${op.shards} ${r}-star shard${op.shards===1?'':'s'}`:', new recruit'):''}.`);
   const el=view().querySelector('.rk-op');
   if(reducedMotion())el.classList.add('is-instant');
   later(()=>{session.stepDone=true;view()?.querySelector('.rk-op')?.classList.add('is-done');},Math.round(t.done*1000));
@@ -387,7 +390,12 @@
   root=document.createElement('section');root.id='revealRoot';root.className='reveal-overlay rv';
   root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',real?'Recruitment results':'Recruitment visual preview');
   document.body.appendChild(root);document.documentElement.classList.add('rv-open');
-  render();bind();intro();
+  render();bind();
+  if(options.ember){
+   root.classList.add('rv-ember');
+   root.setAttribute('aria-label',operators[0].evolved?'Ember evolution':'Ember recruited');
+   showOperator(0);
+  }else intro();
   // Focus the stage, not SKIP: Enter / Space should advance the reveal, not skip it.
   root.tabIndex=-1;root.focus({preventScroll:true});
  }
@@ -397,6 +405,7 @@
   const ops=rows.map(item=>{
    if(![4,5,6].includes(item.rarity)||typeof item.id!=='string'||!/^[a-z][a-z0-9_]{0,39}$/.test(item.id))throw Error('Invalid saved recruitment result.');
    const meta=catalog.find(c=>c.id===item.id&&c.rarity===item.rarity);
+   if(!visible(meta||item.id))return {id:'unknown',name:'OPERATOR',rarity:item.rarity,art:null,duplicate:false,shards:0};
    return {id:item.id,rarity:item.rarity,name:meta?.name||item.id.replace(/_/g,' ').toUpperCase(),art:meta?.art||null,duplicate:!!item.duplicate,shards:Number(item.shards)||0};
   });
   start(ops,banner,true,options);
@@ -415,5 +424,14 @@
   else{old.classList.add('is-leaving');old.inert=true;setTimeout(removeReveal,520);}
   priorFocus?.focus?.({preventScroll:true});priorFocus=null;callback?.();
  }
- window.RPG_RECRUITMENT_REVEAL={open,openResults,close,configure,setFeatured};
+ // Reuse the operator scene directly. No pull, tape, payout, catalog mutation or results lineup.
+ function openEmber(first,last=first,onDismiss){
+  if(!Number.isInteger(first)||!Number.isInteger(last)||first<1||last>6||last<first)throw Error('Invalid Ember form');
+  const ops=[];
+  for(let rarity=first;rarity<=last;rarity++){
+   ops.push({id:'ember',name:'Ember',rarity,art:'assets/recruitment/ember'+rarity+'.webp',evolved:rarity>1,duplicate:false,shards:0});
+  }
+  start(ops,first===1?'KURONE MAIL':'EVOLUTION',true,{ember:true,skipLineup:true,onDismiss});
+ }
+ window.RPG_RECRUITMENT_REVEAL={open,openResults,close,configure,setFeatured,openEmber};
 })(globalThis.RPG_SCHOOL?.game||{setTimeout:(...a)=>setTimeout(...a),clearTimeout:(...a)=>clearTimeout(...a)});

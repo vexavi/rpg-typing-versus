@@ -3,10 +3,17 @@
 (function(g){
  'use strict';
  const DAY=86400000,groups={'1':'1年生','1b':'1B','2':'2年生','2b':'2B','3':'3年生','3b':'3B'};
- const stickers={excited:'ranked/kurone-excited',hype:'ranked/kurone-hype',lesson:'ranked/tutorial-chibi',surprise:'stickers/kurone-shocked',panic:'stickers/kurone-panic',angry:'stickers/kurone-angry',confused:'ranked/kurone-confused'};
+ const stickers={excited:'ranked/kurone-excited',hype:'ranked/kurone-hype',lesson:'ranked/tutorial-chibi',surprise:'stickers/kurone-shocked',panic:'stickers/kurone-panic',angry:'stickers/kurone-angry',confused:'ranked/kurone-confused',ember:'stickers/kurone-ember-mail'};
  const types={standard:'Standard',premium:'Premium',custom:'Custom'};
  const roster=(g.RPG_GACHA_CATALOG?.characters||[]).filter(x=>/^[a-z][a-z0-9_]{0,39}$/.test(x.id)&&[4,5,6].includes(x.rarity)&&!x.unreleased&&!x.hidden&&x.enabled!==false);
+ roster.push({id:'ember',name:'Ember',season:1,rarity:1,limited:true,mailOnly:true,art:'assets/recruitment/ember1.webp'});
  const find=id=>roster.find(c=>c.id===id);
+ // v191 Season 2 operators can be granted only once they are in the Recruitment pool
+ const inSeason=x=>!!x&&(g.RPG_SEASON?.pullable(x)??(x.season!==2));
+ // Existing tickets keep their original pool after a banner rotates.
+ const available=id=>{const op=find(id);return !!op&&(g.RPG_SEASON?.usable(op)??(op.season!==2));};
+ const ticketOption=id=>available(id)&&find(id)?.rarity===6;
+ const canOpen=m=>m.grant.ops.every(op=>available(op.id))&&(!m.grant.type||m.grant.pool.some(ticketOption));
  const fmt=n=>Number(n||0).toLocaleString('en-US');
  const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
  const assert=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -29,8 +36,9 @@
   assert(Number.isSafeInteger(t)&&jst(t)===s,'Enter a valid date and time in Japan.');return t;
  }
  const keys=['coins','shards','shards5','shards6'];
- const pool=(kind,custom=[])=>roster.filter(x=>x.rarity===6&&(kind==='premium'||kind==='standard'&&!x.limited||kind==='custom'&&custom.includes(x.id))).map(x=>x.id);
- function compose(d,now){
+ const pool=(kind,custom=[])=>roster.filter(x=>x.rarity===6&&inSeason(x)&&(kind==='premium'||kind==='standard'&&!x.limited||kind==='custom'&&custom.includes(x.id))).map(x=>x.id);
+ function compose(d,now,original=null){
+  assert(Number.isFinite(now),'Verify the school time and try again.');
   const title=String(d.title||'').trim(),body=String(d.body||'').trim(),face=d.face||'excited';
   assert(title&&title.length<=80,'Enter a subject of up to 80 characters.');
   assert(body&&body.length<=1600,'Enter a message of up to 1,600 characters.');
@@ -45,11 +53,14 @@
    assert(Number.isInteger(n)&&n>=0&&n<=max,'Use whole reward amounts between 0 and '+fmt(max)+'.');grant[k]=n;
   }
   const ops=[...new Set(d.ops||[])];
-  assert(ops.length<=3&&ops.every(find),'Choose up to three different operators.');
+  assert(ops.length<=3&&ops.every(id=>inSeason(find(id))),'Choose up to three different operators.');
   grant.ops=ops.map(id=>({id,r:find(id).rarity}));
   grant.type=d.type||'';
   assert(!grant.type||Object.hasOwn(types,grant.type),'Choose a valid ticket.');
-  grant.pool=pool(grant.type,d.custom||[]);
+  // Text, audience and date edits preserve the exact options promised at scheduling.
+  const keep=original&&grant.type===original.type&&['standard','premium'].includes(grant.type);
+  grant.pool=keep?[...original.pool]:pool(grant.type,d.custom||[]);
+  if(keep)assert(grant.pool.every(id=>ticketOption(id)&&(grant.type!=='standard'||!find(id).limited)),'The saved ticket has unavailable choices. Check the season and review the ticket.');
   assert(!grant.type||grant.pool.length,'Choose at least one available 6★ operator.');
   const gift=!!(grant.type||ops.length||keys.some(k=>grant[k]));
   return {title,body,face,at,until:days?at+days*DAY:0,gift,grant,cancelled:false};
@@ -66,13 +77,14 @@
   for(const k of keys)w[k]=Number(w[k]||0)+(choice?0:m.grant[k]);
   if(!choice)earned.push(...items(m).filter(x=>x.kind!=='operator'));
   const ops=choice?[{id:choice,r:6}]:m.grant.ops;
-  if(choice)assert(m.grant.pool.includes(choice),'This ticket cannot select that operator.');
+  if(choice)assert(m.grant.type&&ticketOption(choice)&&m.grant.pool.includes(choice),'This ticket cannot select that operator.');
   for(const {id,r} of ops){
    const op=find(id);
-   assert(op&&op.rarity===r,'Update the game to use this reward.');
+   assert(op&&available(id)&&op.rarity===r,'Update the game to use this reward.');
    const prior=w.owned[id]||0;
    assert(Number.isSafeInteger(prior)&&prior>=0,'Check the collection with your teacher.');
    w.owned[id]=prior+1;
+   if(id==='ember'&&prior){earned.push({kind:'operator',id,name:'Ember · already owned',amount:1,duplicate:true});continue;}
    if(prior){w[keys[r-3]]++;earned.push({kind:'shard'+r,amount:1});dupes.push(op.name);}
    else earned.push({kind:'operator',id,name:op.name,amount:1});
   }
@@ -90,7 +102,11 @@
   if(action==='read')return {receipt};
   assert(action==='claim'||action==='use','Unknown action.');
   if(action==='claim'){
-   assert(!choice&&m.gift&&active(m,now),'This reward has expired or has no attachments.');
+   if(!canOpen(m)||!active(m,now)){
+    const e=Error(!canOpen(m)?'Update the game before claiming this gift.':'This reward has expired or has no attachments.');
+    e.code='mail/unavailable';throw e;
+   }
+   assert(!choice&&m.gift,'This reward has expired or has no attachments.');
    receipt.claimed=true;
   }else{
    assert(receipt.claimed&&choice&&m.grant.pool.includes(choice),'Select an operator from an unused ticket.');
@@ -108,6 +124,11 @@
     return onSnapshot(box,{includeMetadataChanges:true},snap=>{
      if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)receive(snap.data()||{});
     },error);
+   },
+   async owned(){
+    check();const snap=await getDocFromServer(player);check();
+    assert(snap.exists(),'Check your Adventure Card.');
+    return snap.data().recruitment?.owned||{};
    },
    async get(key){check();assert(validId(key),'Invalid mail.');const snap=await getDocFromServer(mail(key));check();return snap.data();},
    async act(key,action,choice=''){
@@ -140,13 +161,16 @@
    const scheduled=future.filter(row=>!row.m.cancelled).sort((a,b)=>a.m.at-b.m.at);
    return Array.from(new Map([...scheduled,...recent].map(row=>[row.key,row])).values());
   }
-  async function save(key,rev,m,recipients,cancel=false){
+  async function save(key,rev,m,recipients,cancel=false,scheduled=false){
    assert(validId(key),'Invalid mail ID.');
    const dispatch=ref('kuroDispatch',key),mail=ref('kuroMail',key);
    return runTransaction(db,async tx=>{
     const old=(await tx.get(dispatch)).data(),t=Math.floor(now());
+    assert(Number.isSafeInteger(t),'Verify the school time and try again.');
+    if(!cancel&&scheduled)assert(m.at>t,'The scheduled time has passed. Choose a future delivery time.');
     assert((old?.rev||0)===rev,'This message changed. Refresh Sent mail before editing.');
     assert(!old||(!old.m.cancelled&&old.m.at>t),'Already delivered or canceled. Refresh Sent mail.');
+    assert(!cancel||old,'This scheduled message is missing.');
     const audience=cancel?old.audience:recipients;
     const message={...(cancel?old.m:m),cancelled:cancel,rev:rev+1};
     const ids=cancel?[]:audience.ids;
@@ -188,23 +212,21 @@
   return items(m).map(it=>`<span class="km-item km-asset-${it.kind}">${it.kind==='ticket'?ticket:'<img alt="" src="'+image(it.kind==='operator'?'profile-icons/'+it.id:icon[it.kind])+'">'}<span><strong>${it.kind==='operator'?esc(it.name):'× '+fmt(it.amount)}</strong><small>${it.kind==='operator'?find(it.id)?.rarity+'★ operator':esc(it.name||label[it.kind])}</small></span></span>`).join('');
  }
  function letter(m,receipt={},now=Date.now(),preview=false){
+  if(!canOpen(m))return '<article class="km-letter"><p>This gift is not available yet.</p></article>';
   const expired=m.until&&now>=m.until,claimed=receipt.claimed;
   return `<article class="km-letter">
-   <div class="km-letterhead"><div><small>KURO CH. &nbsp; / &nbsp; SCHOOL MAIL</small><h2 dir="auto">${esc(m.title)}</h2><time>${date(m.at)} JST</time></div><img src="${image(stickers[m.face])}" alt=""></div>
+   <div class="km-letterhead"><div><small>KURO CH. &nbsp; / &nbsp; SCHOOL MAIL</small><h2 dir="auto">${esc(m.title)}</h2><time>${date(m.at)} JST</time></div><img src="${image(stickers[m.face]||stickers.lesson)}" alt=""></div>
    <div class="km-copy" dir="auto">${esc(m.body)}</div>
    ${m.gift?`<div class="km-attach"><h3>ATTACHMENTS <span>${claimed?'✓ CLAIMED':expired?'EXPIRED':m.until?'UNTIL '+date(m.until)+' JST':'NO EXPIRY'}</span></h3><div class="km-rewards">${chips(m)}</div>
-   ${m.grant.ops.length?'<p>Owned operator? Each duplicate gives one shard of its rarity.</p>':''}
-   ${m.grant.type?'<p>Choose one · '+m.grant.pool.map(x=>esc(find(x)?.name||x)).join(' / ')+'. A claimed ticket never expires.</p>':''}
-   ${receipt.used?'<p>✓ Ticket redeemed · '+esc(find(receipt.used)?.name||receipt.used)+'</p>':''}
+   ${receipt.used&&ticketOption(receipt.used)?'<p>✓ '+esc(find(receipt.used).name)+'</p>':''}
    </div>`:''}
-   ${preview?'':`<footer><small>${expired&&!claimed?'Expired':!m.until?'No expiry':(claimed?'Delivered ':'Expires ')+date(claimed?m.at:m.until)+' JST'}</small>
-   ${m.gift&&!claimed&&!expired?'<button class="km-primary" data-km="claim">Claim rewards <b>›</b></button>':claimed&&m.grant.type&&!receipt.used?'<button class="km-primary" data-km="ticket">Choose 6★ <b>›</b></button>':claimed?'<b>✓ Claimed</b>':'<b>Read</b>'}</footer>`}
+   ${preview||!m.gift||claimed||expired?'':'<footer><button class="km-primary" data-km="claim">Claim rewards <b>›</b></button></footer>'}
   </article>`;
  }
  function error(e){
-  if(/permission|insufficient/i.test(e?.code||e?.message||''))return 'Access denied. Check the card, delivery time and published v183 Firestore rules.';
+  if(/permission|insufficient/i.test(e?.code||e?.message||''))return 'Access denied. Check the card, delivery time and published v200 Firestore rules.';
   if(/offline|unavailable|network|deadline/i.test(e?.code||e?.message||''))return 'Reconnect to check delivery. You can safely retry.';
   return e?.message||'Mail could not be updated. Please retry.';
  }
- g.KuroMail=Object.freeze({DAY,groups,stickers,types,roster,find,esc,fmt,assert,validId,id,eligible,audience,active,released,due,jst,date,parseJST,pool,compose,items,applyGrant,perform,studentStore,teacherStore,image,envelope,ticket,chips,letter,error});
+ g.KuroMail=Object.freeze({DAY,groups,stickers,types,roster,inSeason,available,ticketOption,canOpen,find,esc,fmt,assert,validId,id,eligible,audience,active,released,due,jst,date,parseJST,pool,compose,items,applyGrant,perform,studentStore,teacherStore,image,envelope,ticket,chips,letter,error});
 })(globalThis);

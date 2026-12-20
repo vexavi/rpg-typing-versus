@@ -429,7 +429,7 @@ function endScreenHtml(run,level,note='',step={}){
  const rewards=[awarded?`${awarded.rarity}★ ${awarded.name} · ${awarded.label} ${awarded.display}`:'',step.healed?`Recovered ${step.healed} HP`:''].filter(Boolean);
  const status=rewards.join('   /   ');
  const tiles=ops.map(o=>{
-  const art=o.id==='mc'?'assets/characters/mc.webp':`assets/deployment/${o.id}.webp`;
+  const art=o.id==='ember'&&window.RPG_EMBER?window.RPG_EMBER.asset('deployment'):o.id==='mc'?'assets/characters/mc.webp':`assets/deployment/${o.id}.webp`;
   return `<div class="ae-op${o.ko?' is-ko':o.active?' is-active':''}" style="--i:${o.i}">
    <div class="ae-face"><img src="${esc(media(art))}" alt="" data-face="${esc(o.id)}" onerror="this.onerror=null;this.src='assets/profile-icons/${esc(o.id)}.webp'"><b>${esc(o.name)}</b>
    ${o.ko?'<i>K.O.</i>':o.active?'<i>ACTIVE</i>':''}</div>

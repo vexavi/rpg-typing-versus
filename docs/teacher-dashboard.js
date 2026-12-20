@@ -5,7 +5,7 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=185');
+await import('./online-spark.js?v=192');
 import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=170';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
@@ -35,7 +35,7 @@ function studentRow(code,cardData,p){
 }
 // v158.5 Firebase saver: the class list (about 2 reads per student), the setup check and the Ranked table are kept for a
 // few minutes in this tab, so reopening the dashboard does not download them again. Refresh always reloads them.
-const TD_KEY=k=>'rpgTd:'+(k==='ranked'?'ranked175':k==='health'?'health187':k);
+const TD_KEY=k=>'rpgTd:'+(k==='ranked'?'ranked175':k==='health'?'health200':k);
 function tdGet(k,ms){try{const v=JSON.parse(sessionStorage.getItem(TD_KEY(k))||'null');return v&&Date.now()-v.at>=0&&Date.now()-v.at<ms?v.v:null;}catch(_){return null;}}
 function tdSet(k,v){try{sessionStorage.setItem(TD_KEY(k),JSON.stringify({at:Date.now(),v}));}catch(_){}}
 const tdKeepStudents=()=>tdSet('students',students);
@@ -229,8 +229,8 @@ async function health(force=true){
  const metaWords=missing.length?'Some lists missing':`${words[0]} · ${words[1]} · ${words[2]} · B ${words[3]} · All ${words[4]} active words`;
  // v148.49: are the newest Firestore rules published? (rulesInfo/<mark> is readable only under them)
  let rules='unknown';
- try{await getDocFromServer(doc(db,'rulesInfo','v187'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
- items.unshift(rules==='current'?{text:'Firebase rules up to date (v187)'}:rules==='old'?{bad:true,text:'Publish FIRESTORE_RULES_V187_COMPLETE.txt in Firestore → Rules to enable the co-teacher remote.'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
+ try{await getDocFromServer(doc(db,'rulesInfo','v200'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
+ items.unshift(rules==='current'?{text:'Firebase rules up to date (v200)'}:rules==='old'?{bad:true,text:'Publish FIRESTORE_RULES_V200_COMPLETE.txt in Firestore → Rules (includes Ember evolution).'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
  const config=await read('systemConfig','current');
  items.push(config?{text:'Game settings ready'}:{bad:true,text:'Game settings not set up',href:'setup-spark.html',link:'Run Firebase setup'});
  const story=await read('storyContent','published');
@@ -337,6 +337,40 @@ async function featureSave(key,on){
  finally{featureBoxes().forEach(b=>b.disabled=false);}
 }
 $('modesGrid').addEventListener('change',e=>{const box=e.target.closest('input[data-feature]');if(box)void featureSave(box.dataset.feature,box.checked);});
+
+// ---------- v191 Season 2 ----------
+// Starting it is one way: Ranked full reset (everyone at 1,000), a new Battle Pass season, Season 2 5★ in
+// Recruitment. A Season 2 6★ joins Recruitment when it is featured (Recruitment banner) or switched on here,
+// and stays in the pool after the banner moves on. Stored in systemConfig/current.season2 (bootstrap = no extra reads).
+let seasonBusy=false;
+function paintSeason(r){
+ $('seasonInfo').textContent='Season 1 is active. Install the full v201 game to enable the season controls.';
+ $('seasonStart').hidden=true;
+ $('seasonGrid').replaceChildren();
+ $('seasonStatus').textContent='';
+}
+async function seasonLoad(){
+ try{paintSeason(await window.RPG_V66.call('/api/season/admin',{action:'load'}));}
+ catch(e){$('seasonInfo').textContent=errorMessage(e);}
+}
+$('seasonConfirm').addEventListener('input',e=>{$('seasonStartBtn').disabled=seasonBusy||e.target.value.trim().toUpperCase().replace(/\s+/g,' ')!=='SEASON 2';});
+$('seasonStartForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(seasonBusy||$('seasonConfirm').value.trim().toUpperCase().replace(/\s+/g,' ')!=='SEASON 2')return;
+ seasonBusy=true;$('seasonStartBtn').disabled=true;$('seasonStatus').textContent='Starting Season 2…';
+ try{const r=await window.RPG_V66.call('/api/season/admin',{action:'start',confirm:'SEASON 2'});seasonBusy=false;paintSeason(r);
+  $('seasonStatus').textContent=`Season 2 started: ${(r.done||[]).join(' · ')} · Season 2 5★ added to Recruitment.`;
+  void rankedLoad(false);void passDisplayLoad();}
+ catch(e){$('seasonStatus').textContent=errorMessage(e);await seasonLoad();}
+ finally{seasonBusy=false;$('seasonConfirm').value='';$('seasonStartBtn').disabled=true;}
+});
+$('seasonGrid').addEventListener('change',async e=>{
+ const box=e.target.closest('input[data-season-op]');if(!box||seasonBusy)return;
+ seasonBusy=true;$('seasonGrid').querySelectorAll('input').forEach(b=>b.disabled=true);$('seasonStatus').textContent='Saving…';
+ try{const r=await window.RPG_V66.call('/api/season/admin',{action:'release',id:box.dataset.seasonOp,on:box.checked});seasonBusy=false;paintSeason(r);
+  const o=(r.operators||[]).find(x=>x.id===box.dataset.seasonOp);$('seasonStatus').textContent=`${o?.name||'Operator'} is ${o?.released?'now in Recruitment':'no longer in Recruitment (students who own it keep it)'}.`;}
+ catch(e){$('seasonStatus').textContent=errorMessage(e);seasonBusy=false;await seasonLoad();}
+ finally{seasonBusy=false;}
+});
 
 // ---------- v148.18 Battle Pass "Time Left" display ----------
 async function passDisplayLoad(){
@@ -563,7 +597,7 @@ function schoolPanel(){
   }
  }
  $('who').textContent=teacher?`Signed in as ${teacher.name||teacher.email}${teacher.name&&teacher.email?` · ${teacher.email}`:''}`:'Not signed in';
- void passDisplayLoad();void rankedLoad(false);void featuresLoad();
+ void passDisplayLoad();void rankedLoad(false);void featuresLoad();void seasonLoad();
  try{await loadStudents(false);render();await health(false);} // v158.5 kept a few minutes in this tab (Refresh reloads)
  catch(e){$('rows').innerHTML=`<tr><td colspan="8" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
  // v169 the Normal Mode leaderboards are gone, so their snapshots are no longer refreshed here

@@ -36,7 +36,8 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   cassian:[53.1,17.3,2.20,1.74,32], hound:[59.0,31.8,2.06,1.82,33],
   tavi:[51.5,24.6,1.84,1.74,33], lupa:[66.0,21.3,1.86,1.75,35],
   nitrate:[49.4,25.0,1.88,1.71,33], kurone:[54.9,22.7,1.81,1.74,33],
-  heart:[51.0,36.1,1.93,1.76,33]
+  heart:[51.0,36.1,1.93,1.76,33],
+  lappi:[51.0,25.2,1.85,1.74,33], spite:[47.0,12.2,1.85,1.74,33], atlas:[52.0,18.2,1.85,1.74,33], atone:[55.0,20.2,1.85,1.74,33], cadence:[49.0,14.7,1.85,1.74,33] // v191 Season 2
  };
  // Graphic cut-ins. The recruitment paintings include full scenery, so a mask of
  // their alpha channel alone would mostly show a large block. These vector outlines
@@ -61,7 +62,13 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
    M1191 55Q1230 21 1174 13Q1240 9 1195 61Z M1192 92Q1227 91 1245 72Q1236 98 1206 101Z M1117 92Q1102 78 1082 106Q1094 79 1117 85Z`],
   nitrate:['61 379 196 122',`M14 586L44 539L78 503L104 489L116 472L136 461L132 450L146 437Q159 425 149 407Q159 416 153 429L161 425Q175 413 169 396Q181 405 173 437L179 442L171 451L169 466L180 474L182 481L202 482L214 491L220 505L231 510L236 609Z M126 509Q89 494 53 524Q84 490 126 509Z M165 481Q199 427 237 463Q205 434 165 481Z M158 468Q121 452 95 477Q70 509 17 474Q57 521 99 486Q125 466 156 475Z
    M164 483Q201 435 256 493Q285 518 306 481Q288 537 250 501Q198 454 168 488Z`],
-  heart:['704 413 198 121',`M692 613L707 553L730 519L751 502L769 478L775 475Q766 474 766 469Q774 473 778 467L771 466L778 463Q742 442 783 447L792 424Q809 413 820 421L832 452L840 455L842 453L847 460L854 472L849 477L857 490L867 502L867 517L882 545L877 583L907 644Z`]
+  heart:['704 413 198 121',`M692 613L707 553L730 519L751 502L769 478L775 475Q766 474 766 469Q774 473 778 467L771 466L778 463Q742 442 783 447L792 424Q809 413 820 421L832 452L840 455L842 453L847 460L854 472L849 477L857 490L867 502L867 517L882 545L877 583L907 644Z`],
+  // v191 Season 2: simple bust silhouettes with one distinctive feature each (ears, fur collar, hammer, scales)
+  lappi:['0 0 200 122',`M78 8L84 39L84 45L83 46L83 44L75 61L66 82L60 100L60 101L50 104L22 190L178 190L150 104L141 101L140 100L134 82L125 61L117 44L117 45L116 45L115 39L122 8L104 29L101 28L96 29Z`],
+  spite:['0 0 200 122',`M74 2L86 36L84 44L83 53L78 73L74 88L72 86L72 86L64 98L62 100L56 90L44 104L46 115L22 190L178 190L153 115L156 104L144 90L138 100L135 98L128 86L122 94L115 92L110 84L109 85L109 84L108 76L110 73L114 68L115 63L116 56L116 46L114 36L126 2L101 28L99 28Z`],
+  atlas:['0 0 200 122',`M76 20L84 42L84 46L83 53L85 63L88 72L92 76L90 87L89 87L34 72L31 80L80 93L50 104L22 190L178 190L153 113L154 113L156 114L160 126L190 116L178 80L148 90L152 103L152 104L143 102L110 90L108 76L112 72L115 63L116 56L116 47L118 44L127 28L115 33L115 15L104 27L95 12L91 30Z`],
+  cadence:['0 0 200 122',`M74 6L85 38L83 49L84 59L83 59L82 56L77 58L77 54L76 50L74 49L70 48L66 48L63 49L60 52L62 58L64 62L68 65L70 66L72 66L88 88L90 86L90 90L50 104L22 190L178 190L150 104L162 108L162 107L178 26L176 25L180 10L172 8L166 26L168 26L150 104L111 90L110 89L108 76L110 73L114 68L115 63L116 56L116 46L114 38L120 37L124 38L126 39L127 41L127 45L126 48L136 52L136 38L135 34L133 30L131 29L128 28L123 28L118 29L126 6L103 28L101 28L97 28L97 28Z`],
+  atone:['0 0 200 122',`M0 28L0 33L4 33L0 45L0 58L22 58L14 33L31 33L31 38L34 38L30 40L30 40L65 98L50 104L22 190L178 190L150 104L110 90L108 76L110 73L114 68L115 63L116 56L116 44L115 39L112 34L117 13L102 28L97 28L83 13L88 34L85 39L84 44L83 49L84 59L86 68L88 72L92 76L90 90L74 96L51 58L74 58L66 33L66 33L70 33L70 28L38 28L38 18L31 18L31 28Z`]
  };
  const reduce=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -112,7 +119,9 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   return c?.characters||[];
  }
  async function featured(){
-  const [b,chars]=await Promise.all([bannerRow(),catalog()]);
+  const [row,chars]=await Promise.all([bannerRow(),catalog()]);
+  const meta=chars.find(x=>x?.id===row?.featured_character_id);
+  const b=(window.RPG_SEASON?.recruitable?.(meta||row?.featured_character_id)??(meta&&meta.season!==2))?row:null;
   const id=String(b?.featured_character_id||'tavi');
   const c=chars.find(x=>x&&x.id===id)||chars.find(x=>x&&x.id==='tavi')||{id,name:id,rarity:6,art:`assets/recruitment/${id}.webp`};
   return {id:c.id,name:String(c.name||c.id),rarity:Number(c.rarity)||6,art:String(c.art||`assets/recruitment/${c.id}.webp`),
@@ -484,9 +493,14 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
  window.addEventListener('pageshow',e=>{if(e.persisted){document.querySelectorAll('.ri').forEach(x=>x.remove());active=null;}});
 
  // ---------- arrival on recruitment.html
- function arrive(){
-  let data=null;try{data=JSON.parse(sessionStorage.getItem(STASH)||'null');sessionStorage.removeItem(STASH);}catch(_){}
+ function arrive(saved=null){
+  let data=saved;
+  if(!data)try{data=JSON.parse(sessionStorage.getItem(STASH)||'null');sessionStorage.removeItem(STASH);}catch(_){}
   if(!data||!(Date.now()-data.at<20000)||!data.art||reduce())return;
+  if(!(window.RPG_SEASON?.recruitable?.(data.id)??(data.id==='tavi'))){
+   if(!saved)window.addEventListener('rpg:season',()=>arrive(data),{once:true});
+   return;
+  }
   const player=String(data.player||playerKey()),runId=String(data.run||'');
   if(hasSeen(player,runId))return; // v148.99 only once per featured run
   const el=build(data,{arrive:true});active=el;

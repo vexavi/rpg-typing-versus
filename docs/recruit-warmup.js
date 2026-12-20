@@ -62,13 +62,13 @@
    within(fetch('gacha_catalog.json',{cache:'default'}).then(r=>r.ok?r.json():null),8000,null),
    pageFiles()
   ]);
-  const pool=(Array.isArray(catalog?.characters)?catalog.characters:[]).filter(c=>c&&[4,5,6].includes(c.rarity)&&!c.limited&&ID.test(c.id||''));
+  const pool=(Array.isArray(catalog?.characters)?catalog.characters:[]).filter(c=>c&&[4,5,6].includes(c.rarity)&&!c.limited&&ID.test(c.id||'')&&(window.RPG_SEASON?.recruitable?.(c)??(c.season!==2)));
   const fid=String(banner?.featured_character_id||catalog?.featured_character_id||'');
   const star=pool.find(c=>c.id===fid);
   const list=[];
   const add=u=>{if(typeof u==='string'&&u&&!list.includes(u))list.push(u);};
   // 1. the featured operator intro and the Recruitment page
-  if(ART.test(banner?.art||''))add(banner.art);
+  if(star&&ART.test(banner?.art||''))add(banner.art);
   if(star&&ART.test(star.art||''))add(star.art);
   add('recruit-intro.css?v=159');
   add('recruitment-banners.json'); // the intro's fallback when the banner answer is slow

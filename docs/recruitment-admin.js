@@ -1,5 +1,5 @@
 /* Teacher-only UI; permissions enforced in online-spark.js + Firestore rules. */
-import './online-spark.js?v=185';
+import './online-spark.js?v=192';
 const $=id=>document.getElementById(id);
 const utils=window.RPG_RECRUITMENT_BANNERS;
 let banners=[],revision=0,busy=false;
@@ -11,9 +11,11 @@ async function loadFeaturedOptions(){
  const response=await fetch('gacha_catalog.json',{cache:'no-cache'});
  if(!response.ok)throw Error('Character catalog missing. Upload the new GitHub files.');
  const data=await response.json();
- sixStars=(data.characters||[]).filter(c=>c&&c.rarity===6&&!c.limited&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id)&&/^assets\/recruitment\/[a-z0-9_-]+\.webp$/.test(c.art));
+ // v191 Season 2 6★ can be featured once Season 2 has started (featuring one adds it to Recruitment for good)
+ let season=1;try{const cloud=window.RPG_V66;if(await cloud?.ready)season=(await cloud.call('/api/season',{fresh:true}))?.season||1;}catch(_){}
+ sixStars=(data.characters||[]).filter(c=>c&&c.rarity===6&&!c.limited&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id)&&/^assets\/recruitment\/[a-z0-9_-]+\.webp$/.test(c.art)&&(Number(c.season)>=2?season>=2:true));
  if(!sixStars.length)throw Error('The catalog must contain at least one 6★ operator.');
- $('featured_character_id').innerHTML=sixStars.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+ $('featured_character_id').innerHTML=sixStars.map(c=>`<option value="${c.id}">${c.name}${Number(c.season)>=2?' · Season 2':''}</option>`).join('');
 }
 function fieldValues(){const b=current();if(!b)return;for(const f of fields)$(f).value=b[f]||'';themeInputs();}
 // ---- Recruit animation colours (banner field intro_theme: "#main,#light,#dark"; '' = default)
@@ -52,7 +54,7 @@ async function save(){if(busy)return;collect();let safe;try{safe=utils.assertEdi
  if(!sixStars.some(c=>c.id===safe[0].featured_character_id)){status('Select an operator from the available 6★ roster.','error');return;}
  setBusy(true);status('Saving…');try{const r=await api('save',{expected_revision:revision,banners:safe});
  banners=utils.normalize(r.banners).map((x,i)=>({...x,intro_theme:x.intro_theme||safe[i]?.intro_theme||''}));revision=r.revision;$('revision').textContent='Revision '+revision;
- if(r.warning)status(r.warning,'error');else status('Saved to Firebase. Students see the update on their next Recruitment visit or reload.','good');
+ if(r.warning)status(r.warning,'error');else status(`Saved to Firebase. Students see the update on their next Recruitment visit or reload.${Number(sixStars.find(c=>c.id===safe[0].featured_character_id)?.season)>=2?' This Season 2 operator is now in Recruitment and stays there after the banner changes.':''}`,'good');
  }catch(e){status(e.message||String(e),'error');}finally{setBusy(false)}}
 for(const f of fields)$(f).addEventListener('input',collect);
 $('featured_character_id').addEventListener('change',collect);

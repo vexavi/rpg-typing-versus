@@ -164,6 +164,33 @@
  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){const a=document.activeElement;if(a&&a.matches?.(BUTTONS))pressed(a);}},true);
 
  // v149. Same compressor, mixer and mute flag as the menu. Hero accents are short.
+ // A short timbre per operator. Reuse the game's volume, mute, limiter and pause clock.
+ let lastS2=-1,lastEvent=-1;
+ function season2(id,event,strong=false){
+  if(!ac())return;
+  const t=now(),impact=event==='impact';
+  if(impact?(t-lastS2<.095||t-lastEvent<.145):(event!=='encore'&&t-lastEvent<.072))return;
+  if(impact)lastS2=t;else lastEvent=t;
+  const k=impact&&!strong?.46:.83;
+  const ping=(freq,to,delay=0,decay=.15,gain=.11,type='sine')=>tone(t+delay,{freq,to,decay,gain:gain*k,type});
+  const air=(freq,to,decay=.12,gain=.08)=>hiss(t,{freq,to,gain:gain*k,decay,q:1.5});
+  if(['expired','ko','debt','breach'].includes(event)){ping(252,94,0,.25,.14,'triangle');air(2400,320);return}
+  if(event==='heal'||event==='rescue'){ping(659,659);ping(988,988,.086,.24);return}
+  switch(id){
+   case 'atone':ping(172,63,0,.19,.2);ping(1180,1174,.01,.29,.062);ping(1764,1754,.03,.24,.041);break;
+   case 'spite':air(1630,180,.21,.12);ping(185,46,0,.19,.18,'triangle');break;
+   case 'lappi':air(540,3400,.16);ping(465,752,.02,.16,.072);ping(698,1020,.074,.19,.045);break;
+   case 'atlas':ping(1380,660,0,.05);ping(975,540,.091,.055);if(event==='cancel')ping(280,1120,.07,.28,.075);break;
+   case 'falcone':air(3500,1200,.09);ping(295,90,.025,.1,.14,'triangle');if(event==='fulfilled')ping(740,740,.084,.25);break;
+   case 'freya':air(420,4450,.11);ping(1860,1270,.052,.13,.055);ping(620,310,.07,.1,.08);break;
+   case 'strix':ping(580,880,0,.11,.076);ping(880,1174,.056,.17,.073);break;
+   case 'cadence':{
+    const notes=event==='encore'?[523,659,784,1047]:event==='march'?[392,523,659]:event==='lullaby'?[784,659,523]:[523,784];
+    notes.forEach((f,i)=>ping(f,f,i*.066,.23,.092,'triangle'));break
+   }
+   case 'proxy':ping(370,494,0,.078,.109,'triangle');ping(740,988,.057,.14,.09,'triangle');break;
+  }
+ }
  function launch149(id){
   if(!ac())return;
   const t=now();
@@ -277,7 +304,7 @@
     break;
   }
  }
- window.RPG_SFX=Object.freeze({tutorial,adventure,operatorPass,launch149,contact149,click,back,locked,item,confirm,star,whoosh,
+ window.RPG_SFX=Object.freeze({season2,tutorial,adventure,operatorPass,launch149,contact149,click,back,locked,item,confirm,star,whoosh,
   powerUp,slideIn,slideOut,panelOpen,boot,pageLeave,tick,go,deploy,fanfare,defeat,crtOn,staticHiss,channel,burst,windowOpen,
   setMuted:v=>{muted=!!v;},isMuted:()=>muted,unlock:()=>{ac();}});
 })();

@@ -102,11 +102,11 @@
   if(!src||!dst)return;
   const sx=src.x+src.w/2,sy=src.y+src.h*0.42;
   const tx=dst.x+dst.w/2+(Math.random()*0.3-0.15)*dst.w,ty=from==='ghost'?dst.y+Math.min(60,dst.h*0.15):dst.y+Math.max(30,dst.h*(1-(o.fill??0)))-24;
-  const id=String(o.op||'mc'),st=STYLE[id],light=!fullLocked()&&window.RPG_MOTION?.quality()==='lite';
+  const id=String(o.op||'mc'),s2=window.RPG_S2_FX?.styles[id],st=STYLE[id]||s2,light=!fullLocked()&&window.RPG_MOTION?.quality()==='lite';
   // On a low-memory device use the smaller canvas budget. An actual frame
   // slowdown still switches all throws to neutral chips.
   const tier=(!fullLocked()&&lite)||!st||(light&&!window.RPG_SIX?.has(id))?4:tierOf(id),n=Math.max(1,o.n|0);
-  const ms=tier===6?720:tier===5?600:480;
+  const ms=s2?480:tier===6?720:tier===5?600:480;
   const owner=layer;
   inFlight[from]++;setTimeout(()=>{if(layer===owner)inFlight[from]=Math.max(0,inFlight[from]-1);},ms+80);
   const badge=n>1?`<em>×${n}</em>`:'';
@@ -115,13 +115,15 @@
    const p=node(`dfx-chip dfx-chip--${from}`,`${esc(String(label).slice(0,14))}${badge}`,sx,sy);
    gone(p,arc(p,tx-sx,ty-sy,ms,0));impact(st||{},tx,ty,4,ms);return;
   }
-  if(tier===6&&window.RPG_SIX?.has(id)){
+  if((tier===6||s2)&&window.RPG_SIX?.has(id)){
+   const cue=s2&&from==='player'?window.RPG_S2_FX.take(id,true):null;
    const label=o.tag||badge?node('dfx-proj dfx-label', (o.tag?'<i>'+esc(o.tag)+'</i>':'')+badge,sx,sy):null;
    if(label){label.style.left=label.style.top='0px';label.style.setProperty('--c1',st.c1);label.style.setProperty('--c2',st.c2)}
-   const shot=window.RPG_SIX.launch(layer,{id,from:{x:sx,y:sy},to:{x:tx,y:ty},compact:true,flip:tx<sx,big:n>1,lite:light,label});
+   const shot=window.RPG_SIX.launch(layer,{id,from:{x:sx,y:sy},to:{x:tx,y:ty},compact:true,flip:tx<sx,big:s2?!!cue?.big:n>1,lite:light,label,cue,incoming:from==='ghost',duration:ms});
    if(shot){
+    if(s2&&from==='player'&&!cue?.big)window.RPG_SFX?.season2?.(id,'impact');
     const now=performance.now();
-    if(now-lastCut[from]>=6000){lastCut[from]=now;cutin(st,id,from,{x:sx,y:src.y+src.h*.12})}
+    if(tier===6&&now-lastCut[from]>=6000){lastCut[from]=now;cutin(st,id,from,{x:sx,y:src.y+src.h*.12})}
     return;
    }
    label?.remove();

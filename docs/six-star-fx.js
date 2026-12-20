@@ -543,6 +543,11 @@
  }
 
  const painters={hound,lupa,tavi,nitrate,cassian,heart,kurone};
+ const season=window.RPG_S2_FX;
+ for(const [id,s] of Object.entries(season?.styles||{})){
+   palette[id]=[112,600,s.c1,s.c2];
+   painters[id]=({t,opts})=>season.paint(c,id,t,opts);
+ }
  const has=id=>Object.prototype.hasOwnProperty.call(painters,id);
  const duration=id=>has(id)?{before:palette[id][0],after:palette[id][1]}:null;
  function render(ctx,id,t,opts={}){
@@ -551,7 +556,7 @@
    if(t< -before||t>=after)return;
    c=ctx;c.save();c.lineJoin='round';c.lineCap='round';
    c.globalAlpha*=1-ramp(t,after-70,after);
-   painters[id]({t,col,hot,big:opts.big,lite:opts.lite,v:opts.variant||0});
+   painters[id]({t,col,hot,opts,big:opts.big,lite:opts.lite,v:opts.variant||0});
    c.restore();c=null;
  }
 
@@ -572,7 +577,8 @@
      at(x,y,a,compact?.78:1,compact?.78:1,ramp(p,0,.12)*(1-ramp(p,compact?.82:.54,1)));
      path('M-131 0Q-30-7 0-5L14 0L0 5Q-30 7-131 0Z',grad(-123,0,10,0,col+'00',col,hot));
      path('M-85 0L2-2L8 0L2 2Z','#fffbe6');
-     if(id==='tavi')flame(elapsed*.054+i,.57);
+     if(season?.styles[id])season.glyph(c,id,p);
+     else if(id==='tavi')flame(elapsed*.054+i,.57);
      else if(id==='heart'){at(0,0,p*5,.32*cos(p*6),.35);card();back()}
      else if(id==='kurone'){at(0,-1,0,2.5);path(pixel,col,'#fff',.6);back()}
      else if(id==='hound'){at(0,0,-1.31,.66,.81);path(fang,'#fffbe4','#eb314a',1.7);back()}
@@ -637,9 +643,12 @@
      if(t < -before)continue;
      const base=compact?.48:min(1.32,max(.42,min((to.size||h)*.00293,h/309,(w-shot.edge)/384)));
      const scale=base*(big?1:crit?.91:.79);
+      // Keep incoming S2 ghost strikes translucent over the typing lane.
+      const veil=compact&&shot.incoming&&season?.styles[id];
      ctx.save();
      if(!compact&&shot.edge>0){ctx.beginPath();ctx.rect(shot.edge,0,w-shot.edge,h);ctx.clip()}
-     ctx.translate(to.x,to.y);ctx.scale(shot.flip?-scale:scale,scale);
+     if(veil)ctx.globalAlpha*=.34;
+      ctx.translate(to.x,to.y);ctx.scale(shot.flip?-scale:scale,scale);
      if(shot.hit!==null&&shot.lethal)ctx.scale(1+.09*ease(sat(t/85)),1+.09*ease(sat(t/85)));
      render(ctx,id,t,shot);ctx.restore();
    }
@@ -649,7 +658,7 @@
    const {id,from,compact,lite}=options;
    if(!layer||!has(id)||typeof Path2D!=='function'||document.hidden||window.RPG_MOTION?.quality?.()==='reduced')return null;
    const s=surface(layer,lite);if(!s)return null;
-   const ms=compact?720:from?palette[id][0]:0;
+   const ms=compact?(options.duration||720):from?palette[id][0]:0;
    const born=performance.now();
    const shot={edge:0,...options,ms,born,hit:compact?born+ms:null,variant:serial++%6};
    const cap=compact?4:lite?3:6;
