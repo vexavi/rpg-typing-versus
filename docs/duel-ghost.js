@@ -78,7 +78,7 @@
   // v192 Season 2 operators
  });
  const OP_IDS=Object.keys(GHOST);
- const future=new Set(['falcone','freya','proxy','strix','lappi','spite','atlas','atone','cadence']);
+ const future=new Set(['falcone','freya','proxy','strix','lappi','spite','atlas','atone','cadence','yvonne']);
  const allowed=id=>root.RPG_SEASON?.usable?.(id)??(!root.document||!future.has(id));
  const released=id=>allowed(id)&&(root.RPG_SEASON?.pullable?.(id)??true);
  // ---- your side: price of passive bonus sends (lm) and a PP tax for always-on passives.

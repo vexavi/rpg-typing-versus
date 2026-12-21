@@ -36,6 +36,7 @@ var __uiBox=e=>e?(window.RPG_UI&&window.RPG_UI.box?window.RPG_UI.box(e):e.getBou
   const rarityOf=id=>Number(RULES()[id]?.rarity)||0;
   const nameOf=id=>String(RULES()[id]?.name||'').toUpperCase();
   function theme(id){
+    if(id==='mint')return {id,tier:6,kind:'std',c1:'#52ffbe',c2:'#fff9bb',c3:'#ffc34a',bg:'#082b21',band:'#18543e'};
     if(id==='ember')return {id,tier:rarityOf(id),kind:'thrust',c1:'#ed3247',c2:'#fff2e0',c3:'#ffc56c',bg:'#34111e',band:'#67172a'};
     const r=rarityOf(id);
     const t=r>=5&&THEMES[id]?THEMES[id]:THEMES.std;

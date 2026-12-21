@@ -1,7 +1,7 @@
-/* v187 shared School Access policy. All intervals are [start,end) in Japan. */
+/* v204 shared School Access policy. All intervals are [start,end) in Japan. */
 (function(root){
  'use strict';
- const DAY=86400000,MIN=60000,JST=9*60*MIN,WARN=3*MIN;
+ const DAY=86400000,MIN=60000,JST=9*60*MIN,WARN=0;
  const groups=['1','1b','2','2b','3','3b'];
  const morning=[[528,580],[588,640],[648,700],[708,760]];
  const presets={monday:[...morning,[828,880],[888,960]],standard:[...morning,[828,900],[908,960]],full:[[0,1440]],open:[]};
@@ -36,10 +36,10 @@
   if(typeof value!=='string'||!Object.hasOwn(presets,value))throw Error('Unknown school timetable.');
   return {kind:value,slots:presets[value]};
  }
- // Whole-grade controls intentionally exclude 2B. The dashboard can still
- // manage it independently through the existing class controls.
- const bands=Object.freeze({'1':['1','1b'],'2':['2'],'3':['3','3b']});
- const bandOf=g=>Object.keys(bands).find(k=>bands[k].includes(g));
+ // Keep the student card keys separate. 2B still uses dashboard class controls.
+ const bandKeys=Object.freeze(['1','1b','2','3','3b']);
+ const bands=Object.freeze(Object.fromEntries(bandKeys.map(k=>[k,Object.freeze([k])])));
+ const bandOf=g=>bandKeys.includes(g)?g:undefined;
  function validateTimer(timer){
   if(!timer||typeof timer.closed!=='boolean'||!Number.isSafeInteger(timer.since)||timer.since<0||
    !Number.isSafeInteger(timer.until)||timer.until<=timer.since||timer.until>start(timer.since)+DAY)
@@ -69,9 +69,9 @@
   for(const [a,b] of d.slots)if(ms>=base+a*MIN&&ms<base+b*MIN)return {from:base+a*MIN,until:base+b*MIN};
   return null;
  }
- // Build merged ranges, including the next date for midnight warnings.
+ // Build merged ranges, including the next date for midnight transitions.
  function plan(p,grade,ms,teacher=false){
-  const base=start(ms),general=[],rank=[],scheduled=[],grant=p?.grants?.[grade],until=grant?.until||0;
+  const base=start(ms),general=[],rank=[],grant=p?.grants?.[grade],until=grant?.until||0;
   const emergency=p?.lockAt||0,key=bandOf(grade);
   const hold=p?.holds?.[key],override=p?.remote?.[key];
   const timer=hold?.until>ms?hold:override?.until>ms?override:null;
@@ -92,9 +92,6 @@
     for(const [a,b] of d.slots){
      const at=midnight+a*MIN,end=midnight+b*MIN;
      add(at,end);
-     // A temporary grant can expire mid-class. Never restart the preparation
-     // message at expiry or between touching slots in a continuous lock.
-     if(d.kind!=='full')scheduled.push([at,end]);
     }
    }
    if(timer?.closed){
@@ -112,17 +109,16 @@
    }
    return out;
   }
-  return {base,scheduled:merge(scheduled),general:merge(general),rank:merge(rank),emergency:teacher||grade==='t'?0:emergency};
+  return {base,general:merge(general),rank:merge(rank),emergency:teacher||grade==='t'?0:emergency};
  }
  function state(plan,ms){
   const one=ranges=>{
    const pair=ranges.find(([,b])=>ms<b);
    const from=pair?.[0]??Infinity,locked=ms>=from;
-   return {closed:locked,warning:!locked&&ms>=from-WARN,blocked:ms>=from-WARN,at:from,until:locked?pair[1]:0};
+   return {closed:locked,warning:false,blocked:locked,at:from,until:locked?pair[1]:0};
   };
   const all=one(plan.general),emergency=!!plan.emergency&&plan.emergency<=ms;
-  const preparing=all.closed&&!emergency&&plan.scheduled.some(([a,b])=>ms>=a&&ms<b&&ms-a<2*MIN);
-  return {all,ranked:one(plan.rank),emergency,preparing};
+  return {all,ranked:one(plan.rank),emergency,preparing:false};
  }
  function bandState(p,key,ms){
   const members=bands[key];
@@ -155,6 +151,23 @@
   if(permit.email!==email||ms<permit.from||ms>=permit.until||op.until>permit.until)throw Error('permission');
   if(op.rev!==p.rev||bandState(p,op.key,ms).disabled)throw Error('stale');
   const remote={...p.remote};
+  if(op.blockNow){
+   // Never let a slow save turn a request to block into an unlock.
+   const dayStart=start(ms);
+   if(op.day!==dayStart)throw Error('stale');
+   if(period(p,ms)){
+    // The timetable is already closed. Cancel only an active exception.
+    if(!remote[op.key]?.closed&&remote[op.key]?.until>ms){
+     delete remote[op.key];
+     return {rev:p.rev+1,remote};
+    }
+    throw Error('stale');
+   }
+   const next=day(p,date(ms)).slots.find(([a])=>dayStart+a*MIN>ms);
+   const until=Math.min(permit.until,dayStart+(next?next[1]*MIN:DAY));
+   remote[op.key]=timerFor({key:op.key,closed:true,until},ms);
+   return {rev:p.rev+1,remote};
+  }
   if(op.reset){
    if(!(remote[op.key]?.until>ms))throw Error('stale');
    delete remote[op.key];
@@ -204,7 +217,7 @@
   if(JSON.stringify(p).length>420000)throw Error('Remove older dates before adding more.');
   return p;
  }
- const api=Object.freeze({DAY,MIN,WARN,groups,labels,presets,date,start,time,hhmm,parse,custom,day,validate,period,plan,state,edit,bands,bandState,delegation,remoteEdit});
+ const api=Object.freeze({DAY,MIN,WARN,groups,labels,presets,date,start,time,hhmm,parse,custom,day,validate,period,plan,state,edit,bandKeys,bands,bandState,delegation,remoteEdit});
  root.RPG_SCHOOL_POLICY=api;
  if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

@@ -1,0 +1,27 @@
+/* Mint · difficulty and review in the existing adventure screen */
+dialog.mt-panel{--gold:#ffd87c;--green:#89f4cb;width:min(540px,92vw);max-height:94dvh;padding:clamp(14px,3vw,26px);box-sizing:border-box;border-radius:18px;color:#fffcf0;border:1px solid #b9d5af;background:radial-gradient(ellipse at 12% 10%,#1c5147,transparent 58%),#0a191d;box-shadow:0 22px 80px #000b,inset 0 0 0 5px #15302f;font:500 15px/1.4 system-ui;text-align:left;overflow:auto;margin:auto}
+.mt-panel::backdrop{background:#050d14cf;backdrop-filter:blur(6px)}
+.mt-panel header,.mt-panel footer{display:flex;align-items:center;gap:14px}
+.mt-panel header img{width:66px;height:66px;background:#091d22;border:1px solid var(--gold);border-radius:15px}
+.mt-panel h2{font:800 clamp(19px,4vw,27px)/1.2 system-ui;color:white;margin:3px 0 0}
+.mt-panel small{font:800 11px/1.2 system-ui;letter-spacing:.15em;color:var(--gold)}
+.mt-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}
+.mt-panel button{appearance:none;cursor:pointer;color:inherit;font:700 15px/1.4 system-ui;letter-spacing:normal;box-shadow:none;text-transform:none;padding:10px 18px;border-radius:12px;background:#15312e;border:1px solid #75aa96;min-width:0;min-height:0;width:auto;height:auto}
+.mt-grid button{--accent:var(--green);display:flex;flex-direction:column;align-items:center;padding:20px 4px;gap:4px;border-color:var(--accent);background:linear-gradient(#1b5348,#0e2626)}
+.mt-grid [data-mt=super]{--accent:var(--gold);background:linear-gradient(#773a3f,#301c2a)}
+.mt-grid b{font:900 clamp(36px,8vw,58px)/1.15 system-ui;letter-spacing:-.05em}
+.mt-grid strong,.mt-grid small,.mt-grid b{color:var(--accent)}
+.mt-grid small{margin-bottom:12px;font-size:10px}
+.mt-grid span{font-size:clamp(11px,2vw,14px)}
+.mt-panel button:hover,.mt-panel button:focus-visible{outline:2px solid #fff;outline-offset:2px;filter:brightness(1.25)}
+.mt-panel footer{justify-content:space-between;color:#cef2df;font-size:14px}
+.mt-review dl{display:grid;grid-template-columns:1fr 1fr;max-height:52dvh;overflow:auto}
+.mt-review dt,.mt-review dd{margin:0;padding:8px;overflow-wrap:anywhere;border-bottom:1px solid #ffffff21}
+.mt-review dd{color:var(--green);font-weight:800}
+#storySquadSelectScreen .mt-locked .storySquadSlot{background:repeating-linear-gradient(-42deg,#152729 0 11px,#132122 11px 22px);opacity:1;border:1px solid #c59f57}
+#storySquadSelectScreen .mt-locked .storySquadSlot:after{content:'ALL IN';position:absolute;top:42%;left:-10%;width:120%;padding:9px 0;transform:rotate(-13deg);color:#241906;background:linear-gradient(90deg,#997438,#ffe6a0,#af7a2c);border-block:3px double #553d17;font:950 16px system-ui;letter-spacing:.18em;z-index:4}
+#storySquadSelectScreen .mt-locked .storySquadSlotPlus{display:none!important}
+#wordLane .word.mt-recall .answer{display:none!important}
+#wordLane .word.mt-recall .right{position:absolute;right:5px;width:auto!important}
+#wordLane .word.mt-recall .prompt{box-sizing:border-box;width:100%!important;max-width:none!important;display:block!important;text-align:center!important;flex:1 1 100%!important;white-space:nowrap;font-weight:800;font-size:19px;padding-inline:18px;letter-spacing:.015em}
+#wordLane .word.mt-recall{justify-content:center!important;grid-template-columns:1fr!important}

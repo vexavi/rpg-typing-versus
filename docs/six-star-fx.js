@@ -11,6 +11,7 @@
  const mix=(x,y,u)=>x+(y-x)*u;
  const seed=i=>{let x=sin(i*275.19+3.01)*23576.87;return x-Math.floor(x)};
  const palette={
+   mint:   [168,522,'#31efaf','#ffde71'],
    hound:  [286,470,'#a8b4bf','#f7f8f9'],
    lupa:   [112,534,'#ea2049','#effaff'],
    tavi:   [280,628,'#ff7120','#fff6b6'],
@@ -542,7 +543,28 @@
    }
  }
 
- const painters={hound,lupa,tavi,nitrate,cassian,heart,kurone};
+ // A tumbling gilded token strikes, then breaks into a fan of smaller coins.
+ function mint(f){
+   const {t,col,hot,big,lite}=f,u=ramp(t,0,510),p=smooth(ramp(t,-168,0));
+   function token(x,y,a,r,fade,turn){
+     at(x,y,a,r*(.18+.82*abs(cos(turn))),r,fade);
+     path('M0 -34A34 34 0 1 1 0 34A34 34 0 1 1 0 -34Z','#114539',hot,4);
+     arc(26,0,TAU,col,2.6);
+     path('M0 -21L16 0L0 21L-16 0Z',hot,'#fff8cf',2);
+     path('M0 -14L0 13L10 0Z','#d99c28');
+     back();
+   }
+   glow(0,0,121,col,p*(1-u)**3);
+   token(0,-85*(1-p),.44*(p-1),big?1.32:1,1-ramp(t,52,216),TAU*p);
+   if(t<0)return;
+   arc(24+ease(u)*94,0,TAU,col,5*(1-u)**3);
+   for(let i=0,n=lite?3:7;i<n;i++){
+     const a=TAU*i/n-1.52,d=(82+27*(i%2))*ease(u);
+     token(cos(a)*d,sin(a)*d+u*u*51,a+u*2,.33*(1-.5*u),1-u*u,u*10+i);
+   }
+   glint(0,0,48*(1-u),hot,1-ramp(t,0,193),-.5);sparks(f,9);
+ }
+ const painters={mint,hound,lupa,tavi,nitrate,cassian,heart,kurone};
  const season=window.RPG_S2_FX;
  for(const [id,s] of Object.entries(season?.styles||{})){
    palette[id]=[112,600,s.c1,s.c2];

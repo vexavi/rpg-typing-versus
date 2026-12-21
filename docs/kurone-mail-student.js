@@ -64,7 +64,7 @@
    b.hidden=false;chip.setAttribute('aria-label','Kurone Mail · '+unread+' unread'+(gifts?' · rewards available':''));
    if(syncTicket()||dialog){hideToast();return;}
    const latest=rows.find(([id])=>!receipt(id).read);
-   if(!latest||document.hidden||(!preview&&(!quiet()||g.RPG_SCHOOL?.state?.all?.warning))){hideToast();return;}
+   if(!latest||document.hidden||(!preview&&!quiet())){hideToast();return;}
    // Reading the newest letter should not generate a series of old popups.
    const token=rows[0][0]+':'+rows[0][1].rev;
    if(token!==notified){
@@ -376,7 +376,7 @@
      }
      if(closed)return;
      remember(r,id);
-     if(!r.already)earned.push(...r.earned);
+     if(!r.already)earned.push(...r.earned.map(it=>it.kind==='coins'?{...it,coinBalance:r.wallet?.coins}:it));
     }
    }catch(e){failure=error(e);}
    finally{root.removeAttribute('aria-busy');busy=false;}

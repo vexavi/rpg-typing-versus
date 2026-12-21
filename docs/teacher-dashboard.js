@@ -5,7 +5,7 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=192');
+await import('./online-spark.js?v=204');
 import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=170';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
@@ -229,8 +229,8 @@ async function health(force=true){
  const metaWords=missing.length?'Some lists missing':`${words[0]} · ${words[1]} · ${words[2]} · B ${words[3]} · All ${words[4]} active words`;
  // v148.49: are the newest Firestore rules published? (rulesInfo/<mark> is readable only under them)
  let rules='unknown';
- try{await getDocFromServer(doc(db,'rulesInfo','v200'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
- items.unshift(rules==='current'?{text:'Firebase rules up to date (v200)'}:rules==='old'?{bad:true,text:'Publish FIRESTORE_RULES_V200_COMPLETE.txt in Firestore → Rules (includes Ember evolution).'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
+ try{await getDocFromServer(doc(db,'rulesInfo','v204'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
+ items.unshift(rules==='current'?{text:'Firebase rules up to date (v204)'}:rules==='old'?{bad:true,text:'Publish FIRESTORE_RULES_V204_COMPLETE.txt in Firestore → Rules (separate 1B and 3B timers).'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
  const config=await read('systemConfig','current');
  items.push(config?{text:'Game settings ready'}:{bad:true,text:'Game settings not set up',href:'setup-spark.html',link:'Run Firebase setup'});
  const story=await read('storyContent','published');
@@ -344,7 +344,7 @@ $('modesGrid').addEventListener('change',e=>{const box=e.target.closest('input[d
 // and stays in the pool after the banner moves on. Stored in systemConfig/current.season2 (bootstrap = no extra reads).
 let seasonBusy=false;
 function paintSeason(r){
- $('seasonInfo').textContent='Season 1 is active. Install the full v201 game to enable the season controls.';
+ $('seasonInfo').textContent='Season 1 is active. Install the full v204 game to enable the season controls.';
  $('seasonStart').hidden=true;
  $('seasonGrid').replaceChildren();
  $('seasonStatus').textContent='';

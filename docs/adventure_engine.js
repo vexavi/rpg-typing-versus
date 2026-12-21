@@ -123,6 +123,18 @@ function fitAnswerToRight(wordEl){
   let vocabRefreshInFlight = null;
   let vocabRefreshMode = null;
   let verifiedSessionVocab = null;
+  let mintRaw=null, mintChoice=null, mintRun=null;
+  const mintRecall=()=>mintRun?.difficulty==='super';
+  function mintMiss(w){
+    if(mintRecall()&&w?.prompt&&w.answer)mintRun.misses.set(window.RPG_MINT.key(w.prompt),{prompt:w.prompt,answer:w.answer});
+  }
+  function mintReview(){
+    if(!mintRecall())return;
+    return window.RPG_MINT.review(mintRun.misses);
+  }
+  function mintRate(){return !mintRun?1:mintRecall()?0.65:2;}
+  function mintFall(){return mintRun?.difficulty==='hard'?2:1;}
+
   let vocabRefreshedForMode = window.RPG_VERIFIED_VOCAB_SYNC_AT?'normal':null;
   let runLocalOnly = false; // Never save cloud progress, unlocks, coins or rankings from cached runs.
   let offlineBadge = null;
@@ -149,7 +161,7 @@ function fitAnswerToRight(wordEl){
     try{
       if(!ADVENTURE_SCOPE || ADVENTURE_SCOPE==='guest')return;
       verifiedSessionVocab={v:3,publicId:ADVENTURE_SCOPE,pool:data.pool,grade:data.grade,rankGrade:data.rank_grade,
-        revision:Number(data.revision),updatedAt:Date.now(),words};
+        revision:Number(data.revision),updatedAt:Date.now(),words,pairs:mintRaw};
       localStorage.setItem(OFFLINE_VOCAB_KEY,JSON.stringify(verifiedSessionVocab));
     }catch(_){/* Cache may be unavailable on restricted devices. */}
   }
@@ -161,7 +173,7 @@ function fitAnswerToRight(wordEl){
     assignedRankGrade=cached.rankGrade;
     assignedVocabRevision=cached.revision;
     activeClassYear=cleanClassYear(cached.grade);
-    WORDS=cached.words;
+    WORDS=cached.words;mintRaw=cached.pairs||cached.words;
     vocabSourceLabel='saved vocabulary';
     applyWordsToStageLists();
     if(currentMode==='story'&&storyBattleStage)storyBattleStage.words=WORDS;
@@ -314,7 +326,7 @@ function fitAnswerToRight(wordEl){
       try{
         const response=await fetch('/api/vocab/load',{
           method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
-          body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:mode==='shared'?'shared':'normal'}),
+          body:JSON.stringify({card_code:ADVENTURE_CONTEXT.card_code,mode:mode==='shared'?'shared':'normal',fresh:options.fresh===true}),
           signal:controller.signal
         });
         const data=await response.json();
@@ -331,7 +343,7 @@ function fitAnswerToRight(wordEl){
           assignedVocabRevision=data.revision;
           assignedRankGrade=data.rank_grade;
           activeClassYear=cleanClassYear(data.grade);
-          WORDS=nextWords;
+          WORDS=nextWords;mintRaw=data.pairs||data.words;
           vocabSourceLabel='Firebase';
           cacheVerifiedVocab(data,nextWords);
           applyWordsToStageLists();
@@ -3081,9 +3093,9 @@ async function completeConquestEncounter(reveal){
       if(saved&&!DEV_CHEATS_ENABLED&&!window.RPG_V66_DISCONNECTED){
         // v148.85 one reward for the whole territory: 1000 the first time, then 100 (5 a day) / 50
         const tid=String(run.chapter.id),sum=k=>run.records.reduce((a,r)=>a+(Number(r[k])||0),0);
-        try{const reward=await window.RPG_GUILD.claim({mode:'territory',stageId:tid,attemptId:run.heatAttempt||crypto.randomUUID(),firstClear:!run.hard?.firstDone,correct:Math.max(1,sum('correct')),incorrect:sum('incorrect')});
+        try{const reward=await window.RPG_GUILD.claim({mode:'territory',stageId:tid,mint:run.mint?.difficulty,attemptId:run.heatAttempt||crypto.randomUUID(),firstClear:!run.hard?.firstDone,correct:Math.max(1,sum('correct')),incorrect:sum('incorrect')});
           coins+=Number(reward.awarded)||0;
-          if(reward.heat!=null)heatNote=`NEXT: HEAT ${reward.heat}${reward.firstClear?'':` · FULL REWARD ${Math.min(5,reward.paidToday||0)}/5 TODAY`}`;}
+          if(reward.heat!=null)heatNote=(reward.mintUnlocked?'SUPER HARD UNLOCKED · ':'')+`NEXT: HEAT ${reward.heat}${reward.firstClear?'':` · FULL REWARD ${Math.min(5,reward.paidToday||0)}/5 TODAY`}`;}
         catch(e){console.warn('Territory Guild Coins:',e);}
         // v169 every stage's Battle Pass points are asked for at once: they share one save (was one save per stage)
         if(core.run!==run)return;
@@ -3094,6 +3106,7 @@ async function completeConquestEncounter(reveal){
   if(core.run!==run)return;
   window.RPG_BALANCE?.setStoryScale?.(null);
   if(!await reveal||core.run!==run||gameState!=='stageclear')return;
+  if(mintRecall())await mintReview();
   await window.RPG_STORY.showConquestResult(run,{saved,coins,heatNote});
   }finally{releaseRewards();}
   if(core.run!==run)return;
@@ -3114,6 +3127,7 @@ async function completeStoryStage(stage,damage=null){
   if(!stage)return;
   try{ await window.RPG_STORY.showSlides(stage.outro,stage.id,'outro'); }catch(e){console.warn(e)}
   let result=null;
+  if(mintRecall()&&damage!==null)await mintReview();
   if(runLocalOnly||window.RPG_V66_DISCONNECTED||!navigator.onLine){
     try{window.RPG_LOCAL_PRACTICE?.record({mode:'story',stageId:stage.id});}catch(_){}
     const stars=damage===null?null:window.RPG_STORY.starsForDamage(damage,stage.id);
@@ -3126,7 +3140,7 @@ async function completeStoryStage(stage,damage=null){
   try{
   if(result && !result.offline && damage!==null && !DEV_CHEATS_ENABLED && !window.RPG_V66_DISCONNECTED && guildStoryAttemptId){
     try{
-      const award=await window.RPG_GUILD.claim({mode:'story',stageId:stage.id,attemptId:guildStoryAttemptId,firstClear:result.firstClear,correct:guildCorrectThisRun,incorrect:mistakes});
+      const award=await window.RPG_GUILD.claim({mode:'story',mint:mintRun?.difficulty,stageId:stage.id,attemptId:guildStoryAttemptId,firstClear:result.firstClear,correct:guildCorrectThisRun,incorrect:mistakes});
       result.guildCoins=award.awarded;result.guildDuplicate=!!award.duplicate;
     }catch(e){result.guildError='COINS NOT SAVED';console.warn('Story Guild Coins:',e)}
     void window.RPG_PASS?.afterRun?.({mode:'story',stageId:stage.id,attemptId:guildStoryAttemptId,correct:guildCorrectThisRun,incorrect:mistakes});
@@ -4076,7 +4090,7 @@ function showModeSelectScreen(opts){
     // Selection is restricted to genuinely owned operators plus the same three starter trials.
     // v148.9: opts.slots=1 turns the same screen into Normal Mode's single Operator Select.
     const SLOTS=[1,2,3].includes(opts.slots)?opts.slots:3,single=SLOTS===1; // v148.27: 2 = Ranked
-    const owned=ownedOperatorIds().filter(id=>!(SLOTS===1&&id==='proxy')); // v192 Proxy supports a squad: not in single-operator modes
+    const owned=ownedOperatorIds().filter(id=>!(SLOTS===1&&id==='proxy')&&!(SLOTS===2&&id==='mint')); // v192 Proxy supports a squad: not in single-operator modes
     // Ranked uses two places and always retains free choice.
     const emberLead=owned.includes('ember')&&window.RPG_EMBER?.leads(SLOTS);
     const available=[...new Set(owned)];
@@ -4126,7 +4140,7 @@ function showModeSelectScreen(opts){
       let lockedCount=0; // number of confirmed operators; only the next slot can be edited
       let rarityFilter='all';
       let search='';
-      let done=false;
+      let done=false,choosingMint=false;
       const wrap=make('div','storySquadPicker');
       const stage=make('section','storySquadPickerStage');
       const heading=make('div','storySquadPickerLegend');
@@ -4242,6 +4256,7 @@ function showModeSelectScreen(opts){
           // v148.94 operators already locked into an earlier slot are greyed out and can't be picked again.
           const taken=pos>=0&&pos<lockedCount;
           if(taken){card.classList.add('is-taken');card.disabled=true;card.setAttribute('aria-disabled','true');card.title=`${op.name} is already in your squad.`;}
+          if(op.id==='mint'&&lockedCount!==0){card.disabled=true;card.classList.add('is-taken');status.textContent='SOLO ONLY';}
           if(kuroneBlocked){card.classList.add('kurone-blocked');status.textContent='1ST ONLY';card.title='Kurone can only be the 1st operator.';}
           if(proxyBlocked){card.classList.add('kurone-blocked');status.textContent='NOT 1ST';card.title='Proxy supports the squad: pick him 2nd or 3rd.';}
           card.addEventListener('click',()=>{
@@ -4294,11 +4309,17 @@ function showModeSelectScreen(opts){
             card.setAttribute('aria-label','Ember · First until 2 stars');
             card.classList.add('em-first');
           }
+          const solo=selected[0]==='mint';
+          holder.classList.toggle('mt-locked',solo&&i>0);
+          if(solo){
+            if(i===0)state.textContent='ALL IN · ONE LIFE';
+            else{card.disabled=true;name.textContent='LOCKED';state.textContent='SOLO ONLY';card.setAttribute('aria-label','Locked · Mint plays alone');}
+          }
           // There is only one READY button. It physically moves under the current slot.
           slotAction.replaceChildren();
           if(i===lockedCount)slotAction.appendChild(ready);
         });
-        countText.textContent=`${lockedCount} / ${SLOTS} LOCKED IN`;
+        countText.textContent=selected[0]==='mint'?'MINT  /  1 LIFE  ·  SOLO':`${lockedCount} / ${SLOTS} LOCKED IN`;
         ready.disabled=!selected[lockedCount];
         renderRoster();
         if(!popOpen)guide?.update(lockedCount,!!selected[lockedCount],false);
@@ -4329,7 +4350,7 @@ function showModeSelectScreen(opts){
         if(single||opts.title){if(eyebrowEl)eyebrowEl.textContent=oldHead[0];if(titleEl)titleEl.textContent=oldHead[1];}
         resolve(result);
       };
-      const keys=e=>{if(e.key==='Escape'){e.preventDefault();if(popOpen){closePop(false);return;}globalThis.RPG_SFX?.slideOut?.();finish(null);}};
+      const keys=e=>{if(choosingMint)return;if(e.key==='Escape'){e.preventDefault();if(popOpen){closePop(false);return;}globalThis.RPG_SFX?.slideOut?.();finish(null);}};
       window.addEventListener('keydown',keys);
       cancel.addEventListener('click',()=>{globalThis.RPG_SFX?.slideOut?.();finish(null);}); // v148.43
       reset.addEventListener('click',()=>{
@@ -4338,9 +4359,19 @@ function showModeSelectScreen(opts){
         render();
         cards[0].card.focus();
       });
-      ready.addEventListener('click',()=>{
-        if(!selected[lockedCount])return;
+      ready.addEventListener('click',async()=>{
+        if(done||choosingMint||!selected[lockedCount])return;
         const chosen=selected[lockedCount];
+        mintChoice=null;
+        if(chosen==='mint'){
+          if(lockedCount!==0||SLOTS===2||emberLead)return;
+          choosingMint=true;
+          const difficulty=await window.RPG_MINT.choose(opts.eyebrow==='PRACTICE');
+          choosingMint=false;
+          if(!difficulty||done||selectScreen.hidden){ready.focus();return;}
+          mintChoice=difficulty;
+          finish(['mint']);return;
+        }
         if(!single&&lockedCount!==0&&chosen==='kurone'){message.textContent='Kurone must be 1st!';window.RPG_KURONE_NOTIFY?.();return;}
         if(selected.slice(0,lockedCount).includes(chosen)){
           message.textContent='Already selected.';return;
@@ -5124,11 +5155,12 @@ function showModeSelectScreen(opts){
 
   function prepareOperatorForRun(){
     clearStorySquadSwitch();
-    storySquad.enabled=storyThreeLifeStage()&&storySquad.ids.length===(currentMode==='shared'?2:3);
+    storySquad.enabled=storyThreeLifeStage()&&(storySquad.ids.length===(currentMode==='shared'?2:3)||currentMode==='story'&&storySquad.ids.length===1&&storySquad.ids[0]==='mint');
     storySquad.index=0;storySquad.knockedOut=[];
     activeOperatorId=storySquad.enabled?storySquad.ids[0]:(operatorModeEligible()?getSelectedOperator():'mc');
     if(!storySquad.enabled&&currentMode==='story'&&window.RPG_EMBER?.leads(1))activeOperatorId='ember';
     const operation=window.RPG_CONQUEST?.run;
+    if(activeOperatorId==='mint'&&(!['normal','story','practice'].includes(currentMode)||currentMode==='story'&&!storySquad.enabled))activeOperatorId='mc';
     if(operation&&currentMode==='story'){
       storySquad.index=operation.index;storySquad.knockedOut=operation.knockedOut.slice();
       activeOperatorId=storySquad.ids[storySquad.index];
@@ -5383,7 +5415,7 @@ function showModeSelectScreen(opts){
   let cachedOperatorWords=null,cachedOperatorEntries=[];
   function operatorStageWordEntries(){
     const stage=STAGES[stageIndex];
-    const list=(stage&&stage.words)?stage.words:[];
+    const list=mintRecall()?mintRun.words:(stage&&stage.words)?stage.words:[];
     if(list===cachedOperatorWords)return cachedOperatorEntries;
     const valid=[];
     for(const w of list){
@@ -6187,7 +6219,7 @@ function laneResized(){
   }
   function pickStageWord(opts = {}){
     const stage = STAGES[stageIndex];
-    const list = (stage && stage.words) ? stage.words : [];
+    const list = mintRecall()?mintRun.words:(stage && stage.words) ? stage.words : [];
     if(!list.length) return null;
 
     // Guard: skip accidental header rows like "Japanese    English"
@@ -6475,7 +6507,7 @@ function ex1IsFrozenInput(_norm){ return false; }
     const nextSpawnCount = spawnCountThisStage + ((countSpawn && state === "falling") ? 1 : 0);
     const willBeChallengeComet = challengeWouldBeCometForCount(nextSpawnCount);
 
-    const stagePick = (opts.prompt != null && opts.answer != null)
+    const stagePick = (opts.prompt != null && opts.answer != null && (!mintRecall()||mintRun.pairs.get(window.RPG_MINT.key(opts.prompt))===normalizeAnswer(opts.answer)))
       ? {prompt: opts.prompt, answer: opts.answer}
       : pickStageWord({ preferShort: willBeChallengeComet });
 
@@ -6512,7 +6544,8 @@ function ex1IsFrozenInput(_norm){ return false; }
       + (ex1FrostTarget ? " ex1Target ex1ShootingStar" : "");
 
     const shownPrompt = prompt;
-    const shownAnswer = answer;
+    const shownAnswer = mintRecall()?'':answer;
+    if(mintRecall())el.classList.add('mt-recall');
     el.innerHTML = `<div class="prompt">${escapeHtml(shownPrompt)}</div>
       <div class="right">
         <span class="tag"></span>
@@ -6532,7 +6565,7 @@ function ex1IsFrozenInput(_norm){ return false; }
       state,
       el,
       promptEl: el.querySelector(".prompt"),
-      answerEl: el.querySelector(".answer"),
+      answerEl: mintRecall()?null:el.querySelector(".answer"),
       tagEl: el.querySelector(".tag"),
       hidePromptWhileFalling: shouldObscureAnswer,
       ex1Highlighted: ex1FrostTarget,
@@ -6868,7 +6901,8 @@ if(state === "landed"){
 
     if(passiveEffect?.type==='ember-slash'&&passiveEffect.replacements.length){
       pushMsg('✂ CUT · '+passiveEffect.replacements.map(({word,entry})=>word.answer+' → '+entry.answer).join('  ·  '),true);
-    }else pushMsg(`HIT! 「${best.prompt}」→ ${best.answer} (+${pts})`);
+    }else if(mintRecall())pushMsg(`HIT! +${pts}`);
+    else pushMsg(`HIT! 「${best.prompt}」→ ${best.answer} (+${pts})`);
 
     // Boss can be invulnerable, so ensure score UI updates even if no HP changes.
     if(dmg <= 0) updateUI();
@@ -7253,7 +7287,7 @@ function storyIncomingDamage(key,fallback){
     const failedRun=currentMode==='story'?window.RPG_CONQUEST?.run:null;
     window.RPG_BALANCE?.setStoryScale?.(null);
     // v148.85 a failed territory run eases its Heat (2nd failure in a row: back to the original difficulty)
-    if(failedRun&&failedRun.hard&&!runLocalOnly&&!window.RPG_V66_DISCONNECTED&&!DEV_CHEATS_ENABLED)void window.RPG_V66?.call?.('/api/adventure/hard',{action:'fail',territory:String(failedRun.chapter.id)}).catch(e=>console.warn('Heat:',e));
+    if(failedRun&&!failedRun.mint&&failedRun.hard&&!runLocalOnly&&!window.RPG_V66_DISCONNECTED&&!DEV_CHEATS_ENABLED)void window.RPG_V66?.call?.('/api/adventure/hard',{action:'fail',territory:String(failedRun.chapter.id)}).catch(e=>console.warn('Heat:',e));
     if(failedRun&&window.RPG_STORY?.openStageSelect){
       const id=String(failedRun.chapter.id),cleared=failedRun.records.length;
       stopDefeatUI();resetGame(false);
@@ -7377,12 +7411,13 @@ function storyIncomingDamage(key,fallback){
     pauseStageClock();
     setBgm(AUDIO.deathBgm, true);
     prepareDefeatScreen("GAME OVER");
+    if(mintRecall()){for(const w of wordsOnField)mintMiss(w);void mintReview();}
     if(currentMode==='story'&&window.RPG_CONQUEST?.run){
       const run=window.RPG_CONQUEST.run;
       overlayTitle.textContent='Operation Failed';
       overlayDesc.textContent='Stage '+String(run.position+1).padStart(2,'0')+'   /   Squad knocked out. Restart from Stage 01.';
     }
-    overlayChoices.innerHTML = (currentMode==='shared'||storySquad.enabled?'':heartRow(MAX_CONTINUES,true)) +
+    overlayChoices.innerHTML = (currentMode==='shared'||storySquad.enabled||mintRun?'':heartRow(MAX_CONTINUES,true)) +
       `<button type="button" class="choiceBtn defeat-okay">OK</button>`;
     if(storySquad.enabled){
       const fallen=document.createElement('div');fallen.className='storySquadFallen';
@@ -7420,7 +7455,7 @@ function storyIncomingDamage(key,fallback){
     }
     if(activeOperatorId==='kurone')operatorPassive?.setViewers?.(0); // knocked out: the stream crashes
     if(currentMode==='shared'){ if(rankedCalibActive){calibFinish('knockout');return;} endlessFinish('knockout'); return; } // v148.26: a knockout ends the Endless run (it still counts)
-    if(continuesLeft > 0){ showContinuePrompt(); return; }
+    if(!mintRun&&continuesLeft > 0){ showContinuePrompt(); return; }
     hardLoseNoContinues();
   }
 
@@ -7574,9 +7609,10 @@ function storyIncomingDamage(key,fallback){
   }
 
   async function startStage(idx){
+    const ticket=pendingRunSerial;
     if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle(currentMode)){
+      if(ticket!==pendingRunSerial)return;
       if(currentMode==='shared'||idx===0){resetGame(false);return;}
-      const ticket=pendingRunSerial;
       await window.RPG_SCHOOL.waitLesson();
       if(ticket!==pendingRunSerial)return;
     }
@@ -7752,11 +7788,13 @@ function storyIncomingDamage(key,fallback){
     const modeNeedsRank=['normal','challenge','shared'].includes(currentMode);
     const supportsCache=['practice','story','normal'].includes(currentMode);
     const connectionOkay=Boolean(ADVENTURE_CONTEXT.online&&!window.RPG_V66_DISCONNECTED&&navigator.onLine);
-    const needsRefresh=modeNeedsRank||vocabRefreshedForMode!=='normal'||!vocabLastServerSuccess||Date.now()-vocabRefreshedAt>VOCAB_REFRESH_INTERVAL_MS;
+    const mintPick=currentMode==='story'?storySquad.ids[0]==='mint'&&storySquad.ids.length===1:['normal','practice'].includes(currentMode)&&getSelectedOperator()==='mint';
+    const recallRequest=mintPick&&(window.RPG_CONQUEST?.run?.mint?.difficulty||mintChoice)==='super';
+    const needsRefresh=modeNeedsRank||recallRequest||vocabRefreshedForMode!=='normal'||!vocabLastServerSuccess||Date.now()-vocabRefreshedAt>VOCAB_REFRESH_INTERVAL_MS;
     let live=false;
     if(connectionOkay){
       if(!needsRefresh&&currentMode!=='shared')live=true;
-      else { live=await refreshVocabFromServer(currentMode);if(!stillStarting())return; }
+      else { live=await refreshVocabFromServer(currentMode,{fresh:recallRequest});if(!stillStarting())return; }
     }
     // A connection interrupted after successful loading is still unranked.
     const canRank=Boolean(live&&!startingBattle?.interrupted&&!window.RPG_V66_DISCONNECTED&&navigator.onLine);
@@ -7802,6 +7840,22 @@ function storyIncomingDamage(key,fallback){
     const hitLabel=document.getElementById('conquestLastHit');if(hitLabel)hitLabel.textContent='';
     if(currentMode === "shared") resetSharedBuckets();
     prepareOperatorForRun();
+    mintRun=null;
+    if(activeOperatorId==='mint'){
+      const operation=currentMode==='story'?window.RPG_CONQUEST?.run:null;
+      mintRun=operation?.mint||{difficulty:mintChoice==='super'&&window.RPG_MINT.unlocked()?'super':'hard',misses:new Map()};
+      if(operation)operation.mint=mintRun;
+      continuesLeft=0;
+      if(mintRecall()){
+        mintRun.words=window.RPG_MINT.vocabulary(mintRaw||WORDS,normalizeAnswer);
+        mintRun.pairs=new Map(mintRun.words.map(w=>[window.RPG_MINT.key(w.prompt),normalizeAnswer(w.answer)]));
+        if(!mintRun.words.length){
+          window.RPG_CONQUEST?.abort();resetGame(false);loading?.end(true);
+          alert('No unambiguous Japanese prompts in this list. Choose Hard or ask your teacher to update the vocabulary.');return;
+        }
+      }
+    }
+    mintChoice=null;
     emberBegin();
     if(storySquad.enabled)document.body.classList.add('story-squad-layout');
     if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle(currentMode)){resetGame(false);return;}
@@ -7833,6 +7887,7 @@ function storyIncomingDamage(key,fallback){
   // Used by the memory wipe cheat and can be safely called from anywhere.
   function hardResetCoreToIdle(){
     cancelPendingRun();
+    mintRun=null;mintChoice=null;
     window.RPG_ADVENTURE_FX?.cancel?.();
     stopStorySquad();
     stopDefeatUI();
@@ -7902,6 +7957,7 @@ setMode("normal");
   function resetGame(reopenStoryMap = false){
     if(gameState!=='modeselect'&&gameState!=='idle'&&!window.RPG_SIM_MODE)window.RPG_MOTION?.back();
     cancelPendingRun();
+    mintRun=null;mintChoice=null;
     if(window.RPG_EMBER){emberRun=null;if(emberBar)emberBar.hidden=true;}
     window.RPG_ADVENTURE_FX?.cancel?.();
     rankedCalibActive=false; // v148.81 leaving the speed check: nothing saved, back to Ranked
@@ -8282,12 +8338,12 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   // Coin payment requires a successfully submitted, non-cheat, online ranked run.
   // Each rank token is redeemable for Guild Coins only once in Firestore.
   const guildEligible=!runLocalOnly&&['normal'].includes(currentMode);
-  const guildMode=currentMode,guildCorrect=guildCorrectThisRun,guildMisses=mistakes;
+  const guildMode=currentMode,guildMint=mintRun?.difficulty,guildCorrect=guildCorrectThisRun,guildMisses=mistakes;
   const guildSync=guildEligible ? (async()=>{
     const ranked=await submitRankedCompletion();
     if(!ranked?.ok || window.RPG_V66_DISCONNECTED)return {awarded:0,error:ranked?.quota?'NOT SAVED · CLASS DAILY LIMIT REACHED':'RUN NOT VERIFIED'};
     // v169 Guild Coins and Battle Pass points (v148.16) are asked for together: they share one save
-    const coins=Promise.resolve().then(()=>window.RPG_GUILD.claim({mode:guildMode,runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses}));
+    const coins=Promise.resolve().then(()=>window.RPG_GUILD.claim({mode:guildMode,runToken:ranked.token,mint:guildMint,correct:guildCorrect,incorrect:guildMisses}));
     void Promise.resolve().then(()=>window.RPG_PASS?.afterRun?.({mode:guildMode,runToken:ranked.token,correct:guildCorrect,incorrect:guildMisses})).catch(e=>console.warn('Battle Pass claim:',e));
     try{return await coins;}
     catch(e){console.warn('Guild Coin claim:',e);return {awarded:0,error:'COINS NOT SAVED'};}
@@ -8335,11 +8391,11 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   overlayChoices.classList.add("show");
   overlayChoices.innerHTML = `${guildEligible?'<div class="guild-result" id="guildResult" role="status">SAVING GUILD COINS…</div>':''}<button type="button" class="choiceBtn victory-continue" ${guildEligible?'disabled':''}>MENU</button>`;
   const menuButton=overlayChoices.querySelector('.victory-continue');
-  menuButton?.addEventListener('click',event=>{event.stopPropagation();releaseVictoryRewards();if(gameState==='victory')resetGame(false);});
+  menuButton?.addEventListener('click',async event=>{event.stopPropagation();if(mintRecall())await mintReview();releaseVictoryRewards();if(gameState==='victory')resetGame(false);});
   if(guildEligible)void Promise.resolve(guildSync).then(data=>{
     if(gameState!=='victory')return;
     const msg=overlayChoices.querySelector('#guildResult');
-    if(msg)msg.textContent=data?.awarded?`+${data.awarded} GUILD COINS · ${data.coins} TOTAL`:data?.duplicate?`ALREADY CLAIMED · ${data.coins} TOTAL`:(data?.error||'COINS NOT SAVED');
+    if(msg)msg.textContent=data?.awarded?`+${data.awarded} GUILD COINS · ${data.coins} TOTAL${data.mintUnlocked?' · SUPER HARD UNLOCKED':''}`:data?.duplicate?`ALREADY CLAIMED · ${data.coins} TOTAL`:(data?.error||'COINS NOT SAVED');
   }).catch(e=>{const msg=overlayChoices.querySelector('#guildResult');if(msg)msg.textContent='COINS NOT SAVED';console.warn(e)}).finally(()=>{if(menuButton)menuButton.disabled=false;});
   pushMsg("🏆 VICTORY!");
   // v148.25 Ranked result window (All Grades Challenge), then back to the Ranked screen.
@@ -8423,6 +8479,11 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(ok&&rankedCalibActive)calibClears.push(stageElapsedSec());
     if(duelMeter&&(duelRt||rankedCalibActive)&&currentMode==='shared')duelMeter.submit(ok,raw.length,performance.now(),wordsOnField.length>0);
     if(!ok){
+      if(mintRecall()){
+        const targets=wordsOnField.filter(w=>!w.foxfireHidden&&!w.ex2Hacked);
+        if(targets.length===1)mintMiss(targets[0]);
+        else for(const w of targets)if(normalizeAnswer(raw).length>=2&&normalizeAnswer(w.answer).startsWith(normalizeAnswer(raw)))mintMiss(w);
+      }
       mechanicEvent('onMistake',null,{input:raw});
       mistakes++;
       if(duelRt&&currentMode==='shared')duelRt.miss(stageElapsedSec()); // v148.71 breaks your send streak
@@ -8572,7 +8633,7 @@ if(gameState === "paused"){
       }
       // Spawn frequency: Last Stand -90% => 10x interval; Overdrive +20% => /1.2 interval.
       // Apply after stage mechanics so both phases scale the actual stage pace.
-      spawnMs = Math.max(80, Math.round(spawnMs * (operatorPassive?.getSpawnIntervalMultiplier?.(elapsed)||1) * s2SpawnMult(elapsed)));
+      spawnMs = Math.max(80, Math.round(spawnMs * (operatorPassive?.getSpawnIntervalMultiplier?.(elapsed)||1) * s2SpawnMult(elapsed) / mintRate()));
         let loops = 0;
         if(!overflowSpawnPaused && !operatorPause && !chapterBlackout && !valcrestEvent && !vesperEvent){
           while(spawnAccMs >= spawnMs && loops < 6){
@@ -8647,10 +8708,10 @@ if(gameState === "paused"){
 
         let v = (Number.isFinite(w.fallSpeedOverride)
           ? w.fallSpeedOverride
-          : (fallSpeed * (w.fallMult || 1) * (w.emberSpeed||1))) * (operatorPassive?.getFallMultiplier(elapsed)||1) * s2WordFall(w,elapsed);
+          : (fallSpeed * (w.fallMult || 1) * (w.emberSpeed||1))) * (operatorPassive?.getFallMultiplier(elapsed)||1) * s2WordFall(w,elapsed) * mintFall();
         // Only Panic and Duel have the two-second readability cap. Infiltration retains its configured speed.
         if(w.chapterPanic||w.valcrestKind==='duel')v=Math.min(v,Math.max(1,h-30*wordRows(w))/2);
-        const frozenByOperator=!!operatorPassive?.isWordFrozen(w,elapsed);
+        const frozenByOperator=!!operatorPassive?.isWordFrozen(w,elapsed)||!!s2?.frozen?.(elapsed);
         const wordMotion=s2HasteMult(w.chapterPanic?panicMotion:riftMotion,elapsed); // v192 Freya halves Disorientation's rush
         const valcrestMotion=window.RPG_VALCREST?.motion(w,elapsed)??1;
         if(vesperEvent){setWordY(w.el,w.y);continue;}
@@ -8674,6 +8735,7 @@ if(gameState === "paused"){
 
         if(w.y >= targetY){
           w.y = targetY;
+          mintMiss(w);
           if(w.valcrestKind==='duel'){const hit=w.valcrestMiss||1;globalThis.RPG_FX?.impact?.(w.el,'duel');removeWord(w.id);damagePlayer(hit,'Duel');if(gameState!=='playing'){scheduleTick(true);return;}i--;continue;}
           // Panic is a falling hazard, never a stacked word. Exactly one hit at the floor.
           if(w.chapterPanic){
@@ -8888,11 +8950,14 @@ runCmd.addEventListener("click", () => {
       if(currentMode==='shared'&&rankedRun?.run_token&&!rankedRun.submitted)rankedPendingClear(rankedRun.run_token);
     },
     cancelRanked(){
-      if(currentMode!=='shared'||rankedTutorialActive||rankedCalibActive||
-         (!startingBattle&&!IN_RUN_STATES.has(gameState)))return false;
+      if(currentMode!=='shared'||rankedTutorialActive||rankedCalibActive)return false;
+      return this.cancelBattle();
+    },
+    cancelBattle(){
+      if(!startingBattle&&!IN_RUN_STATES.has(gameState))return false;
       // No quit, knockout, reward or result submission. The matching recovery
       // record was removed by protectRanked before Mode Select can flush it.
-      if(rankedRun?.mode==='shared'&&!rankedRun.submitted){
+      if(rankedRun&&!rankedRun.submitted){
         rankedRun.invalid=true;
         rankedRun.schoolCancelled=true;
         window.RPG_V66?.cancelSchoolDuel?.(rankedRun.run_token);
@@ -8900,7 +8965,7 @@ runCmd.addEventListener("click", () => {
       rankedRun=null;duelPending=null;
       startingBattle?.loading?.end(true);
       window.__adventureChallengeClearing=true;
-      window.RPG_RANKED?.schoolExit?.();
+      if(currentMode==='shared')window.RPG_RANKED?.schoolExit?.();
       resetGame(false);
       return true;
     },

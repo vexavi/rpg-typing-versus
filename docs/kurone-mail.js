@@ -7,12 +7,13 @@
  const types={standard:'Standard',premium:'Premium',custom:'Custom'};
  const roster=(g.RPG_GACHA_CATALOG?.characters||[]).filter(x=>/^[a-z][a-z0-9_]{0,39}$/.test(x.id)&&[4,5,6].includes(x.rarity)&&!x.unreleased&&!x.hidden&&x.enabled!==false);
  roster.push({id:'ember',name:'Ember',season:1,rarity:1,limited:true,mailOnly:true,art:'assets/recruitment/ember1.webp'});
+ roster.push({id:'mint',name:'Mint',season:1,rarity:6,limited:true,mailOnly:true,art:'assets/recruitment/mint.webp'});
  const find=id=>roster.find(c=>c.id===id);
  // v191 Season 2 operators can be granted only once they are in the Recruitment pool
  const inSeason=x=>!!x&&(g.RPG_SEASON?.pullable(x)??(x.season!==2));
  // Existing tickets keep their original pool after a banner rotates.
  const available=id=>{const op=find(id);return !!op&&(g.RPG_SEASON?.usable(op)??(op.season!==2));};
- const ticketOption=id=>available(id)&&find(id)?.rarity===6;
+ const ticketOption=id=>!find(id)?.mailOnly&&available(id)&&find(id)?.rarity===6;
  const canOpen=m=>m.grant.ops.every(op=>available(op.id))&&(!m.grant.type||m.grant.pool.some(ticketOption));
  const fmt=n=>Number(n||0).toLocaleString('en-US');
  const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
@@ -36,7 +37,7 @@
   assert(Number.isSafeInteger(t)&&jst(t)===s,'Enter a valid date and time in Japan.');return t;
  }
  const keys=['coins','shards','shards5','shards6'];
- const pool=(kind,custom=[])=>roster.filter(x=>x.rarity===6&&inSeason(x)&&(kind==='premium'||kind==='standard'&&!x.limited||kind==='custom'&&custom.includes(x.id))).map(x=>x.id);
+ const pool=(kind,custom=[])=>roster.filter(x=>!x.mailOnly&&x.rarity===6&&inSeason(x)&&(kind==='premium'||kind==='standard'&&!x.limited||kind==='custom'&&custom.includes(x.id))).map(x=>x.id);
  function compose(d,now,original=null){
   assert(Number.isFinite(now),'Verify the school time and try again.');
   const title=String(d.title||'').trim(),body=String(d.body||'').trim(),face=d.face||'excited';

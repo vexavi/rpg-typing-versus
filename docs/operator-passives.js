@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   const RULES = Object.freeze(Object.defineProperty({
+    mint: Object.freeze({id:'mint',name:'Mint',rarity:6,title:'Money Talks / Time Is Money / All In',description:'Solo only. Hard doubles word speed and spawn frequency for 2× battle coins. One life, no continues. Territory first clears keep their normal reward.'}),
     alden: Object.freeze({id:'alden',name:'Alden',rarity:4,title:'Second Wind',triggerHp:1,durationSec:5,slowPct:15,oncePerStage:true,
       description:'Once per stage, reaching 1 HP slows falling words by 15% for 5 seconds.'}),
     livia: Object.freeze({id:'livia',name:'Livia',rarity:4,title:'Gentle Pace',fallMultiplier:0.95,

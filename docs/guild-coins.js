@@ -14,12 +14,15 @@
   }
   return mode==='story'?(firstClear?20:5):0;
  }
- async function claim({mode,runToken=null,stageId=null,attemptId=null,firstClear=false,correct=0,incorrect=0}={}){
+ async function claim({mode,mint,runToken=null,stageId=null,attemptId=null,firstClear=false,correct=0,incorrect=0}={}){
   if(!window.RPG_V68_CONNECTION?.connected||window.RPG_V66_DISCONNECTED)throw Error('Connection required.');
   const cardCode=window.ADVENTURE_PLAYER?.card_code;
   if(!cardCode)throw Error('Sign in with your Player Card.');
-  const r=await window.RPG_V66.call('/api/guild/claim',{card_code:cardCode,mode,run_token:runToken,stage_id:stageId,attempt_id:attemptId,first_clear:firstClear,correct,incorrect});
-  if(r&&!r.duplicate&&r.awarded>0)window.RPG_ACQUIRE?.add([{kind:'coins',amount:r.awarded}]); // v148.37 ITEMS ACQUIRED
+  const r=await window.RPG_V66.call('/api/guild/claim',{card_code:cardCode,mode,mint,run_token:runToken,stage_id:stageId,attempt_id:attemptId,first_clear:firstClear,correct,incorrect});
+  if(mint&&r?.ok&&window.ADVENTURE_PLAYER?.card_code===cardCode)window.RPG_MINT?.saved(r.mintWins);
+  if(r?.ok&&!r.duplicate&&r.awarded>0&&window.ADVENTURE_PLAYER?.card_code===cardCode){
+   window.RPG_ACQUIRE?.add([{kind:'coins',amount:r.awarded,coinBalance:r.stepCoins??r.coins,mintBase:r.mintBase}]);
+  }
   return r;
  }
  window.RPG_GUILD={COST_SINGLE,COST_TEN,accuracy,preview,claim};

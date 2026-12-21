@@ -594,7 +594,7 @@ const paw='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" 
   const played=!r.already&&await present(i,op,signal);
   state={...state,days:r.days,last:r.last,coins:r.coins,canClaim:false};stateAt=Date.now();
   if(r.already){render();complete(i,true)}else complete(i,played);
-  if(r&&!r.already&&r.gained>0)window.RPG_ACQUIRE?.add([{kind:'coins',amount:r.gained}],{now:true});
+  if(r&&!r.already&&r.gained>0)window.RPG_ACQUIRE?.add([{kind:'coins',amount:r.gained,coinBalance:r.coins}],{now:true});
   if(r)markSeen(`${op}:${r.days}:${r.last}`);
   try{window.dispatchEvent(new CustomEvent('rpg:coins',{detail:{coins:r.coins}}))}catch{}
  }

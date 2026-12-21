@@ -22,6 +22,7 @@
   tavi:     {g:'🔥',t:'🦊',c1:'#ffae35',c2:'#ff5a1f',spin:0,  imp:'foxfire',line:'FOXFIRE!'},
   lupa:     {g:'🌙',t:'🐾',c1:'#ff2e4d',c2:'#e9edff',spin:-200,imp:'claws',line:'MOONLIT AMBUSH!'},
   nitrate:  {g:'bash',t:'speed',c1:'#ffd21a',c2:'#1a1a1a',spin:0,lift:0.15,imp:'bash',line:'SHIELD BASH!'}, // she charges with her shield, low and flat
+  mint:     {g:'◆',t:'✦',c1:'#27e2a1',c2:'#ffe484',spin:1,imp:'star',line:'ALL IN!'},
   hound:    {g:'🩸',t:'🩸',c1:'#e3122f',c2:'#ffb3bd',spin:0,  imp:'fang',line:'BLOOD HUNT!'},
   cassian:  {g:'📜',t:'✦',c1:'#f6c84c',c2:'#1e2d74',spin:360,imp:'seal',line:'BY ROYAL DECREE!'},
   heart:    {g:'card',t:'🌹',c1:'#d0213c',c2:'#f4ede4',spin:720,imp:'rose',line:'A GIFT FROM THE FAMILY.'},

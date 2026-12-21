@@ -31,13 +31,13 @@
  // A catalog entry (or an id looked up in the loaded catalog). Unknown ids are Season 1.
  const entry=x=>x&&typeof x==='object'?x:list().find(c=>c?.id===x)||null;
  // Fallback for pages that have not loaded the catalog: these ids are Season 2 whatever happens.
- const S2=new Set(['falcone','freya','proxy','strix','lappi','spite','atlas','atone','cadence']);
+ const S2=new Set(['falcone','freya','proxy','strix','lappi','spite','atlas','atone','cadence','yvonne']);
  const seasonOf=x=>{const e=entry(x),id=typeof x==='string'?x:x?.id;return Number(e?.season)>=2||S2.has(id)?2:1;};
  const usable=(x,st=state())=>{const id=typeof x==='string'?x:x?.id;return id==='mc'||seasonOf(x)<=st.season;};
  // A limited Season 2 operator (Cadence, the Battle Pass exclusive) is never pulled; it counts as available once Season 2 has started.
  const pullable=(x,st=state())=>{const id=typeof x==='string'?x:x?.id;if(seasonOf(x)<2)return true;if(st.season<2)return false;if(id==='cadence')return true;return !!entry(x)?.limited||st.released.includes(id);};
  const visible=(x,owned=false,st=state())=>seasonOf(x)<2||(st.season>=2&&(owned||pullable(x,st)));
  // A pull and a banner must also reject pass exclusives, even from a stale configuration.
- const recruitable=x=>!entry(x)?.limited&&(x?.id||x)!=='cadence'&&pullable(x);
+ const recruitable=x=>!['mint','ember'].includes(x?.id||x)&&!entry(x)?.limited&&(x?.id||x)!=='cadence'&&pullable(x);
  window.RPG_SEASON=Object.freeze({state,set,seasonOf,usable,pullable,visible,recruitable,S2:Object.freeze([...S2])});
 })();

@@ -330,7 +330,7 @@
    if(r?.pass){state={...(state||{}),pass:r.pass,missions:r.missions||state?.missions,coins:r.coins};stateAt=Date.now();if(!state.rules)void load(true);}
    if(r&&!r.duplicate&&r.gained>0){
     // v148.37: ITEMS ACQUIRED screen (falls back to the small notice if it isn't loaded).
-    if(window.RPG_ACQUIRE)window.RPG_ACQUIRE.add([{kind:'pp',amount:r.gained},{kind:'coins',amount:r.coinsAwarded||0},...permitItem]);
+    if(window.RPG_ACQUIRE)window.RPG_ACQUIRE.add([{kind:'pp',amount:r.gained},{kind:'coins',amount:r.coinsAwarded||0,coinBalance:r.stepCoins??r.coins},...permitItem]);
     else toast({pp:r.gained,tiers:r.tiers,coins:r.coinsAwarded});
    }else if(permits)window.RPG_ACQUIRE?.add(permitItem);
    if(permits&&state)void load(true);

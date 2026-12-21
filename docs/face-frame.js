@@ -10,7 +10,7 @@
  'use strict';
  // [x, y] of the face centre as fractions of the image (measured on the 480x900 crops; mc on its 768x1152 art)
  const FACES={
-  ember:[.50,.45],ember1:[.50,.45],ember2:[.50,.45],ember3:[.50,.45],ember4:[.50,.45],ember5:[.48,.15],ember6:[.50,.26],
+  mint:[.43,.46],ember:[.50,.45],ember1:[.50,.45],ember2:[.50,.45],ember3:[.50,.45],ember4:[.50,.45],ember5:[.48,.15],ember6:[.50,.26],
   alden:[.52,.09],anodyne:[.50,.11],aveline:[.48,.10],cassian:[.45,.29],crossbow:[.52,.09],elise:[.45,.10],
   heart:[.47,.26],hexaxe:[.50,.12],hound:[.50,.23],isolde:[.50,.10],kade:[.50,.09],kurone:[.37,.23],
   livia:[.45,.13],lupa:[.62,.27],mira:[.50,.12],nitrate:[.42,.17],nora:[.47,.12],seraphine:[.45,.12],
@@ -20,7 +20,7 @@
  // Full recruitment illustrations (assets/recruitment/<id>.webp; mc = assets/characters/mc.webp), used by the
  // battle squad panel. 4-5 star art is tall with the face near the top; 6-star art is a scene with the face off-centre.
  const FULL={
-  ember:[.35,.45],ember1:[.35,.45],ember2:[.35,.45],ember3:[.35,.45],ember4:[.35,.45],ember5:[.48,.15],ember6:[.50,.26],
+  mint:[.43,.46],ember:[.35,.45],ember1:[.35,.45],ember2:[.35,.45],ember3:[.35,.45],ember4:[.35,.45],ember5:[.48,.15],ember6:[.50,.26],
   alden:[.45,.07],anodyne:[.50,.07],aveline:[.48,.07],cassian:[.48,.16],crossbow:[.52,.06],elise:[.42,.07],
   heart:[.42,.28],hexaxe:[.50,.08],hound:[.53,.22],isolde:[.50,.07],kade:[.47,.07],kurone:[.57,.22],
   livia:[.43,.07],lupa:[.58,.25],mira:[.52,.08],nitrate:[.40,.28],nora:[.45,.07],seraphine:[.45,.07],

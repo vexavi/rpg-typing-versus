@@ -33,13 +33,13 @@
      <input id="saLink" type="text" readonly hidden aria-label="Remote link">
      <p>Only this Google account can use the link during these dates. Saving or revoking access clears the co-teacher’s timers.</p>
      <hr>
-     <strong>Grade overrides</strong>
-     <div id="saBands">${Object.keys(P.bands).map(k=>`<div class="sa-band">
-      <b>${k}年生${k==='2'?'':' + '+k+'B'}</b><span id="saStatus${k}"></span>
-      <label>Until <input id="saTime${k}" type="time" lang="ja" aria-label="Grade ${k} end time"></label>
+     <strong>Class overrides</strong>
+     <div id="saBands">${P.bandKeys.map(k=>`<div class="sa-band">
+      <b>${groupNames[k]}</b><span id="saStatus${k}"></span>
+      <label>Until <input id="saTime${k}" type="time" lang="ja" aria-label="${groupNames[k]} end time"></label>
       <div class="sa-buttons">${btn('Block'+k,'BLOCK','danger')}${btn('Allow'+k,'UNBLOCK','primary')}${btn('Restore'+k,'Restore schedule')}</div>
      </div>`).join('')}</div>
-     <p>Your override takes priority until the selected time today. Restore schedule clears all timers and class exceptions for that grade.</p>
+     <p>Your override takes priority until the selected time today. Restore schedule clears all timers and class exceptions for that class.</p>
     </div>
    </details>
    <details id="saDetails"><summary>Calendar &amp; temporary access</summary>
@@ -64,8 +64,8 @@
       <div class="sa-buttons">${btn('Apply','Apply to selected dates','primary')}${btn('Open','Make unrestricted')}</div>
       <hr>
       <h3>Temporary access</h3>
-      <p>Choose classes or a whole grade. Each grade includes its B class. You can also select classes individually.</p>
-      <div class="sa-buttons">${btn('Grades','All classes')}${[1,2,3].map(g=>btn('G'+g,'Grade '+g)).join('')}</div>
+      <p>Select each class separately. The 2年生 + 2B shortcut selects both second-year classes.</p>
+      <div class="sa-buttons">${btn('Grades','All classes')}${P.bandKeys.map(g=>btn('G'+g,g==='2'?'2年生 + 2B':groupNames[g])).join('')}</div>
       <div class="sa-groups">${P.groups.map(g=>'<label><input type="checkbox" value="'+g+'">'+groupNames[g]+'</label>').join('')}</div>
       <div class="sa-buttons"><select id="saEnd" aria-label="Temporary access duration">
        <option value="period" id="saPeriod">End of current period</option>
@@ -76,7 +76,7 @@
       <p>Teacher cards stay open. Lock now and Lock in 5 min clear all temporary access. Return to schedule clears manual locks and all temporary access.</p>
      </section>
     </div>
-    <div class="sa-foot">All times are in Japan. Students can finish a battle during the final three minutes. New starts are blocked. At lockout, unfinished Ranked duels end with no RP change. Other battles pause.</div>
+    <div class="sa-foot">All times are in Japan. Students can start battles until the lock begins. At that time, active battles end without a Ranked penalty.</div>
    </details>`;
   const checks=Array.from(root.querySelectorAll('.sa-groups input'));
   const groups=()=>checks.filter(x=>x.checked).map(x=>x.value);
@@ -168,8 +168,7 @@
   function rule(){
    const type=$('Type').value;
    $('Rule').textContent=type==='open'?'No scheduled limits on this date.':type==='full'?'All modes locked for the entire date.':
-    'All new battles, including Ranked duels, stop 3 minutes before each lock. Students can still view their own rank and finish a battle until the lock starts.'+
-    (type==='custom'?'':' An 8-minute break allows 5 minutes to start. At lunch, start before 13:45.');
+    'Access closes at the scheduled time. Active battles end immediately.';
   }
   function template(base){
    const type=$('Type').value,isCustom=type==='custom';
@@ -198,15 +197,15 @@
    const s=P.state(P.plan(data,'',ms),ms);
    for(const [id,mode,title] of [['All',s.all,'Game'],['Rank',s.ranked,'Ranked']]){
     const view=id==='Rank'&&mode.blocked&&!s.all.closed;
-    const el=$(id);el.dataset.status=!ready?'unknown':view?'warning':mode.closed?'locked':mode.warning?'warning':'open';
-    write(el,title+' · '+(!ready?'Checking':view?'View only':mode.closed?'Locked':mode.warning?'No new battles':'Open'));
+    const el=$(id);el.dataset.status=!ready?'unknown':view?'warning':mode.closed?'locked':'open';
+    write(el,title+' · '+(!ready?'Checking':view?'View only':mode.closed?'Locked':'Open'));
    }
    const some=keys.some(k=>Object.hasOwn(data.remote||{},k)&&data.remote[k].until>ms||data.holds?.[k]?.until>ms);
    if(some&&ready){
     for(const [id,mode,title] of [['All','all','Game'],['Rank','ranked','Ranked']]){
      const actual=P.groups.map(g=>P.state(P.plan(data,g,ms),ms)[mode]);
      if(actual.some(a=>a.closed!==s[mode].closed||a.blocked!==s[mode].blocked)){
-      $(id).dataset.status='warning';write($(id),title+' · By grade');
+      $(id).dataset.status='warning';write($(id),title+' · By class');
      }
     }
    }
@@ -215,13 +214,12 @@
    else if(data.lockAt)summary+=' · Manual lock at '+labelTime(data.lockAt);
    else if(s.all.closed)summary+=' · Opens '+labelTime(s.all.until);
    else if(Number.isFinite(s.all.at)){
-    if(!s.all.warning)summary+=' · Start battles before '+labelTime(s.all.at-P.WARN);
     summary+=' · Next lock '+labelTime(s.all.at);
    }
    else if(s.ranked.closed)summary+=' · Ranked duels reopen '+labelTime(s.ranked.until);
    write($('Summary'),ready?summary:'Checking the current timetable…');
    const list=P.groups.filter(g=>data.grants?.[g]?.until>ms).map(g=>groupNames[g]+' until '+labelTime(data.grants[g].until)+(data.grants[g].ranked?' incl. Ranked duels':''));
-   const timers=some?keys.map(k=>{const b=P.bandState(data,k,ms);return b.timer?'Grade '+k+' '+(b.timer.closed?'BLOCK':'UNBLOCK')+' to '+labelTime(b.timer.until)+(b.owner?' (dashboard)':' (remote)'):'';}).filter(Boolean):[];
+   const timers=some?keys.map(k=>{const b=P.bandState(data,k,ms);return b.timer?groupNames[k]+' '+(b.timer.closed?'BLOCK':'UNBLOCK')+' to '+labelTime(b.timer.until)+(b.owner?' (dashboard)':' (remote)'):'';}).filter(Boolean):[];
    write($('Granted'),[list.length?'Temporary access · '+list.join('  /  '):'',...timers].filter(Boolean).join('  /  '));
    write($('Period'),period?'Period ends '+labelTime(period.until):'No active period');
    $('Period').disabled=!period;
@@ -262,8 +260,8 @@
   $('Scheduled').onclick=()=>commit({type:'scheduled'},'Manual controls cleared. Calendar is active.');
   $('End').onchange=()=>{durationChosen=true;$('Until').hidden=$('End').value!=='custom';controls();};
   for(const c of checks)c.onchange=controls;
-  for(const g of ['','1','2','3'])$(g?'G'+g:'Grades').onclick=()=>{
-   const group=checks.filter(c=>c.value.startsWith(g));
+  for(const g of ['',...P.bandKeys])$(g?'G'+g:'Grades').onclick=()=>{
+   const group=checks.filter(c=>!g||c.value===g||(g==='2'&&c.value==='2b'));
    const state=!group.every(c=>c.checked);
    group.forEach(c=>c.checked=state);controls();
   };
@@ -273,7 +271,7 @@
   };
   $('Revoke').onclick=()=>commit({type:'revoke',groups:groups()},'Calendar restored for the selected classes.');
   let permission=null,accessReady=false,accessError='',dirty=false;
-  const keys=Object.keys(P.bands);
+  const keys=P.bandKeys;
   const toLocal=t=>P.date(t)+'T'+P.time(t);
   function receiveAccess(d){
    permission=d?P.delegation(d):null;accessReady=true;accessError='';
@@ -334,20 +332,20 @@
    field.oninput=()=>{field.dataset.edited='1';};
    for(const [id,closed] of [['Block',true],['Allow',false]]){
     $(id+k).onclick=async()=>{
-     if(!field.value)return message('Choose an end time for Grade '+k+'.',true);
+     if(!field.value)return message('Choose an end time for '+groupNames[k]+'.',true);
      const ms=clock(),until=P.start(ms)+(P.parse(field.value)||1440)*P.MIN;
      if(until<=ms)return message('Choose a later time today.',true);
-     if(await commit({type:'hold',key:k,closed,until},'Grade '+k+' override saved.'))delete field.dataset.edited;
+     if(await commit({type:'hold',key:k,closed,until},groupNames[k]+' override saved.'))delete field.dataset.edited;
     };
    }
    $('Restore'+k).onclick=async()=>{
-    if(await commit({type:'restoreBand',key:k},'Grade '+k+' returned to schedule.'))delete field.dataset.edited;
+    if(await commit({type:'restoreBand',key:k},groupNames[k]+' returned to schedule.'))delete field.dataset.edited;
    };
   }
   let offAccess;
   if(io.demo){receiveAccess(null);}
   else offAccess=io.watchAccess?.(receiveAccess,e=>{
-   accessReady=false;accessError=String(e?.code||'').includes('permission-denied')?'Publish the v187 Firestore rules.':'Connection unavailable';
+   accessReady=false;accessError=String(e?.code||'').includes('permission-denied')?'Publish the v204 Firestore rules.':'Connection unavailable';
    remoteStatus();
   });
   function connect(){

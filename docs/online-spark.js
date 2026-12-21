@@ -392,16 +392,16 @@ function sharedRead(c,id,fresh=false){const key=c+'/'+id,hit=metaCache.get(key),
 async function vocabPool(pool,fresh=false){
  if(pool!=='t')return sharedRead('vocabPools',pool,fresh);
  const parts=await Promise.all(['1','2','3'].map(x=>sharedRead('vocabPools',x,fresh)));
- const seen=new Set(),words=[];let id=0;
- for(const d of parts)for(const w of (Array.isArray(d?.words)?d.words:[])){const k=String(w?.answer||'').toLowerCase();if(!k||seen.has(k))continue;seen.add(k);words.push({...w,id:++id});}
+ const seen=new Set(),words=[],pairs=[];let id=0;
+ for(const d of parts)for(const w of (Array.isArray(d?.words)?d.words:[])){if(w&&w.active!==false)pairs.push(w);const k=String(w?.answer||'').toLowerCase();if(!k||seen.has(k))continue;seen.add(k);words.push({...w,id:++id});}
  if(!parts.some(Boolean))return null;
- return {revision:parts.reduce((a,d)=>a+(Number(d?.revision)||1),0),words};
+ return {revision:parts.reduce((a,d)=>a+(Number(d?.revision)||1),0),words,pairs};
 }
 const forgetMeta=()=>{metaCache.clear();try{for(const st of [sessionStorage,localStorage])for(const k of Object.keys(st))if(k.startsWith('rpgSparkMeta:'))st.removeItem(k);}catch(_){}};
 async function currentConfig(mode,fresh=false){const data=await sharedRead('systemConfig','current',fresh);if(!data)err('Firebase setup incomplete. Teacher: open Firebase setup on the Teacher Dashboard.');return modeRevision(data,mode);}
 async function vocab(b,verifiedPlayer=null){const p=verifiedPlayer||await currentPlayer(b);const shared=b.mode==='shared';const g=shared?'all':p.player.grade;if(!g)err('Teacher must assign your class before playing.');
- const pool=shared?'all':poolOf(g),data=await vocabPool(pool);if(!data||!Array.isArray(data.words))err('Vocabulary pool not installed. Teacher: run Spark setup.');
- return {ok:true,pool,grade:shared?'all':g==='t'?'3':g[0],rank_grade:g,revision:Number(data.revision)||1,group:pool==='b'?'b':'standard',words:data.words.filter(x=>x.active!==false),ruleset:shared?`v65-shared-r${data.revision}-fixed-120s`:null};
+ const pool=shared?'all':poolOf(g),data=await vocabPool(pool,b.fresh===true);if(!data||!Array.isArray(data.words))err('Vocabulary pool not installed. Teacher: run Spark setup.');
+ return {ok:true,pool,grade:shared?'all':g==='t'?'3':g[0],rank_grade:g,revision:Number(data.revision)||1,group:pool==='b'?'b':'standard',words:data.words.filter(x=>x.active!==false),...(pool==='t'?{pairs:data.pairs}:{}),ruleset:shared?`v65-shared-r${data.revision}-fixed-120s`:null};
 }
 const wordCheck=w=>{const prompt=String(w?.prompt||'').trim().slice(0,160),answer=String(w?.answer||'').trim().replace(/\s+/g,' ').slice(0,80);
  if(!prompt||!/[A-Za-z]/.test(answer))err('Enter a Japanese prompt and an English answer.');return {prompt,answer,active:w.active!==false};};
@@ -432,7 +432,7 @@ async function studentBanners(){
  const season=await seasonState(),cfg=await recruitmentBanners();
  return {...cfg,banners:cfg.banners.filter(b=>{
   const id=b.featured_character_id;
-  if(id==='cadence'||id==='heart')return false;
+  if(id==='cadence'||id==='heart'||id==='mint'||id==='ember')return false;
   return !LOCKED_IDS.has(id)||season.season===2&&season.released.includes(id);
  })};
 }
@@ -494,8 +494,8 @@ async function recruitmentBannersAdmin(body={}){
   // Older rules (v148.9) do not know the new optional fields: save the banner text anyway.
   result=await write(false);
   warning=safe[0].intro_theme
-   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V200_COMPLETE.txt (Firebase setup page), then save again.'
-   :'Banner text saved. Publish FIRESTORE_RULES_V200_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
+   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V204_COMPLETE.txt (Firebase setup page), then save again.'
+   :'Banner text saved. Publish FIRESTORE_RULES_V204_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
  }
  return {ok:true,revision:result.revision,banners:result.rows,warning};
 }
@@ -556,13 +556,13 @@ function keepRun(r){try{const all=localRuns();all[r.token]=r;const keys=Object.k
 const localRun=token=>{const r=localRuns()[String(token||'')];return r&&r.uid===uid()?r:null;};
 function cancelSchoolDuel(token){
  if(!token)return;
- if(currentRun?.mode==='shared'&&currentRun.token===token)currentRun=null;
+ if(currentRun?.token===token)currentRun=null;
  const run=localRun(token);
- if(run?.mode==='shared'&&run.status==='active')keepRun({...run,status:'cancelled',finishedMs:Date.now()});
+ if(run?.status==='active')keepRun({...run,status:'cancelled',finishedMs:Date.now()});
 }
 const runStartMs=run=>Number(run?.startedMs)||run?.startedAt?.toMillis?.()||0;
 async function rankStart(b){const p=await currentPlayer(b,RANKED_COPY),mode=b.mode;if(!['normal','shared'].includes(mode))err(mode==='challenge'?'Challenge Mode has been retired.':'Invalid ranking mode.');
- if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.allow(mode))err('New battles are paused for class.');
+ if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.allow(mode))err('game access locked');
  const grade=mode==='shared'?'all':p.player.grade;if(!grade)err('Assign class before playing.');
  const pool=mode==='shared'?'all':poolOf(grade);
  let match=null;
@@ -804,6 +804,18 @@ async function territoryHard(b={}){
  let firstDone=st.clears>0;if(!firstDone)try{firstDone=!!(await read('guildClaims',`${p.id}__territory-first-${tid}`));}catch(_){firstDone=false;} // v148.88 cleared before = first reward taken
  return {ok:true,territory:tid,...st,firstDone,coins:TR().coinsFor(st,firstDone),paidToday:TR().paidToday(st),scale:TR().scaleFor(st.level)};
 }
+// Only a completed, verified, non-duplicate run may write Mint progress.
+// Save it with its receipt and wallet delta, including on the 1,000-coin first clear.
+function mintCredit(player,b,base,firstTerritory=false){
+ const level=b.mint;
+ if(!level)return {amount:base,receipt:{},update:{},result:{}};
+ const before=player.mintWins||0;
+ if(!(player.recruitment.owned?.mint>0)||!['hard','super'].includes(level)||
+    (level==='super'&&before<3))err('Mint or this difficulty is not unlocked on your Adventure Card.');
+ const mintWins=Math.min(3,before+(b.mode==='normal'||b.mode==='territory'?1:0));
+ const amount=firstTerritory?base:base*(level==='super'?5:2);
+ return {amount,receipt:{mint:level},update:mintWins===before?{}:{mintWins},result:{mintBase:firstTerritory?null:base,mintWins,mintUnlocked:before<3&&mintWins===3}};
+}
 async function territoryClaim(p,b){
  const tid=String(b.stage_id||''),attemptId=String(b.attempt_id||'');
  if(!validTerritory(tid)||!guildUUID(attemptId))err('Invalid territory or attempt.');
@@ -823,11 +835,13 @@ async function territoryClaim(p,b){
   else{refKey=`territory-replay-${tid}-${attemptId}`;amount=TR().coinsFor(st,true);firstClear=false;}
   const receiptRef=ref('guildClaims',`${p.id}__${refKey}`);
   if((await tx.get(receiptRef)).exists())return {ok:true,awarded:0,coins:oldCoins,duplicate:true,firstClear};
+  const credit=mintCredit(d,b,amount,firstClear);
+  amount=credit.amount;
   if(oldCoins+amount>GUILD_MAX_BALANCE)err('Guild Coin storage limit reached.');
-  tx.set(receiptRef,{publicId:p.id,claimKey:refKey,mode:'territory',coins:amount,correct,incorrect,runToken:null,stageId:tid,attemptId,firstClear,createdAt:serverTimestamp()});
-  tx.update(p.playerRef,{'recruitment.coins':oldCoins+amount,'recruitment.lastClaimId':`${p.id}__${refKey}`});
+  tx.set(receiptRef,{...credit.receipt,publicId:p.id,claimKey:refKey,mode:'territory',coins:amount,correct,incorrect,runToken:null,stageId:tid,attemptId,firstClear,createdAt:serverTimestamp()});
+  tx.update(p.playerRef,{...credit.update,'recruitment.coins':oldCoins+amount,'recruitment.lastClaimId':`${p.id}__${refKey}`});
   nextHeat=TR().afterClear(st,!firstClear);
-  return {ok:true,awarded:amount,coins:oldCoins+amount,duplicate:false,firstClear};
+  return {ok:true,awarded:amount,coins:oldCoins+amount,duplicate:false,firstClear,...credit.result};
  });
  // Heat goes up after the coins are safe (a separate write: the wallet rules allow only wallet fields there)
  // v169 the player copy is kept up to date (was forgotten: the next request read the player again)
@@ -878,7 +892,8 @@ async function flushRewards(b){
    // every reward of this save reports the wallet and the Battle Pass as they are now (the last one's totals),
    // so the screens end up right whichever answer they handle last
    let out=x.out;
-   if(out&&finalCoins!=null&&'coins' in out)out={...out,coins:finalCoins};
+   // The end of this step lets the reward screen join adjacent wallet changes in either delivery order.
+   if(out&&finalCoins!=null&&'coins' in out)out={...out,stepCoins:out.coins,coins:finalCoins};
    if(out&&finalPass&&out.missions)out={...out,pass:finalPass,missions:missionProgress(finalPass)};
    x.s.resolve(out);
   }
@@ -905,7 +920,7 @@ async function guildClaim(b){
   if(!validStageId(stageId)||!guildUUID(attemptId))err('Invalid Story stage or attempt.');
  }
  const firstKey=mode==='story'?`story-first-${stageId}`:null;
- if(mode==='normal'&&await lean5()){ // v158.5 Normal Mode coins without a receipt record (one player read, one write)
+ if(mode==='normal'&&!b.mint&&await lean5()){ // v158.5 Normal Mode coins without a receipt record (one player read, one write)
   const rk='coin:'+claimKey,lr=localRun(runToken);
   if(!(lr&&lr.status==='submitted'&&lr.mode===mode&&lr.publicId===p.id))err('Complete and submit the full ranked run before claiming Guild Coins.');
   const amount=10+(correct*10>=9*(correct+incorrect)?5:0);
@@ -945,11 +960,15 @@ async function guildClaim(b){
   const receiptRef=ref('guildClaims',`${p.id}__${refKey}`);
   const prior=await tx.get(receiptRef);
   if(prior.exists())return {ok:true,awarded:0,coins:oldCoins,duplicate:true,firstClear:!!prior.data().firstClear};
+  if(mode==='normal'&&rewardKeys(d).includes('coin:'+claimKey))return {ok:true,awarded:0,coins:oldCoins,duplicate:true,firstClear:false};
+  const credit=mintCredit(d,b,amount);
+  if(mode==='normal'&&b.mint)credit.update['recruitment.rewardKeys']=withKey(d,'coin:'+claimKey);
+  amount=credit.amount;
   if(oldCoins+amount>GUILD_MAX_BALANCE)err('Guild Coin storage limit reached.');
-  receipt={publicId:p.id,claimKey:refKey,mode,coins:amount,correct,incorrect,runToken,stageId,attemptId,firstClear,createdAt:serverTimestamp()};
+  receipt={...credit.receipt,publicId:p.id,claimKey:refKey,mode,coins:amount,correct,incorrect,runToken,stageId,attemptId,firstClear,createdAt:serverTimestamp()};
   tx.set(receiptRef,receipt);
-  tx.update(p.playerRef,{'recruitment.coins':oldCoins+amount,'recruitment.lastClaimId':`${p.id}__${refKey}`});
-  return {ok:true,awarded:amount,coins:oldCoins+amount,duplicate:false,firstClear};
+  tx.update(p.playerRef,{...credit.update,'recruitment.coins':oldCoins+amount,'recruitment.lastClaimId':`${p.id}__${refKey}`});
+  return {ok:true,awarded:amount,coins:oldCoins+amount,duplicate:false,firstClear,...credit.result};
  });
  return {...result,provisional:true,spendingEnabled:false};
 }
@@ -965,7 +984,7 @@ async function rosterCatalog(){
  if(!rosterCache)rosterCache=fetch('gacha_catalog.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Operator catalog unavailable.');return r.json();}).catch(e=>{rosterCache=null;throw e;});
  return rosterCache;
 }
-async function operatorRarity(id){const c=(await rosterCatalog()).characters||[];const r=Number(c.find(x=>x.id===id)?.rarity);return [4,5,6].includes(r)?r:4;}
+async function operatorRarity(id){if(id==="mint")return 6;const c=(await rosterCatalog()).characters||[];const r=Number(c.find(x=>x.id===id)?.rarity);return [4,5,6].includes(r)?r:4;}
 const RETIRED_OPERATORS=new Set(['crimson_knight','silver_knight']); // Legacy IDs are excluded from the active roster.
 function allowedOperatorIDs(d){return new Set(['mc',...Object.keys(d.recruitment?.owned||{}).filter(id=>auraId(id)&&!RETIRED_OPERATORS.has(id))]);}
 function safeShowcase(list,allowed){
@@ -1083,7 +1102,7 @@ async function profile(b,verifiedPlayer=null){
  const available=values=>Object.fromEntries(Object.entries(values||{}).filter(([id])=>window.RPG_SEASON?.usable(id,gate)??!LOCKED_IDS.has(id)));
  const d={...original,recruitment:{...rec,owned:available(rec.owned),auras:available(rec.auras)}};
  const owned=Object.keys(d.recruitment?.owned||{}).filter(id=>auraId(id)&&!RETIRED_OPERATORS.has(id));const safe=sanitizedCosmetics(d);
- return {ok:true,public_id:p.id,name:d.username,selected_character:safe.featured,cosmetics:safe,adventure:activeAdventure(d.adventure),tournament:d.tournament||{},collection:{owned:['mc',...owned],available:['mc',...owned]},recruitment:{coins:Math.max(0,Math.trunc(Number(d.recruitment?.coins)||0)),permits:0,pity_six:Math.max(0,Number(d.recruitment?.pity_six)||0),pity_five:Math.max(0,Number(d.recruitment?.pity_five)||0),featured_guarantee:!!d.recruitment?.featured_guarantee,ember:d.ember||null,status:'classroom-browser-reported',daily_claimed:d.recruitment?.lastDailyDate===getJstDate(),...shardWallet(d.recruitment),auras:d.recruitment?.auras||{},owned:Object.fromEntries(Object.entries(d.recruitment?.owned||{}).filter(([id])=>!RETIRED_OPERATORS.has(id)))},tutorial:d.tutorial||{version:1,step:5}};}
+ return {ok:true,public_id:p.id,name:d.username,selected_character:safe.featured,cosmetics:safe,adventure:activeAdventure(d.adventure),tournament:d.tournament||{},collection:{owned:['mc',...owned],available:['mc',...owned]},recruitment:{coins:Math.max(0,Math.trunc(Number(d.recruitment?.coins)||0)),permits:0,pity_six:Math.max(0,Number(d.recruitment?.pity_six)||0),pity_five:Math.max(0,Number(d.recruitment?.pity_five)||0),featured_guarantee:!!d.recruitment?.featured_guarantee,ember:d.ember||null,mintWins:d.mintWins||0,status:'classroom-browser-reported',daily_claimed:d.recruitment?.lastDailyDate===getJstDate(),...shardWallet(d.recruitment),auras:d.recruitment?.auras||{},owned:Object.fromEntries(Object.entries(d.recruitment?.owned||{}).filter(([id])=>!RETIRED_OPERATORS.has(id)))},tutorial:d.tutorial||{version:1,step:5}};}
 
 // Share one freshly verified account snapshot only within this login request.
 // v148.63: teacher game-mode switches. Missing = open, so older setups keep every mode.
@@ -1092,7 +1111,7 @@ function featureFlags(data){const f=data?.features&&typeof data.features==='obje
 // v191 Season 2: systemConfig/current.season2 = {on:true, released:{<id>:true}, startedAt}. Missing = Season 1.
 // Operators marked "season":2 in gacha_catalog.json join the Recruitment pool only once released, and cannot be
 // used (battles, showcase, Ranked ghosts) before Season 2 starts. Students get it with the bootstrap they already load.
-const LOCKED_IDS=new Set(['falcone','freya','proxy','strix','lappi','spite','atlas','atone','cadence']);
+const LOCKED_IDS=new Set(['falcone','freya','proxy','strix','lappi','spite','atlas','atone','cadence','yvonne']);
 function seasonInfo(){return {season:1,released:[]};}
 function syncClassSeason(st){
  const before=window.RPG_SEASON?.state?.()?.season||1;
@@ -1133,7 +1152,7 @@ async function seasonPatch(fn){
 async function seasonRoster(){return ((await rosterCatalog()).characters||[]).filter(c=>opSeason(c)>=2&&!c.limited&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id)&&[4,5,6].includes(c.rarity));}
 async function seasonAdmin(b={}){
  await teacher();
- if(b.action&&b.action!=='load')err('Install the full v201 game before starting the next season.');
+ if(b.action&&b.action!=='load')err('Install the full v204 game before starting the next season.');
  return {ok:true,season:1,released:[],operators:[]};
 }
 async function bootstrapPlayer(b){
@@ -1457,7 +1476,7 @@ const teacherGainOf=cfg=>cfg?.gain==='normal'?'normal':'half';
 const teacherGainRef=()=>ref('cloudConfig','rankedTeacherRP');
 async function readTeacherGain(){return teacherGainOf(await read('cloudConfig','rankedTeacherRP'));}
 async function duelFind(b={}){
- if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared'))err('Ranked is closed for class.');
+ if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared'))err('game access locked');
  const epoch=connectionEpoch,owner=uid(),started=Date.now();
  const info=await rankedSeasonInfo(true);if(info.closed)return {ok:true,ghost:null,closed:true,endsAt:info.endsAt,season:info.season,why:'closed'};
  const season=info.season,reset=resetStamp(),carry=rankedConfigCache?.carry;

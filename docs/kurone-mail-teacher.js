@@ -34,7 +34,7 @@
      <label>6★ selection ticket<select id="km-type">
       <option value="">No ticket</option><option value="premium">Premium · all released 6★ operators</option>
       <option value="standard">Standard · excludes limited operators</option><option value="custom">Custom · choose the eligible operators</option></select></label>
-      <div class="kt-choices" id="km-pool" hidden>${opChoices(roster().filter(c=>c.rarity===6),'custom')}</div>
+      <div class="kt-choices" id="km-pool" hidden>${opChoices(roster().filter(c=>!c.mailOnly&&c.rarity===6),'custom')}</div>
      <p class="td-sub">Each student chooses one operator as soon as they claim.</p></fieldset>
      <fieldset><legend>Delivery</legend><div class="kt-line">
      <label>When<select id="km-when"><option value="now">Send now</option><option value="later">Schedule</option></select></label>
@@ -56,7 +56,7 @@
    rosterKey=key;
    const ops=checkedVals('ops'),custom=checkedVals('custom');
    $('operators').innerHTML=opChoices(list,'ops');
-   $('pool').innerHTML=opChoices(list.filter(c=>c.rarity===6),'custom');
+   $('pool').innerHTML=opChoices(list.filter(c=>!c.mailOnly&&c.rarity===6),'custom');
    setChecks('ops',ops);setChecks('custom',custom);
    // Preserve the dispatch key while a send has an uncertain result.
    if(ops.some(id=>!checkedVals('ops').includes(id))||($('type').value==='custom'&&custom.some(id=>!checkedVals('custom').includes(id)))){

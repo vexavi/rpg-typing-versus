@@ -11,7 +11,7 @@
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const safeId=s=>typeof s==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(s);
  // Face centres [x%, y%] in the 480×900 deployment art (same values as the recruitment lineup).
- const FACE={heart:[51.0,35.0],alden:[45.2,10.7],anodyne:[46.7,9.0],aveline:[59.8,10.2],cassian:[59.4,19.9],crossbow:[51.2,10.7],elise:[48.5,12.2],hexaxe:[51.7,10.0],hound:[65.2,33.7],isolde:[50.6,14.3],kade:[49.4,10.0],livia:[44.2,14.7],lupa:[79.2,20.0],mira:[51.7,10.2],nitrate:[40.8,19.7],nora:[48.1,12.4],seraphine:[57.3,9.9],shield:[38.5,12.2],tavi:[52.5,21.3],vern:[39.8,15.9],vex:[56.2,9.7],kurone:[55.0,22.8],falcone:[50.0,7.0],freya:[50.0,10.0],proxy:[58.0,44.0],strix:[50.0,9.0],lappi:[50.0,16.0],spite:[50.0,11.0],atlas:[50.0,10.0],atone:[50.0,15.0],cadence:[50.0,15.0]}; // v191 Season 2 added
+ const FACE={mint:[43,46],heart:[51.0,35.0],alden:[45.2,10.7],anodyne:[46.7,9.0],aveline:[59.8,10.2],cassian:[59.4,19.9],crossbow:[51.2,10.7],elise:[48.5,12.2],hexaxe:[51.7,10.0],hound:[65.2,33.7],isolde:[50.6,14.3],kade:[49.4,10.0],livia:[44.2,14.7],lupa:[79.2,20.0],mira:[51.7,10.2],nitrate:[40.8,19.7],nora:[48.1,12.4],seraphine:[57.3,9.9],shield:[38.5,12.2],tavi:[52.5,21.3],vern:[39.8,15.9],vex:[56.2,9.7],kurone:[55.0,22.8],falcone:[50.0,7.0],freya:[50.0,10.0],proxy:[58.0,44.0],strix:[50.0,9.0],lappi:[50.0,16.0],spite:[50.0,11.0],atlas:[50.0,10.0],atone:[50.0,15.0],cadence:[50.0,15.0]}; // v191 Season 2 added
  const NAMES=['NONE','WHITE','AZURE','VIOLET','GOLD'];
  let player=null,code='',catalog=[],filter='all',ownedOnly=false,current=-1,lastFocus=null,openId='',working=false,armed=-1,armTimer=0,hover=null;
 
@@ -41,7 +41,7 @@
     <span class="cl-card-head"><i class="cl-card-gem" aria-hidden="true"></i><span class="cl-card-stars">${stars(c.rarity)}</span></span>
     ${got&&a.equipped?`<span class="cl-card-aura" title="${NAMES[a.equipped]} aura">${NAMES[a.equipped]}</span>`:''}
     <span class="cl-card-foot"><span class="cl-card-stripe" aria-hidden="true"></span>
-     <span class="cl-card-copies">${c.id==='ember'?'<small>MAIL</small>':got?`<small>COPIES</small><b>${n}</b>`:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'}</span>
+     <span class="cl-card-copies">${['ember','mint'].includes(c.id)?'<small>MAIL</small>':got?`<small>COPIES</small><b>${n}</b>`:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'}</span>
      <span class="cl-card-name">${esc(c.name)}</span></span>
    </button>`;}).join(''):'<p class="cl-empty">No operators match this filter yet.</p>';
   $('grid').querySelectorAll('img[data-fallback]').forEach(img=>img.addEventListener('error',()=>{if(img.dataset.fallback&&!img.dataset.used){img.dataset.used='1';img.src=img.dataset.fallback;img.classList.add('is-banner');}},{once:false}));
@@ -76,6 +76,12 @@
   d.querySelectorAll('[data-step]').forEach(b=>b.disabled=items.length<2);
   if(!d.contains(document.activeElement))d.querySelector('[data-close]').focus({preventScroll:true});
   window.RPG_AURA?.refresh?.();
+  if(c.id==='mint'){
+   const wins=Math.min(3,player.recruitment?.mintWins||0);
+   if(c.id==='mint')$('dInfo').innerHTML+=row('Kurone Mail',wins<3?'Solo clears '+wins+' / 3':'Super Hard unlocked');
+   const extra=c.id==='mint'&&wins>=3?' Super Hard pays 5×. Japanese prompts only, normal fall speed, 35% fewer spawns.':'';
+   $('dPassive').innerHTML+='<p class="em-description">'+esc(rule.description+extra)+'</p>';
+  }
   if(ember){
    $('dInfo').innerHTML=row('Progress',esc(window.RPG_EMBER.progress(player)))+row('HP',rule.hp);
    $('dPassive').innerHTML=row('Skill',esc(rule.title))+'<p class="em-description">'+esc(rule.description)+'</p>';
@@ -181,6 +187,7 @@
   code=String(context.card_code||'').toUpperCase().replace(/[^A-Z2-9]/g,'');
   if(!/^[A-HJ-NP-Z2-9]{16}$/.test(code)){notice('Open Adventure with your card first.');return;}
   try{player=await cloud.call('/api/profile',{card_code:code});window.RPG_AURA?.setPlayer?.(player);
+   if(owned('mint'))catalog.push({id:'mint',name:'Mint',rarity:6,season:1,art:'assets/recruitment/mint.webp'});
    if(owned('ember')&&window.RPG_EMBER){
     const n=window.RPG_EMBER.level(player);
     catalog.push({id:'ember',name:'Ember',season:1,rarity:n,art:window.RPG_EMBER.asset('recruitment',n)});
