@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>利用制限</title>
-<link rel="stylesheet" href="school-remote.css?v=204">
+<link rel="stylesheet" href="school-remote.css?v=206">
 <script src="school-policy.js?v=204"></script>
 <script src="school-clock.js?v=187"></script>
-<script src="school-switches.js?v=204"></script>
+<script src="school-switches.js?v=207"></script>
 </head>
 <body>
 <main>
@@ -25,7 +25,8 @@
 <dialog id="editor" aria-labelledby="which">
  <form id="timer">
   <h2 id="which"></h2>
-  <div class="until"><select id="hour" aria-label="終了時"></select><span>:</span><select id="minute" aria-label="終了分"></select> まで</div>
+  <div class="until"><button type="button" id="hour" class="dd" aria-haspopup="listbox" aria-expanded="false" aria-label="終了時"></button><span>:</span><button type="button" id="minute" class="dd" aria-haspopup="listbox" aria-expanded="false" aria-label="終了分"></button> まで</div>
+  <div id="ddList" class="dd-list" role="listbox" tabindex="-1" hidden></div>
   <div id="issue" role="alert"></div>
   <div class="actions"><button type="button" id="cancel">キャンセル</button><button id="apply" class="confirm" type="submit">決定</button></div>
  </form>
@@ -37,6 +38,6 @@
   const retry=document.getElementById('retry');retry.hidden=false;retry.onclick=()=>location.reload();
  }},12000);
 </script>
-<script type="module" src="school-remote.js?v=187"></script>
+<script type="module" src="school-remote.js?v=206"></script>
 </body>
 </html>

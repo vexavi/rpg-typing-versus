@@ -329,7 +329,7 @@
   };
   for(const k of keys){
    const field=$('Time'+k);
-   field.oninput=()=>{field.dataset.edited='1';};
+   field.oninput=field.onchange=()=>{field.dataset.edited='1';}; // v206 some time pickers only send change
    for(const [id,closed] of [['Block',true],['Allow',false]]){
     $(id+k).onclick=async()=>{
      if(!field.value)return message('Choose an end time for '+groupNames[k]+'.',true);

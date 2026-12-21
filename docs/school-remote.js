@@ -89,14 +89,26 @@ $('retry').onclick=()=>user?connect():location.reload();
 window.addEventListener('offline',()=>{if(user)screen('接続を確認してください',true);});
 window.addEventListener('online',()=>{if(user)connect();});
 window.addEventListener('pageshow',e=>{if(e.persisted&&user)connect();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user)connect();});
+// v206 Coming back to this tab only re-checks the school time. It used to reconnect from scratch, which
+// closed the end-time editor and threw away the time being chosen (and could cancel a save in progress).
+// The live listeners stay attached while the tab is hidden; a real disconnect still shows 再接続中….
+let checking=false;
+async function recheck(){
+ if(checking||!user)return;
+ if(!ready||waiting||!anchor){connect();return;}
+ const id=session;checking=true;
+ try{await sample(id);if(id===session)ui.render();}
+ catch(e){if(id===session&&e?.message!=='stale')connect();}
+ finally{checking=false;}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user)void recheck();});
 setInterval(()=>{
  if(document.hidden||!navigator.onLine||!user)return;
  if(waiting&&Date.now()>=renew){connect();return;}
  if(ready&&anchor){
   const elapsed=performance.now()-anchor.at;
-  if(Math.abs(Date.now()-anchor.wall-elapsed)>5000)connect();
-  else if(elapsed>15*P.MIN&&!document.querySelector('dialog[open]'))connect();
+  // The computer slept or the clock jumped, or 15 minutes passed: take a fresh school time quietly.
+  if(Math.abs(Date.now()-anchor.wall-elapsed)>5000||elapsed>15*P.MIN)void recheck();
  }
 },1000);
 window.remoteLoaded=true;

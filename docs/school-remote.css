@@ -33,6 +33,18 @@ dialog::backdrop{background:#112b47a6}
 h2{font-size:clamp(16px,5.3vw,22px)}
 .until{display:flex;align-items:center;gap:12px;justify-content:center;margin:24px 0;font-size:18px;font-weight:650}
 .until select{font-size:26px;min-width:0;padding:8px;color:#14395e;border:2px solid #bdcfe1;font-variant-numeric:tabular-nums}.until{gap:12px}.until span{font-size:26px}
+/* v206 Hour and minute drop-downs drawn by the page. Chromebook's own 60-item minute list could run off
+   the screen, leaving some minutes impossible to pick; this list always fits the screen and scrolls. */
+.until .dd{font-size:26px;min-width:88px;padding:8px 34px 8px 14px;color:#14395e;border:2px solid #bdcfe1;font-variant-numeric:tabular-nums;
+ position:relative;text-align:left;font-weight:700}
+.until .dd::after{content:'';position:absolute;right:13px;top:50%;width:8px;height:8px;margin-top:-6px;border:solid #50708f;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.until .dd[aria-expanded=true]{border-color:#2165db}
+.dd-list{position:fixed;z-index:10;margin:0;padding:4px;overflow-y:auto;overscroll-behavior:contain;background:#fff;border:2px solid #2165db;border-radius:12px;
+ box-shadow:0 12px 32px #10243d40;font-variant-numeric:tabular-nums;scrollbar-width:thin}
+.dd-list [role=option]{display:block;min-height:42px;padding:6px 14px;border-radius:8px;color:#14395e;font-family:inherit;font-size:22px;line-height:30px;font-weight:700;text-align:left;cursor:pointer;user-select:none}
+.dd-list [role=option][aria-disabled=true]{display:none}
+.dd-list [role=option].active{background:#e3ecf8}
+.dd-list [role=option][aria-selected=true]{background:#1d59b5;color:#fff}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .actions button{padding:10px 2px;min-height:54px}
 .confirm{background:#1d59b5;border:0;color:#fff}
