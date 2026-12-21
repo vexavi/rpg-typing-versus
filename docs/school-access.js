@@ -26,7 +26,7 @@
   host=document.createElement('div');host.id='schoolAccess';
   host.innerHTML='<aside id="schoolNotice" hidden></aside><dialog id="schoolScreen" role="dialog" aria-modal="true" aria-labelledby="schoolTitle" hidden>'+
    '<div class="sc-window"><div class="sc-head"><span>KURO CH. &nbsp; / &nbsp; SCHOOL ACCESS</span><span>JST</span></div><div class="sc-body">'+
-   '<img src="assets/ranked/tutorial-chibi.webp" alt=""><div class="sc-copy"><div id="schoolLabel"></div><h1 id="schoolTitle" lang="ja" aria-live="polite" aria-atomic="true"></h1>'+
+   '<img class="sc-kurone" src="assets/ranked/tutorial-chibi.webp" width="421" height="400" alt="" draggable="false"><div class="sc-copy"><div id="schoolLabel"></div><h1 id="schoolTitle" lang="ja" aria-live="polite" aria-atomic="true"></h1>'+
    '<p id="schoolMessage"></p><strong id="schoolCounter"></strong><div class="sc-controls"><button id="schoolResume" hidden>RESUME · 再開</button>'+
    '<button id="schoolRetry" hidden>RETRY · 再接続</button><button id="schoolLeave" hidden>MODE SELECT · 戻る</button></div></div></div></div></dialog>';
   document.documentElement.appendChild(host);screen=host.querySelector('#schoolScreen');notice=host.querySelector('#schoolNotice');
@@ -109,13 +109,12 @@
    notice.hidden=true;
    const locked=reason==='school'||reason==='emergency',ready=!reason;
    if(locked)screen.classList.add('is-locked');else screen.classList.remove('is-locked');
-   const info=locked?['','game access locked','']:
+   const info=locked?['','現在、ゲームはロックされています','']:
     reason==='checking'?['VERIFYING ACCESS','確認中です','Checking the school schedule…']:
     reason==='connection'?['CONNECTION REQUIRED','接続を確認してください','Reconnect to check access. Your game is on hold.']:
     reason==='ranked'?['RANKED PAUSED','ランク戦は休止中です','Your tutorial or speed check is paused. You can return to Mode Select.']:
     ['ACCESS RESTORED','プレイを再開できます',resuming?'Get ready…':'Ready to continue?'];
    const field=id=>host.querySelector('#school'+id);
-   field('Title').lang=locked?'en':'ja';
    write(field('Label'),info[0]);write(field('Title'),info[1]);write(field('Message'),info[2]);
    write(field('Counter'),resuming?String(Math.ceil((resuming-perf())/1000)):'');
    const btn=field('Resume');btn.hidden=!ready||!!resuming;

@@ -562,7 +562,7 @@ function cancelSchoolDuel(token){
 }
 const runStartMs=run=>Number(run?.startedMs)||run?.startedAt?.toMillis?.()||0;
 async function rankStart(b){const p=await currentPlayer(b,RANKED_COPY),mode=b.mode;if(!['normal','shared'].includes(mode))err(mode==='challenge'?'Challenge Mode has been retired.':'Invalid ranking mode.');
- if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.allow(mode))err('game access locked');
+ if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.allow(mode))err('現在、ゲームはロックされています');
  const grade=mode==='shared'?'all':p.player.grade;if(!grade)err('Assign class before playing.');
  const pool=mode==='shared'?'all':poolOf(grade);
  let match=null;
@@ -1476,7 +1476,7 @@ const teacherGainOf=cfg=>cfg?.gain==='normal'?'normal':'half';
 const teacherGainRef=()=>ref('cloudConfig','rankedTeacherRP');
 async function readTeacherGain(){return teacherGainOf(await read('cloudConfig','rankedTeacherRP'));}
 async function duelFind(b={}){
- if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared'))err('game access locked');
+ if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle('shared'))err('現在、ゲームはロックされています');
  const epoch=connectionEpoch,owner=uid(),started=Date.now();
  const info=await rankedSeasonInfo(true);if(info.closed)return {ok:true,ghost:null,closed:true,endsAt:info.endsAt,season:info.season,why:'closed'};
  const season=info.season,reset=resetStamp(),carry=rankedConfigCache?.carry;

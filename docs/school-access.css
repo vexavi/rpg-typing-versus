@@ -8,7 +8,7 @@ html.sc-suspended body,html.sc-suspended body *{animation-play-state:paused!impo
 @keyframes sc-reveal{from{opacity:0;transform:translateY(6px)}}
 #schoolAccess .sc-head{display:flex;justify-content:space-between;padding:12px 23px;letter-spacing:.16em;color:#9dcede;border-bottom:1px solid #2e475a;font:700 13px/1.5 ui-monospace,monospace}
 #schoolAccess .sc-body{display:flex;align-items:center;gap:4%;padding:clamp(16px,4vw,43px)}
-#schoolAccess .sc-body img{width:27%;max-height:40vh;object-fit:contain;filter:drop-shadow(0 10px 20px #0007)}
+#schoolAccess .sc-body img{width:27%;height:auto;max-height:40vh;object-fit:contain;filter:drop-shadow(0 10px 20px #0007)}
 #schoolAccess .sc-copy{flex:1}
 #schoolLabel{color:#f6ca71;letter-spacing:.16em;font-size:13px;font-weight:800}
 #schoolAccess #schoolTitle{color:#fff;line-height:1.35;letter-spacing:0;font-size:clamp(22px,3vw,32px);margin:8px 0}
@@ -21,6 +21,26 @@ html.sc-suspended body,html.sc-suspended body *{animation-play-state:paused!impo
 @media(prefers-reduced-motion:reduce){#schoolAccess .sc-window{animation:none}}
 
 #schoolScreen::backdrop{background:#101b2b}
-#schoolScreen.is-locked .sc-head,#schoolScreen.is-locked .sc-body img,#schoolScreen.is-locked .sc-controls,#schoolScreen.is-locked #schoolMessage{display:none}
-#schoolScreen.is-locked .sc-window{width:auto;text-align:center;background:none;border:0;box-shadow:none;animation:none}
-#schoolScreen.is-locked #schoolTitle{font-size:clamp(24px,4vw,48px);font-weight:700;text-transform:none}
+/* Keep the sticker and the one-line Japanese message visible on small screens. */
+#schoolScreen.is-locked{
+ background:radial-gradient(ellipse at 50% 43%,#362344 0,transparent 58%),
+  repeating-linear-gradient(120deg,#101929 0 40px,#151f31 41px 42px)
+}
+#schoolScreen.is-locked .sc-head,#schoolScreen.is-locked .sc-controls,
+#schoolScreen.is-locked #schoolLabel,#schoolScreen.is-locked #schoolMessage,
+#schoolScreen.is-locked #schoolCounter{display:none}
+#schoolScreen.is-locked .sc-window{
+ width:100%;max-width:100%;min-width:0;text-align:center;background:none;border:0;box-shadow:none;animation:none
+}
+#schoolScreen.is-locked .sc-body{
+ flex-direction:column;justify-content:center;gap:clamp(12px,3.6vh,32px);padding:0
+}
+#schoolScreen.is-locked .sc-body .sc-kurone{
+ display:block;width:min(64vw,41vh,316px);height:auto;max-height:none;
+ filter:drop-shadow(0 12px 18px #08071980)
+}
+#schoolScreen.is-locked .sc-copy{flex:none;max-width:100%}
+#schoolScreen.is-locked #schoolTitle{
+ margin:0;font:700 clamp(16px,min(5.4vw,5.5vh),40px)/1.5 "Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif;
+ color:#fff;letter-spacing:.025em;text-wrap:balance;text-transform:none
+}
