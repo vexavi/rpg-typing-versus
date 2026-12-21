@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>利用制限</title>
-<link rel="stylesheet" href="school-remote.css?v=206">
+<link rel="stylesheet" href="school-remote.css?v=208">
 <script src="school-policy.js?v=204"></script>
 <script src="school-clock.js?v=187"></script>
-<script src="school-switches.js?v=207"></script>
+<script src="school-switches.js?v=208"></script>
 </head>
 <body>
 <main>
@@ -18,6 +18,7 @@
   <button id="exit" hidden aria-label="ログアウト" title="ログアウト"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H4v16h6M10 12h11m-4-4 4 4-4 4"/></svg></button>
  </header>
  <p id="notice" role="status">接続中…</p>
+ <p id="detail"></p>
  <button id="signin" class="confirm" hidden>Google でログイン</button>
  <button id="retry" hidden>再接続</button>
  <div id="grades" hidden></div>
@@ -38,6 +39,6 @@
   const retry=document.getElementById('retry');retry.hidden=false;retry.onclick=()=>location.reload();
  }},12000);
 </script>
-<script type="module" src="school-remote.js?v=206"></script>
+<script type="module" src="school-remote.js?v=208"></script>
 </body>
 </html>

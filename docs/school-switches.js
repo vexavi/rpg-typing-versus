@@ -10,7 +10,7 @@
   let data,permit,edit,busy=false,valid=false,generation=0,alarm=null,boundary=0;
   // v206 If the editor closes without the teacher's say (reconnect, settings changed), `kept` remembers
   // the chosen time so reopening the same grade shows it again instead of a new default.
-  let kept=null,noticeUntil=0;
+  let kept=null,noticeUntil=0,paused=false;
   const clock=io.now,box=$('editor'),list=$('ddList'),pad=n=>String(n).padStart(2,'0');
   // v206 Hour / minute drop-downs drawn by the page. Chromebook's built-in list for 60 minutes could run off
   // the screen, so some minutes could not be picked. This list always fits on screen and scrolls.
@@ -102,7 +102,7 @@
   });
   function hide(msg=''){
    clearTimeout(alarm);alarm=null;boundary=0;
-   generation++;busy=false;data=null;permit=null;valid=false;interrupted();edit=null;
+   generation++;busy=false;data=null;permit=null;valid=false;paused=false;interrupted();edit=null;
    if(box.open)box.close();
    $('grades').hidden=true;write($('notice'),msg);write($('clock'),'');
   }
@@ -169,6 +169,7 @@
    box.showModal();hour.focus();
   }
   async function commit(){
+   if(paused&&edit){write($('issue'),'再接続中です。少し待ってから決定してください。');return;}
    if(!valid||busy||!edit)return;
    render();if(!edit||!hour.value||!minute.value)return;
    const {key,rev,day,cap}=edit;
@@ -200,8 +201,12 @@
   return {hide,render,receive(p,d){
    P.validate(p);P.delegation(d);
    if(data&&p.rev<data.rev)return;
-   if(!data)write($('notice'),'');
-   data=p;permit=d;valid=true;$('grades').hidden=false;render();
-  },destroy(){clearInterval(timer);hide();}};
+   if(!data||paused)write($('notice'),'');
+   paused=false;data=p;permit=d;valid=true;$('grades').hidden=false;render();
+  },
+  // v207 The live connection dropped for a moment: keep everything on screen, but no saving until it is back.
+  pause(msg){if(!data)return;paused=true;valid=false;write($('notice'),msg);render();},
+  resume(){if(!paused)return;paused=false;valid=!!data;if(!busy)write($('notice'),'');write($('issue'),'');render();},
+  destroy(){clearInterval(timer);hide();}};
  };
 })(window);

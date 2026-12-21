@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 :root{font-family:"Yu Gothic UI","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#182d46;background:#f0f4f8;font-variant-numeric:tabular-nums;color-scheme:light;--red:#bc2939;--green:#087555}
-[hidden],:is(#notice,#issue):empty{display:none!important}
+[hidden],:is(#notice,#issue,#detail):empty{display:none!important}
 body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:clamp(12px,4vw,36px)}
 main{width:min(100%,680px);min-width:0}
 h1,h2,p{margin:0}
@@ -56,3 +56,6 @@ h2{font-size:clamp(16px,5.3vw,22px)}
  .name{gap:6px}.name strong{font-size:22px}.state{font-size:15px;margin:0}
  .switch button{min-height:46px;font-size:clamp(14px,4.4vw,18px)}#grades{gap:10px}
 }
+
+/* v207 why the connection failed (error code), under the message */
+#detail{font-size:13px;color:#6a7f95;text-align:center;margin:-10px 0 14px;word-break:break-word}
