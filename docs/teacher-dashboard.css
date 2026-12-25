@@ -160,3 +160,8 @@ button.tool{font:inherit;text-align:left;cursor:pointer;width:100%}button.tool:d
 .td-s2-grid .td-mode-box img{position:absolute;left:58px;top:50%;width:44px;height:44px;margin-top:-22px;border-radius:8px;object-fit:cover;background:#e9ecf1}
 .td-s2-grid .td-mode-box em{font-style:normal;font-size:12px;color:var(--muted,#667)}
 #seasonConfirm{width:120px;text-transform:uppercase}
+
+/* v222 last played */
+.td-played{display:block;font-weight:700;white-space:nowrap}.td-played.now{color:var(--ok)}.td-played.old{color:var(--dim);font-weight:600}.td-played-week{display:block;margin-top:2px;color:var(--dim);font-size:12px;line-height:1.35}
+.td-sort{padding:4px 0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;white-space:nowrap;text-decoration:underline dotted;text-underline-offset:3px}.td-sort:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#summary a[data-activity]{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}

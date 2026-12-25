@@ -108,7 +108,9 @@ function openConquestChapter(chIndex,preferred=null,requestedId=null,focus=false
  const starter=ch=>starterIds.includes(String(ch?.id));
  const starterClears=starterIds.filter(id=>cleared(chapters.find(c=>String(c.id)===id))).length;
  const startersComplete=starterClears===starterIds.length;
- const laterRegions=enabledRegions.filter(ch=>!starter(ch));
+ // v209 the later territories are the hard mode: always Belladonna → Aeternum → Lunacorte (territory number),
+ // whatever their order in the Adventure Editor. One that is not enabled yet is skipped.
+ const laterRegions=enabledRegions.filter(ch=>!starter(ch)).sort((a,b)=>Number(a.id)-Number(b.id));
  // v148.65: the starter banners open one at a time: Valcrest → Vesper → The Rift. A locked starter is
  // not shown at all; a captured one always stays open. A starter that is not published is skipped.
  // Cards with Teacher access (Teacher Dashboard) see and enter every territory.
@@ -135,7 +137,7 @@ function openConquestChapter(chIndex,preferred=null,requestedId=null,focus=false
  const isActive=id=>!!activeRun&&String(activeRun.chapter.id)===String(id);
  // Uncreated Rift/Valcrest/Vesper are visible as Coming Soon, never playable.
  // All other uncreated or retired stock slots are omitted.
- const orderOf=id=>{const k=starterOrder.indexOf(String(id));return k<0?starterOrder.length:k;};
+ const orderOf=id=>{const k=starterOrder.indexOf(String(id));return k<0?starterOrder.length+(Number(id)||0):k;};
  const choices=[...regions.map(c=>({id:c.id,name:atlas.byId(c.id)?.name||c.title})),...atlas.regions.filter(r=>['1','2','3'].includes(r.id)&&!chapters.some(c=>c.id===r.id)&&!retiredTerritoryIds.has(r.id)).map(r=>({id:r.id,name:r.name}))]
   .filter(c=>territoryVisible(c.id)||isActive(c.id)).map((c,i)=>({...c,i})).sort((a,b)=>orderOf(a.id)-orderOf(b.id)||a.i-b.i);
  if(!choices.length){show(`<div class="story-modal"><h1>ADVENTURE</h1><p>No territories available.</p><button id="story-close" type="button">BACK TO MODES</button></div>`);box.querySelector('#story-close').onclick=activeRun?intermission.back:leaveStoryToModes;return;}
@@ -152,8 +154,15 @@ function openConquestChapter(chIndex,preferred=null,requestedId=null,focus=false
  if(allowed)activeChapter=selectedIndex;
  const state=id=>{const i=regions.findIndex(c=>c.id===id);return i<0?'unpublished':isActive(id)?'inprogress':core.visibility(regions[i])!=='enabled'||!hasBattles(regions[i])?'unpublished':!available(regions[i],i)?'locked':cleared(regions[i])?'captured':'available';};
  const status={inprogress:'IN PROGRESS',unpublished:'COMING SOON',captured:'CAPTURED',available:'AVAILABLE',locked:'LOCKED'};
- const pageSize=4,selectedChoice=Math.max(0,choices.findIndex(c=>c.id===selected)),page=Math.floor(selectedChoice/pageSize),pageCount=Math.ceil(choices.length/pageSize),pageItems=choices.slice(page*pageSize,(page+1)*pageSize);
- const banners=pageItems.map(c=>{const st=state(c.id),data=regions.find(r=>r.id===c.id)||{id:c.id};const active=isActive(c.id),bannerProgress={total:active?activeRun.encounters.length:Math.max(1,(data.stages||[]).filter(s=>s.type!=='story-only').length),cleared:active?activeRun.records.length:0,captured:!active&&st==='captured'};return `<button type="button" class="cq-banner ${st} ${selected===c.id?'selected':''}" data-territory="${esc(c.id)}" aria-pressed="${selected===c.id}" aria-label="${esc(c.name)}, ${status[st]}">${atlas.banner(isActive(c.id)?activeRun.chapter:data,{...bannerProgress,segmented:true})}<span class="cq-banner-name">${esc(c.name)}</span><span class="cq-banner-state">${st==='captured'?'✓ ':st==='locked'?'🔒 ':''}${status[st]}${isActive(c.id)?` · ${activeRun.records.length}/${activeRun.encounters.length}`:''}</span></button>`;}).join('');
+ // v213 The Rift, Valcrest and Vesper share the first page. The hard mode has its own pages after it, three banners each.
+ const late=choices.filter(c=>!starterIds.includes(String(c.id))),pages=[choices.filter(c=>starterIds.includes(String(c.id)))];
+ for(let i=0;i<late.length;i+=3)pages.push(late.slice(i,i+3));
+ if(!pages[0].length)pages.shift();
+ const isHardPage=p=>!!p&&!starterIds.includes(String(p[0].id));
+ const page=Math.max(0,pages.findIndex(p=>p.some(c=>c.id===selected))),pageCount=pages.length,pageItems=pages[page],hard=isHardPage(pageItems),toHard=!hard&&isHardPage(pages[page+1]);
+ // v209 a locked hard-mode banner names the territory that opens it.
+ const opener=c=>{const at=laterRegions.findIndex(r=>String(r.id)===String(c?.id)),prev=at>0?laterRegions[at-1]:null;return prev?atlas.byId(prev.id)?.name||prev.title:'';};
+ const banners=pageItems.map(c=>{const st=state(c.id),data=regions.find(r=>r.id===c.id)||{id:c.id};const active=isActive(c.id),bannerProgress={total:active?activeRun.encounters.length:Math.max(1,(data.stages||[]).filter(s=>s.type!=='story-only').length),cleared:active?activeRun.records.length:0,captured:!active&&st==='captured'};return `<button type="button" class="cq-banner ${st} ${selected===c.id?'selected':''}" data-territory="${esc(c.id)}" aria-pressed="${selected===c.id}" aria-label="${esc(c.name)}, ${status[st]}">${atlas.banner(isActive(c.id)?activeRun.chapter:data,{...bannerProgress,segmented:true})}<span class="cq-banner-name">${esc(c.name)}</span><span class="cq-banner-state">${st==='captured'?'✓ ':st==='locked'?'🔒 ':''}${st==='locked'&&startersComplete&&opener(c)?`CLEAR ${esc(opener(c).toUpperCase())} FIRST`:status[st]}${isActive(c.id)?` · ${activeRun.records.length}/${activeRun.encounters.length}`:''}</span></button>`;}).join('');
  const label=atlas.byId(selected)?.name||ch?.title||'Operation';
  const selectedColor=ch?.conquest?.banner?.color||atlas.byId(selected)?.color||'#d9dfe4';
  // Reveal follows the actual operation order, not historical capture records.
@@ -167,9 +176,9 @@ function openConquestChapter(chIndex,preferred=null,requestedId=null,focus=false
    return `<div class="conquest-encounter cq-stage-${stageState}" role="listitem" ${current?'aria-current="step"':''}><b>${stageNo(i)}</b><div class="cq-stage-detail"><span class="cq-stage-name">${revealed?esc(stage.battle.bossName||stage.title):'???'}</span><span class="cq-stage-status">${finished?'CLEARED':current?'NEXT BATTLE':'LOCKED'}</span></div><strong>${finished?'✓':current?`${stage.battle.bossHp*10} HP`:'—'}</strong></div>`;
  }).join('');
  const stageProgress=`<div class="cq-stage-progress"><span>STAGES CLEARED</span><strong>${done} / ${battles.length}</strong><div class="cq-stage-meter" role="progressbar" aria-label="Stages cleared" aria-valuemin="0" aria-valuemax="${battles.length}" aria-valuenow="${done}"><i style="width:${battles.length?100*done/battles.length:0}%"></i></div></div>`;
- const lockHint=state(selected)==='locked'&&!starter(ch)&&!startersComplete?`<p class="cq-stage-status">Clear The Rift, Valcrest and Vesper (${starterClears}/3).</p>`:'';
+ const lockHint=state(selected)!=='locked'||starter(ch)?'':`<p class="cq-stage-status">${startersComplete?(opener(ch)?`Clear ${esc(opener(ch))} first.`:''):`Clear The Rift, Valcrest and Vesper (${starterClears}/3).`}</p>`;
  const actionLabel=activeRun?(isActive(selected)?`CONTINUE · STAGE ${stageNo(done)}`:'OPERATION ACTIVE'):allowed?(cleared(ch)?'REPLAY · STAGE 01':'START · STAGE 01'):(state(selected)==='unpublished'?'COMING SOON':'LOCKED');
- show(`<div class="story-world conquest-world cq-atlas cq-hall"><div class="story-world-top"><button id="story-close" class="story-map-back" type="button" aria-label="${activeRun?'Back to reward':'Back to Mode Select'}">‹ <span>${activeRun?'REWARD':'MODE SELECT'}</span></button><div class="story-map-title">ADVENTURE</div><div class="cq-progress">TERRITORIES <strong>${enabledRegions.filter(cleared).length} / ${enabledRegions.filter(c=>territoryVisible(c.id)||cleared(c)).length}</strong></div></div><div class="cq-main"><section class="cq-map-panel cq-banner-panel" aria-label="Hall of Banners"><div class="cq-hall-heading">HALL OF BANNERS</div><div class="cq-banner-row ${pageCount===1?'cq-single-page':''}">${pageCount>1?`<button id="cq-prev" type="button" aria-label="Previous banners" ${page===0?'disabled':''}>‹</button>`:''}<div class="cq-banner-grid cq-count-${pageItems.length}">${banners}</div>${pageCount>1?`<button id="cq-next" type="button" aria-label="Next banners" ${page===pageCount-1?'disabled':''}>›</button>`:''}</div><div class="cq-map-footer" ${pageCount===1?'hidden':''}><span class="cq-page">${page+1} / ${pageCount}</span><label class="cq-jump"><span class="cq-jump-label">Territory</span><select id="cq-territory-select" aria-label="Select territory">${choices.map(c=>`<option value="${esc(c.id)}" ${c.id===selected?'selected':''}>${esc(c.name)} · ${status[state(c.id)]}</option>`).join('')}</select></label></div></section><aside class="cq-side" style="--territory:${selectedColor}" aria-label="Selected territory"><div class="cq-side-head"><span class="cq-side-status">${status[state(selected)]}</span><h2>${esc(label)}</h2></div>${ch&&state(selected)!=='unpublished'?`${stageProgress}<div class="cq-encounters" role="list" aria-label="Stage order"><h3>STAGE ORDER</h3>${entries}</div>`:'<div class="cq-empty">Coming soon.</div>'}<div class="cq-actions">${lockHint}<button id="conquest-start" class="story-start" type="button" ${canStart?'':'disabled'}>${actionLabel} <span>${canStart?'››':''}</span></button></div></aside></div></div>`);
+ show(`<div class="story-world conquest-world cq-atlas cq-hall${hard?' cq-hard':''}"><div class="story-world-top"><button id="story-close" class="story-map-back" type="button" aria-label="${activeRun?'Back to reward':'Back to Mode Select'}">‹ <span>${activeRun?'REWARD':'MODE SELECT'}</span></button><div class="story-map-title">ADVENTURE</div><div class="cq-progress">TERRITORIES <strong>${enabledRegions.filter(cleared).length} / ${enabledRegions.filter(c=>territoryVisible(c.id)||cleared(c)).length}</strong></div></div><div class="cq-main"><section class="cq-map-panel cq-banner-panel" aria-label="${hard?'Hard mode':'Hall of Banners'}"><div class="cq-hall-heading">${hard?`HARD MODE<span class="cq-hard-times">GUILD COINS ×${window.RPG_TERRITORY_RAMP?.RAMP.hardTimes||3}</span>`:'HALL OF BANNERS'}</div><div class="cq-banner-row ${pageCount===1?'cq-single-page':''}">${pageCount>1?`<button id="cq-prev" type="button" aria-label="Previous banners" ${page===0?'disabled':''}>‹</button>`:''}<div class="cq-banner-grid cq-count-${pageItems.length}">${banners}</div>${pageCount>1?`<button id="cq-next" type="button" ${toHard?'class="to-hard" ':''}aria-label="${toHard?'Hard mode':'Next banners'}" ${page===pageCount-1?'disabled':''}>${toHard?'<small aria-hidden="true">HARD</small>':''}›</button>`:''}</div><div class="cq-map-footer" ${pageCount===1?'hidden':''}><span class="cq-page">${page+1} / ${pageCount}</span><label class="cq-jump"><span class="cq-jump-label">Territory</span><select id="cq-territory-select" aria-label="Select territory">${choices.map(c=>`<option value="${esc(c.id)}" ${c.id===selected?'selected':''}>${esc(c.name)} · ${status[state(c.id)]}</option>`).join('')}</select></label></div></section><aside class="cq-side" style="--territory:${selectedColor}" aria-label="Selected territory"><div class="cq-side-head"><span class="cq-side-status">${status[state(selected)]}</span><h2>${esc(label)}</h2></div>${ch&&state(selected)!=='unpublished'?`${stageProgress}<div class="cq-encounters" role="list" aria-label="Stage order"><h3>STAGE ORDER</h3>${entries}</div>`:'<div class="cq-empty">Coming soon.</div>'}<div class="cq-actions">${lockHint}<button id="conquest-start" class="story-start" type="button" ${canStart?'':'disabled'}>${actionLabel} <span>${canStart?'››':''}</span></button></div></aside></div></div>`);
  view='map';
  const list=box.querySelector('.cq-encounters'),currentRow=box.querySelector('.cq-stage-current');
  if(list?.getBoundingClientRect&&currentRow?.getBoundingClientRect){const a=__uiBox(list),b=__uiBox(currentRow);if(b.bottom>a.bottom)list.scrollTop+=b.bottom-a.bottom;}
@@ -179,7 +188,7 @@ function openConquestChapter(chIndex,preferred=null,requestedId=null,focus=false
    // v148.9: an open banner goes straight to its Stage Select (with the reveal animation).
    if(!activeRun&&i>=0&&available(regions[i],i)){activeChapter=i;openStageSelect(id,{anim:'open'});return;}
    openConquestChapter(activeChapter,null,id,true,intermission);};});
- for(const [selector,offset] of [['#cq-prev',-1],['#cq-next',1]]){const button=box.querySelector(selector);if(button)button.onclick=()=>{const target=choices[(page+offset)*pageSize];if(target)openConquestChapter(activeChapter,null,target.id,true,intermission);};}
+ for(const [selector,offset] of [['#cq-prev',-1],['#cq-next',1]]){const button=box.querySelector(selector);if(button)button.onclick=()=>{const target=pages[page+offset]?.[0];if(target)openConquestChapter(activeChapter,null,target.id,true,intermission);};}
  box.querySelector('#cq-territory-select').onchange=e=>{openConquestChapter(activeChapter,null,e.target.value,false,intermission);box.querySelector('#cq-territory-select')?.focus();};
  box.querySelector('#conquest-start').onclick=()=>{if(activeRun){if(canStart)intermission.next();return;}if(!allowed)return;hide();startFn?.(ch);};
  if(focus)Array.from(box.querySelectorAll('[data-territory]')).find(el=>el.dataset.territory===selected)?.focus({preventScroll:true});
@@ -280,11 +289,11 @@ async function markConquestCompleted(run){
 // ---- v148.9 Stage Select (after choosing a banner) ----------------------------------
 // Left: the territory's stages. Middle: the selected stage's boss (full body). Top: emblem.
 // One run clears the stages in order; a knocked-out squad sends the run back to Stage 01.
-const EMBLEMS={'1':'assets/emblems/rift.webp','2':'assets/emblems/valcrest.webp','3':'assets/emblems/vesper.webp'};
+const EMBLEMS={'1':'assets/emblems/rift.webp','2':'assets/emblems/valcrest.webp','3':'assets/emblems/vesper.webp','4':'assets/emblems/belladonna.webp','5':'assets/emblems/aeternum.webp','6':'assets/emblems/lunacorte.webp'};
 const BOSS_PLACEHOLDER='story/images/boss-placeholder.svg';
-// v148.24 Built-in territory bosses: story/images/boss-<rift|valcrest|vesper>-<stage number>.webp.
+// v148.24 Built-in territory bosses: story/images/boss-<territory>-<stage number>.webp.
 // A stage's own boss picture (Adventure Editor) always wins; missing numbers keep the placeholder.
-const TERRITORY_ART={'1':'rift','2':'valcrest','3':'vesper'};
+const TERRITORY_ART={'1':'rift','2':'valcrest','3':'vesper','4':'belladonna','5':'aeternum','6':'lunacorte'};
 function defaultBoss(id){
  const [t,n]=String(id||'').split('-'),name=TERRITORY_ART[t];
  if(!name||!/^[1-9]\d*$/.test(n||''))return '';
@@ -314,7 +323,7 @@ function openStageSelect(territoryId,opts={}){
  const startable=complete||opts.anim==='fail'?0:doneRun;   // the only stage that can be played now
  const name=atlas.byId(id)?.name||ch.title,color=ch.conquest?.banner?.color||atlas.byId(id)?.color||'#9fb3c8';
  const art=atlas.artPath(ch),emblem=EMBLEMS[id];
- const backdrop=st=>safeImage(st?.battle?.battleBackground)||({'1':'story/images/bg-rift.webp','2':'story/images/bg-valcrest.webp','3':'story/images/bg-vesper.webp'}[id])||art;
+ const backdrop=st=>safeImage(st?.battle?.battleBackground)||({'1':'story/images/bg-rift.webp','2':'story/images/bg-valcrest.webp','3':'story/images/bg-vesper.webp','4':'story/images/bg-belladonna.webp','5':'story/images/bg-aeternum.webp','6':'story/images/bg-lunacorte.webp'}[id])||art;
  let selected=Math.min(battles.length-1,opts.select??(complete?battles.length-1:shownDone));
  const status=()=>run?`OPERATION IN PROGRESS · ${doneRun} / ${battles.length}`:complete?'TERRITORY CAPTURED':captured?'CAPTURED · REPLAY FROM STAGE 01':'NOT STARTED';
  // Teacher-named stages show their name; default "Stage 1-1" titles show "Level N".
@@ -494,8 +503,8 @@ async function paintHeat(tid,el){
  let h=null;try{h=await window.RPG_V66.call('/api/adventure/hard',{action:'get',territory:String(tid)});}catch(_){return;}
  if(!h?.ok||!el.isConnected)return;
  window.RPG_HEAT_CACHE={...(window.RPG_HEAT_CACHE||{}),[String(tid)]:{at:Date.now(),h}};
- const reward=!h.firstDone?`<b class="ss-heat-coins">FIRST CLEAR · ${R.RAMP.firstCoins} COINS</b>`
-  :`<b class="ss-heat-coins">${h.coins} COINS</b><small>${h.coins>=R.RAMP.repeatCoins?`Full reward ${Math.min(R.RAMP.paidPerDay,h.paidToday)}/${R.RAMP.paidPerDay} today`:'Full reward used up today'}</small>`;
+ const reward=!h.firstDone?`<b class="ss-heat-coins">FIRST CLEAR · ${h.coins} COINS</b>`
+  :`<b class="ss-heat-coins">${h.coins} COINS</b><small>${h.paidToday<R.RAMP.paidPerDay?`Full reward ${Math.min(R.RAMP.paidPerDay,h.paidToday)}/${R.RAMP.paidPerDay} today`:'Full reward used up today'}</small>`;
  el.innerHTML=`<span class="ss-heat-lv${h.level?' is-hot':''}">${h.level?`🔥 HEAT ${h.level}`:'HEAT 0'}</span>${h.level?`<span>Words +${Math.round((h.scale.fall-1)*100)}% faster · Boss +${Math.round((h.scale.hp-1)*100)}% HP</span>`:''}${reward}`;
  el.hidden=false;
 }

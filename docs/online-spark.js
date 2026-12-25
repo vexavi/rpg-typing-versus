@@ -494,8 +494,8 @@ async function recruitmentBannersAdmin(body={}){
   // Older rules (v148.9) do not know the new optional fields: save the banner text anyway.
   result=await write(false);
   warning=safe[0].intro_theme
-   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V204_COMPLETE.txt (Firebase setup page), then save again.'
-   :'Banner text saved. Publish FIRESTORE_RULES_V204_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
+   ?'Banner text saved, but animation colors were not: publish FIRESTORE_RULES_V213_COMPLETE.txt (Firebase setup page), then save again.'
+   :'Banner text saved. Publish FIRESTORE_RULES_V213_COMPLETE.txt (Firebase setup page) so a re-run operator\'s intro must be watched again.';
  }
  return {ok:true,revision:result.revision,banners:result.rows,warning};
 }
@@ -791,6 +791,8 @@ const guildUUID=x=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // The Heat state lives on the player (adventure.hard.<territory>); only this player writes it.
 const TR=()=>globalThis.RPG_TERRITORY_RAMP||err('Adventure rewards did not load. Reload the page.');
 const validTerritory=id=>/^[1-9][0-9]{0,3}$/.test(String(id||''));
+// v213 a hard-mode territory pays three times the coins. Firestore must allow it: until the v213 rules are published it pays the normal amounts.
+async function territoryTimes(tid){const n=TR().times(tid);if(n===1)return 1;try{return await rulesStatus('v213')==='old'?1:n;}catch(_){return n;}}
 async function territoryHard(b={}){
  const p=await currentPlayer(b),tid=String(b.territory||'');if(!validTerritory(tid))err('Invalid territory.');
  // v148.88 the player record we already have is current: this device writes Heat (v169: and keeps the copy up to date)
@@ -802,10 +804,11 @@ async function territoryHard(b={}){
   return {ok:true,territory:tid,...next,scale:TR().scaleFor(next.level)};
  }
  let firstDone=st.clears>0;if(!firstDone)try{firstDone=!!(await read('guildClaims',`${p.id}__territory-first-${tid}`));}catch(_){firstDone=false;} // v148.88 cleared before = first reward taken
- return {ok:true,territory:tid,...st,firstDone,coins:TR().coinsFor(st,firstDone),paidToday:TR().paidToday(st),scale:TR().scaleFor(st.level)};
+ const n=await territoryTimes(tid);
+ return {ok:true,territory:tid,...st,firstDone,coins:TR().coinsFor(st,firstDone,undefined,n),paidToday:TR().paidToday(st),scale:TR().scaleFor(st.level)};
 }
 // Only a completed, verified, non-duplicate run may write Mint progress.
-// Save it with its receipt and wallet delta, including on the 1,000-coin first clear.
+// Save it with its receipt and wallet delta, including on a territory's first clear.
 function mintCredit(player,b,base,firstTerritory=false){
  const level=b.mint;
  if(!level)return {amount:base,receipt:{},update:{},result:{}};
@@ -820,6 +823,7 @@ async function territoryClaim(p,b){
  const tid=String(b.stage_id||''),attemptId=String(b.attempt_id||'');
  if(!validTerritory(tid)||!guildUUID(attemptId))err('Invalid territory or attempt.');
  const correct=Math.max(1,Math.min(1000000,Math.trunc(Number(b.correct)||1))),incorrect=Math.max(0,Math.min(1000000,Math.trunc(Number(b.incorrect)||0)));
+ const n=await territoryTimes(tid); // v213
  let nextHeat=null;
  const result=await runTransaction(db,async tx=>{
   const playerSnap=await tx.get(p.playerRef);
@@ -830,9 +834,9 @@ async function territoryClaim(p,b){
   const firstRef=ref('guildClaims',`${p.id}__territory-first-${tid}`),first=await tx.get(firstRef);
   const st=TR().state(d.adventure?.hard?.[tid]);
   let refKey,amount,firstClear;
-  if(!first.exists()){refKey=`territory-first-${tid}`;amount=TR().RAMP.firstCoins;firstClear=true;}
+  if(!first.exists()){refKey=`territory-first-${tid}`;amount=TR().RAMP.firstCoins*n;firstClear=true;}
   else if(first.data().attemptId===attemptId)return {ok:true,awarded:0,coins:oldCoins,duplicate:true,firstClear:true};
-  else{refKey=`territory-replay-${tid}-${attemptId}`;amount=TR().coinsFor(st,true);firstClear=false;}
+  else{refKey=`territory-replay-${tid}-${attemptId}`;amount=TR().coinsFor(st,true,undefined,n);firstClear=false;}
   const receiptRef=ref('guildClaims',`${p.id}__${refKey}`);
   if((await tx.get(receiptRef)).exists())return {ok:true,awarded:0,coins:oldCoins,duplicate:true,firstClear};
   const credit=mintCredit(d,b,amount,firstClear);
@@ -1152,7 +1156,7 @@ async function seasonPatch(fn){
 async function seasonRoster(){return ((await rosterCatalog()).characters||[]).filter(c=>opSeason(c)>=2&&!c.limited&&/^[a-z][a-z0-9_]{0,39}$/.test(c.id)&&[4,5,6].includes(c.rarity));}
 async function seasonAdmin(b={}){
  await teacher();
- if(b.action&&b.action!=='load')err('Install the full v204 game before starting the next season.');
+ if(b.action&&b.action!=='load')err('This version cannot start Season 2. Upload the full game first.');
  return {ok:true,season:1,released:[],operators:[]};
 }
 async function bootstrapPlayer(b){
@@ -1676,12 +1680,14 @@ async function rankedAdmin(body={}){
  }catch(e){console.warn('Ranked grade backfill skipped:',e);}
  const gradeOf=x=>grades&&x.id in grades?(grades[x.id]||''):(x.data().grade||'');
  const raw=d.docs.map(x=>{
-  const row=x.data(),{players,playerWins,training,trainingWins,earned,lost}=rankedTotals(row,season);
+  const row=x.data(),{players,playerWins,training,trainingWins,earned,lost,date}=rankedTotals(row,season);
   return {...ladderEntry(x.id,row),activity:{players,playerWins,training,trainingWins,earned,lost},
-   grade:gradeOf(x),lastScore:row.lastScore||0,updatedAt:row.updatedAt?.toMillis?.()||0};
+   grade:gradeOf(x),lastScore:row.lastScore||0,updatedAt:row.updatedAt?.toMillis?.()||0,
+   // v222 the day of the student's own last duel. updatedAt also moves when a classmate duels the ghost, and on a rename.
+   lastDuel:[date,String(row.day||'')].filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort().pop()||''};
  });
  const extra=new Map(raw.map(e=>[e.id,e]));
- const list=rankedStandings(raw,season).map(e=>({...e,lastScore:extra.get(e.id)?.lastScore||0,updatedAt:extra.get(e.id)?.updatedAt||0}));
+ const list=rankedStandings(raw,season).map(e=>({...e,lastScore:extra.get(e.id)?.lastScore||0,updatedAt:extra.get(e.id)?.updatedAt||0,lastDuel:extra.get(e.id)?.lastDuel||''}));
  return {ok:true,season,resetAt:rankedConfigCache?.resetAt?.toMillis?.()||null,endsAt:rankedConfigCache?.endsAt??null,awayCap:rankedConfigCache?.awayCap??RANKED.awayCap,teacherGain:await readTeacherGain(),lean:await lean(),entries:list};
 }
 function passSettings(c){
@@ -1879,6 +1885,8 @@ async function adventureProgress(b){const p=await currentPlayer(b);if(b.action==
  const a=snapshot.data().adventure||{};
  const up={xp:Math.max(a.xp||0,Number(b.xp)||0),best_normal:Math.max(a.best_normal||0,Number(b.best_normal)||0),normal_clear:!!(a.normal_clear||b.normal_clear),achievements:[...new Set([...(a.achievements||[]),...(Array.isArray(b.achievements)?b.achievements:[])])].filter(x=>!['extra_clear','master_clear'].includes(x)).slice(0,200)};
  if(a.normal_stage1||b.normal_stage1)up.normal_stage1=true; // v148.103 Normal Stage 1 cleared once (a Normal Mode clear already counts, so it is not written for those players)
+ // v222 when the last correct word was typed (not when it was saved), for the Teacher Dashboard. Travels with the XP save.
+ const played=Math.max(Number(a.played)||0,Math.min(Date.now(),Math.trunc(Number(b.played))||0));if(played>0)up.played=played;
  if(up.xp>100000000||up.best_normal>2000000)err('Progress out of range.');
  if(Object.keys(a).length!==Object.keys(up).length||Object.keys(up).some(k=>JSON.stringify(up[k])!==JSON.stringify(a[k])))tx.update(p.playerRef,{adventure:up});
  return {ok:true,...up};});}

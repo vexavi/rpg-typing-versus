@@ -82,6 +82,27 @@ export function cleanStory(raw){
     if(v.enabled!==undefined&&typeof v.enabled!=='boolean')throw Error(`Stage ${id}: ${name}.enabled must be boolean.`);
     for(const [key,[min,max]] of Object.entries(ranges))if(v[key]!==undefined&&(typeof v[key]!=='number'||!Number.isFinite(v[key])||v[key]<min||v[key]>max||!Number.isInteger(v[key])))throw Error(`Stage ${id}: invalid ${name}.${key}.`);
    }
+   // v209 Belladonna (Territory 4)
+   const belladonnaRanges={acqua_in_bocca:{chancePct:[0,100],maxActive:[1,5],bonusPct:[100,400],damage:[0,50]},inchiostro_nero:{chancePct:[0,100],maxActive:[1,5],stepSec:[0.5,6],damage:[0,50]},informatore:{intervalSec:[8,120],slowPct:[0,80],bonusPct:[100,400],damage:[0,50]},libro_nero:{intervalSec:[15,180],count:[1,5],durationSec:[5,40],damage:[0,50]},commissione:{firstSec:[8,60],secondSec:[8,60],finalSec:[10,90],damage:[0,50],maxDamage:[0,100],vendettaFallPct:[0,100],vendettaSpawnPct:[0,100]}};
+   for(const [name,ranges] of Object.entries(belladonnaRanges)){const v=battle.mechanics[name];if(!v)continue;
+    if(chId!=='4'&&v.enabled===true)throw Error(`Stage ${id}: ${name} is exclusive to Belladonna.`);
+    for(const key of ['enabled','gentle'])if(v[key]!==undefined&&typeof v[key]!=='boolean')throw Error(`Stage ${id}: ${name}.${key} must be true or false.`);
+    for(const [key,[min,max]] of Object.entries(ranges))if(v[key]!==undefined&&(typeof v[key]!=='number'||!Number.isFinite(v[key])||v[key]<min||v[key]>max||(key!=='stepSec'&&!Number.isInteger(v[key]))))throw Error(`Stage ${id}: ${name}.${key} must be ${min}–${max}.`);
+   }
+   // v212 Aeternum (Territory 5)
+   const aeternumRanges={crystallization:{chancePct:[0,100],maxActive:[1,6],clears:[1,6],slowPct:[0,80],damage:[0,50]},resonance:{intervalSec:[12,180],timePct:[50,300],damage:[0,50]},assimilation:{intervalSec:[2,60]},echoes:{every:[2,20],after:[1,20],slowPct:[0,80],damage:[0,50]},eternal_preservation:{damage:[0,50],slowPct:[0,80]}};
+   for(const [name,ranges] of Object.entries(aeternumRanges)){const v=battle.mechanics[name];if(!v)continue;
+    if(chId!=='5'&&v.enabled===true)throw Error(`Stage ${id}: ${name} is exclusive to Aeternum.`);
+    for(const key of ['enabled','secondChance'])if(v[key]!==undefined&&typeof v[key]!=='boolean')throw Error(`Stage ${id}: ${name}.${key} must be true or false.`);
+    for(const [key,[min,max]] of Object.entries(ranges))if(v[key]!==undefined&&(!Number.isInteger(v[key])||v[key]<min||v[key]>max))throw Error(`Stage ${id}: ${name}.${key} must be ${min}–${max}.`);
+   }
+   // v213 Lunacorte (Territory 6)
+   const lunacorteRanges={fiuto_del_lupo:{intervalSec:[5,120],durationSec:[4,30],advanceSec:[0,8],bonusPct:[100,400],damage:[0,50]},due_lame:{wolfPct:[0,20]},il_branco:{},ti_conosco:{lockSec:[1,8]},catastrofe:{strikePct:[0,50],frenzySec:[4,30],frenzyFallPct:[0,60],frenzySpawnPct:[0,60],delirioSec:[2,20],delirioSlowPct:[0,80],delirioPct:[100,300]}};
+   for(const [name,ranges] of Object.entries(lunacorteRanges)){const v=battle.mechanics[name];if(!v)continue;
+    if(chId!=='6'&&v.enabled===true)throw Error(`Stage ${id}: ${name} is exclusive to Lunacorte.`);
+    if(v.enabled!==undefined&&typeof v.enabled!=='boolean')throw Error(`Stage ${id}: ${name}.enabled must be true or false.`);
+    for(const [key,[min,max]] of Object.entries(ranges))if(v[key]!==undefined&&(!Number.isInteger(v[key])||v[key]<min||v[key]>max))throw Error(`Stage ${id}: ${name}.${key} must be ${min}–${max}.`);
+   }
    if(!Number.isInteger(battle.template)||battle.template<1||battle.template>5||!battle.bossName||battle.bossName.length>40||!Number.isInteger(battle.bossHp)||battle.bossHp<1||battle.bossHp>999)throw Error(`Stage ${id}: invalid battle template, boss name or HP.`);
    function scenes(items,phase){
     if(!Array.isArray(items)||items.length>50)throw Error(`Stage ${id}: too many ${phase} slides (max 50).`);

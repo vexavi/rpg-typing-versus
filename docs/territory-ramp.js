@@ -2,6 +2,7 @@
  * - First clear of a territory (a whole run through its stages): 1000 Guild Coins.
  * - Every clear after that: 100 coins for the first 5 repeats of that territory each day (Japan date),
  *   then 50 until the next day, so students try other territories.
+ * - v213 the hard-mode territories (every one but The Rift, Valcrest and Vesper) pay three times that: 3000, then 300 / 150.
  * - Each clear raises the territory's Heat by 1 (max 10). A failed run eases it by 1; a second failure
  *   in a row puts it back to the territory's original difficulty (Heat 0). Quitting changes nothing.
  * - Heat n: words fall n×4 % faster, appear n×4 % more often, the boss has n×5 % more HP.
@@ -9,7 +10,9 @@
  */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;root.RPG_TERRITORY_RAMP=api;})(typeof window!=='undefined'?window:globalThis,()=>{
  'use strict';
- const RAMP=Object.freeze({max:10,fallPer:0.04,spawnPer:0.04,hpPer:0.05,firstCoins:1000,repeatCoins:100,tiredCoins:50,paidPerDay:5});
+ const RAMP=Object.freeze({max:10,fallPer:0.04,spawnPer:0.04,hpPer:0.05,firstCoins:1000,repeatCoins:100,tiredCoins:50,paidPerDay:5,hardTimes:3});
+ /** v213 how many times the normal coins a territory pays. */
+ const times=tid=>tid==null||['1','2','3'].includes(String(tid))?1:RAMP.hardTimes;
  const int=v=>Math.max(0,Math.trunc(Number(v)||0));
  /** Japan date (YYYY-MM-DD): the daily count of full-price repeats resets at midnight JST. */
  const jstDay=(ms=Date.now())=>new Date(ms+9*3600000).toISOString().slice(0,10);
@@ -23,9 +26,9 @@
  /** Full-price repeats already paid today. */
  const paidToday=(st,day=jstDay())=>st.day===day?st.paid:0;
  /** Coins for the next clear: 1000 the first time, then 100 (5 a day per territory), then 50. */
- function coinsFor(raw,firstDone,day=jstDay()){
-  if(!firstDone)return RAMP.firstCoins;
-  return paidToday(state(raw),day)<RAMP.paidPerDay?RAMP.repeatCoins:RAMP.tiredCoins;
+ function coinsFor(raw,firstDone,day=jstDay(),n=1){
+  if(!firstDone)return RAMP.firstCoins*n;
+  return (paidToday(state(raw),day)<RAMP.paidPerDay?RAMP.repeatCoins:RAMP.tiredCoins)*n;
  }
  /** After a clear: Heat +1, the failure streak ends; a repeat counts towards today's full-price five. */
  function afterClear(raw,firstDone,day=jstDay()){
@@ -43,5 +46,5 @@
   const s=scaleFor(level);
   return s.level?`HEAT ${s.level} · words +${Math.round((s.fall-1)*100)}% faster · boss +${Math.round((s.hp-1)*100)}% HP`:'HEAT 0 · original difficulty';
  }
- return Object.freeze({RAMP,jstDay,state,scaleFor,paidToday,coinsFor,afterClear,afterFail,describe});
+ return Object.freeze({RAMP,jstDay,state,times,scaleFor,paidToday,coinsFor,afterClear,afterFail,describe});
 });

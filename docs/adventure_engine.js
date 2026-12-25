@@ -1341,6 +1341,7 @@ const achOverlay = document.getElementById("achOverlay");
       cloudPin: cleanCloudPin(String(o.cloudPin ?? d.cloudPin)),
       createdAt: Math.trunc(Number(o.createdAt ?? d.createdAt) || Date.now()),
       updatedAt: Math.trunc(Number(o.updatedAt ?? d.updatedAt) || Date.now()),
+      playedAt: Math.max(0, Math.trunc(Number(o.playedAt) || 0)),
     };
     for(const _id of ["icon01","icon02"]){ if(!out.unlockedIcons.includes(_id)) out.unlockedIcons.push(_id); }
     if(!PROFILE_ICON_PRESETS.some(x=>x.id===out.iconId)) out.iconId = "icon01";
@@ -1380,6 +1381,7 @@ const achOverlay = document.getElementById("achOverlay");
         achievements:profile.achievements||[],
         best_normal:loadHighScore("normal"),
         normal_clear:loadNormalCleared(),
+        ...(profile.playedAt?{played:profile.playedAt}:{}), // v222 travels with the XP: no extra save
         normal_stage1:(()=>{try{return localStorage.getItem(LS_KEY_NORMAL_STAGE1)==="1";}catch(_){return false;}})()
       };
       // v148.36: nothing changed since the last confirmed save → no Firebase write.
@@ -1631,6 +1633,7 @@ const achOverlay = document.getElementById("achOverlay");
 
     const beforeLevel = levelFromXp(profile.xp);
     profile.xp = Math.max(0, profile.xp + a);
+    profile.playedAt = Date.now(); // v222 the last correct word (Teacher Dashboard: Last played)
     const afterLevel = levelFromXp(profile.xp);
 
     profile.updatedAt = Date.now();
@@ -3037,7 +3040,7 @@ async function launchStoryStage(stage){
     // instead of silence there and a restart when the battle begins.
     storyBattleStage.dialogueBgmFile=storyBattleStage.playBgmFile;
     // Territory battle backgrounds: Valcrest (2-x) and Vesper (3-x) unless a stage sets its own.
-    if(!storyBattleStage.bgFile){const tid=String(stage.id||'').split('-')[0];storyBattleStage.bgFile=tid==='1'?'story/images/bg-rift.webp':tid==='2'?'story/images/bg-valcrest.webp':tid==='3'?'story/images/bg-vesper.webp':'story/images/stage-bg-placeholder.svg';}
+    if(!storyBattleStage.bgFile){const tid=String(stage.id||'').split('-')[0];storyBattleStage.bgFile=tid==='1'?'story/images/bg-rift.webp':tid==='2'?'story/images/bg-valcrest.webp':tid==='3'?'story/images/bg-vesper.webp':tid==='4'?'story/images/bg-belladonna.webp':tid==='5'?'story/images/bg-aeternum.webp':tid==='6'?'story/images/bg-lunacorte.webp':'story/images/stage-bg-placeholder.svg';}
   }else storyBattleStage=null;
   // Per-stage Story Editor values take priority over inherited Game Settings.
   // Behavior remains defined by static game modules; Firestore supplies only numeric/boolean options.
@@ -4597,7 +4600,8 @@ function showModeSelectScreen(opts){
       return amount; // Proxy takes it himself: no shields, no Barrier
     }
     if(s2Shield>0){const a=Math.min(s2Shield,amount);s2Shield-=a;amount-=a;globalThis.RPG_FX?.guard?.('block',operatorUnits(a));if(amount<=1e-9)return 0;}
-    let a=0;try{a=s2?.absorb?.(amount,reason,t)||0;}catch(_){}
+    // v209 a hidden word that lands is a floor hit: Atlas can delay it like a Duel word.
+    let a=0;try{a=s2?.absorb?.(amount,reason==='Hidden word'?'Duel':reason,t)||0;}catch(_){}
     if(a>0){amount-=a;globalThis.RPG_FX?.guard?.('block',operatorUnits(a));}
     return amount>1e-9?amount:0;
   }
@@ -4630,12 +4634,13 @@ function showModeSelectScreen(opts){
   }
   function s2Silence(sec){s2SilenceUntil=Math.max(s2SilenceUntil,stageElapsedSec()+sec);wordLane?.classList?.add('s2-silence');}
   function s2Silenced(t=stageElapsedSec()){return s2SilenceUntil>0&&t<s2SilenceUntil;}
-  // Removable negative word effects: Ranked ghost 🎯 marks and Chapter 1 Repression mist.
-  function s2Negative(w){return !!(w&&(w.duelMark||w.el?.classList?.contains('rift-repressed')));}
+  // Removable negative word effects: Ranked ghost 🎯 marks, Chapter 1 Repression mist and Belladonna's hidden spelling.
+  function s2Negative(w){return !!(w&&(w.duelMark||window.RPG_HARD?.covered(w)||w.el?.classList?.contains('rift-repressed')));}
   function s2Cleanse(w){
     if(!w)return false;let done=false;
     if(w.duelMark){duelMarkCleared(w);w.el?.classList?.remove('duel-mark');duelTag(w,w.duelAttack?'👻':'');done=true;}
     if(w.el?.classList?.contains('rift-repressed')){window.RPG_CH1_SPECIAL?.clearRepression?.(w);w.el?.classList?.remove('rift-repressed');done=true;}
+    if(window.RPG_HARD?.reveal(w))done=true; // v209 Freya and Lappi show the spelling
     if(done){w.el?.classList?.add('s2-cleansed');setTimeout(()=>w.el?.classList?.remove('s2-cleansed'),600);}
     return done;
   }
@@ -4736,7 +4741,7 @@ function showModeSelectScreen(opts){
   }
   let operatorPendingLupa=false,operatorPendingHound=false,operatorPendingCrossbow=null;
   function operatorEventRestricted(){
-    return !!(window.RPG_CH1_SPECIAL?.isFullyClosed()||window.RPG_VALCREST?.busy?.()||window.RPG_VESPER?.executing?.());
+    return !!(window.RPG_CH1_SPECIAL?.isFullyClosed()||window.RPG_VALCREST?.busy?.()||window.RPG_VESPER?.executing?.()||window.RPG_HARD?.busy());
   }
   function resetOperatorPending(){operatorPendingLupa=false;operatorPendingHound=false;operatorPendingCrossbow=null;}
 
@@ -4938,7 +4943,7 @@ function showModeSelectScreen(opts){
   // Its activation clock is in operator-passives and is pause-aware.
   let chainHexEntry=null,chainHexStatusEl=null,chainHexStatusText='';
   function hexWord(word, summoned=false){
-    if(!chainHexEntry||!word||word.valcrestKind==='duel'||word.vesperExecution||word.chainHexed||word.foxfireHidden||word.ex2Hacked||word.ex3ExpiredGhost||word.s5Permafrost)return false;
+    if(!chainHexEntry||!word||word.bnKind||word.valcrestKind==='duel'||word.vesperExecution||word.chainHexed||word.foxfireHidden||word.ex2Hacked||word.ex3ExpiredGhost||word.s5Permafrost)return false;
     if(word.state!=='falling'&&word.state!=='landed')return false;
     word.chainHexOrigin={prompt:word.prompt,answer:word.answer,answerNorm:word.answerNorm,
       shownPrompt:word.promptEl?.textContent??word.prompt,
@@ -5222,7 +5227,7 @@ function showModeSelectScreen(opts){
   function heartSpecial(w){
     if(!w)return false;
     const cl=w.el?.classList;
-    return !!(w.duelMark||w.duelAttack||w.chapterPanic||w.valcrestKind||w.valcrestArmor>0||w.vesperKind||w.vesperExecution||w.ex1Highlighted||w.challengeComet||w.challengeStarStruck||w.ex5StarStruck
+    return !!(w.duelMark||w.duelAttack||w.chapterPanic||w.bnKind||w.valcrestKind||w.valcrestArmor>0||w.vesperKind||w.vesperExecution||w.ex1Highlighted||w.challengeComet||w.challengeStarStruck||w.ex5StarStruck
       ||cl?.contains?.('rift-repressed')||cl?.contains?.('story-drifting-word'));
   }
   const HEART_OPERATOR_MARKS=['operator-phantom-mark','operator-hound-prey','operator-hound-chain','operator-lupa-weakpoint','operator-nitrate-wrath','operator-crossbow-bullseye'];
@@ -5246,6 +5251,7 @@ function showModeSelectScreen(opts){
     window.RPG_CH1_SPECIAL?.neutralize?.(t,wordsOnField);setSleepyBgmGain(1);
     window.RPG_VALCREST?.neutralize?.(t,wordsOnField);
     window.RPG_VESPER?.neutralize?.(t,wordsOnField);
+    window.RPG_HARD?.neutralize(t,wordsOnField);
     ex5ClearSunSpots();
     for(const w of wordsOnField)heartStripWord(w);
     restackDirty=true;spawnAccMs=0;
@@ -5262,11 +5268,11 @@ function showModeSelectScreen(opts){
     if(heartOmertaUntil>0){
       if(t>=heartOmertaUntil)heartEndOmerta();
       else{
-        window.RPG_CH1_SPECIAL?.hold?.(t,dt);window.RPG_VALCREST?.hold?.(t,dt);window.RPG_VESPER?.hold?.(t,dt);
+        window.RPG_CH1_SPECIAL?.hold?.(t,dt);window.RPG_VALCREST?.hold?.(t,dt);window.RPG_VESPER?.hold?.(t,dt);window.RPG_HARD?.hold(t,dt);
         return true;
       }
     }
-    if(s2Silenced(t)){window.RPG_CH1_SPECIAL?.hold?.(t,dt);window.RPG_VALCREST?.hold?.(t,dt);window.RPG_VESPER?.hold?.(t,dt);return true;} // v192 Lappi's Silence
+    if(s2Silenced(t)){window.RPG_CH1_SPECIAL?.hold?.(t,dt);window.RPG_VALCREST?.hold?.(t,dt);window.RPG_VESPER?.hold?.(t,dt);window.RPG_HARD?.hold(t,dt);return true;} // v192 Lappi's Silence
     const rule=HEART_RULE();
     if(rule&&heartActive()&&!heartOmertaSpent&&playerHp>0&&playerHp<playerMaxHp*rule.omertaHpPct/100){heartStartOmerta(t);return true;}
     return false;
@@ -6109,6 +6115,7 @@ function updateUI(){
     resetOperatorPending();
     window.RPG_VALCREST?.reset();
     window.RPG_VESPER?.reset();
+    if(opts.sameBattle)window.RPG_HARD?.neutralize(stageElapsedSec(),wordsOnField);else window.RPG_HARD?.reset();
     const preservePermafrost = !!opts.preservePermafrost;
 
     if(!preservePermafrost){
@@ -6623,6 +6630,7 @@ if(state === "landed"){
     if(!heartQuiet&&state==='falling'&&countSpawn&&!opts.skipMechanicHooks&&currentMode==='story'&&!obj.challengeComet&&!obj.ex1Highlighted)window.RPG_CH1_SPECIAL?.markSpawn(obj,stageElapsedSec(),wordsOnField);
     if(!heartQuiet&&state==='falling'&&countSpawn&&!opts.skipMechanicHooks&&!opts.forceOperatorSpawn)window.RPG_VALCREST?.markSpawn(obj,wordsOnField);
     if(!heartQuiet&&state==='falling'&&countSpawn&&!opts.skipMechanicHooks&&!opts.forceOperatorSpawn)window.RPG_VESPER?.markSpawn(obj,wordsOnField,stageElapsedSec());
+    if(!heartQuiet&&state==='falling'&&countSpawn&&!opts.skipMechanicHooks&&!opts.forceOperatorSpawn)window.RPG_HARD?.markSpawn(obj,wordsOnField,stageElapsedSec());
     // Assign faction effects before Nyx rewrites vocabulary.
     if(!operatorHexSummoned&&opts.valcrestEvent!=='duel'&&operatorPassive?.isChainCleaveActive(stageElapsedSec()))hexWord(obj);
     setWordY(el,obj.y);
@@ -6657,6 +6665,7 @@ if(state === "landed"){
     if(wordsOnField[idx].duelMark)duelMarkCleared(wordsOnField[idx]); // v148.71 a ghost mark was cleared in time
     window.RPG_VALCREST?.removed(wordsOnField[idx],stageElapsedSec());
     window.RPG_VESPER?.removed(wordsOnField[idx],stageElapsedSec());
+    window.RPG_HARD?.removed(wordsOnField[idx]);
     wordsOnField[idx].el.remove();
     wordsOnField.splice(idx,1);
     restackDirty = true; // defer restack to next frame for performance
@@ -6793,7 +6802,7 @@ if(state === "landed"){
       // answerNorm is cached on spawn/shuffle for speed + reliability
       if((w.answerNorm || normalizeAnswer(w.answer)) !== norm) continue;
 
-      if(window.RPG_VESPER?.locked(w))continue;
+      if(window.RPG_VESPER?.locked(w)||window.RPG_HARD?.sealed(w))continue;
       let rank = w.valcrestKind==='duel'?1:0;
       if(w.vesperExecution||w.valcrestKind==='duel')rank=6;else if(w.vesperKind==='death_mark'||w.chapterPanic)rank=5;else if(w.el?.classList?.contains('operator-lupa-weakpoint')||w.el?.classList?.contains('operator-hound-prey'))rank=4;else if(w.vesperKind)rank=3;
       if(rank > bestRank || (rank === bestRank && (!best || w.y > best.y))){
@@ -6802,8 +6811,11 @@ if(state === "landed"){
       }
     }
 
+    if(!best)best=window.RPG_HARD?.altMatch(norm,wordsOnField)||null; // v209 same Japanese, other English word
     if(!best){
       if(wordsOnField.some(w=>window.RPG_VESPER?.locked(w)&&(w.answerNorm||normalizeAnswer(w.answer))===norm)){pushMsg('LOCKED',true);return true;}
+      const crystal=window.RPG_HARD?.sealedHit(norm,wordsOnField); // v212 sealed in crystal: no HP lost
+      if(crystal){pushMsg(crystal,true);return true;}
       if(stage5IsFrozenInput(norm) || ex1IsFrozenInput(norm)){
         pushMsg("FROZEN", true);
         return true;
@@ -6835,7 +6847,10 @@ if(state === "landed"){
     // Battle effects need the word's screen position before it leaves the field.
     const fxRect=__uiBox(best.el),fxClasses=best.el?.className||'';
     if(s2||s2ProxyIn())try{window.RPG_S2_WORDS?.release(best,wordLane,laneK);}catch(_){}
+    const secret=window.RPG_HARD?.clear(best)||null; // v209 hidden-word bonus, Informant / Document
     removeWord(best.id);
+    for(const id of secret?.remove||[]){const w=wordsOnField.find(x=>x.id===id);if(w){globalThis.RPG_FX?.autoClear?.(w.el,'aveline');removeWord(id);}}
+    if(secret?.note)pushMsg(secret.note,true);
     // v148.89 a 👻 word (the ghost's attack) only protects you in a duel: it sends nothing AND your
     // operator's passive ignores it (no charge, no viewers, no Hype used). Passives never mark 👻 words.
     const ghostWord=currentMode==='shared'&&!!duelRt&&!!best.duelAttack;
@@ -6870,7 +6885,7 @@ if(state === "landed"){
     }
     // Combine manual and instant secondary damage into ONE boss hit. Otherwise
     // the first hit could finish the stage before the automatic hit is awarded.
-    const duelMultiplier=best.valcrestDuelDamage||1;
+    const duelMultiplier=(best.valcrestDuelDamage||1)*(secret?.mult||1);
     let fxCrit=false;
     let dmg = baseHitDamage*duelMultiplier+bonusDamage;
     if(currentMode==='story'&&window.RPG_CONQUEST?.run){
@@ -6918,6 +6933,8 @@ if(state === "landed"){
     if(!immune){
       bossHp=Math.max(0,bossHp-amount);
       if(currentMode==='story'&&window.RPG_CONQUEST?.run)bossHp=window.RPG_CONQUEST.q(bossHp);
+      const gate=currentMode==='story'?window.RPG_HARD?.floorHp(bossMaxHp)||0:0; // v209 La Commissione
+      if(gate>0&&bossHp<=gate){bossHp=Math.min(oldHp,gate);window.RPG_HARD.reached();}
     }
     const feedback=()=>{
       playBossHitSfx();
@@ -7346,7 +7363,7 @@ function storyIncomingDamage(key,fallback){
     if(gameState !== "continueHearts") return;
     cancelDefeatAnimation();
     showOverlay(false);
-    resetField({ preservePermafrost: isNormalStage5() });
+    resetField({ preservePermafrost: isNormalStage5(), sameBattle:true });
     window.RPG_IMPACT?.scene({boss:STAGES[stageIndex]?.bossName,chapter:currentMode==='story'?String(storySelectedStage?.id||'').split('-')[0]:''});
     playerHp = Math.min(playerMaxHp,CONTINUE_HP);
     // Revive restores 3 HP in the same stage. Explicitly clear Fletcher's
@@ -7370,6 +7387,7 @@ function storyIncomingDamage(key,fallback){
     window.RPG_CH1_SPECIAL?.start(currentMode,storySelectedStage?.id||'',stageElapsedSec());
     window.RPG_VALCREST?.start(currentMode,storySelectedStage?.id||'',stageElapsedSec());
     window.RPG_VESPER?.start(currentMode,storySelectedStage?.id||'',stageElapsedSec());
+    window.RPG_HARD?.start(currentMode,storySelectedStage?.id||'',stageElapsedSec(),{keep:true}); // v211 same battle
     restoreBgmState();
     gameState = "playing";
     if(window.RPG_V66_DISCONNECTED||!navigator.onLine)setLocalOnlyRun(true);
@@ -7713,6 +7731,7 @@ function storyIncomingDamage(key,fallback){
     window.RPG_CH1_SPECIAL?.start(currentMode,storySelectedStage?.id||'');
     window.RPG_VALCREST?.start(currentMode,storySelectedStage?.id||'');
     window.RPG_VESPER?.start(currentMode,storySelectedStage?.id||'');
+    window.RPG_HARD?.start(currentMode,storySelectedStage?.id||''); // v209 Territory 4
     window.RPG_MOTION?.monitor();
     // Normal carry HP. Fletcher can activate Last Stand at 1 HP;
     // Mara queues Emergency Readiness if already below her HP threshold.
@@ -8432,6 +8451,37 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     await startStage(4);
   }
 
+  // v209 a word typed in a region's panel (Black Ledger, Resonance): a normal hit on the boss (none while a meeting shields it).
+  function hardHit(entry,mult){
+    guildCorrectThisRun++;addScore(calcMinimumWordScore({answer:entry.answer,prompt:entry.prompt,state:'landed',y:0}));addXp(1);
+    if(!(mult>0)){updateUI();return;}
+    const run=window.RPG_CONQUEST?.run;let dmg=baseHitDamage*mult;
+    if(run)dmg=window.RPG_CONQUEST.manualDamage(entry.answer,baseHitDamage*mult,0,window.RPG_CONQUEST.stats(activeOperatorId,operatorPassive?.getMaxHpBonus?.()||0)).amount;
+    damageBoss(dmg);
+    if(gameState!=='playing')window.RPG_HARD?.reset(); // the last hit closed the stage: no panel over the clear screen
+  }
+  // v212 a word on the field broken by Resonance: it leaves with one normal hit, and counts as cleared for nobody.
+  function hardShatter(w){
+    if(gameState!=='playing'||!wordsOnField.includes(w))return;
+    const run=window.RPG_CONQUEST?.run;removeWord(w.id);
+    damageBoss(run?window.RPG_CONQUEST.manualDamage(w.answer,baseHitDamage,0,window.RPG_CONQUEST.stats(activeOperatorId,operatorPassive?.getMaxHpBonus?.()||0)).amount:baseHitDamage);
+    if(gameState!=='playing')window.RPG_HARD?.reset();
+  }
+  // v213 the pack: words torn off the field (no hit, no score), and one bite worth a share of the boss's full HP.
+  function hardRemove(w){if(gameState==='playing'&&wordsOnField.includes(w)){globalThis.RPG_FX?.autoClear?.(w.el,'aveline');removeWord(w.id);}}
+  function hardStrike(part){if(gameState!=='playing')return;damageBoss(Math.max(.1,Math.round(bossMaxHp*part*10)/10));if(gameState!=='playing')window.RPG_HARD?.reset();}
+  // Runs before the simulation; true = the battlefield is stopped (Ledger, meeting, Resonance or curtain).
+  function hardEvent(dt){
+    const B=window.RPG_HARD;if(!B?.active())return false;
+    const op=operatorPassive?.debug?.()||{},t=stageElapsedSec();
+    const stopped=B.event(dt,{field:wordLane,vocabulary:operatorStageWordEntries(),typing:!!answerInput.value,typed:answerInput.value,hit:hardHit,shatter:hardShatter,
+      // Timed operator hunts finish first: their words could not be typed behind the panel.
+      blocked:!!op.lupaActive||(!!op.houndPhase&&op.houndPhase!=='none')||t<storySquadGraceUntil,quiet:heartNeutral()||s2Silenced(t),
+      stop:()=>{if(stagePauseStartMs==null)pauseStageClock();},go:()=>{resumeStageClock();spawnAccMs=0;},
+      clearInput:()=>{answerInput.value='';answerInput.focus();},notify:text=>pushMsg(text,true),damage:damagePlayer});
+    return stopped;
+  }
+
   function submitAnswer(){
     if(gameState !== "playing") return;
     // A blackout never penalizes a word the player could not see.
@@ -8440,6 +8490,8 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     answerInput.value = "";
     // v148.30: an empty Enter (e.g. pressing Enter twice) is ignored: no miss, no damage.
     if(!raw){answerInput.focus();return;}
+    // v209 the Black Ledger / a Commission meeting is open: answers go to its words only.
+    if(window.RPG_HARD?.busy()){window.RPG_HARD.submit(raw,{hit:hardHit});answerInput.focus();return;}
 
     const rawLower = raw.toLowerCase();
     if(DEV_CHEATS_ENABLED && rawLower === DEBUG_MODE_CODE){
@@ -8478,6 +8530,9 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     // v148.81 duel typing speed: Enter ends the word (waiting = more words were already there)
     if(ok&&rankedCalibActive)calibClears.push(stageElapsedSec());
     if(duelMeter&&(duelRt||rankedCalibActive)&&currentMode==='shared')duelMeter.submit(ok,raw.length,performance.now(),wordsOnField.length>0);
+    // v209 almost right for a hidden word: one more letter, no HP lost, no streak broken.
+    const almost=ok?null:window.RPG_HARD?.nearMiss(raw,wordsOnField);
+    if(almost){pushMsg(almost);answerInput.focus();return;}
     if(!ok){
       if(mintRecall()){
         const targets=wordsOnField.filter(w=>!w.foxfireHidden&&!w.ex2Hacked);
@@ -8537,12 +8592,13 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       const MAX_DT = 0.2;
       dt = Math.min(rawDt, MAX_DT);
       const lost = rawDt - dt;
-      if(lost > 0 && gameState === "playing" && stagePlayStartMs){
+      if(lost > 0 && gameState === "playing" && stagePlayStartMs && stagePauseStartMs == null){
         // Keep stage timers in sync with simulation when frames hitch.
         stagePausedTotalMs += lost * 1000;
       }
     }
     lastTs = ts;
+    if(gameState==='playing'&&hardEvent(dt)){updateUIThrottled();scheduleTick(false);return;} // v209
     
 if(gameState === "continuePrompt"){
       updateContinueCountdownText();
@@ -8614,6 +8670,7 @@ if(gameState === "paused"){
       if(gameState!=='playing'){scheduleTick(true);return;}
       if(window.RPG_VESPER?.takeLupa()&&operatorPassive?.rule?.id==='lupa')operatorStartLupa();
       const valcrestEvent=heartNeutralNow?false:window.RPG_VALCREST?.frame(elapsed,{words:wordsOnField,height:laneHeight(),fallSpeed:(window.RPG_BALANCE?.get('fallSpeedPxPerSec',stage.fallSpeedPxPerSec)??stage.fallSpeedPxPerSec)*(operatorPassive?.getFallMultiplier(elapsed)||1),paused:overflowSpawnPaused||operatorPause||chapterBlackout||!!operatorPassive?.isFieldFrozen(elapsed)||!!operatorPassive?.isDangerHold?.(elapsed),lupaActive:!!operatorPassive?.debug?.().lupaActive,spawn:spawnOneWord,notify:text=>pushMsg(text,true),field:wordLane})??false;
+      if(!heartNeutralNow)window.RPG_HARD?.frame(elapsed,{words:wordsOnField,field:wordLane,vocabulary:currentMode==='story'?operatorStageWordEntries():[],height:laneHeight(),scale:laneK,boss:bossMaxHp>0?bossHp/bossMaxHp:1,recall:mintRecall(),paused:overflowSpawnPaused||operatorPause||chapterBlackout||elapsed<storySquadGraceUntil,spawn:o=>{const w=spawnOneWord(o);spawnAccMs=0;return w;},damage:damagePlayer,remove:hardRemove,strike:hardStrike});if(gameState!=='playing'){scheduleTick(true);return;} // v209 (the next ordinary word waits: it would cover the pair)
       const duelFrame=!!window.RPG_VALCREST?.dueling();
       if(!overflowSpawnPaused && !operatorPause && !valcrestEvent && !vesperEvent){
         spawnAccMs += spawnDt * 1000;
@@ -8633,7 +8690,7 @@ if(gameState === "paused"){
       }
       // Spawn frequency: Last Stand -90% => 10x interval; Overdrive +20% => /1.2 interval.
       // Apply after stage mechanics so both phases scale the actual stage pace.
-      spawnMs = Math.max(80, Math.round(spawnMs * (operatorPassive?.getSpawnIntervalMultiplier?.(elapsed)||1) * s2SpawnMult(elapsed) / mintRate()));
+      spawnMs = Math.max(80, Math.round(spawnMs * (operatorPassive?.getSpawnIntervalMultiplier?.(elapsed)||1) * s2SpawnMult(elapsed) / mintRate() / (window.RPG_HARD?.spawnMult()||1)));
         let loops = 0;
         if(!overflowSpawnPaused && !operatorPause && !chapterBlackout && !valcrestEvent && !vesperEvent){
           while(spawnAccMs >= spawnMs && loops < 6){
@@ -8687,9 +8744,12 @@ if(gameState === "paused"){
         fallSpeed *= challengeRampMultiplier(elapsed);
       }
       if(currentMode==='shared'&&duelRt&&duelFx.hasteUntil>elapsed)fallSpeed*=s2HasteMult(duelFx.hasteMult||1.3,elapsed); // v148.71 ghost Nora
+      if(currentMode==='story')fallSpeed*=window.RPG_HARD?.fallMult()||1; // v209 Vendetta
       // PERF: Avoid repeated .filter() inside the per-word loop.
       const words = wordsOnField;
-      if(window.RPG_VALCREST?.active())words.sort((a,b)=>b.y-a.y);
+      // Words fall at different speeds here: a faster one waits behind a slower one instead of covering it.
+      const inLine=!!(window.RPG_VALCREST?.active()||window.RPG_HARD?.active());
+      if(inLine)words.sort((a,b)=>b.y-a.y);
       let valcrestCeiling=Infinity;
       let landedCount = 0;
       for(let i=0;i<words.length;i++){
@@ -8715,10 +8775,10 @@ if(gameState === "paused"){
         const wordMotion=s2HasteMult(w.chapterPanic?panicMotion:riftMotion,elapsed); // v192 Freya halves Disorientation's rush
         const valcrestMotion=window.RPG_VALCREST?.motion(w,elapsed)??1;
         if(vesperEvent){setWordY(w.el,w.y);continue;}
-        if(valcrestMotion===0){if(window.RPG_VALCREST?.active()&&!w.ignoreCollision)valcrestCeiling=Math.min(valcrestCeiling,w.y);setWordY(w.el,w.y);continue;}
-        if(frozenByOperator||wordMotion===0){if(window.RPG_VALCREST?.active()&&!w.ignoreCollision)valcrestCeiling=Math.min(valcrestCeiling,w.y);setWordY(w.el,w.y);continue;}
+        if(valcrestMotion===0){if(inLine&&!w.ignoreCollision)valcrestCeiling=Math.min(valcrestCeiling,w.y);setWordY(w.el,w.y);continue;}
+        if(frozenByOperator||wordMotion===0){if(inLine&&!w.ignoreCollision)valcrestCeiling=Math.min(valcrestCeiling,w.y);setWordY(w.el,w.y);continue;}
         if(!frozenByOperator&&wordMotion!==0)w.y += v * battleDt * wordMotion;
-        if(window.RPG_VALCREST?.active()&&!w.ignoreCollision){w.y=Math.min(w.y,valcrestCeiling-30*wordRows(w));valcrestCeiling=w.y;}
+        if(inLine&&!w.ignoreCollision){w.y=Math.min(w.y,valcrestCeiling-30*wordRows(w));valcrestCeiling=w.y;}
         // Word-specific Shield Advance holds also suspend custom movement hooks.
         if(!frozenByOperator&&wordMotion!==0&&!operatorPassive?.isFieldFrozen(elapsed))mechanicEvent('onTick',w,{dt:battleDt*wordMotion});
 
@@ -8759,9 +8819,12 @@ if(gameState === "paused"){
           window.RPG_VESPER?.land(w,elapsed,fraction=>{if(bossHp>0){bossHp=Math.min(bossMaxHp,window.RPG_CONQUEST?.q?.(bossHp+bossMaxHp*fraction)??(bossHp+bossMaxHp*fraction));updateUI();}});
           // Bottom insertion must win the tie against an existing lowest row.
           if(w.vesperBottom){w.y=h;delete w.vesperBottom;}
-          if(window.RPG_VALCREST?.active()&&!w.ignoreCollision)valcrestCeiling=w.y;
+          if(inLine&&!w.ignoreCollision)valcrestCeiling=w.y;
           w.el.classList.add("landed");
           mechanicEvent('onLand',w);
+          // v209 a hidden word reached the stack: it hurts, then shows its spelling.
+          const secretHit=window.RPG_HARD?.land(w)||0;
+          if(secretHit>0){setWordY(w.el,w.y);restackDirty=true;damagePlayer(secretHit/10,'Hidden word');if(gameState!=='playing'){scheduleTick(true);return;}}
           if(shootingStarActive() && w.ex1Highlighted){
             ex1ArmPermafrost(w);
           }

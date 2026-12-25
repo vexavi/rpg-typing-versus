@@ -5,7 +5,7 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=205');
+await import('./online-spark.js?v=222');
 import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=170';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
@@ -31,11 +31,25 @@ function studentRow(code,cardData,p){
    waiting:!c.username&&!!p,was:String(p?.nameReset?.was||''), // v161 name reset: the game asks the student for a new name
    coins:count(r.coins),s4:count(r.shards),s5:count(r.shards5),s6:count(r.shards6),operators:Object.keys(r.owned||{}).length,
    xp:count(p?.adventure?.xp),best:count(p?.adventure?.best_normal),normalClear:!!p?.adventure?.normal_clear,
-   conquest:Array.isArray(p?.story?.completed)?p.story.completed.length:0,passSeason:count(p?.pass?.season),passTier:count(p?.pass?.tier),passPP:count(p?.pass?.pp),tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1,bypass:p?.staffBypass===true};
+   conquest:Array.isArray(p?.story?.completed)?p.story.completed.length:0,passSeason:count(p?.pass?.season),passTier:count(p?.pass?.tier),passPP:count(p?.pass?.pp),tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1,bypass:p?.staffBypass===true,
+   // v222 real play: the last correct word (any mode but Ranked), and the finished games of the Battle Pass record
+   playedAt:count(p?.adventure?.played),passDay:String(p?.pass?.day||''),dayRuns:count(p?.pass?.dayRuns),dayWords:count(p?.pass?.dayWords),week:String(p?.pass?.week||''),weekRuns:count(p?.pass?.weekRuns),weekWords:count(p?.pass?.weekWords),weekDays:count(p?.pass?.weekDays)};
 }
+// ---------- v222 who is really playing (no extra Firebase reads: all of it is in the class list) ----------
+const jstDay=(ms=Date.now())=>new Date(ms+9*36e5).toISOString().slice(0,10),isDay=d=>/^\d{4}-\d\d-\d\d$/.test(d);
+const daysAgo=day=>Math.round((Date.parse(jstDay())-Date.parse(day))/864e5);
+const monday=()=>{const d=new Date(jstDay()+'T00:00:00Z');return new Date(d-((d.getUTCDay()+6)%7)*864e5).toISOString().slice(0,10);};
+function lastPlay(s){const a=s.playedAt?jstDay(s.playedAt):'',b=isDay(s.passDay)?s.passDay:'',day=a>b?a:b;return {day,at:day&&day===a?s.playedAt:0};}
+function dayText(day,at=0){if(!isDay(day))return '';const n=daysAgo(day),clock=at?' '+new Date(at).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):'';
+ return n<=0?'Today'+clock:n===1?'Yesterday'+clock:n<7?`${n} days ago`:new Date(day+'T00:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',...(day.slice(0,4)===jstDay().slice(0,4)?{}:{year:'numeric'})});}
+const plural=(n,w)=>`${fmt(n)} ${w}${n===1?'':'s'}`;
+const weekText=s=>s.week===monday()&&s.weekRuns?`This week: ${plural(s.weekRuns,'game')} · ${plural(s.weekWords,'word')} · ${plural(s.weekDays,'day')}`:lastPlay(s).day>=monday()?'This week: no finished game':'';
+const playedWithin=(s,days)=>{const d=lastPlay(s).day;return !!d&&daysAgo(d)<days;};
+const ACTIVITY={today:s=>playedWithin(s,1),week:s=>playedWithin(s,7),quiet:s=>s.registered&&!s.disabled&&!playedWithin(s,7),never:s=>s.registered&&!s.disabled&&!lastPlay(s).day};
+let playedSort=0; // 0 by ID, 1 newest first, 2 oldest first
 // v158.5 Firebase saver: the class list (about 2 reads per student), the setup check and the Ranked table are kept for a
 // few minutes in this tab, so reopening the dashboard does not download them again. Refresh always reloads them.
-const TD_KEY=k=>'rpgTd:'+(k==='ranked'?'ranked175':k==='health'?'health200':k);
+const TD_KEY=k=>'rpgTd:'+(k==='ranked'?'ranked222':k==='students'?'students222':k==='health'?'health200':k);
 function tdGet(k,ms){try{const v=JSON.parse(sessionStorage.getItem(TD_KEY(k))||'null');return v&&Date.now()-v.at>=0&&Date.now()-v.at<ms?v.v:null;}catch(_){return null;}}
 function tdSet(k,v){try{sessionStorage.setItem(TD_KEY(k),JSON.stringify({at:Date.now(),v}));}catch(_){}}
 const tdKeepStudents=()=>tdSet('students',students);
@@ -61,15 +75,18 @@ const shownName=s=>s.name||(s.waiting?'(new name pending)':'(no name yet)');
 
 // ---------- students table ----------
 function render(){
- const term=$('search').value.trim().toLowerCase(),gf=$('gradeFilter').value,sf=$('statusFilter').value;
+ const term=$('search').value.trim().toLowerCase(),gf=$('gradeFilter').value,sf=$('statusFilter').value,af=ACTIVITY[$('activityFilter').value];
  const codeTerm=term.toUpperCase().replace(/[^A-Z0-9]/g,'');
  const list=students.filter(s=>(!term||`${s.id} ${s.name} ${s.was}`.toLowerCase().includes(term)||(codeTerm.length>=4&&s.code.includes(codeTerm)))&&
-  (!gf||(gf==='none'?!s.grade&&s.registered:gf==='b'?s.grade.endsWith('b'):s.grade===gf))&&(!sf||statusOf(s)===sf));
+  (!gf||(gf==='none'?!s.grade&&s.registered:gf==='b'?s.grade.endsWith('b'):s.grade===gf))&&(!sf||statusOf(s)===sf)&&(!af||af(s)));
+ if(playedSort){const key=s=>{const p=lastPlay(s);return p.day?p.at||Date.parse(p.day)-9*36e5:0;};list.sort((a,b)=>(playedSort===1?key(b)-key(a):key(a)-key(b))||Number(a.id.slice(1))-Number(b.id.slice(1)));}
+ $('playedSort').textContent='Last played '+['↕','↓','↑'][playedSort];$('playedSort').closest('th').setAttribute('aria-sort',['none','descending','ascending'][playedSort]);
  const playing=students.filter(s=>statusOf(s)==='active').length,blank=students.filter(s=>statusOf(s)==='blank').length,noGrade=students.filter(s=>!s.grade&&!s.disabled&&s.registered).length,renaming=students.filter(s=>statusOf(s)==='rename').length;
- $('summary').innerHTML=`${students.length} cards · <b>${playing}</b> playing`+(renaming?` · <a href="#" data-filter="rename">${renaming} new name pending</a>`:'')+(blank?` · <a href="#" data-filter="blank">${blank} not registered yet</a>`:'')+(noGrade?` · <a href="#" data-filter="none" class="warn">${noGrade} need a grade</a>`:'');
+ $('summary').innerHTML=`${students.length} cards · <b>${playing}</b> registered · <a href="#" data-activity="today"><b>${students.filter(ACTIVITY.today).length}</b> played today</a> · <a href="#" data-activity="week"><b>${students.filter(ACTIVITY.week).length}</b> in the last 7 days</a>`+(renaming?` · <a href="#" data-filter="rename">${renaming} new name pending</a>`:'')+(blank?` · <a href="#" data-filter="blank">${blank} not registered yet</a>`:'')+(noGrade?` · <a href="#" data-filter="none" class="warn">${noGrade} need a grade</a>`:'');
  $('rows').innerHTML=list.map(s=>{
   const st=statusOf(s);
-  const card=st==='disabled'?'<span class="td-pill off">Disabled</span>':st==='blank'?'<span class="td-pill wait">Not registered</span>':st==='rename'?'<span class="td-pill wait" title="The game asks the student for a new name on Mode Select">New name pending</span>':'<span class="td-pill ok">Playing</span>';
+  const card=st==='disabled'?'<span class="td-pill off">Disabled</span>':st==='blank'?'<span class="td-pill wait">Not registered</span>':st==='rename'?'<span class="td-pill wait" title="The game asks the student for a new name on Mode Select">New name pending</span>':'<span class="td-pill ok" title="The student has registered this card and can play">Active</span>',
+   play=lastPlay(s),when=!s.registered&&!s.hasPlayer?'<span class="td-sub">—</span>':play.day?`<b class="td-played${daysAgo(play.day)<=0?' now':daysAgo(play.day)>=7?' old':''}">${esc(dayText(play.day,play.at))}</b><small class="td-played-week">${esc(weekText(s))}</small>`:'<span class="td-sub">Not yet</span>';
   const progress=!s.hasPlayer?'<span class="td-sub">—</span>':!s.tutorialDone?`<span class="td-sub">Tutorial step ${s.tutorialStep}/5</span>`:
    `${s.normalClear?'<span class="td-tag">Normal ✓</span>':'<span class="td-sub">Normal not cleared</span>'}${s.conquest?` <span class="td-tag" title="Adventure stages cleared">Adventure ${s.conquest} cleared</span>`:''}`;
   return `<tr data-id="${esc(s.id)}" class="${st}${picked.has(s.id)?' is-picked':''}">
@@ -77,9 +94,9 @@ function render(){
    <td><button type="button" class="td-name" data-open="${esc(s.id)}"><b>${esc(shownName(s))}</b>${s.bypass?' <span class="td-tag-bypass" title="Teacher access: can play modes marked COMING SOON">TEACHER</span>':''}<small>${esc(s.id)}</small></button></td>
    <td><select class="td-grade${s.grade||!s.registered?'':' missing'}" data-grade="${esc(s.id)}" aria-label="Grade for ${esc(s.name||s.id)}" ${s.disabled?'disabled':''}><option value="">— choose —</option>${Object.entries(GRADES).map(([v,l])=>`<option value="${v}" ${s.grade===v?'selected':''}>${l}</option>`).join('')}</select></td>
    <td>${card}${$('showCodes').checked?`<code class="td-code-cell">${esc(formatCode(s.code))}</code>`:''}</td><td class="num">${s.hasPlayer?fmt(s.coins):'—'}</td>
-   <td class="num">${s.hasPlayer?`${s.s4} · ${s.s5} · ${s.s6}`:'—'}</td><td>${progress}</td>
+   <td class="num">${s.hasPlayer?`${s.s4} · ${s.s5} · ${s.s6}`:'—'}</td><td>${progress}</td><td>${when}</td>
    <td><button type="button" class="td-btn small" data-open="${esc(s.id)}">Manage</button></td></tr>`;
- }).join('')||'<tr><td colspan="8" class="td-empty">No students match. Clear the search or filters.</td></tr>';
+ }).join('')||'<tr><td colspan="9" class="td-empty">No students match. Clear the search or filters.</td></tr>';
  shown=list;syncBulk();
 }
 // ---------- v148.45 print cards straight from the dashboard ----------
@@ -106,8 +123,8 @@ function openDrawer(id){
  const s=students.find(x=>x.id===id);if(!s)return;const same=openId===id&&!$('drawer').hidden;openId=id;
  $('drawer').hidden=false;document.body.classList.add('td-drawer-open');
  $('dName').textContent=shownName(s);
- $('dSub').textContent=`${s.id} · ${s.grade?GRADES[s.grade]:'no grade'} · ${({active:'playing',blank:'card not registered yet',rename:'new name pending',disabled:'card disabled'})[statusOf(s)]}`;
- $('dStats').innerHTML=[['Coins',fmt(s.coins)],['Shards 4★/5★/6★',`${s.s4} / ${s.s5} / ${s.s6}`],['Operators',s.operators],['XP',fmt(s.xp)],['Best Normal score',fmt(s.best)],['Adventure stages',s.conquest],['Battle Pass',s.passSeason?`S${s.passSeason} · tier ${s.passTier} (${fmt(s.passPP)} PP)`:'not started']]
+ $('dSub').textContent=`${s.id} · ${s.grade?GRADES[s.grade]:'no grade'} · ${({active:'active',blank:'card not registered yet',rename:'new name pending',disabled:'card disabled'})[statusOf(s)]}`;
+ const dp=lastPlay(s);$('dStats').innerHTML=[['Last played',dp.day?dayText(dp.day,dp.at):'Not yet'],['Finished today',s.passDay===jstDay()&&s.dayRuns?`${plural(s.dayRuns,'game')} · ${plural(s.dayWords,'word')}`:'Nothing'],['Finished this week',s.week===monday()&&s.weekRuns?`${plural(s.weekRuns,'game')} · ${plural(s.weekWords,'word')} · ${plural(s.weekDays,'day')}`:'Nothing'],['Coins',fmt(s.coins)],['Shards 4★/5★/6★',`${s.s4} / ${s.s5} / ${s.s6}`],['Operators',s.operators],['XP',fmt(s.xp)],['Best Normal score',fmt(s.best)],['Adventure stages',s.conquest],['Battle Pass',s.passSeason?`S${s.passSeason} · tier ${s.passTier} (${fmt(s.passPP)} PP)`:'not started']]
   .map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
  $('dGrade').value=s.grade||'';$('dNameInput').value=s.name||'';$('dNameBox').hidden=!s.registered&&!s.waiting;$('dPrint').disabled=s.disabled;$('dRotate').disabled=s.disabled;
  $('dToggle').textContent=s.disabled?'Enable card':'Disable card';
@@ -229,8 +246,8 @@ async function health(force=true){
  const metaWords=missing.length?'Some lists missing':`${words[0]} · ${words[1]} · ${words[2]} · B ${words[3]} · All ${words[4]} active words`;
  // v148.49: are the newest Firestore rules published? (rulesInfo/<mark> is readable only under them)
  let rules='unknown';
- try{await getDocFromServer(doc(db,'rulesInfo','v204'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
- items.unshift(rules==='current'?{text:'Firebase rules up to date (v204)'}:rules==='old'?{bad:true,text:'Publish FIRESTORE_RULES_V204_COMPLETE.txt in Firestore → Rules (separate 1B and 3B timers).'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
+ try{await getDocFromServer(doc(db,'rulesInfo','v213'));rules='current';}catch(e){if(/permission|insufficient/i.test(String(e?.code||'')+String(e?.message||'')))rules='old';}
+ items.unshift(rules==='current'?{text:'Firebase rules up to date (v213)'}:rules==='old'?{bad:true,text:'Publish FIRESTORE_RULES_V213_COMPLETE.txt in Firestore → Rules (3× Guild Coins in the hard-mode territories).'}:{warn:true,text:'Could not check the Firebase rules (offline?)'});
  const config=await read('systemConfig','current');
  items.push(config?{text:'Game settings ready'}:{bad:true,text:'Game settings not set up',href:'setup-spark.html',link:'Run Firebase setup'});
  const story=await read('storyContent','published');
@@ -244,7 +261,9 @@ async function health(force=true){
 const HEALTH_HTML=items=>items.map(i=>`<span class="td-chip ${i.bad?'bad':i.warn?'warn':'ok'}">${i.bad?'✕':i.warn?'!':'✓'} ${esc(i.text)}${i.link?` ${i.href?`<a href="${i.href}">${esc(i.link)} ›</a>`:`<a href="#" data-filter="${i.filter}">${esc(i.link)} ›</a>`}`:''}</span>`).join('');
 
 // ---------- events ----------
-for(const id of ['search','gradeFilter','statusFilter'])$(id).addEventListener('input',render);
+for(const id of ['search','gradeFilter','statusFilter','activityFilter'])$(id).addEventListener('input',render);
+$('playedSort').addEventListener('click',()=>{playedSort=(playedSort+1)%3;render();});
+$('summary').addEventListener('click',e=>{const a=e.target.closest('[data-activity]');if(!a)return;e.preventDefault();$('activityFilter').value=$('activityFilter').value===a.dataset.activity?'':a.dataset.activity;render();});
 $('refresh').addEventListener('click',()=>void act(async()=>{await health(true);void rankedLoad(true);return 'Refreshed.';},'Refreshed.'));
 document.addEventListener('click',e=>{
  const f=e.target.closest('[data-filter]');
@@ -344,7 +363,7 @@ $('modesGrid').addEventListener('change',e=>{const box=e.target.closest('input[d
 // and stays in the pool after the banner moves on. Stored in systemConfig/current.season2 (bootstrap = no extra reads).
 let seasonBusy=false;
 function paintSeason(r){
- $('seasonInfo').textContent='Season 1 is active. Install the full v204 game to enable the season controls.';
+ $('seasonInfo').textContent='Season 1 is active. This version cannot start Season 2. When you want to release it, upload the full game first.';
  $('seasonStart').hidden=true;
  $('seasonGrid').replaceChildren();
  $('seasonStatus').textContent='';
@@ -443,7 +462,7 @@ async function rankedLoad(force=true){
   rows.innerHTML=list.length?list.map(e=>{const r=wlOf(e),[pw,pl,tw,tl,gain,loss]=splitRecord(e);return `<tr><td>${e.position??'—'}</td><td><strong>${esc(e.name||'Player')}</strong><br><small class="td-sub">${esc(e.id)}</small></td>
    <td>${fmt(e.rp)}</td><td>${fmt(r.w)}–${fmt(r.l)}</td><td>${fmt(e.games)}</td><td>${r.pct}%</td>
    <td class="num">${fmt(pw)}–${fmt(pl)}</td><td class="num">${fmt(tw)}–${fmt(tl)}</td>
-   <td class="num">+${fmt(gain)} / −${fmt(loss)}</td><td>${fmt(e.best)}</td><td>${fmt(e.lastScore)}</td><td>${whenText(e.updatedAt)}</td></tr>`;}).join('')
+   <td class="num">+${fmt(gain)} / −${fmt(loss)}</td><td>${fmt(e.best)}</td><td>${fmt(e.lastScore)}</td><td>${isDay(e.lastDuel)?`<b class="td-played${daysAgo(e.lastDuel)<=0?' now':''}">${esc(dayText(e.lastDuel))}</b>`:'—'}${e.updatedAt&&jstDay(e.updatedAt)>(e.lastDuel||'')?`<small class="td-played-week" title="A classmate dueled this student’s ghost, or the entry was edited. The student did not play.">rating changed ${whenText(e.updatedAt)}</small>`:''}</td></tr>`;}).join('')
    :'<tr><td colspan="12" class="td-empty">No duels this season yet.</td></tr>';
   $('rankedCsv').disabled=!list.length;
  }catch(e){if(request!==rankedLoadId)return;gainShow(null);info.textContent=errorMessage(e);rows.innerHTML=`<tr><td colspan="12" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
@@ -511,8 +530,8 @@ $('rankedCsv').addEventListener('click',()=>{
   if(typeof v==='string'&&/^\s*[=+@-]/.test(cell))cell="'"+cell;
   return '"'+cell.replace(/"/g,'""')+'"';
  };
- const lines=[['Position','Student','Player ID','Rating','Wins','Losses','Duels','Win %','Player wins','Player losses','Training wins','Training losses','Defense RP earned','Defense RP lost','Earlier unclassified duels','Best score','Last score','Updated'].map(q).join(',')]
-  .concat(list.map(e=>{const r=wlOf(e);return [e.position??'',e.name,e.id,e.rp,r.w,r.l,e.games,r.pct,...splitRecord(e),e.best,e.lastScore,e.updatedAt?new Date(e.updatedAt).toISOString():''].map(q).join(',');}));
+ const lines=[['Position','Student','Player ID','Rating','Wins','Losses','Duels','Win %','Player wins','Player losses','Training wins','Training losses','Defense RP earned','Defense RP lost','Earlier unclassified duels','Best score','Last score','Last duel','Entry changed'].map(q).join(',')]
+  .concat(list.map(e=>{const r=wlOf(e);return [e.position??'',e.name,e.id,e.rp,r.w,r.l,e.games,r.pct,...splitRecord(e),e.best,e.lastScore,e.lastDuel||'',e.updatedAt?new Date(e.updatedAt).toISOString():''].map(q).join(',');}));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));
  a.download=`ranked-season-${rankedData.season}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
 });

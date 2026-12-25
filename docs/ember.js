@@ -16,7 +16,7 @@
  }
  const count=a=>(String(a||'').match(/[a-z]/ig)||[]).length;
  const longAnswer=answer=>count(answer)>=7;
- const eligible=w=>!!w&&!w.duelAttack&&!w.ex2Hacked&&!w.foxfireHidden&&!w.ex3ExpiredGhost&&!(w.valcrestArmor>0)&&!g.RPG_VESPER?.locked?.(w)&&
+ const eligible=w=>!!w&&!w.duelAttack&&!w.ex2Hacked&&!w.foxfireHidden&&!w.ex3ExpiredGhost&&!(w.valcrestArmor>0)&&!w.bnKind&&!g.RPG_VESPER?.locked?.(w)&&
    (w.state==='falling'||w.state==='landed')&&longAnswer(w.answer);
  const asset=(kind,n=level())=>'assets/'+kind+'/ember'+n+'.webp';
  const path=(s,n=level())=>s.replace(/^(assets\/(?:profile-icons|deployment|recruitment)\/ember)\.webp$/,'$1'+n+'.webp');

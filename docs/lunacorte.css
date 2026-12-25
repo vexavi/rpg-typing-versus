@@ -1,0 +1,193 @@
+/* v214 Territory 6 · Lunacorte: velvet, silver, harlequin black, black ink and a blood moon.
+ * Mask, moon, sabres, bell and wolves are cut from the territory's own art; the drapes are painted for it.
+ * A masked word hides its Japanese on purpose; its English is always the clearest thing on the plate.
+ */
+:root{--lc-red:#d8213f;--lc-silver:#e6e0ea;--lc-disp:var(--fx-font,system-ui,sans-serif);--lc-jp:"Noto Sans JP",system-ui,sans-serif;
+ --lc-harl:conic-gradient(from 45deg at 50% 50%,#0000 0 25%,#cfc6d6 0 50%,#0000 0 75%,#cfc6d6 0)}
+
+/* ---------- plates ---------- */
+:root body.adventure-client #wordLane#wordLane .word:is(.lc-prey,.lc-silver){padding:0 22px!important;overflow:visible}
+#wordLane .word:is(.lc-prey,.lc-silver)>:is(.prompt,.right){position:relative;z-index:3}
+body.adventure-client #wordLane .word.lc-prey{background:linear-gradient(180deg,#ffffff1f,#0000 42%),linear-gradient(90deg,#160a1c,#3a1838 22%,#1d0f26 50%,#3a1838 78%,#160a1c)!important;border:1px solid #cfc6d6!important;outline:1px solid #12060f;box-shadow:inset 0 0 0 2px #0d0610,inset 0 0 0 3px #7d6b86,0 0 13px #d8213f59,0 3px 10px #000b!important}
+body.adventure-client #wordLane .word.lc-prey :is(.prompt,.answer){color:#fdf8ff!important;text-shadow:0 0 3px #12060f,0 1px 3px #12060f!important}
+#wordLane .word.lc-hidden>.prompt{visibility:hidden}
+body.adventure-client #wordLane .word.lc-silver{background:linear-gradient(180deg,#ffffffd9,#fff0 40%),linear-gradient(100deg,#8d8a97,#ece9f1 20%,#b5b1bf 38%,#f6f4f9 52%,#aba7b6 68%,#ece9f1 84%,#8d8a97)!important;border:1px solid #fff!important;outline:1px solid #4a4554;box-shadow:inset 0 -7px 9px -7px #3a3546,0 0 13px #dfe6ff80,0 3px 10px #000b!important}
+body.adventure-client #wordLane .word.lc-silver :is(.prompt,.answer){color:#17121d!important;text-shadow:0 0 3px #fff!important}
+/* 「Silenzio」: she holds the blade */
+body.adventure-client #wordLane .word.lc-silver.lc-held{background:linear-gradient(90deg,#1a141f,#4a4352 50%,#1a141f)!important;border-color:#7d7686!important;box-shadow:0 3px 10px #000b!important}
+body.adventure-client #wordLane .word.lc-silver.lc-held :is(.prompt,.answer){color:#a49cae!important;text-shadow:none!important}
+#wordLane .word.lc-held>.lc-mark::after{content:"";position:absolute;inset:-4px 6%;background:linear-gradient(8deg,#0000 44%,#0b070d 45% 55%,#0000 56%),linear-gradient(-8deg,#0000 44%,#d8213f 45% 46.5%,#0b070d 46.5% 53.5%,#d8213f 53.5% 55%,#0000 56%)}
+#wordLane .word.lc-denied{animation:lc-deny .4s linear}@keyframes lc-deny{0%,100%{margin-left:0}20%{margin-left:-5px}45%{margin-left:4px}70%{margin-left:-2px}}
+/* the prey the player missed, unmasked */
+body.adventure-client #wordLane .word.lc-shown{background:linear-gradient(90deg,#3d0716,#a5142f 45%,#6d0c1f 55%,#3d0716)!important;border-color:#ff7f94!important;box-shadow:0 0 16px #ff2f4f99!important}
+body.adventure-client #wordLane .word.lc-shown :is(.prompt,.answer){color:#fff!important}
+.lc-mark{position:absolute;inset:0;z-index:1;pointer-events:none;font-style:normal}.lc-mark>*{position:absolute;text-decoration:none}
+.lc-weave{inset:3px;background:var(--lc-harl) 0 0/26px 26px;opacity:.07}
+/* thorned silver ends, like the banner's frame */
+.lc-end{top:-8px;bottom:-8px;width:26px;background:center/100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 46'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.5' stop-color='%23a79fb3'/%3E%3Cstop offset='1' stop-color='%23544c60'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M25 1C16 5 14 11 14 17L1 23L14 29C14 35 16 41 25 45C20 39 19 34 20 23C19 12 20 7 25 1Z' fill='url(%23g)' stroke='%2312060f'/%3E%3Cpath d='M12 18L17 23L12 28L7 23Z' fill='%23e8264a' stroke='%23fff' stroke-width='.8'/%3E%3C/svg%3E")}
+.lc-end.l{left:-16px}.lc-end.r{right:-16px;transform:scaleX(-1)}
+.lc-point{top:-1px;bottom:-1px;width:30px;background:linear-gradient(180deg,#fff,#d9d5e0 48%,#837d90 52%,#c9c4d2)}
+.lc-point.l{left:-28px;clip-path:polygon(0 50%,100% 0,100% 100%)}.lc-point.r{right:-28px;clip-path:polygon(100% 50%,0 0,0 100%)}
+.lc-gleam{inset:0;overflow:hidden}.lc-gleam::after{content:"";position:absolute;top:0;bottom:0;left:0;width:64px;background:linear-gradient(100deg,#fff0,#ffffffe6,#fff0);transform:translateX(-80px)}
+.lc-mark.is-in>.lc-gleam::after{animation:lc-gleam 2.6s 1s ease-in-out 2}@keyframes lc-gleam{0%,50%{transform:translateX(-80px)}100%{transform:translateX(620px)}}
+.lc-held>.lc-mark>.lc-gleam{display:none}
+/* the mask stands where the Japanese was, with something looking out of it */
+.lc-mask{position:absolute;left:20px;top:50%;width:66px;height:39px;margin-top:-22px;z-index:3;background:url(assets/lunacorte/mask.webp) center/contain no-repeat;pointer-events:none;font-style:normal}
+.lc-mask b{position:absolute;inset:30% 14% 22%;z-index:-1;background:radial-gradient(circle at 24% 50%,#ff3d5c 0 9%,#ff3d5c00 26%),radial-gradient(circle at 76% 50%,#ff3d5c 0 9%,#ff3d5c00 26%);animation:lc-eyes 1.4s ease-in-out infinite alternate}
+@keyframes lc-eyes{from{opacity:.35}to{opacity:1}}
+.word:not(.lc-hidden)>.lc-mask{display:none}
+.lc-mask.is-in{animation:lc-mask-in .42s cubic-bezier(.2,1.5,.4,1) backwards}@keyframes lc-mask-in{from{transform:translateY(-30px) rotate(-24deg) scale(1.5);opacity:0}}
+.lc-mark.is-in{animation:lc-in .3s ease-out backwards}@keyframes lc-in{from{transform:scaleX(.2);opacity:0}}
+.lc-centre{position:absolute;left:50%;top:50%;z-index:2;transform:translate(-50%,-50%);pointer-events:none;font-style:normal}.lc-centre.is-none{display:none}
+.lc-centre u{display:block;width:74px;height:47px;background:url(assets/lunacorte/sabres.webp) center/contain no-repeat;filter:drop-shadow(0 1px 1px #0008)}
+.lc-held>.lc-centre u{opacity:.4}
+.lc-chip{position:absolute;right:24px;top:-9px;z-index:4;height:12px;padding:0 10px;color:#fff;background:#17121d;font:800 8px/12px var(--lc-disp);font-style:normal;letter-spacing:.15em;white-space:nowrap;pointer-events:none;clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,6px 100%,0 50%)}
+.lc-held>.lc-chip{background:#d8213f}
+.word.landed>.lc-chip{display:none}
+/* a word that also carries an operator's own mark keeps the operator's plate */
+.word:is([class*="operator-"],[class*="s2-m"])>.lc-centre,.word:is([class*="operator-"],[class*="s2-m"])>.lc-mark>:is(.lc-end,.lc-point){display:none}
+body.adventure-client #wordLane .word.lc-silver:is([class*="operator-"],[class*="s2-m"],[class*="yv-"],[class*="heart-"]):not(.lc-held){background:linear-gradient(90deg,#24202b,#5c5668 50%,#24202b)!important}
+body.adventure-client #wordLane .word.lc-silver:is([class*="operator-"],[class*="s2-m"],[class*="yv-"],[class*="heart-"]) :is(.prompt,.answer){color:#fff!important;text-shadow:0 1px 3px #000!important}
+
+/* ---------- the prompt: velvet, a plaque, and a wolf that runs for it ---------- */
+.lc-bar{position:absolute;left:0;right:0;top:0;height:78px;z-index:9100;pointer-events:none;font-style:normal;animation:lc-drop .5s cubic-bezier(.2,1.2,.4,1) backwards}
+body.lc-stage:has(.s2-status:not([hidden])) .lc-bar{top:34px}
+@keyframes lc-drop{from{transform:translateY(-105%)}}
+.lc-bar i{font-style:normal}
+.lc-val{position:absolute;inset:0 0 6px;background:url(assets/lunacorte/valance.webp) 0 0/100% 100% no-repeat;filter:drop-shadow(0 5px 5px #000a)}
+.lc-moonlet{position:absolute;left:50%;top:-6px;width:104px;height:104px;margin-left:-52px;background:url(assets/lunacorte/moon.webp) center/contain no-repeat;opacity:0;transform:scale(.7);transition:opacity .4s,transform .5s cubic-bezier(.2,1.3,.4,1)}
+.lc-bar.is-call .lc-moonlet{opacity:1;transform:none}
+.lc-plaque{position:absolute;left:50%;top:5px;height:62px;min-width:200px;max-width:52%;padding:0 48px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff;background:linear-gradient(180deg,#2b1530,#120915);
+ clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,12px 100%,0 50%);box-shadow:none}
+.lc-plaque::before{content:"";position:absolute;inset:2px 3px;background:linear-gradient(180deg,#fff,#a79fb3 50%,#5d5468);clip-path:polygon(evenodd,11px 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,11px 100%,0 50%,11px 0,12px 1.5px,1.8px 50%,12px calc(100% - 1.5px),calc(100% - 12px) calc(100% - 1.5px),calc(100% - 1.8px) 50%,calc(100% - 12px) 1.5px,12px 1.5px)}
+.lc-plaque small{font:800 8.5px/12px var(--lc-disp);letter-spacing:.24em;margin-right:-.24em;color:#ff8c9f;white-space:nowrap}
+.lc-plaque strong{font:800 27px/34px var(--lc-jp);white-space:nowrap;text-shadow:0 0 12px #ff3d5c99}.lc-plaque strong.is-long{font-size:20px;line-height:28px}.lc-plaque strong.is-xl{font-size:15px;line-height:20px;white-space:normal;text-align:center;word-break:auto-phrase;text-wrap:balance}
+.is-call .lc-plaque{opacity:0}
+.lc-run{position:absolute;left:-10px;top:2px;width:128px;height:72px;will-change:transform}.is-call .lc-run{opacity:0}
+/* a wolf: a charcoal head and black smoke, six pictures of it side by side */
+.lc-wolf,.lc-puff{position:absolute;left:0;top:0;width:150px;aspect-ratio:232/136;overflow:hidden;pointer-events:none;font-style:normal}
+.lc-wolf u{position:absolute;left:0;top:0;width:600%;height:100%;background:url(assets/lunacorte/wolf.webp) 0 0/100% 100% no-repeat;animation:lc-breathe .66s steps(6) infinite}
+.lc-wolf.is-ally u{background-image:url(assets/lunacorte/wolf-ally.webp)}@keyframes lc-breathe{to{transform:translateX(-100%)}}
+.lc-puff{width:130px;aspect-ratio:150/120}.lc-puff u{position:absolute;left:0;top:0;width:400%;height:100%;background:url(assets/lunacorte/smoke.webp) 0 0/100% 100% no-repeat}.lc-puff.is-ally u{background-image:url(assets/lunacorte/smoke-ally.webp)}
+.lc-puff.p1 u{transform:translateX(-25%)}.lc-puff.p2 u{transform:translateX(-50%)}.lc-puff.p3 u{transform:translateX(-75%)}
+/* pictures played once: the star they leave behind, the strike, the hit of her staff */
+.lc-sheet{position:absolute;overflow:hidden;translate:-50% -50%;pointer-events:none;font-style:normal}.lc-sheet u{position:absolute;left:0;top:0;height:100%;background:0 0/100% 100% no-repeat;animation:lc-play .43s both}@keyframes lc-play{to{transform:translateX(-100%)}}
+.lc-star{aspect-ratio:1}.lc-star u{width:700%;background-image:url(assets/lunacorte/star.webp);animation-timing-function:steps(7)}.lc-star.is-ally u{background-image:url(assets/lunacorte/star-ally.webp)}
+.lc-burst{aspect-ratio:300/236}.lc-burst u{width:700%;background-image:url(assets/lunacorte/burst.webp);animation-timing-function:steps(7)}.lc-burst.is-ally u{background-image:url(assets/lunacorte/burst-ally.webp)}
+.lc-orb{aspect-ratio:1}.lc-orb u{width:600%;background-image:url(assets/lunacorte/orb.webp);animation-timing-function:steps(6)}
+.lc-bolt{width:190px;aspect-ratio:190/44;background:url(assets/lunacorte/bolt.webp) center/contain no-repeat}
+.lc-layer>.lc-puff{z-index:1}.lc-layer>.lc-wolf{z-index:3}.lc-layer>:is(.lc-sheet,.lc-shout,.lc-bolt){z-index:4}
+.is-over{z-index:7}.is-over.lc-puff{z-index:6}.is-over.lc-sheet{z-index:8}
+/* the one that hunts, along the curtain, with the smoke it drags */
+.lc-run .lc-wolf{left:0;top:-2px;width:126px;animation:lc-swim .9s ease-in-out infinite alternate}
+.lc-river{position:absolute;right:58px;top:2px;width:400px;height:76px;background:url(assets/lunacorte/river.webp) 100% 50%/100% 100% no-repeat;transform-origin:100% 50%;animation:lc-flow 1.1s ease-in-out infinite alternate}
+@keyframes lc-flow{from{transform:scale(1,.9) translateX(5px)}to{transform:scale(1.04,1.08) translateX(-5px)}}
+@keyframes lc-swim{from{transform:translateY(4px) rotate(4deg)}to{transform:translateY(-3px) rotate(-3deg)}}
+/* the hunter's eyes, once it has found its prey */
+.lc-eye{position:absolute;left:9px;top:50%;width:42px;height:16px;margin-top:-8px;background:url(assets/lunacorte/mark.webp) center/contain no-repeat;transform:scaleY(0)}
+.is-open .lc-eye{transform:none;transition:transform .35s .3s cubic-bezier(.2,1.6,.4,1)}.is-low .lc-eye{animation:lc-stare .3s ease-in-out infinite alternate}@keyframes lc-stare{to{transform:scale(1.3)}}
+.is-low .lc-run :is(.lc-wolf,.lc-river){animation-duration:.4s}.is-low .lc-plaque{animation:lc-fear .16s linear infinite alternate}@keyframes lc-fear{from{transform:translateX(-50%) translateX(-1.5px)}to{transform:translateX(-50%) translateX(1.5px)}}
+.is-lunge .lc-run .lc-runner{animation:lc-lunge .4s ease-out}@keyframes lc-lunge{0%{transform:translateX(-30px) scale(1)}45%{transform:translateX(10px) scale(1.22)}100%{transform:none}}
+.lc-side{position:absolute;right:16px;top:14px;display:flex;align-items:center;gap:9px}
+.lc-side b{min-width:44px;padding:3px 10px;text-align:center;font:900 19px/26px var(--lc-disp);color:#fff;background:#b3132f;transform:rotate(-4deg);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}.lc-side b:empty{display:none}.lc-side b.is-off{background:#3a3241;color:#b9b0c2}
+.lc-side span{display:flex;gap:5px}.lc-side span i{width:21px;height:21px;border-radius:50%;background:#0d0610;box-shadow:inset 0 0 0 1.5px #a79fb3}
+.lc-side .is-now{box-shadow:inset 0 0 0 2px #fff,0 0 9px #ff5c76}.lc-side .is-won{background:url(assets/lunacorte/moon.webp) center/112%;box-shadow:0 0 9px #ff5c76}.lc-side .is-lost{background:radial-gradient(ellipse 60% 22% at 50% 50%,#fff 0 24%,#ff3d5c 40%,#0d0610 90%)}
+.lc-bar.is-out{animation:lc-up .4s ease-in forwards}@keyframes lc-up{to{transform:translateY(-110%)}}
+.lc-bar:is(.is-won,.is-out) .lc-run{opacity:0;transition:opacity .12s}.lc-bar.is-won{animation:lc-up .45s .42s ease-in forwards}
+.lc-bar.is-bitten .lc-run .lc-runner{animation:lc-bite .5s ease-out forwards}@keyframes lc-bite{0%{transform:none}40%{transform:translateX(96px) scale(1.7) rotate(8deg)}100%{transform:translateX(120px) scale(1.5);opacity:0}}
+.lc-bar.is-bitten .lc-plaque{animation:lc-torn .5s .16s ease-in forwards}@keyframes lc-torn{to{transform:translateX(-50%) translateY(26px) rotate(7deg);opacity:0}}.lc-bar.is-bitten{animation:lc-up .4s .48s ease-in forwards}
+
+/* ---------- flying pieces ---------- */
+.lc-layer{position:absolute;inset:0;z-index:9000;overflow:visible;pointer-events:none;font-style:normal}.lc-layer>*{position:absolute;pointer-events:none;font-style:normal}
+.lc-cut{height:15px;background:linear-gradient(90deg,#fff0,#fff 22% 78%,#fff0);clip-path:polygon(0 50%,34% 22%,100% 50%,60% 76%)}
+.lc-cut.is-silver{background:linear-gradient(90deg,#cfd6ff00,#fff 20% 80%,#cfd6ff00)}.lc-cut.is-red{background:linear-gradient(90deg,#ff3d5c00,#ff3d5c 14%,#ffe1e6 40% 60%,#ff3d5c 86%,#ff3d5c00)}.lc-cut.is-long{height:24px}
+.lc-conf{width:7px;height:20px;clip-path:polygon(50% 0,100% 38%,50% 100%,0 60%);background:#d8213f}.lc-conf.c1{background:#1a1420;box-shadow:none;width:11px;height:14px}.lc-conf.c2{background:#ff5c76;width:3px;height:34px}.lc-conf.c3{background:#a79fb3;width:5px;height:11px}
+.lc-maskoff{width:72px;height:43px;background:url(assets/lunacorte/mask.webp) center/contain no-repeat}
+.lc-half{background:linear-gradient(90deg,#160a1c,#3a1838 22%,#1d0f26 50%,#3a1838 78%,#160a1c);border:1px solid #cfc6d6;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;padding:0 22px;color:#fff;font:700 21px/1 var(--ak-mono,monospace)}.lc-half.is-silver{background:linear-gradient(100deg,#8d8a97,#f6f4f9 50%,#8d8a97);color:#17121d}.lc-half.t{clip-path:polygon(0 -20%,100% -20%,100% 26%,0 74%)}.lc-half.b{clip-path:polygon(0 74%,100% 26%,100% 120%,0 120%)}
+.lc-shout{padding:4px 30px;background:linear-gradient(90deg,#b3132f00,#b3132ff2 14% 86%,#b3132f00);color:#fff;font:900 22px/28px var(--lc-disp);letter-spacing:.14em;white-space:nowrap;text-shadow:0 2px 0 #3d0716}.lc-shout b{color:#ffd5dc;font-size:28px;letter-spacing:.02em}
+.lc-shout.is-grand{font-size:32px;line-height:44px}.lc-shout.is-dark{background:linear-gradient(90deg,#0d061000,#0d0610f5 14% 86%,#0d061000);color:#ff6f86}
+.lc-layer>.is-prey{z-index:2}.lc-half:is(.is-prey,.is-late){background:linear-gradient(90deg,#4d0614,#c41230 45%,#a20d27 55%,#4d0614);border-color:#ff7f94}
+.lc-lock{position:absolute;left:50%;top:50%;width:76px;height:28px;margin:-15px 0 0 -38px;background:url(assets/lunacorte/mark.webp) center/contain no-repeat;filter:brightness(1.5);animation:lc-lock .16s .02s cubic-bezier(.2,1.6,.4,1) both}@keyframes lc-lock{from{transform:scale(1.9);opacity:0}}
+.lc-flash{background:radial-gradient(ellipse at center,#d8213f00 42%,#d8213fb3)}
+
+/* ---------- the room ---------- */
+body.adventure-client.lc-stage #wordLane:not(.operator-foxfire-active,.operator-frozen-domain,.operator-sovereign-guard,.operator-lupa-focus){border-color:#a79fb3}
+.lc-trim{position:absolute;inset:0;z-index:1;pointer-events:none}.lc-trim>*{position:absolute;text-decoration:none}
+.lc-trim u{top:0;bottom:0;width:9px;background:conic-gradient(from 45deg at 50% 50%,#0000 25%,#b9afc4 0 50%,#0000 0 75%,#b9afc4 0) 0 0/0 0,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 22' preserveAspectRatio='none'%3E%3Cpath fill='%2312060f' d='M0 0h9v22H0z'/%3E%3Cpath d='M4.5 1.5L8.2 11L4.5 20.5L.8 11Z' fill='%238c1730'/%3E%3C/svg%3E") 0 0/9px 44px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 22' preserveAspectRatio='none'%3E%3Cpath d='M4.5 1.5L8.2 11L4.5 20.5L.8 11Z' fill='%23b9afc4'/%3E%3C/svg%3E") 0 22px/9px 44px}
+.lc-trim .l{left:0;border-right:1px solid #cfc6d6}.lc-trim .r{right:0;border-left:1px solid #cfc6d6}
+.lc-trim s{width:52px;height:52px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52' fill='none'%3E%3Cpath d='M1 51V1H51' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M12 46C10 30 14 20 22 22C15 14 30 10 46 12C30 15 20 20 22 22C20 20 15 30 12 46Z' fill='%23cfc6d6' stroke='%2312060f'/%3E%3Cpath d='M22 15L28 22L22 29L16 22Z' fill='%23e8264a' stroke='%23fff'/%3E%3C/svg%3E")}
+.lc-trim s:nth-of-type(1){left:0;top:0}.lc-trim s:nth-of-type(2){right:0;top:0;transform:scaleX(-1)}.lc-trim s:nth-of-type(3){left:0;bottom:0;transform:scaleY(-1)}.lc-trim s:nth-of-type(4){right:0;bottom:0;transform:scale(-1)}
+body.lc-stage:has(.s2-status:not([hidden])) .lc-trim s:nth-of-type(-n+2){opacity:.35}
+/* beside the boss only: moving anything behind the lane would redraw its blurred glass on every frame */
+.lc-rain{position:absolute;top:0;bottom:0;right:0;width:27%;z-index:3;overflow:hidden;pointer-events:none;contain:strict;font-style:normal}
+.lc-rain .lc-conf{position:absolute;bottom:-40px;opacity:.8;animation:lc-rise linear infinite}
+@keyframes lc-rise{0%{transform:translate3d(0,0,0) rotate(0)}30%{transform:translate3d(16px,-28vh,0) rotate(24deg)}65%{transform:translate3d(-10px,-64vh,0) rotate(-20deg)}100%{transform:translate3d(8px,-105vh,0) rotate(30deg)}}
+
+/* the passive: the wolves hover beside their owner, all facing the enemy (the picture has to be in the same stack for the one behind) */
+body.lc-stage .bossInner,body.lc-stage #storySquadVisual .storySquadHero{isolation:isolate}
+.lc-flock{position:absolute;inset:0;pointer-events:none;font-style:normal}.storySquadHero:has(.lc-flock){position:relative}
+.lc-hover{position:absolute;aspect-ratio:232/136;font-style:normal;animation:lc-bob 2.7s ease-in-out infinite alternate}.lc-hover>.lc-wolf{width:100%}
+.is-hers>.lc-hover{z-index:4}.is-hers>.lc-hover>.lc-wolf{transform:scaleX(-1)}
+.is-hers>.h0{left:-7%;top:58%}.is-hers>.h1{right:-1%;top:24%;animation-delay:-1.1s;animation-duration:3.1s}.is-hers>.h2{right:-3%;top:49%;animation-delay:-2s;animation-duration:2.4s}
+.is-mine>.h0{right:-7%;top:50%;z-index:4}.is-mine>.h1{left:-9%;top:16%;z-index:-1;animation-delay:-1.1s;animation-duration:3.1s}.is-mine>.h2{left:-11%;top:40%;z-index:-1;animation-delay:-2s;animation-duration:2.4s}
+@keyframes lc-bob{from{transform:translate(0,5px) rotate(1.500deg)}to{transform:translate(3px,-6px) rotate(-1.500deg)}}
+.lc-star.is-eye{width:92%;left:69%;top:44%}.is-hers .lc-star.is-eye{left:31%}
+.lc-flock.is-asleep .lc-wolf{opacity:.42}.lc-flock.is-asleep .lc-hover{animation-duration:6s}.lc-flock.is-asleep{translate:0 12px}.lc-flock.is-asleep u{animation-play-state:paused}.lc-flock.is-still *{animation:none!important}
+/* ink that turns around her feet, half of it behind her */
+.lc-foot{position:absolute;inset:0;pointer-events:none;font-style:normal}.lc-foot u{position:absolute;left:0;right:0;bottom:-3%;height:112px;overflow:hidden;z-index:-1}.lc-foot u+u{bottom:-3%;height:56px;z-index:3}
+.lc-foot s{position:absolute;left:4%;width:92%;aspect-ratio:1;bottom:56px;transform:translateY(50%) rotateX(73deg);text-decoration:none}.lc-foot u+u s{bottom:56px}
+.lc-foot s::before{content:"";position:absolute;inset:0;background:url(assets/lunacorte/inkring.webp) center/contain no-repeat;animation:lc-turn 3.4s linear infinite}@keyframes lc-turn{to{transform:rotate(-360deg)}}
+/* the gate of the finale */
+.lc-gate{position:absolute;left:50%;top:40%;width:146%;aspect-ratio:1;z-index:-2;margin:-73% 0 0 -73%;pointer-events:none;font-style:normal;animation:lc-gate .75s cubic-bezier(.2,1.3,.4,1) both}@keyframes lc-gate{from{transform:scale(0) rotate(100deg);opacity:0}}
+.lc-gate>*{position:absolute;text-decoration:none}.lc-gate u{inset:0;background:url(assets/lunacorte/portal.webp) center/contain no-repeat}.lc-gate s{inset:20%;background:url(assets/lunacorte/swirl.webp) center/contain no-repeat;animation:lc-turn 4.6s linear infinite}
+.lc-gate b{left:12%;right:12%;bottom:-13%;aspect-ratio:360/170;background:url(assets/lunacorte/flare.webp) center/contain no-repeat;transform-origin:50% 100%;animation:lc-burn .5s ease-in-out infinite alternate}@keyframes lc-burn{from{transform:scale(1,.92)}to{transform:scale(1.03,1.1)}}
+.lc-gate.is-shut{transition:transform .5s ease-in,opacity .5s;transform:scale(.1) rotate(-90deg);opacity:0;animation:none}.lc-gate.is-still,.lc-gate.is-still *{animation:none!important}
+/* the pack: who runs for whom */
+.lc-pack{position:absolute;left:50%;top:2%;z-index:5;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 7px;width:210px;pointer-events:none;font-style:normal}
+.lc-seat{position:relative;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#2b1530,#0d0610 75%);box-shadow:0 0 0 1.5px #7d7686,0 0 0 4px #0d0610cc}
+.lc-seat u{position:absolute;inset:0;border-radius:50%;background:-43px -2px/576px 56px no-repeat;text-decoration:none}
+.lc-seat:not(.is-mine,.is-hers)::after{content:"?";position:absolute;inset:0;text-align:center;font:800 24px/54px var(--lc-disp);color:#7d7686}
+.lc-seat.is-mine{box-shadow:0 0 0 2px #ffb86b,0 0 0 4px #0d0610cc,0 0 14px 2px #ff9d4a88}.lc-seat.is-mine u{background-image:url(assets/lunacorte/wolf-ally.webp)}
+.lc-seat.is-hers{box-shadow:0 0 0 2px #ff3d5c,0 0 0 4px #0d0610cc,0 0 14px 2px #ff3d5c88}.lc-seat.is-hers u{background-image:url(assets/lunacorte/wolf.webp)}
+.lc-seat.is-new{animation:lc-seat .5s cubic-bezier(.2,1.6,.4,1) backwards}@keyframes lc-seat{from{transform:translateY(-24px) scale(1.7);opacity:0}}
+.lc-seat.is-asleep u{opacity:.4}.lc-seat.is-asleep::after{content:"z";position:absolute;right:2px;top:-6px;font:italic 800 22px/1 var(--lc-disp);color:#e7d9ff}
+.lc-pack b{width:100%;text-align:center;font:800 10px/15px var(--lc-disp);letter-spacing:.14em;color:#fff;text-shadow:0 0 4px #000,0 1px 3px #000,0 0 8px #000}.lc-pack.is-good b{color:#ffd9a6}.lc-pack.is-bad b{color:#ff9aab}
+.lc-voice{position:absolute;left:3%;right:3%;bottom:23%;z-index:6;display:grid;gap:1px;padding:8px 16px 7px;text-align:center;color:#fff;background:#120915eb;border:1px solid #cfc6d6;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);transform:rotate(-2deg);pointer-events:none;font-style:normal;animation:lc-say 3.4s both}
+.lc-voice b{font:800 15px/22px var(--lc-jp);word-break:auto-phrase;text-wrap:balance}.lc-voice small{font:italic 600 11px/15px var(--lc-disp);color:#ffb3c0}
+.lc-voice.is-still{animation:none}@keyframes lc-say{0%{transform:rotate(3deg) scale(.6);opacity:0}7%{transform:rotate(-3.500deg) scale(1.05);opacity:1}11%,90%{transform:rotate(-2deg);opacity:1}100%{transform:rotate(-2deg) translateY(8px);opacity:0}}
+.lc-tip{position:absolute;left:4%;right:4%;bottom:4%;z-index:7;padding:7px 14px 8px;background:#150a19f2;border:1px solid #cfc6d6;box-shadow:inset 0 0 0 2px #150a19,inset 0 0 0 3px #b3132f;color:#fff;text-align:center;font-style:normal;animation:lc-in .3s ease-out backwards}
+.lc-tip b{display:block;font:800 12px/17px var(--lc-disp);letter-spacing:.18em;color:#ff8c9f}.lc-tip span{display:block;font:700 14px/20px var(--lc-jp);word-break:auto-phrase;text-wrap:balance}
+.lc-tag{position:absolute;left:50%;top:42%;z-index:6;transform:translate(-50%,-50%) rotate(-4deg);padding:4px 24px;text-align:center;white-space:nowrap;pointer-events:none;color:#fff;background:linear-gradient(90deg,#b3132f00,#b3132ff2 14% 86%,#b3132f00);font:900 21px/27px var(--lc-disp);font-style:normal;letter-spacing:.14em;animation:lc-in .3s ease-out backwards}.lc-tag small{display:block;font:700 13px/18px var(--lc-jp);letter-spacing:.03em}
+.lc-tag.is-delirio{background:linear-gradient(90deg,#4b356b00,#4b356bf2 14% 86%,#4b356b00)}
+body[data-lc-mood="delirio"] .bossImg{filter:brightness(.72) saturate(.55)!important}
+
+/* ---------- frenzy and Delirio, on the lane ---------- */
+.lc-mood{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none;font-style:normal}.lc-mood>*{position:absolute;text-decoration:none}
+.lc-mood.is-frenzy{box-shadow:inset 0 0 60px #d8213f,inset 0 0 0 2px #ff3d5c}
+.lc-mood s{left:calc(6% + var(--i)*13.5%);top:calc(12% + (var(--i)*37 - 74)*1%);width:46px;height:15px;background:radial-gradient(ellipse 22% 34% at 24% 50%,#fff,#ff3d5c 60%,#ff3d5c00),radial-gradient(ellipse 22% 34% at 76% 50%,#fff,#ff3d5c 60%,#ff3d5c00);opacity:.8;animation:lc-blink 2.2s calc(var(--i)*-.37s) steps(1) infinite}
+.lc-mood s:nth-of-type(1){top:34%}.lc-mood s:nth-of-type(2){top:71%}.lc-mood s:nth-of-type(3){top:50%}.lc-mood s:nth-of-type(4){top:24%}.lc-mood s:nth-of-type(5){top:78%}.lc-mood s:nth-of-type(6){top:44%}.lc-mood s:nth-of-type(7){top:63%}
+@keyframes lc-blink{0%,88%{opacity:.8}89%,94%{opacity:0}95%,100%{opacity:.8}}
+.lc-mood.is-delirio{background:radial-gradient(ellipse at 50% 40%,#6d4d9a33,#2b174a99);box-shadow:inset 0 0 50px #9a7bd088}
+.lc-mood.is-delirio>b{inset:-10%;background:radial-gradient(circle at 20% 70%,#cdb4ff40,#0000 22%),radial-gradient(circle at 74% 34%,#ffd0e640,#0000 20%),radial-gradient(circle at 50% 88%,#b9c8ff33,#0000 24%);animation:lc-drowse 3s ease-in-out infinite alternate}@keyframes lc-drowse{from{transform:translateY(12px) scale(1)}to{transform:translateY(-14px) scale(1.08)}}
+.lc-bell{top:0;width:40px;height:66px;background:url(assets/lunacorte/bell.webp) center/contain no-repeat;transform-origin:50% 0;animation:lc-swing 1.8s ease-in-out infinite alternate}.lc-bell.l{left:16px}.lc-bell.r{right:16px;animation-delay:-.9s}@keyframes lc-swing{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.lc-mood.is-still *{animation:none!important}.lc-mood.is-frenzy.is-still .lc-wolf{display:none}
+
+/* ---------- Catastrofe: the curtain ---------- */
+.lc-curtain{position:absolute;inset:0;z-index:9300;overflow:hidden;pointer-events:none;font-style:normal}.lc-curtain i{font-style:normal}
+.lc-drape{position:absolute;top:-2%;bottom:-2%;width:54%;background:url(assets/lunacorte/drape.webp) 100% 0/100% 100%;box-shadow:0 0 26px #000;animation:lc-drape-l 2.6s cubic-bezier(.3,.7,.3,1) both}.lc-drape.l{left:-1%}.lc-drape.r{right:-1%;animation-name:lc-drape-r}
+@keyframes lc-drape-l{0%{transform:translateX(-104%)}20%,80%{transform:none}100%{transform:translateX(-104%)}}
+@keyframes lc-drape-r{0%{transform:translateX(104%) scaleX(-1)}20%,80%{transform:scaleX(-1)}100%{transform:translateX(104%) scaleX(-1)}}
+.lc-card{position:absolute;left:0;right:0;top:50%;height:300px;margin-top:-150px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;color:#fff;animation:lc-card 2.6s both}
+@keyframes lc-card{0%,17%{opacity:0;transform:scale(.8)}27%{opacity:1;transform:scale(1.04)}32%,78%{opacity:1;transform:none}86%,100%{opacity:0;transform:scale(1.12)}}
+.lc-moon{position:absolute;left:50%;top:0;width:196px;height:196px;margin-left:-98px;background:url(assets/lunacorte/emblem.webp) center/contain no-repeat;filter:drop-shadow(0 0 22px #ff2f4f)}
+.lc-sabre{position:absolute;left:50%;top:104px;width:270px;height:171px;margin-left:-135px;background:url(assets/lunacorte/sabres.webp) center/contain no-repeat;opacity:.95}.lc-sabre.b{display:none}
+.lc-card b{position:relative;padding:0 26px;background:linear-gradient(90deg,#0d061000,#0d0610eb 14% 86%,#0d061000);font:900 38px/50px var(--lc-disp);letter-spacing:.2em;margin-right:-.2em;text-shadow:0 0 16px #ff3d5c,0 3px 0 #3d0716}
+.lc-card span{position:relative;font:800 16px/25px var(--lc-jp);text-shadow:0 0 5px #000,0 0 9px #000}.lc-card small{position:relative;font:700 13px/20px var(--lc-jp);color:#ffd5dc;text-shadow:0 0 5px #000,0 0 9px #000}
+
+/* ---------- lighter and still versions ---------- */
+:root[data-motion=lite] :is(.lc-gate s,.lc-gate b,.lc-river){animation:none}
+:root[data-motion=reduced] :is(.lc-wolf,.lc-wolf u,.lc-river,.lc-gate,.lc-gate *,.lc-hover){animation:none!important}
+:root[data-motion=lite] :is(.lc-mask b,.lc-gleam::after,.lc-mood.is-delirio>b){animation:none!important}
+:root[data-motion=reduced] :is(.lc-mask,.lc-mask b,.lc-mark,.lc-gleam::after,.lc-runner,.lc-plaque,.lc-bar,.lc-tip,.lc-tag,.lc-seat,.lc-drape,.lc-card){animation:none!important}
+:root[data-motion=reduced] .lc-moonlet{transition:none}:root[data-motion=reduced] body.adventure-client #wordLane .word.lc-denied{animation:none}
+@media (prefers-reduced-motion:reduce){.lc-mask,.lc-mask b,.lc-mark,.lc-gleam::after,.lc-runner,.lc-plaque,.lc-bar,.lc-tip,.lc-tag,.lc-seat,.lc-drape,.lc-card,.lc-rain *,.lc-wolf,.lc-wolf u,.lc-river,.lc-hover,.lc-gate,.lc-gate *{animation:none!important}}

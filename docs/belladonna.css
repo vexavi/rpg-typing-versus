@@ -1,0 +1,206 @@
+/* v211 Territory 4 · Belladonna: velvet, ivory paper, gold and wax.
+ * Seal, rose, dagger, thorn wreath, crest and damask are cut from the territory's own banner.
+ * Every plate keeps the Japanese and the English readable: art sits in the middle and on the ends, never behind text.
+ */
+:root{--bn-gold:linear-gradient(180deg,#fbe9b4,#d9a950 45%,#85591f);--bn-type:var(--ak-mono,"Courier New",Courier,monospace);--bn-disp:var(--fx-font,system-ui,sans-serif);--bn-jpf:"Noto Sans JP",system-ui,sans-serif}
+
+/* ---------- letters ---------- */
+body.adventure-client .word .answer.bn-mask{display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;letter-spacing:0;overflow:visible;color:#fff8e6}
+.bn-mask span,.bn-en span{line-height:1}
+.bn-mask i,.bn-en i{display:inline-block;flex:none;width:.58em;font-style:normal}
+/* an empty place: gold line with a tiny keyhole of light above it */
+.bn-gap{position:relative;height:1.02em;border-bottom:2px solid #f0cc7c;box-shadow:0 2px 0 #6d4716}
+.bn-gap::before{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-3px 0 0 -2px;transform:rotate(45deg);background:#f0cc7c;opacity:.55}
+.bn-blot{height:1.16em;background:center/100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 23' preserveAspectRatio='none'%3E%3Cpath d='M7 2C12 0 15 5 14 10C17 13 14 21 9 21C3 22 0 17 2 12C0 7 3 3 7 2Z' fill='%230b0910'/%3E%3Cpath d='M5 6Q7 4 9 5' fill='none' stroke='%238d93b8' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.bn-blot.b1{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 23' preserveAspectRatio='none'%3E%3Cpath d='M8 1C13 2 14 7 13 11C16 16 12 22 7 21C1 21 1 15 3 11C1 6 3 1 8 1ZM14 19a1.3 1.3 0 1 0 .1 0Z' fill='%230b0910'/%3E%3Cpath d='M5 5Q7 3 9 4' fill='none' stroke='%238d93b8' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E")}.bn-blot.b2{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 23' preserveAspectRatio='none'%3E%3Cpath d='M6 2C11 0 16 4 13 9C16 14 14 20 9 22C4 22 1 18 2 13C-1 8 2 3 6 2Z' fill='%230b0910'/%3E%3Cpath d='M4 7Q6 4 8 5' fill='none' stroke='%238d93b8' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E")}.bn-blot.b3{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 23' preserveAspectRatio='none'%3E%3Cpath d='M8 2C14 3 14 8 13 12C15 17 12 21 7 21C2 20 1 16 2 11C2 6 3 2 8 2ZM1.5 21a1.2 1.2 0 1 0 .1 0Z' fill='%230b0910'/%3E%3Cpath d='M5 6Q7 4 9 5' fill='none' stroke='%238d93b8' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.bn-blot.is-new{animation:bn-blot .42s cubic-bezier(.2,1.5,.4,1) backwards}
+@keyframes bn-blot{0%{transform:scale(.1);opacity:0}55%{transform:scale(1.35,1.2);opacity:1}100%{transform:none}}
+/* Yvonne underlines her route letters; on a hidden word that would look like empty places */
+body.adventure-client #wordLane .word .answer.bn-mask,body.adventure-client #wordLane .word .answer.bn-mask *{text-decoration:none!important}
+#wordLane .word.bn-hint .answer{animation:bn-hint .7s ease-out}
+@keyframes bn-hint{0%{transform:scale(1.16);opacity:.4}40%{transform:scale(1.08);opacity:1}100%{transform:none}}
+
+/* ---------- plates ---------- */
+body.adventure-client #wordLane .word:is(.bn-omerta,.bn-ink,.bn-document,.bn-informant,.bn-exposed,.bn-fell){border:1px solid #d9a950!important;outline:1px solid #2a1a08;outline-offset:0}
+body.adventure-client #wordLane .word.bn-omerta{background:linear-gradient(90deg,#2b0710 0,#5e0f22 22%,#32070f 40%,#1a0509 50%,#32070f 60%,#5e0f22 78%,#2b0710 100%)!important;box-shadow:inset 0 0 0 2px #14060a,inset 0 0 0 3px #a9772f,inset 0 9px 12px -8px #ff8a9c55,0 3px 10px #0009!important}
+body.adventure-client #wordLane .word.bn-document{background:linear-gradient(180deg,#ffffff12,#0000 40%),repeating-linear-gradient(90deg,#0000 0 11px,#e8cf8e0d 11px 12px),linear-gradient(90deg,#0b1f16,#143a29 26%,#0a1a12 50%,#143a29 74%,#0b1f16)!important;box-shadow:inset 0 0 0 2px #06100b,inset 0 0 0 3px #a9772f,0 3px 10px #0009!important}
+body.adventure-client #wordLane .word.bn-informant{background:linear-gradient(180deg,#fff2c638,#0000 46%),repeating-linear-gradient(90deg,#0000 0 11px,#fbe9b414 11px 12px),linear-gradient(90deg,#5b3f14,#8a6424 25%,#3d2a0d 50%,#8a6424 75%,#5b3f14)!important;box-shadow:inset 0 0 0 2px #241704,inset 0 0 0 3px #f0cc7c,0 3px 10px #0009!important}
+body.adventure-client #wordLane .word.bn-exposed{background:linear-gradient(180deg,#ffffff1c,#0000 45%),linear-gradient(90deg,#0f3a27,#1f6a49 26%,#12402c 50%,#1f6a49 74%,#0f3a27)!important;box-shadow:inset 0 0 0 2px #06150d,inset 0 0 0 3px #f0cc7c,0 0 12px #6ce3a455!important}
+body.adventure-client #wordLane .word.bn-fell{background:linear-gradient(90deg,#4a0713,#a5142f 45%,#6d0c1f 55%,#4a0713)!important;border-color:#ff7488!important;box-shadow:0 0 14px #ff2f4f88!important;animation:bn-hurt .5s linear}
+@keyframes bn-hurt{0%,100%{margin-left:0}20%{margin-left:-5px}45%{margin-left:4px}70%{margin-left:-2px}}
+/* Ink: a letter typed on ivory paper. Words carrying an operator's own mark keep the dark plate, so light text stays readable. */
+body.adventure-client #wordLane .word.bn-ink{background:linear-gradient(90deg,#1b1d27,#2d3040 50%,#1b1d27)!important;box-shadow:inset 0 0 0 2px #0b0910,inset 0 0 0 3px #8d93b8,0 3px 10px #0009!important}
+body.adventure-client #wordLane .word.bn-ink:not([class*="operator-"],[class*="s2-"],[class*="yv-"],[class*="heart-"]){background:right 34% top/132px 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 30' preserveAspectRatio='none'%3E%3Cpath d='M0 0H70Q62 6 50 4Q46 13 41 5Q30 9 25 5Q21 20 16 6Q9 10 0 8Z' fill='%230b0910'/%3E%3Cpath d='M58 0a2 2 0 1 1 .1 0' fill='%230b0910'/%3E%3C/svg%3E"),0 0/160px 60px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 60'%3E%3Cg stroke='%237a5a2c' stroke-opacity='.13' fill='none'%3E%3Cpath d='M0 12Q40 9 80 13T160 11M0 34Q50 31 90 35T160 33M0 52Q30 55 70 51T160 53'/%3E%3C/g%3E%3Cg fill='%237a5a2c' fill-opacity='.14'%3E%3Ccircle cx='22' cy='24' r='1'/%3E%3Ccircle cx='97' cy='7' r='1.3'/%3E%3Ccircle cx='131' cy='44' r='1'/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(180deg,#fbf3dd,#efe0bd 60%,#dcc696)!important;box-shadow:inset 0 0 0 2px #f7ecd0,inset 0 0 0 3px #b58a45,0 3px 10px #0009!important}
+body.adventure-client #wordLane .word.bn-ink:not([class*="operator-"],[class*="s2-"],[class*="yv-"],[class*="heart-"]) :is(.prompt,.answer,.answer.bn-mask){color:#1c120b!important;text-shadow:none!important}
+
+/* on an operator's dark plate each blot sits on a scrap of paper, so the missing letters can still be counted */
+#wordLane .word.bn-ink:is([class*="operator-"],[class*="s2-"],[class*="yv-"],[class*="heart-"]) .bn-blot{background-color:#eadcb6;border-radius:4px}
+/* end caps (free only while no operator mark uses the word's own ::before / ::after) */
+#wordLane .word:is(.bn-omerta,.bn-ink,.bn-document,.bn-informant,.bn-exposed):not([class*="operator-"],[class*="s2-m"])::before,#wordLane .word:is(.bn-omerta,.bn-ink,.bn-document,.bn-informant,.bn-exposed):not([class*="operator-"],[class*="s2-m"])::after{content:"";position:absolute;top:-7px;bottom:-7px;width:26px;left:-14px;z-index:1;pointer-events:none;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 44'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fbe9b4'/%3E%3Cstop offset='.45' stop-color='%23d9a950'/%3E%3Cstop offset='1' stop-color='%2385591f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg %3E%3Cpath d='M1 22L7 12 7 6 13 6 13 1 19 1 19 43 13 43 13 38 7 38 7 32Z' fill='%230c0f0c' stroke='url(%23g)' stroke-width='1.5'/%3E%3Cpath d='M4.5 22L19 9V14ZM4.5 22L19 17V20ZM4.5 22L19 24V27ZM4.5 22L19 30V35Z' fill='url(%23g)'/%3E%3Ccircle cx='5' cy='22' r='2.4' fill='%23c2183a' stroke='%23fbe9b4' stroke-width='.7'/%3E%3C/g%3E%3C/svg%3E")}
+#wordLane .word:is(.bn-omerta,.bn-ink,.bn-document,.bn-informant,.bn-exposed):not([class*="operator-"],[class*="s2-m"])::after{left:auto;right:-14px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 44'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fbe9b4'/%3E%3Cstop offset='.45' stop-color='%23d9a950'/%3E%3Cstop offset='1' stop-color='%2385591f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform=%22translate(26 0) scale(-1 1)%22%3E%3Cpath d='M1 22L7 12 7 6 13 6 13 1 19 1 19 43 13 43 13 38 7 38 7 32Z' fill='%230c0f0c' stroke='url(%23g)' stroke-width='1.5'/%3E%3Cpath d='M4.5 22L19 9V14ZM4.5 22L19 17V20ZM4.5 22L19 24V27ZM4.5 22L19 30V35Z' fill='url(%23g)'/%3E%3Ccircle cx='5' cy='22' r='2.4' fill='%23c2183a' stroke='%23fbe9b4' stroke-width='.7'/%3E%3C/g%3E%3C/svg%3E")}
+#wordLane .word:is(.bn-omerta,.bn-ink,.bn-document,.bn-informant,.bn-exposed){padding:0 20px}
+
+body.adventure-client #wordLane .word:is(.bn-omerta,.bn-document,.bn-informant,.bn-exposed,.bn-fell) .answer{color:#fff8e6}
+
+/* label chips */
+#wordLane .word:is(.bn-omerta,.bn-ink,.bn-document,.bn-informant,.bn-exposed) .right{position:static}
+#wordLane .word:is(.bn-omerta,.bn-ink,.bn-document,.bn-informant,.bn-exposed) .right::before{position:absolute;right:20px;top:-9px;z-index:4;padding:0 8px;background:var(--bn-gold);color:#1a1005;
+  font:800 8px/11px var(--bn-disp);letter-spacing:.16em;white-space:nowrap;text-shadow:none;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%);pointer-events:none}
+#wordLane .word.bn-omerta .right::before{content:'HIDDEN ×2'}
+#wordLane .word.bn-ink .right::before{content:'BLACK INK';background:#0b0910;color:#f3e6c4}
+#wordLane .word.bn-document .right::before{content:'DOCUMENT ×2'}
+#wordLane .word.bn-informant .right::before{content:'INFORMANT'}
+#wordLane .word.bn-exposed .right::before{content:'REVEALED'}
+
+/* centrepieces */
+.bn-mark{position:absolute;left:50%;top:50%;z-index:0;transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:none;font-style:normal}
+#wordLane .word[class*="bn-"]>:is(.prompt,.right){z-index:2}
+#wordLane .word[class*="bn-"]>.prompt{position:relative}
+.word:is([class*="operator-"],[class*="s2-m"])>.bn-mark{display:none}
+.bn-mark>*{grid-area:1/1}
+.bn-mark.is-none,.bn-mark.is-small>:is(.bn-tail,.bn-stamp,svg){display:none}
+.bn-wax{position:relative;z-index:1;width:42px;height:42px;background:center/contain no-repeat url(assets/belladonna/seal.webp)}
+.bn-tail{width:96px;height:14px;background:linear-gradient(180deg,#0000 0 2px,#e8c06a 2px 3px,#7a0c20 3px 11px,#e8c06a 11px 12px,#0000 12px);clip-path:polygon(0 0,100% 0,calc(100% - 9px) 50%,100% 100%,0 100%,9px 50%)}
+.bn-mark.is-in{animation:bn-press .34s cubic-bezier(.2,.9,.3,1.2) backwards}
+@keyframes bn-press{0%{transform:translate(-50%,-50%) scale(1.9);opacity:0}65%{transform:translate(-50%,-50%) scale(.92);opacity:1}100%{transform:translate(-50%,-50%)}}
+.bn-stamp{padding:2px 9px 1px;border:2px solid #e0384f;outline:1px solid #e0384f;outline-offset:2px;color:#ff6a7e;font:900 11px/13px var(--bn-type);letter-spacing:.16em;white-space:nowrap;transform:rotate(-5deg);text-shadow:none}
+.bn-stamp.is-gold{border-color:#f0cc7c;outline-color:#f0cc7c;color:#ffe9ae}
+
+/* golden rope between the Informant and the Document */
+.bn-thread{position:absolute;left:16px;top:0;width:8px;margin-top:9px;z-index:3;overflow:hidden;pointer-events:none;background:0 0/8px 12px repeat-y url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12'%3E%3Crect x='1' width='6' height='12' fill='%236d4716'/%3E%3Cpath d='M1 6L7 0V4L1 10ZM1 12L7 6V10L4 13H1ZM1 0V-2L4 -4' fill='%23f0cc7c'/%3E%3Cpath d='M1 8L7 2V3.3L1 9.3ZM1 14L7 8' stroke='%23fff3c9' stroke-width='.6'/%3E%3C/svg%3E");contain:strict}
+.bn-thread::after{content:"";position:absolute;left:0;right:0;top:0;height:18px;background:linear-gradient(180deg,#fff0,#fffbe0,#fff0);animation:bn-run 1.6s steps(24) infinite}
+@keyframes bn-run{from{transform:translateY(-18px)}to{transform:translateY(120px)}}
+
+/* ---------- flying pieces ---------- */
+.bn-layer{position:absolute;inset:0;z-index:8;overflow:visible;pointer-events:none;font-style:normal}
+.bn-layer>*{position:absolute;pointer-events:none;font-style:normal}
+.bn-petal{width:25px;height:25px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3CradialGradient id='p' cx='.35' cy='.3' r='.9'%3E%3Cstop offset='0' stop-color='%23e8364f'/%3E%3Cstop offset='1' stop-color='%23650a1c'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M3 14C2 6 10 2 17 3Q22 5 21 12C19 20 10 23 5 19Q3 17 3 14Z' fill='url(%23p)'/%3E%3Cpath d='M5 17Q12 14 18 5' fill='none' stroke='%23ff9aa8' stroke-opacity='.45' stroke-width='.8'/%3E%3C/svg%3E")}.bn-petal.p1{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3CradialGradient id='p' cx='.35' cy='.3' r='.9'%3E%3Cstop offset='0' stop-color='%23cf1f3d'/%3E%3Cstop offset='1' stop-color='%234d0615'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M2 10Q8 2 20 5Q23 8 19 13Q12 21 5 17Q2 14 2 10Z' fill='url(%23p)'/%3E%3Cpath d='M4 14Q12 13 20 7' fill='none' stroke='%23ff9aa8' stroke-opacity='.45' stroke-width='.8'/%3E%3C/svg%3E")}.bn-petal.p2{width:21px;height:21px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3CradialGradient id='p' cx='.35' cy='.3' r='.9'%3E%3Cstop offset='0' stop-color='%23f04a60'/%3E%3Cstop offset='1' stop-color='%237a0f24'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M12 2Q21 6 20 14Q17 22 10 21Q3 17 5 9Q8 3 12 2Z' fill='url(%23p)'/%3E%3Cpath d='M12 20Q13 11 12 4' fill='none' stroke='%23ff9aa8' stroke-opacity='.45' stroke-width='.8'/%3E%3C/svg%3E")}
+.bn-half{width:46px;height:46px;background:center/contain no-repeat url(assets/belladonna/seal.webp)}
+.bn-half.is-l{clip-path:polygon(0 0,54% 0,44% 24%,56% 47%,42% 72%,52% 100%,0 100%)}.bn-half.is-r{clip-path:polygon(100% 0,54% 0,44% 24%,56% 47%,42% 72%,52% 100%,100% 100%)}
+.bn-drop{width:15px;height:15px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2C15 2 15 6 18 6C22 7 20 11 22 13C22 17 18 16 17 19C14 23 11 20 8 20C4 21 4 17 3 14C0 11 4 9 5 6C7 2 9 5 12 2Z' fill='%2336325c'/%3E%3Cpath d='M7 9Q9 6 12 7' fill='none' stroke='%23817cb8' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")}
+.bn-sheet{width:30px;height:38px;background:linear-gradient(#5b3f1455,#5b3f1455) 5px 8px/20px 2px no-repeat,linear-gradient(#5b3f1455,#5b3f1455) 5px 14px/16px 2px no-repeat,linear-gradient(#5b3f1455,#5b3f1455) 5px 20px/19px 2px no-repeat,linear-gradient(#a5142faa,#a5142faa) 5px 28px/10px 4px no-repeat,#f6ead0;box-shadow:0 1px 3px #0008}
+.bn-spark{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle,#fffbe0 0 18%,#ffd76a 34%,#ffd76a00 70%)}
+.bn-sweep{background:radial-gradient(ellipse at center,#fff6d0e6,#f0cc7c99 40%,#f0cc7c00 72%)}.bn-sweep.is-red{background:radial-gradient(ellipse at center,#ffd0d6e6,#e0384f99 40%,#e0384f00 72%)}.bn-sweep.is-paper{background:radial-gradient(ellipse at center,#fffaf0e6,#e9d9b699 45%,#e9d9b600 74%)}
+.bn-dagger{aspect-ratio:193/430;transform-origin:50% 100%;background:center/contain no-repeat url(assets/belladonna/dagger.webp);filter:drop-shadow(0 4px 3px #000a)}
+.bn-shout{padding:3px 20px 2px;background:linear-gradient(90deg,#12090c00,#12090cf2 14% 86%,#12090c00);border-block:1px solid #d9a950;color:#f6dfa2;font:800 15px/21px var(--bn-disp);letter-spacing:.2em;white-space:nowrap}
+.bn-shout b{color:#ff6a7e;font-size:19px;letter-spacing:.04em}
+
+/* ---------- the room ---------- */
+/* beside the boss only: moving anything behind the lane would redraw its blurred glass on every frame */
+.bn-petals{position:absolute;top:0;bottom:0;right:0;width:26%;z-index:3;overflow:hidden;pointer-events:none;contain:strict}
+.bn-petals .bn-petal{position:absolute;top:-30px;opacity:.85;animation:bn-fall linear infinite}
+.bn-petals .bn-petal:nth-child(3n){width:13px;height:13px;opacity:.6}
+@keyframes bn-fall{0%{transform:translate3d(0,0,0) rotate(0)}25%{transform:translate3d(38px,22vh,0) rotate(130deg)}50%{transform:translate3d(-14px,46vh,0) rotate(240deg)}75%{transform:translate3d(30px,70vh,0) rotate(400deg)}100%{transform:translate3d(-6px,100vh,0) rotate(520deg)}}
+body.adventure-client.bn-stage #wordLane:not(.operator-foxfire-active,.operator-frozen-domain,.operator-sovereign-guard,.operator-lupa-focus){border-color:#a9772f}
+.bn-trim{position:absolute;inset:-1px;z-index:1;pointer-events:none}
+.bn-trim u{position:absolute;width:46px;height:46px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fbe9b4'/%3E%3Cstop offset='.45' stop-color='%23d9a950'/%3E%3Cstop offset='1' stop-color='%2385591f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2 58V2H58' fill='none' stroke='url(%23g)' stroke-width='3'/%3E%3Cpath d='M8 44V8H44' fill='none' stroke='%23d9a950' stroke-width='1' opacity='.75'/%3E%3Cpath d='M8 8L38 12 34 17ZM8 8L33 21 28 25ZM8 8L25 28 21 33ZM8 8L17 34 12 38Z' fill='url(%23g)'/%3E%3Ccircle cx='8.5' cy='8.5' r='3.2' fill='%23c2183a' stroke='%23fbe9b4'/%3E%3C/svg%3E");opacity:.92}
+.bn-trim u:nth-child(1){left:0;top:0}.bn-trim u:nth-child(2){right:0;top:0;transform:scaleX(-1)}.bn-trim u:nth-child(3){left:0;bottom:0;transform:scaleY(-1)}.bn-trim u:nth-child(4){right:0;bottom:0;transform:scale(-1)}
+/* status lines of some operators sit at the top of the lane */
+body.bn-stage:has(.s2-status:not([hidden])) .bn-trim u:nth-child(-n+2){opacity:.35}
+
+/* Vendetta: thorns climb both sides of the lane */
+.bn-vines{position:absolute;inset:0;z-index:1;pointer-events:none}
+.bn-vines u{position:absolute;top:0;bottom:0;width:20px;background:0 100%/20px 88px repeat-y url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 96'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fbe9b4'/%3E%3Cstop offset='.45' stop-color='%23d9a950'/%3E%3Cstop offset='1' stop-color='%2385591f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg  stroke-linejoin='round'%3E%3Cpath d='M9 -2C17 14 3 26 9 40S16 66 9 80S7 92 9 98' fill='none' stroke='%232a0a10' stroke-width='6'/%3E%3Cpath d='M9 -2C17 14 3 26 9 40S16 66 9 80S7 92 9 98' fill='none' stroke='url(%23g)' stroke-width='3.2'/%3E%3Cpath d='M12 10L20 5 13 15ZM6 25L0 21 7 31ZM10 44L18 40 11 49ZM13 62L21 62 12 67ZM8 82L1 79 8 88Z' fill='%23f0cc7c' stroke='%235a3a12' stroke-width='.6'/%3E%3Cpath d='M8 34Q-2 34 1 44Q9 44 9 37Z' fill='%23d9a950' stroke='%235a3a12' stroke-width='.7'/%3E%3Cpath d='M12 72Q22 70 20 82Q11 83 11 75Z' fill='%23b3172f' stroke='%235a0c1a' stroke-width='.7'/%3E%3C/g%3E%3C/svg%3E");clip-path:inset(0);animation:bn-grow 1.3s cubic-bezier(.2,.7,.3,1) backwards}
+.bn-vines .l{left:-6px}.bn-vines .r{right:-6px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 96'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fbe9b4'/%3E%3Cstop offset='.45' stop-color='%23d9a950'/%3E%3Cstop offset='1' stop-color='%2385591f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform=%22translate(22 0) scale(-1 1)%22 stroke-linejoin='round'%3E%3Cpath d='M9 -2C17 14 3 26 9 40S16 66 9 80S7 92 9 98' fill='none' stroke='%232a0a10' stroke-width='6'/%3E%3Cpath d='M9 -2C17 14 3 26 9 40S16 66 9 80S7 92 9 98' fill='none' stroke='url(%23g)' stroke-width='3.2'/%3E%3Cpath d='M12 10L20 5 13 15ZM6 25L0 21 7 31ZM10 44L18 40 11 49ZM13 62L21 62 12 67ZM8 82L1 79 8 88Z' fill='%23f0cc7c' stroke='%235a3a12' stroke-width='.6'/%3E%3Cpath d='M8 34Q-2 34 1 44Q9 44 9 37Z' fill='%23d9a950' stroke='%235a3a12' stroke-width='.7'/%3E%3Cpath d='M12 72Q22 70 20 82Q11 83 11 75Z' fill='%23b3172f' stroke='%235a0c1a' stroke-width='.7'/%3E%3C/g%3E%3C/svg%3E")}
+.bn-vines b{position:absolute;inset:0;box-shadow:inset 0 0 34px #d0183acc,inset 0 0 0 1px #ff4b66;animation:bn-beat 1.5s ease-in-out infinite}
+.bn-vines.is-still *{animation:none}
+@keyframes bn-grow{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0)}}
+@keyframes bn-beat{0%,100%{opacity:.35}50%{opacity:.9}}
+.bn-vow{position:absolute;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none;font-style:normal}
+.bn-vow>*{grid-area:1/1}
+.bn-vow u{height:62%;aspect-ratio:193/430;background:center/contain no-repeat url(assets/belladonna/dagger.webp);animation:bn-vow-d 2.6s both}
+.bn-vow small{display:block;font:700 14px/19px var(--bn-jpf);letter-spacing:.04em}
+.bn-vow b{text-align:center;padding:5px 34px 4px;background:linear-gradient(90deg,#7a0c2000,#7a0c20f2 16% 84%,#7a0c2000);border-block:2px solid #f0cc7c;color:#fff1cf;font:900 27px/36px var(--bn-disp);letter-spacing:.16em;text-shadow:0 2px 0 #2b0710;animation:bn-vow-t 2.6s both}
+@keyframes bn-vow-d{0%{transform:translateY(-130%);opacity:0}12%{transform:translateY(6%);opacity:1}16%{transform:translateY(0) rotate(-2deg)}22%,80%{transform:none;opacity:1}100%{transform:none;opacity:0}}
+@keyframes bn-vow-t{0%,11%{transform:scale(1.7);opacity:0}18%{transform:scale(.96);opacity:1}24%,82%{transform:none;opacity:1}100%{transform:none;opacity:0}}
+
+/* Meeting: golden thorns close around the boss */
+body.bn-immune .bossImg{filter:brightness(.5) saturate(.6)!important}
+.bn-ward{position:absolute;inset:0;z-index:5;pointer-events:none;font-style:normal}
+.bn-ward u{position:absolute;left:50%;top:44%;width:112%;aspect-ratio:480/446;background:center/contain no-repeat url(assets/belladonna/wreath.webp);filter:drop-shadow(0 0 7px #ffcf70aa)}
+.bn-ward .l{clip-path:inset(0 50% 0 0);animation:bn-shut-l .5s cubic-bezier(.3,1.5,.5,1) both}.bn-ward .r{clip-path:inset(0 0 0 50%);animation:bn-shut-r .5s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes bn-shut-l{from{transform:translate(-95%,-50%) rotate(-28deg);opacity:0}to{transform:translate(-50%,-50%)}}
+@keyframes bn-shut-r{from{transform:translate(-5%,-50%) rotate(28deg);opacity:0}to{transform:translate(-50%,-50%)}}
+.bn-ward b{position:absolute;left:50%;top:80%;transform:translate(-50%,-50%);padding:5px 26px 4px;background:linear-gradient(90deg,#0a1a1200,#0a1a12f5 14% 86%,#0a1a1200);border-block:1px solid #f0cc7c;text-align:center;white-space:nowrap}
+.bn-ward em{display:block;font:800 15px/19px var(--bn-disp);letter-spacing:.2em;color:#f6dfa2}.bn-ward small{display:block;font:700 12px/16px var(--bn-jpf);color:#efe3c8}
+.bn-ward.is-still u{animation:none;transform:translate(-50%,-50%)}
+.bn-ward.is-out b{opacity:0;transition:opacity .2s}
+.bn-ward.is-out .l{animation:bn-burst-l .65s ease-in both}.bn-ward.is-out .r{animation:bn-burst-r .65s ease-in both}
+@keyframes bn-burst-l{from{transform:translate(-50%,-50%)}to{transform:translate(-88%,-20%) rotate(-34deg) scale(1.1);opacity:0}}
+@keyframes bn-burst-r{from{transform:translate(-50%,-50%)}to{transform:translate(-12%,-20%) rotate(34deg) scale(1.1);opacity:0}}
+
+/* first-time tip: beside the boss, so it never covers a word that is about to land */
+.bn-tip{position:absolute;left:4%;right:4%;bottom:5%;z-index:7;padding:11px 20px 10px;background:linear-gradient(180deg,#143a29f7,#0a1a12f7);border:1px solid #d9a950;box-shadow:inset 0 0 0 2px #06100b,inset 0 0 0 3px #a9772f88,0 8px 22px #000a;color:#fff6e2;text-align:center;pointer-events:none;animation:bn-in .3s ease-out}
+.wordLane>.bn-tip{left:12%;right:12%;bottom:14px}
+.bn-tip::before{content:"";position:absolute;left:50%;top:-19px;width:36px;height:36px;margin-left:-18px;background:center/contain no-repeat url(assets/belladonna/seal.webp)}
+.bn-tip b{display:block;margin-top:5px;font:800 13px/1.3 var(--bn-disp);letter-spacing:.18em;color:#f6dfa2}
+.bn-tip span{display:block;font:700 15px/1.5 var(--bn-jpf);word-break:auto-phrase;text-wrap:balance}
+@keyframes bn-in{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+
+/* ---------- Ledger and Commission ---------- */
+#wordLane[data-belladonna="event"] .word,#wordLane[data-belladonna="event"] :is(.bn-thread,.bn-layer){visibility:hidden!important}
+.bn-panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9300;box-sizing:border-box;width:min(572px,calc(100% - 22px));padding:26px 24px 12px;animation:bn-open .34s cubic-bezier(.2,.8,.3,1) backwards}
+@keyframes bn-open{0%{transform:translate(-50%,-50%) scale(1,.04);opacity:0}30%{opacity:1}100%{transform:translate(-50%,-50%)}}
+.bn-crest{position:absolute;left:50%;top:-34px;width:74px;height:71px;margin-left:-37px;background:center/contain no-repeat url(assets/belladonna/crest.webp);filter:drop-shadow(0 3px 4px #000a);animation:bn-crest .42s .16s cubic-bezier(.2,1.6,.4,1) backwards}
+@keyframes bn-crest{from{transform:translateY(-26px) scale(.7);opacity:0}to{transform:none;opacity:1}}
+.bn-panel header{display:grid;grid-template-columns:1fr auto;align-items:end;gap:0 12px}
+.bn-panel header b{font:800 21px/1.2 var(--bn-disp);letter-spacing:.1em;color:#f6dfa2}
+.bn-panel header em{font:800 10px/14px var(--bn-disp);font-style:normal;letter-spacing:.3em;color:#ff8093}
+.bn-panel header small{grid-column:1/-1;font:700 14px/1.5 var(--bn-jpf);color:#efe3c8}
+.bn-seats{display:flex;gap:4px;justify-content:flex-end}
+.bn-seats i{width:25px;height:21px;background:center/contain no-repeat url(assets/belladonna/rose.webp);opacity:.38;filter:grayscale(1) brightness(1.5)}.bn-seats .is-now{opacity:1;filter:none}.bn-seats .is-past{opacity:.6;filter:none}
+.bn-time{font:800 22px/1.1 ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;color:#fff6e2;text-align:right}
+.bn-track{position:relative;height:6px;margin:10px 0 14px;background:#0006;box-shadow:inset 0 0 0 1px #d9a95066}
+.bn-bar{display:block;height:100%;background:linear-gradient(90deg,#7a0c20,#e0384f);transform-origin:0 50%}
+.bn-rose{position:absolute;left:-15px;top:-10px;width:30px;height:25px;background:center/contain no-repeat url(assets/belladonna/rose.webp);filter:drop-shadow(0 2px 2px #000a)}
+.bn-panel ol{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.bn-card{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 88px;align-items:center;gap:10px;padding:7px 12px;animation:bn-deal .3s cubic-bezier(.2,.8,.3,1) backwards}
+@keyframes bn-deal{from{transform:translate3d(-46px,0,0) rotate(-2deg);opacity:0}to{transform:none;opacity:1}}
+.bn-jp{font:800 19px/1.3 var(--bn-jpf);overflow-wrap:anywhere}
+.bn-en{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-height:27px;font:800 21px/1.2 var(--bn-type);overflow-wrap:anywhere}
+.bn-card em{justify-self:end;padding:1px 8px;font:800 9px/13px var(--bn-disp);font-style:normal;letter-spacing:.12em;color:#1a1005;background:var(--bn-gold);clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)}
+.bn-msg{min-height:22px;margin:9px 0 0;text-align:center;font:800 15px/22px var(--bn-jpf);color:#f6dfa2}
+/* five cards: a compact table, crest inside the frame */
+.bn-panel.is-full{padding:22px 22px 8px}.is-full .bn-crest{top:-13px;width:52px;height:50px;margin-left:-26px}.is-full .bn-card{padding:4px 12px}.is-full ol{gap:5px}.is-full .bn-track{margin:7px 0 11px}.is-full .bn-msg{margin-top:5px}
+/* a word solved: the seal is pressed on it; a word missed: struck out in red */
+.bn-card::after{content:"";position:absolute;right:-9px;top:50%;width:34px;height:34px;margin-top:-17px;background:center/contain no-repeat url(assets/belladonna/seal.webp);opacity:0;transform:scale(1.8)}
+.bn-card.is-done::after{opacity:1;transform:rotate(-14deg);transition:transform .2s cubic-bezier(.3,0,.4,1.3),opacity .08s}
+.bn-card.is-done em,.bn-card.is-missed em{visibility:hidden}
+
+/* Commission: damask velvet and gold */
+.bn-council{background:linear-gradient(180deg,#06120cbf,#06120ce6 40%,#06120c99),50% 0/256px 198px url(assets/belladonna/damask.webp),#0a1a12;box-shadow:0 0 0 1px #2a1a08,0 0 0 4px #0b0f0c,0 0 0 5px #d9a950,0 0 0 8px #0b0f0c,0 0 0 9px #85591f,0 18px 48px #000c}
+.bn-council .bn-card{background:linear-gradient(90deg,#1b0a10f2,#0c0c0cf2 60%,#1b0a10f2);box-shadow:inset 0 0 0 1px #d9a95088,inset 4px 0 0 #d9a950;color:#fff6e2}
+.bn-council .bn-card.is-omerta{box-shadow:inset 0 0 0 1px #d9a95088,inset 4px 0 0 #e0384f}
+.bn-council .bn-card.is-ink{background:0 0/160px 60px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 60'%3E%3Cg stroke='%237a5a2c' stroke-opacity='.13' fill='none'%3E%3Cpath d='M0 12Q40 9 80 13T160 11M0 34Q50 31 90 35T160 33M0 52Q30 55 70 51T160 53'/%3E%3C/g%3E%3Cg fill='%237a5a2c' fill-opacity='.14'%3E%3Ccircle cx='22' cy='24' r='1'/%3E%3Ccircle cx='97' cy='7' r='1.3'/%3E%3Ccircle cx='131' cy='44' r='1'/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(180deg,#fbf3dd,#e6d3a6);color:#1c120b;box-shadow:inset 0 0 0 1px #b58a45,inset 4px 0 0 #0b0910}
+.bn-council .bn-card.is-ink em{background:#0b0910;color:#f3e6c4}
+.bn-council .bn-card.is-informant{background:linear-gradient(90deg,#5b3f14f2,#2c1e08f2)}.bn-council .bn-card.is-document{background:linear-gradient(90deg,#143a29f2,#0a1a12f2)}
+.bn-council .bn-card.is-blind .bn-en{color:#f0cc7c;font-size:24px}
+.bn-council .bn-card.is-done{background:linear-gradient(90deg,#14503af2,#0d2f22f2);color:#d8ffe8;box-shadow:inset 0 0 0 1px #6ce3a4aa,inset 4px 0 0 #6ce3a4}
+.bn-council .bn-card.is-missed{background:linear-gradient(90deg,#6d0c1ff2,#35060ff2);color:#ffe3e7;box-shadow:inset 0 0 0 1px #ff7488aa,inset 4px 0 0 #ff4b66}
+
+/* The Black Book: ivory page in a leather cover, words typed in, ribbon hanging out */
+.bn-book{padding:30px 34px 14px;background:0 0/160px 60px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 60'%3E%3Cg stroke='%237a5a2c' stroke-opacity='.13' fill='none'%3E%3Cpath d='M0 12Q40 9 80 13T160 11M0 34Q50 31 90 35T160 33M0 52Q30 55 70 51T160 53'/%3E%3C/g%3E%3Cg fill='%237a5a2c' fill-opacity='.14'%3E%3Ccircle cx='22' cy='24' r='1'/%3E%3Ccircle cx='97' cy='7' r='1.3'/%3E%3Ccircle cx='131' cy='44' r='1'/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(90deg,#d9c290 0,#f3e6c6 5%,#fbf3dd 50%,#f3e6c6 95%,#d9c290);color:#1c120b;box-shadow:0 0 0 2px #2a1a08,0 0 0 13px #14100e,0 0 0 14px #d9a950,0 0 0 15px #14100e,0 20px 50px #000d}
+.bn-book header b{color:#4a0713;font-family:var(--bn-type);letter-spacing:.06em}.bn-book header small{color:#4b3720}.bn-book .bn-time{color:#4a0713}
+.bn-book .bn-track{background:#4a071322;box-shadow:inset 0 0 0 1px #4a071355}
+.bn-book .bn-msg{color:#6d0c1f}
+.bn-book .bn-card{padding:7px 10px 6px;border-bottom:1px solid #8a642488}
+.bn-book .bn-card em{background:#4a0713;color:#fbe9b4}
+.bn-book .bn-gap{border-bottom-color:#4a0713;box-shadow:none}.bn-book .bn-gap::before{background:#4a0713}
+.bn-council .is-ink .bn-gap{border-bottom-color:#1c120b;box-shadow:none}
+.bn-book .bn-card.is-done .bn-en{color:#0e5a38}
+.bn-book .bn-card.is-missed{background:#a5142f1f}.bn-book .bn-card.is-missed .bn-en{color:#a5142f}
+/* a red pen cross beside it: both languages stay easy to read */
+.bn-book .bn-card.is-missed::before{content:"";position:absolute;right:14px;top:50%;width:20px;height:20px;margin-top:-10px;background:linear-gradient(45deg,#0000 44%,#a5142f 44% 56%,#0000 56%),linear-gradient(-45deg,#0000 44%,#a5142f 44% 56%,#0000 56%)}
+/* gold corners of the leather cover */
+.bn-book::before{content:"";position:absolute;inset:-13px;z-index:-1;pointer-events:none;background:linear-gradient(135deg,#d9a950 0 20px,#6d4716 20px 22px,#0000 22px) 0 0/50% 50% no-repeat,linear-gradient(225deg,#d9a950 0 20px,#6d4716 20px 22px,#0000 22px) 100% 0/50% 50% no-repeat,linear-gradient(45deg,#d9a950 0 20px,#6d4716 20px 22px,#0000 22px) 0 100%/50% 50% no-repeat,linear-gradient(315deg,#d9a950 0 20px,#6d4716 20px 22px,#0000 22px) 100% 100%/50% 50% no-repeat}
+.bn-book .bn-ribbon{position:absolute;right:52px;bottom:-46px;width:20px;height:50px;background:linear-gradient(90deg,#7a0c20,#d3233f 45%,#7a0c20);clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%);transform-origin:50% 0;animation:bn-sway 2.6s ease-in-out infinite}
+@keyframes bn-sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(4deg)}}
+@media(max-height:620px){.bn-panel{padding:18px 20px 8px}.bn-book{padding:20px 26px 8px}.bn-card{padding:4px 10px}.bn-panel ol{gap:4px}.bn-track{margin:7px 0 10px}.bn-msg{margin-top:4px}.bn-crest{top:-28px;width:56px;height:54px;margin-left:-28px}}
+
+/* Tall bosses keep their hat and head in the picture: enlarge from the top instead of the middle. */
+body.adventure-client.story-squad-layout .bossImg:is([src*="boss-belladonna-"],[src*="boss-aeternum-5"]){transform-origin:center top}
+
+:root[data-motion=lite] :is(.bn-thread::after,.bn-ribbon){animation:none}
+:root[data-motion=lite] .bn-thread::after{animation:none!important;opacity:0}
+:root[data-motion=reduced] :is(.bn-panel,.bn-crest,.bn-card,.bn-tip,.bn-mark,.bn-blot,.bn-thread::after,.bn-ribbon,.bn-vines *,.word.bn-fell,.word.bn-hint .answer){animation:none!important}
+@media(prefers-reduced-motion:reduce){.bn-panel,.bn-crest,.bn-card,.bn-tip,.bn-mark,.bn-blot,.bn-thread::after,.bn-ribbon,.bn-vines *,#wordLane .word.bn-fell,#wordLane .word.bn-hint .answer{animation:none!important}}

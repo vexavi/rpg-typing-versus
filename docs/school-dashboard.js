@@ -345,7 +345,7 @@
   let offAccess;
   if(io.demo){receiveAccess(null);}
   else offAccess=io.watchAccess?.(receiveAccess,e=>{
-   accessReady=false;accessError=String(e?.code||'').includes('permission-denied')?'Publish the v204 Firestore rules.':'Connection unavailable';
+   accessReady=false;accessError=String(e?.code||'').includes('permission-denied')?'Publish the v213 Firestore rules.':'Connection unavailable';
    remoteStatus();
   });
   function connect(){

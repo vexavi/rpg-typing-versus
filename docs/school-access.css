@@ -3,6 +3,30 @@ html.sc-suspended body,html.sc-suspended body *{animation-play-state:paused!impo
 #schoolAccess *{box-sizing:border-box}
 #schoolAccess [hidden]{display:none!important}
 #schoolNotice{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;border-left:4px solid #ffda73;background:#121d2ef7;color:#ffe595;padding:8px 19px;font-size:clamp(13px,1.4vw,17px);font-weight:760;text-align:center;box-shadow:0 4px 16px #0004}
+/* Keep the countdown out of the input path and above the playfield. */
+#schoolLockTimer{
+ position:fixed;inset:auto;margin:0;top:max(6px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+ display:flex;align-items:center;gap:7px;width:max-content;max-width:100%;height:30px;
+ padding:0 12px 0 10px;border:1px solid #efc66b;border-radius:16px;
+ background:#111a2bf7;color:#fff6dd;box-shadow:0 2px 7px #060b1760;
+ white-space:nowrap;pointer-events:none;user-select:none;
+ font:700 14px/1.2 "Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif
+}
+#schoolLockTimer::backdrop{background:transparent;pointer-events:none}
+#schoolLockTimer svg{width:16px;height:16px;color:#ffda80}
+#schoolLockTime{font:800 17px/1 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#ffdc83}
+#schoolLockTimer:not([hidden]) + #schoolNotice{top:calc(max(6px,env(safe-area-inset-top,0px)) + 36px)}
+/* The workshop headers use the center of the top row for navigation or balances. */
+html.sc-countdown #collection.cl-app,html.sc-countdown #workshop.aw-app{padding-top:calc(max(6px,env(safe-area-inset-top,0px)) + 36px)}
+html.sc-countdown #recruitmentApp .top-bar{margin-top:calc(max(6px,env(safe-area-inset-top,0px)) + 36px)}
+@media(max-width:760px){
+ #schoolLockTimer{height:26px;gap:5px;font-size:12px;padding:0 9px}
+ #schoolLockTimer svg{width:14px;height:14px}
+ #schoolLockTime{font-size:15px}
+ body.adventure-client ~ #schoolAccess #schoolLockTimer{left:14px;transform:none}
+ html.sc-countdown body.adventure-client .adventure-brand{visibility:hidden;flex:none;width:162px}
+ html.sc-countdown body.adventure-client .adventure-mode-tag{min-width:0;overflow:hidden}
+}
 #schoolScreen{position:fixed;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;color:inherit;font:inherit;inset:0;display:grid;place-items:center;overflow:auto;background:radial-gradient(ellipse at 32% 45%,#1d384b 0,transparent 63%),repeating-linear-gradient(120deg,#101b2b 0 40px,#152334 41px 42px);padding:16px;pointer-events:auto;outline:none}
 #schoolAccess .sc-window{width:min(795px,96%);background:#0d1624f5;border:1px solid #51768a;box-shadow:0 30px 80px #0008;animation:sc-reveal .26s ease-out}
 @keyframes sc-reveal{from{opacity:0;transform:translateY(6px)}}

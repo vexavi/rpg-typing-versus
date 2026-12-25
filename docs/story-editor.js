@@ -3,9 +3,9 @@
  */
 // Firebase is loaded separately AFTER local chapters are displayed.
 // Static Firebase imports blocked the entire editor if the CDN was unavailable.
-import './conquest-map.js?v=135.0';
+import './conquest-map.js?v=209';
 import './conquest-core.js?v=192';
-import {cleanStory,safeStoryImage,safeStoryAudio} from './story-format.mjs?v=192';
+import {cleanStory,safeStoryImage,safeStoryAudio} from './story-format.mjs?v=213';
 import {referencedImages,referencedMusic} from './story-asset-names.mjs?v=131.0';
 const TEACHER_UID='1BsaIx7kcfUSRO3rhNbHsJPRHkw1';
 const DRAFT_KEY='rpg_story_teacher_draft_v87';
@@ -162,14 +162,15 @@ function damageSettings(st){
 }
 
 // ---- v148.10 Stage effects: a simple "active list + add picker" instead of every setting at once.
-const EFFECT_ICON={sleepy:'😴',delirium:'🌀',panic:'🚨',disorientation:'💫',repression:'🌫️',fortification:'🛡️',reinforcements:'👥',siege:'🏰',encirclement:'↔️',duel:'⚔️',poison:'☠️',blood_pact:'🩸',infiltration:'🗡️',death_mark:'⏳',moonlit_execution:'🌙',drift_words:'🍃'};
-const EFFECT_NEEDS={delirium:'sleepy'};
+const EFFECT_ICON={sleepy:'😴',delirium:'🌀',panic:'🚨',disorientation:'💫',repression:'🌫️',fortification:'🛡️',reinforcements:'👥',siege:'🏰',encirclement:'↔️',duel:'⚔️',poison:'☠️',blood_pact:'🩸',infiltration:'🗡️',death_mark:'⏳',moonlit_execution:'🌙',acqua_in_bocca:'🤫',inchiostro_nero:'🖋️',informatore:'🕵️',libro_nero:'📒',commissione:'🎩',crystallization:'💎',resonance:'🌘',assimilation:'🕸️',echoes:'👥',eternal_preservation:'⌛',fiuto_del_lupo:'🐺',due_lame:'⚔️',il_branco:'🌕',ti_conosco:'🎭',catastrofe:'🎪',drift_words:'🍃'};
+const EFFECT_NEEDS={delirium:'sleepy',assimilation:'crystallization',due_lame:'fiuto_del_lupo',il_branco:'due_lame',ti_conosco:'fiuto_del_lupo',catastrofe:'fiuto_del_lupo'};
 // One plain-English line per effect for the picker (the full rules show in Settings).
-const EFFECT_BLURB={drift_words:'Some words fall slower than others.',sleepy:'The screen blinks dark like heavy eyelids.',delirium:'When the eyes close, words change to new words.',panic:'Red words that hurt more when they land.',disorientation:'Words freeze, then suddenly speed up.',repression:'Some words are hidden by dark mist.',
+const EFFECT_BLURB={fiuto_del_lupo:'A hunt: find the right English word before the wolf arrives.',due_lame:'A Silver Sword word ends the hunt safely, but the wolf joins the boss.',il_branco:'Three wolves take sides and slow down or speed up the words.',ti_conosco:'The boss learns the player’s habits and changes the next hunt.',catastrofe:'At 50 % HP: best of three hunts for the whole pack.',crystallization:'Some words are sealed in crystal until other words are cleared.',resonance:'Time stops: recall one word typed earlier, from its Japanese only.',assimilation:'A crystal that lands keeps spreading to other words.',echoes:'Words the player cleared come back with only their first and last letters.',eternal_preservation:'The boss rebuilds cleared words at 75, 50 and 25 % HP.',drift_words:'Some words fall slower than others.',sleepy:'The screen blinks dark like heavy eyelids.',delirium:'When the eyes close, words change to new words.',panic:'Red words that hurt more when they land.',disorientation:'Words freeze, then suddenly speed up.',repression:'Some words are hidden by dark mist.',
  fortification:'Armored words must be typed twice.',reinforcements:'A big wave of words arrives at once.',siege:'Giant words take up extra space.',encirclement:'Words come in from the sides.',duel:'A golden word to clear for bonus damage.',
- poison:'Landed words hurt a little over time.',blood_pact:'A marked word heals the boss if it lands.',infiltration:'A fast word sneaks to the bottom and locks others.',death_mark:'A countdown word — clear it before time runs out.',moonlit_execution:'Everything freezes; clear the marked words fast.'};
-const TERRITORY_EFFECTS={'1':['sleepy','delirium','panic','disorientation','repression'],'2':['fortification','reinforcements','siege','encirclement','duel'],'3':['poison','blood_pact','infiltration','death_mark','moonlit_execution']};
-const TERRITORY_EFFECT_TITLE={'1':'The Rift · Special Mechanics','2':'Valcrest · Special Mechanics','3':'Vesper · Special Mechanics'};
+ poison:'Landed words hurt a little over time.',blood_pact:'A marked word heals the boss if it lands.',infiltration:'A fast word sneaks to the bottom and locks others.',death_mark:'A countdown word — clear it before time runs out.',moonlit_execution:'Everything freezes; clear the marked words fast.',
+ acqua_in_bocca:'Some words hide their spelling; recall it from the Japanese.',inchiostro_nero:'Black ink slowly covers the spelling.',informatore:'A linked pair: play safe for a hint, or guess for double damage.',libro_nero:'Words the player failed come back.',commissione:'The boss calls three recall meetings, then speeds up.'};
+const TERRITORY_EFFECTS={'1':['sleepy','delirium','panic','disorientation','repression'],'2':['fortification','reinforcements','siege','encirclement','duel'],'3':['poison','blood_pact','infiltration','death_mark','moonlit_execution'],'4':['acqua_in_bocca','inchiostro_nero','informatore','libro_nero','commissione'],'5':['crystallization','resonance','assimilation','echoes','eternal_preservation'],'6':['fiuto_del_lupo','due_lame','il_branco','ti_conosco','catastrofe']};
+const TERRITORY_EFFECT_TITLE={'1':'The Rift · Special Mechanics','2':'Valcrest · Special Mechanics','3':'Vesper · Special Mechanics','4':'Belladonna · Special Mechanics','5':'Aeternum · Special Mechanics','6':'Lunacorte · Special Mechanics'};
 let openEffect='',effectPickerOpen=false;
 function effectScopes(st){return ['mode:story',`chapter:${currentChapter()?.id}`,`stage:story:${st.id}`];}
 function effectOn(m,st){
@@ -202,8 +203,9 @@ function effectsMarkup(st,ch){
  };
  const pick=m=>`<button type="button" class="se-effect-pick" data-action="effect-add" data-effect="${esc(m.id)}"><span class="se-effect-icon" aria-hidden="true">${EFFECT_ICON[m.id]||'✨'}</span><span><b>${esc(effectLabel(m))}</b><small>${esc(effectShort(m))}</small>${EFFECT_NEEDS[m.id]?`<em>Also turns on ${esc(effectLabel(list.find(x=>x.id===EFFECT_NEEDS[m.id])||{id:EFFECT_NEEDS[m.id]}))}</em>`:''}</span></button>`;
  const copy=String(ch.id)==='1'?`<button type="button" data-action="copy-ch1-mechanics">Copy to all Rift stages</button>`:`<button type="button" data-action="copy-effects">Copy to all stages in ${esc(territoryName(ch.id))}</button>`;
+ const plan=regionPreset(ch.id).length?`<button type="button" data-action="region-plan" title="Creates missing stages ${esc(ch.id)}-1 to ${esc(ch.id)}-5 and turns on the planned effects">Set up stages ${esc(ch.id)}-1 to ${esc(ch.id)}-5</button>`:'';
  return `<div class="se-effects">
-  <div class="se-effects-top"><span class="muted">${territory?`${esc(territory)} + general effects.`:'General effects.'} Effects only change this stage.${String(ch.id)==='1'?' Delirium needs Sleepy. Darkness pauses new spawns.':''}</span>${active.length?copy:''}</div>
+  <div class="se-effects-top"><span class="muted">${territory?`${esc(territory)} + general effects.`:'General effects.'} Effects only change this stage.${String(ch.id)==='1'?' Delirium needs Sleepy. Darkness pauses new spawns.':''}</span>${plan}${active.length?copy:''}</div>
   ${active.length?active.map(card).join(''):'<p class="se-effects-empty">No effects yet — this stage is a plain battle.</p>'}
   ${idle.length?`<details class="se-effect-add" data-sec-local="add" ${effectPickerOpen?'open':''}><summary>+ Add effect</summary><div class="se-effect-grid">${idle.map(pick).join('')}</div></details>`:''}
  </div>`;
@@ -239,7 +241,19 @@ function renderNav(){
  $('addStage').disabled=!ch||busy;$('addChapter').disabled=busy||!atlas.regions.some(r=>!chapters.some(ch=>ch.id===r.id)&&!retiredChapters.has(r.id));
 }
 function selectFirstEncounter(){const ch=currentChapter();stageIndex=ch?.stages.findIndex(st=>st.type!=='story-only')??-1;}
-function createTerritory(id){if(busy||chapters.some(c=>c.id===id)||retiredChapters.has(id)||chapters.length>=40)return;const ch={id,title:territoryName(id),subtitle:'',stages:[],conquest:CQ.normalizeConfig({operators:globalOperators()},false,id)};ch.stages.push(newStage(ch));chapters.push(ch);chapterIndex=chapters.length-1;stageIndex=0;markDirty();render();}
+// Hard regions (v209 Belladonna, v212 Aeternum, v213 Lunacorte): five stages with the planned effects (each stage keeps the earlier ones).
+const regionPreset=id=>({'4':window.RPG_BELLADONNA,'5':window.RPG_AETERNUM,'6':window.RPG_LUNACORTE})[String(id)]?.PRESET||[];
+function applyRegion(ch){
+ let added=0;
+ for(const p of regionPreset(ch.id)){
+  let st=ch.stages.find(s=>s.id===p.id);
+  if(!st){if(retiredStages.has(p.id))continue;st={...newStage(ch),id:p.id,title:p.title};st.battle={...st.battle,template:p.template,bossHp:p.bossHp};ch.stages.push(st);added++;}
+  if(st.type==='story-only'||!st.battle)continue; // a story page has no battle
+  st.battle.mechanics ||= {};for(const id of TERRITORY_EFFECTS[String(ch.id)])st.battle.mechanics[id]={...(st.battle.mechanics[id]||{}),enabled:p.mechanics.includes(id)};
+ }
+ return added;
+}
+function createTerritory(id){if(busy||chapters.some(c=>c.id===id)||retiredChapters.has(id)||chapters.length>=40)return;const ch={id,title:territoryName(id),subtitle:'',stages:[],conquest:CQ.normalizeConfig({operators:globalOperators()},false,id)};applyRegion(ch);if(!ch.stages.length)ch.stages.push(newStage(ch));chapters.push(ch);chapterIndex=chapters.length-1;stageIndex=0;markDirty();render();}
 function renderEnhancements(ch){const cfg=ensureConfig(ch),r=cfg.rewards;return `<details class="cq-settings cq-enhancements" ${activeTab==='enhancements'?'open':''}><summary>Enhancement rewards <span>${r.max} max · ${r.types.length} types</span></summary><div class="cq-config-body"><div class="grid cq-rewards-grid"><div class="field"><label>Maximum rewards per operation</label><input type="number" data-reward-max min="0" max="6" step="1" value="${r.max}"></div>${r.weights.map((n,i)=>`<div class="field"><label>${i+4}★ chance (%)</label><input type="number" min="0" max="100" step="1" data-weight="${i}" value="${n}"></div>`).join('')}</div><p class="muted" id="rarity-total">Total: ${r.weights.reduce((a,b)=>a+b,0)}% (must equal 100%)</p><div class="cq-reward-pool">${CQ.pool.map(e=>`<label><input type="checkbox" data-reward-type="${e.id}" ${r.types.includes(e.id)?'checked':''}> <span>${esc(e.name)}<small>${e.label}</small></span></label>`).join('')}</div><div class="cq-reward-amounts"><div class="cq-reward-amount-row"><strong>Reward amount</strong><b>4★</b><b>5★</b><b>6★</b></div>${CQ.pool.map(e=>`<div class="cq-reward-amount-row"><span>${esc(e.label)}${e.id==='hp'||e.id==='recovery'?'':' (%)'}</span>${(r.values[e.id]||CQ.defaultRewardValues(e.id)).map((n,i)=>`<input aria-label="${esc(e.name)} ${i+4} star amount" type="number" min="1" max="${CQ.rewardMax(e.id)}" step="1" data-amount-id="${e.id}" data-amount-tier="${i}" value="${n??''}">`).join('')}</div>`).join('')}</div><button data-action="reset-rewards" type="button">Reset enhancements</button></div></details>`;}
 function renderOperatorSettings(){const overrides=globalOperators();$('operatorFields').innerHTML=`<div class="editheading"><h2>Operator Stats · All Territories</h2><button type="button" data-action="reset-all-operators">Reset all</button></div><p class="muted">Adventure only. Starting HP includes existing HP passives (Mara and Vern). Other passive mechanics stay unchanged.</p><div class="cq-operator-grid">${Object.entries(CQ.names).map(([id,name])=>{const values={...CQ.defaultOperator(id),...overrides[id]};return `<section class="cq-operator"><div class="cq-operator-head"><img src="assets/profile-icons/${id}.webp" alt=""><strong>${esc(name)}</strong><button type="button" class="small" data-action="reset-operator" data-id="${id}">Reset</button></div><div class="cq-stat-grid">${Object.entries({hp:'HP',atk:'ATK %',def:'DEF %',crit:'CRIT %',critDmg:'CRIT DMG %'}).map(([k,label])=>`<label>${label}<input type="number" data-op="${id}" data-stat="${k}" min="${CQ.operatorRanges[k][0]}" max="${CQ.operatorRanges[k][1]}" step="1" value="${values[k]}" aria-label="${esc(name)} ${label}"></label>`).join('')}</div></section>`;}).join('')}</div>`;}
 function updateOperators(id,key,value,reset=false){const operators=clone(globalOperators());if(reset){if(id)delete operators[id];else for(const k of Object.keys(operators))delete operators[k];}else{operators[id] ||= {};operators[id][key]=value;}for(const ch of chapters)ensureConfig(ch).operators=clone(operators);markDirty();}
@@ -258,7 +272,7 @@ function musicEditor(st){
 }
 // v148.24 Built-in pictures used when a stage has none of its own (shown as the preview).
 function defaultArt(st,key){
- const [t,n]=String(st?.id||'').split('-'),name={'1':'rift','2':'valcrest','3':'vesper'}[t];if(!name)return '';
+ const [t,n]=String(st?.id||'').split('-'),name={'1':'rift','2':'valcrest','3':'vesper','4':'belladonna','5':'aeternum','6':'lunacorte'}[t];if(!name)return '';
  const p=key==='bossSprite'?`story/images/boss-${name}-${Number(n)}.webp`:key==='battleBackground'?`story/images/bg-${name}.webp`:'';
  return p&&window.RPG_ASSET_MANIFEST?.[p]?p:'';
 }
@@ -291,7 +305,7 @@ function renderFields(){
  const ch=currentChapter(),st=currentStage();
  if(!ch){$('chapterFields').textContent='Select a territory.';$('stageFields').textContent='';return;}
  const region=window.RPG_CONQUEST_MAP.byId(ch.id),cfg=ensureConfig(ch),battles=battleStages(ch);
- $('chapterFields').innerHTML=`<div class="cq-territory-heading" style="--faction:${region?.color||'#888'}"><div><div class="cq-kicker">TERRITORY ${esc(ch.id)} · ${battles.length} STAGES</div><h2>${esc(territoryName(ch.id))}</h2></div><label class="cq-enable">Visibility <select data-territory-visibility aria-label="Territory visibility">${CQ.visibilityValues.map(v=>`<option value="${v}" ${CQ.visibility(ch)===v?'selected':''}>${visibilityLabel[v]}</option>`).join('')}</select></label></div>${renderEnhancements(ch)}${renderBannerSettings(ch)}`;
+ $('chapterFields').innerHTML=`<div class="cq-territory-heading" style="--faction:${region?.color||'#888'}"><div><div class="cq-kicker">TERRITORY ${esc(ch.id)} · ${battles.length} STAGES</div><h2>${esc(territoryName(ch.id))}</h2></div><label class="cq-enable">Visibility <select data-territory-visibility aria-label="Territory visibility">${CQ.visibilityValues.map(v=>`<option value="${v}" ${CQ.visibility(ch)===v?'selected':''}>${visibilityLabel[v]}</option>`).join('')}</select></label></div>${Number(ch.id)>3?'<p class="muted">Hard mode: students see this territory only after clearing The Rift, Valcrest and Vesper. Hard-mode territories then open one after another, in territory-number order.</p>':''}${renderEnhancements(ch)}${renderBannerSettings(ch)}`;
  if(!st||st.type==='story-only'){$('stageFields').innerHTML='<p class="muted">No stages yet. Click + Stage to add one.</p>';$('slidesEditor').textContent='';return;}
  const numericFields=Object.entries(STAGE_FIELDS).filter(([key])=>!(key in DAMAGE_DEFAULTS)).map(([key,[label,min,max,step]])=>{
   const own=st.battle?.[key];const actual=own??inherited(key,st).value;
@@ -394,12 +408,12 @@ function editorAction(event){const btn=event.target.closest('button[data-action]
   st.battle.mechanics ||= {};let msg='';
   if(a==='effect-add'){
    st.battle.mechanics[id]={...(st.battle.mechanics[id]||{}),enabled:true};
-   const need=EFFECT_NEEDS[id];let extra='';
-   if(need&&!effectOn(catalog().find(x=>x.id===need)||{id:need,fields:[]},st)){st.battle.mechanics[need]={...(st.battle.mechanics[need]||{}),enabled:true};extra=` (${need} turned on too — it needs it)`;}
+   const more=[];for(let need=EFFECT_NEEDS[id];need;need=EFFECT_NEEDS[need])if(!effectOn(catalog().find(x=>x.id===need)||{id:need,fields:[]},st)){st.battle.mechanics[need]={...(st.battle.mechanics[need]||{}),enabled:true};more.push(effectLabel(catalog().find(x=>x.id===need)||{id:need}));}
+   const extra=more.length?` (${more.join(' and ')} turned on too — it needs ${more.length>1?'them':'it'})`:'';
    openEffect=id;effectPickerOpen=false;msg=`${effectLabel(m)} added to ${st.id}${extra}. Save Draft or Publish.`;
   }else if(a==='effect-remove'){
    st.battle.mechanics[id]={enabled:false};
-   for(const [dep,need] of Object.entries(EFFECT_NEEDS))if(need===id&&st.battle.mechanics[dep]?.enabled!==false&&effectOn(catalog().find(x=>x.id===dep)||{id:dep,fields:[]},st))st.battle.mechanics[dep]={enabled:false};
+   const drop=[id];while(drop.length){const gone=drop.pop();for(const [dep,need] of Object.entries(EFFECT_NEEDS))if(need===gone&&st.battle.mechanics[dep]?.enabled!==false&&effectOn(catalog().find(x=>x.id===dep)||{id:dep,fields:[]},st)){st.battle.mechanics[dep]={enabled:false};drop.push(dep);}}
    if(openEffect===id)openEffect='';msg=`${effectLabel(m)} removed from ${st.id}. Save Draft or Publish.`;
   }else if(a==='effect-reset'){st.battle.mechanics[id]={enabled:true};msg=`${effectLabel(m)} reset to defaults. Save Draft or Publish.`;}
   else if(a==='effect-edit'){openEffect=openEffect===id?'':id;renderFields();return;}
@@ -411,6 +425,10 @@ function editorAction(event){const btn=event.target.closest('button[data-action]
   for(const target of battleStages(ch)){if(target===st)continue;target.battle.mechanics ||= {};
    for(const id of ids){if(st.battle.mechanics?.[id])target.battle.mechanics[id]=JSON.parse(JSON.stringify(st.battle.mechanics[id]));else delete target.battle.mechanics[id];}}
   markDirty();renderFields();status(`Effects copied from ${st.id} to the other stages. Save Draft or Publish.`,false,true);return;
+ }
+ if(a==='region-plan'){
+  const ch=currentChapter(),name=territoryName(ch?.id);if(!ch||!confirm(`Set up ${name}?\n\nStages ${ch.id}-1 to ${ch.id}-5 get the planned effects: one new effect per stage, keeping the earlier ones. Missing stages are added. Names, bosses, pictures and speeds of existing stages stay the same.`))return;
+  const added=applyRegion(ch);markDirty();render();status(`${name} is set up${added?` · ${added} stage${added===1?'':'s'} added`:''}. Save Draft or Publish to apply.`,false,true);return;
  }
  if(a==='copy-ch1-mechanics'){
   if(ch.id!=='1'||!st)return;

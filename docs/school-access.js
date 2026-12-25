@@ -4,12 +4,12 @@
  'use strict';
  const P=w.RPG_SCHOOL_POLICY,C=w.RPG_SCHOOL_CLOCK;
  if(!P||!C)throw Error('School access files missing.');
- const STORE='typing.school.schedule.v1',OFF='typing.school.offline.v1',GRACE=60000;
+ const STORE='typing.school.schedule.v1',OFF='typing.school.offline.v1',GRACE=60000,COUNTDOWN=5*P.MIN;
  const game=C.gameClock(w,()=>{if(active&&performance.now()>=nextCheck)refresh();});
  const perf=()=>performance.now(),handout=location.pathname.endsWith('/tutorial.html');
  let active=false,grade='',cardId='',staff=false,policy=null,plan=null,anchor=null,server=false,onlineSession=false,latestSerial=0;
  let sampled=false,seenServer=false,lostAt=null,network=null,unsub=null,busy=null,lastProbe=-Infinity,unverified=true;
- let host,notice,screen,paused=false,reason='',retryAt=0,resuming=0,awaitResume=false,hook=null,priorFocus=null;
+ let host,notice,screen,lockTimer,lockTime,paused=false,reason='',retryAt=0,resuming=0,awaitResume=false,hook=null,priorFocus=null;
  let previous=0,nextCheck=Infinity,refreshing=false,deadline=0,alarm=null,needLesson=false,staleClock=false,hiddenAt=0;
  let snapshot=null,offlineStart=0,pausedAnimations=[],protectedRanked=false;
  let planDirty=true,planPolicy=null;
@@ -24,12 +24,20 @@
  function mount(){
   if(host)return;
   host=document.createElement('div');host.id='schoolAccess';
-  host.innerHTML='<aside id="schoolNotice" hidden></aside><dialog id="schoolScreen" role="dialog" aria-modal="true" aria-labelledby="schoolTitle" hidden>'+
+  host.innerHTML='<div id="schoolLockTimer" lang="ja" role="timer" aria-live="off" hidden>'+
+   '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 8V6a4 4 0 0 1 8 0v2"/><rect x="3.5" y="8" width="13" height="10" rx="2"/><path d="M10 12v2"/></svg>'+
+   '<span>ロックまであと</span> <b id="schoolLockTime"></b></div>'+
+   '<aside id="schoolNotice" hidden></aside><dialog id="schoolScreen" role="dialog" aria-modal="true" aria-labelledby="schoolTitle" hidden>'+
    '<div class="sc-window"><div class="sc-head"><span>KURO CH. &nbsp; / &nbsp; SCHOOL ACCESS</span><span>JST</span></div><div class="sc-body">'+
    '<img class="sc-kurone" src="assets/ranked/tutorial-chibi.webp" width="421" height="400" alt="" draggable="false"><div class="sc-copy"><div id="schoolLabel"></div><h1 id="schoolTitle" lang="ja" aria-live="polite" aria-atomic="true"></h1>'+
    '<p id="schoolMessage"></p><strong id="schoolCounter"></strong><div class="sc-controls"><button id="schoolResume" hidden>RESUME · 再開</button>'+
    '<button id="schoolRetry" hidden>RETRY · 再接続</button><button id="schoolLeave" hidden>MODE SELECT · 戻る</button></div></div></div></div></dialog>';
   document.documentElement.appendChild(host);screen=host.querySelector('#schoolScreen');notice=host.querySelector('#schoolNotice');
+  lockTimer=host.querySelector('#schoolLockTimer');lockTime=host.querySelector('#schoolLockTime');
+  // The 6★ selector and Mint use native dialogs, above ordinary fixed elements.
+  document.addEventListener('toggle',e=>{
+   if(e.target?.localName==='dialog'&&e.target.open&&!lockTimer.hidden)raiseTimer();
+  },true);
   screen.addEventListener?.('cancel',e=>e.preventDefault());
   host.querySelector('img').onerror=e=>{e.target.hidden=true;};
   host.querySelector('#schoolResume').onclick=()=>{if(!reason&&awaitResume&&!resuming){resuming=perf()+3000;refresh();}};
@@ -103,7 +111,33 @@
   priorFocus=null;
  }
  function write(el,value){if(el.textContent!==value)el.textContent=value;}
+ function raiseTimer(){
+  if(!lockTimer.showPopover)return;
+  try{
+   if(lockTimer.popover)lockTimer.hidePopover();
+   lockTimer.popover='manual';lockTimer.showPopover();
+  }catch{lockTimer.removeAttribute('popover');} // Retain the fixed fallback.
+ }
+ // Display only. Use the effective class deadline, never the pausable battle clock.
+ function showCountdown(left){
+  const visible=left>0&&left<COUNTDOWN;
+  if(!visible){
+   if(!lockTimer.hidden){
+    if(lockTimer.popover)lockTimer.removeAttribute('popover');
+    lockTimer.hidden=true;write(lockTime,'');
+    document.documentElement.classList.remove('sc-countdown');
+   }
+   return;
+  }
+  write(lockTime,remaining(left));
+  if(lockTimer.hidden){
+   lockTimer.hidden=false;
+   document.documentElement.classList.add('sc-countdown');
+   if(document.querySelector?.('body dialog[open]'))raiseTimer();
+  }
+ }
  function render(now,s){
+  showCountdown(paused||!s?0:s.all.at-now);
   const rank=s?.ranked;
   if(paused){
    notice.hidden=true;
@@ -168,7 +202,7 @@
   if(!active||!host)return;
   if(staff){
    if(snapshot?.ranked?.blocked){snapshot=null;hook?.changed?.();}
-   nextCheck=Infinity;reason='';if(paused)thaw();notice.hidden=true;snapshot=null;
+   nextCheck=Infinity;reason='';if(paused)thaw();showCountdown(0);notice.hidden=true;snapshot=null;
    needLesson=false;for(const done of waiters)done();waiters.clear();return;
   }
   const t=perf(),now=trustedNow();

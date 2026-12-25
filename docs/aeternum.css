@@ -1,0 +1,184 @@
+/* v212 Territory 5 · Aeternum: obsidian with light inside, white cloth, an eclipse over an inner sea.
+ * Crystals, spires and the sea are cut from the territory's own art.
+ * The Japanese and the English always stay readable: crystal closes in from the ends and the middle, never over the letters.
+ */
+:root{--ae-gold:#f0b45c;--ae-pale:#fff3dc;--ae-disp:var(--fx-font,system-ui,sans-serif);--ae-jp:"Noto Sans JP",system-ui,sans-serif}
+
+/* ---------- plates ---------- */
+:root body.adventure-client #wordLane#wordLane .word:is(.ae-crystal,.ae-source,.ae-echo,.ae-recon){padding:0 20px!important;overflow:visible}
+:root body.adventure-client #wordLane#wordLane .word.ae-recon{padding:0 24px!important}
+#wordLane .word:is(.ae-crystal,.ae-source,.ae-echo,.ae-recon)>:is(.prompt,.right){position:relative;z-index:3}
+body.adventure-client #wordLane .word.ae-crystal{background:linear-gradient(90deg,#0b0a0bd9 0,#0b0a0ba6 24%,#0b0a0b00 40% 60%,#0b0a0ba6 76%,#0b0a0bd9),#0b0a0b url(assets/aeternum/facets.webp) center/100% 100%!important;border:1px solid #b6aca8!important;outline:1px solid #000;box-shadow:inset 0 1px 0 #ffffff80,inset 0 -9px 12px -8px #000,0 0 12px #ff9d2e40,0 3px 10px #000b!important}
+body.adventure-client #wordLane .word.ae-source{background:linear-gradient(90deg,#2a1303e0,#4d2806b3 26%,#a35d12b3 50%,#4d2806b3 74%,#2a1303e0),#0b0a0b url(assets/aeternum/facets.webp) center/100% 100%!important;border:1px solid #ffb347!important;outline:1px solid #2a1303;box-shadow:inset 0 0 14px #ff9d2e66,0 0 14px #ff9d2e55!important}
+body.adventure-client #wordLane .word.ae-crystal :is(.prompt,.answer){color:#d9d2cd!important;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 6px #000!important}
+body.adventure-client #wordLane .word.ae-source :is(.prompt,.answer){color:#fff6e4!important;text-shadow:0 0 3px #1c0d02,0 1px 3px #1c0d02!important}
+body.adventure-client #wordLane .word.ae-crystal[data-crack] :is(.prompt,.answer){color:#fff6e4!important}
+.ae-mark{position:absolute;inset:0;z-index:1;pointer-events:none;font-style:normal}
+.ae-mark>*{position:absolute;text-decoration:none}
+/* light inside: every crack lets more of it out */
+.ae-veins{inset:0;background:url(assets/aeternum/veins.webp) center/100% 100%;opacity:.16;transition:opacity .25s}
+.word[data-crack="1"]>.ae-mark>.ae-veins{opacity:.62}.word[data-crack="2"]>.ae-mark>.ae-veins{opacity:1}.ae-source>.ae-mark>.ae-veins{opacity:.85}
+.ae-pulse{inset:-1px;box-shadow:0 0 18px 2px #ffae42;animation:ae-pulse 1.15s ease-in-out infinite alternate}
+@keyframes ae-pulse{from{opacity:.15}to{opacity:1}}
+.ae-cap{width:60px;height:56px;top:50%;margin-top:-28px;background:url(assets/aeternum/cap.webp) center/100% 100% no-repeat}
+.ae-mark>.ae-cap.l{left:-32px}.ae-mark>.ae-cap.r{right:-32px;transform:scaleX(-1)}
+.ae-mark.is-in>.ae-cap.l{animation:ae-cap-l .5s .12s cubic-bezier(.1,.8,.2,1) backwards}.ae-mark.is-in>.ae-cap.r{animation:ae-cap-r .5s .12s cubic-bezier(.1,.8,.2,1) backwards}
+@keyframes ae-cap-l{from{transform:translateX(34px) scale(.1,.4);opacity:0}}
+@keyframes ae-cap-r{from{transform:translateX(-34px) scale(-.1,.4);opacity:0}}
+
+/* centrepiece, in the free space between the two languages */
+.ae-centre{position:absolute;left:50%;top:50%;z-index:2;transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:none;font-style:normal}
+.ae-centre.is-none{display:none}
+.ae-heart{width:34px;height:62px;background:url(assets/aeternum/heart.webp) center/contain no-repeat}
+.ae-centre.is-crystal::before,.ae-centre.is-source::before{content:"";position:absolute;inset:4px -34px;background:radial-gradient(ellipse at center,#ffb14c66,#ffb14c00 68%)}
+.ae-centre>*{position:relative}
+.ae-heart.is-amber{width:29px;height:62px;background-image:url(assets/aeternum/amber.webp);filter:drop-shadow(0 0 6px #ffae42)}
+.ae-ringlet{width:30px;height:30px;border-radius:50%;background:#060506;box-shadow:0 0 0 1.5px #ffe9c4,0 0 9px 2px #ffd28a,0 0 0 5px #ffffff14}
+.ae-seal{position:relative;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#fff6df 0 6%,#ffb95e 9%,#120d0a 17%,#0b090a 62%,#ffb95e 66%,#ffb95e00 80%)}
+.ae-seal::before,.ae-seal::after{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;width:1.5px;margin-left:-.75px;background:linear-gradient(#e0912f00,#e0912f,#fff0cd 50%,#e0912f,#e0912f00)}.ae-seal::after{transform:rotate(90deg);opacity:.8}
+
+/* label chips, with one diamond for every word still to clear */
+.ae-chip{position:absolute;right:24px;top:-9px;z-index:4;display:flex;align-items:center;gap:4px;height:12px;padding:0 9px;color:var(--ae-pale);background:#0b0a0b;font:800 8px/12px var(--ae-disp);font-style:normal;letter-spacing:.16em;white-space:nowrap;pointer-events:none;box-shadow:0 0 0 1px #8b7a6a}
+/* on the stack the label would lie on the word above: the glow says it for a source, a crystal keeps its count inside the row */
+.word.landed>.ae-chip.is-source{display:none}.word.landed>.ae-chip.is-crystal{top:9px;right:34%;z-index:2}
+.ae-chip s{width:7px;height:7px;transform:rotate(45deg);background:linear-gradient(135deg,#ffe7b5,#f29a2b);box-shadow:0 0 5px #ffae42;text-decoration:none}
+.ae-chip s.is-gone{animation:ae-gone .4s ease-out both}
+@keyframes ae-gone{0%{transform:rotate(45deg) scale(1.9)}100%{transform:rotate(45deg) scale(.55);background:#4b423e;box-shadow:none;opacity:.55}}
+.ae-chip.is-source{background:#f7a63a;color:#241002;box-shadow:0 0 0 1px #2a1303}
+.ae-chip.is-echo{background:#f1ecf8;color:#2b2438;box-shadow:0 0 0 1px #a99ac6}
+.ae-chip.is-recon{background:#17120f;color:#ffdca6;box-shadow:0 0 0 1px #c9852e}
+#wordLane .word.ae-denied{animation:ae-deny .4s linear}
+#wordLane .word.ae-denied>.ae-chip{background:#fff3dc;color:#241002}
+@keyframes ae-deny{0%,100%{margin-left:0}20%{margin-left:-5px}45%{margin-left:4px}70%{margin-left:-2px}}
+
+/* Echo: a word made of light, not quite in one place */
+body.adventure-client #wordLane .word.ae-echo{background:linear-gradient(90deg,#3a3352e6,#6b6188d9 30%,#8e86a8cc 50%,#6b6188d9 70%,#3a3352e6)!important;border:1px solid #efe9ff!important;box-shadow:inset 0 0 16px #ffffff40,0 0 14px #cfc2f266!important}
+body.adventure-client #wordLane .word.ae-echo :is(.prompt,.answer,.answer.bn-mask){color:#fff!important;text-shadow:0 0 3px #1c1730,0 1px 3px #1c1730!important}
+.ae-ghost{inset:0;border:1px solid #fff;background:linear-gradient(90deg,#ffd9b040,#e6d4ff33 35%,#cfeaff33 65%,#ffe3f040)}
+.ae-ghost.a{transform:translate(-9px,-4px);opacity:.5}.ae-ghost.b{transform:translate(9px,4px);opacity:.5}
+.ae-mark.is-in>.ae-ghost.a{animation:ae-ga 2.4s ease-in-out infinite alternate}.ae-mark.is-in>.ae-ghost.b{animation:ae-gb 2.4s ease-in-out infinite alternate}
+@keyframes ae-ga{from{transform:translate(-15px,-5px);opacity:.25}to{transform:translate(-3px,-1px);opacity:.7}}
+@keyframes ae-gb{from{transform:translate(15px,5px);opacity:.25}to{transform:translate(3px,1px);opacity:.7}}
+.ae-scan{inset:0;background:repeating-linear-gradient(0deg,#ffffff1f 0 1px,#0000 1px 4px)}
+
+/* Preserved: white cloth, black ribbon, an eclipse for a seal */
+body.adventure-client #wordLane .word.ae-recon{background:linear-gradient(180deg,#ffffffb3,#fff0 45%),repeating-linear-gradient(90deg,#00000009 0 1px,#0000 1px 4px),linear-gradient(90deg,#d5cbc3,#f3ece5 18%,#e9e0d8 50%,#f3ece5 82%,#d5cbc3)!important;border:1px solid #fff!important;outline:1px solid #b98336;box-shadow:inset 0 -7px 9px -7px #8d7c6f,0 0 14px #ffc87866,0 3px 10px #0009!important}
+body.adventure-client #wordLane .word.ae-recon :is(.prompt,.answer,.answer.bn-mask){color:#17120f!important;text-shadow:none!important}
+.ae-ribbon{top:-3px;bottom:-9px;width:13px;background:linear-gradient(90deg,#0d0b0c,#2c282b 45%,#0d0b0c);clip-path:polygon(0 0,100% 0,100% 74%,50% 100%,0 74%)}
+.ae-ribbon::after{content:"";position:absolute;left:4px;right:4px;top:8px;height:2px;background:#c43a2e}
+.ae-ribbon.l{left:3px}.ae-ribbon.r{right:3px}
+.ae-mark.is-in>.ae-ribbon{animation:ae-rib .5s .3s cubic-bezier(.2,.8,.2,1) backwards;transform-origin:50% 0}@keyframes ae-rib{from{transform:scaleY(0)}}
+body.adventure-client #wordLane .word:is(.ae-recon,.ae-echo){animation:ae-form .75s ease-out backwards}@keyframes ae-form{0%{opacity:0}45%{opacity:.25}100%{opacity:1}}
+
+/* missing letters: cells that hold a light instead of a letter */
+#wordLane .word.ae-echo .bn-gap{border-bottom:2px solid #fff;box-shadow:0 0 6px #d9c9ff}#wordLane .word.ae-echo .bn-gap::before{background:#fff;opacity:.8}
+#wordLane .word.ae-recon .bn-gap{border-bottom:2px solid #6d4716;box-shadow:none}#wordLane .word.ae-recon .bn-gap::before{background:#c9772a;opacity:.9}
+#wordLane .word.ae-hint .answer{animation:bn-hint .7s ease-out}
+body.adventure-client #wordLane .word.ae-fell{background:linear-gradient(90deg,#160d08,#6b3508 45%,#3a1c04 55%,#160d08)!important;border-color:#ffb347!important;box-shadow:0 0 14px #ff9d2e88!important}
+
+/* a word that also carries an operator's own mark keeps the operator's plate */
+.word:is([class*="operator-"],[class*="s2-m"])>.ae-centre,.word:is([class*="operator-"],[class*="s2-m"])>.ae-mark>:is(.ae-ribbon,.ae-ghost,.ae-cap){display:none}
+body.adventure-client #wordLane .word.ae-recon:is([class*="operator-"],[class*="s2-m"],[class*="yv-"],[class*="heart-"]){background:linear-gradient(90deg,#17120f,#33291f 50%,#17120f)!important}
+body.adventure-client #wordLane .word.ae-recon:is([class*="operator-"],[class*="s2-m"],[class*="yv-"],[class*="heart-"]) :is(.prompt,.answer,.answer.bn-mask){color:#fff3dc!important;text-shadow:0 1px 3px #000!important}
+#wordLane .word.ae-recon:is([class*="operator-"],[class*="s2-m"],[class*="yv-"],[class*="heart-"]) .bn-gap{border-bottom-color:#f0b45c}
+
+/* ---------- flying pieces ---------- */
+.ae-layer{position:absolute;inset:0;z-index:9000;overflow:visible;pointer-events:none;font-style:normal}
+.ae-layer>*{position:absolute;pointer-events:none;font-style:normal}
+.ae-ray{width:5px;transform-origin:50% 0;background:linear-gradient(180deg,#fff0,#ffcf87 30%,#fff);box-shadow:0 0 12px 2px #ffae4299}
+.ae-line{height:3px;background:#fff;box-shadow:0 0 10px 2px #ffffffb0,0 0 24px 4px #ffc878aa}.ae-line.is-gold{background:#ffe2a0;box-shadow:0 0 14px 3px #ffae42cc}
+.ae-static{background:repeating-linear-gradient(0deg,#fff6 0 1px,#0000 1px 3px,#0008 3px 5px),repeating-linear-gradient(90deg,#fff7 0 5px,#0000 5px 17px,#ffb95e66 17px 21px,#0000 21px 48px)}
+.ae-mote{width:7px;height:7px;background:radial-gradient(circle,#fffdf3 0 22%,#ffc661 45%,#ffa52a00 72%)}
+.ae-mote.m1{width:9px;height:2px;background:#ffd58a;box-shadow:0 0 5px #ffae42}.ae-mote.m2{width:5px;height:5px;background:#ffe9bd;box-shadow:0 0 6px #ffae42}
+.ae-shard{width:40px;height:27px;background:url(assets/aeternum/shard.webp) center/contain no-repeat}.ae-shard.s1{background-image:url(assets/aeternum/shard2.webp)}.ae-shard.s2{background-image:url(assets/aeternum/shard3.webp)}
+.ae-curtain{background:radial-gradient(ellipse 50% 24% at center,#fff 0 30%,#fff0),linear-gradient(90deg,#ffb3b3,#ffe6a6 22%,#d3fbe6 42%,#cfe4ff 62%,#ead0ff 82%,#ffc9ea);-webkit-mask:radial-gradient(ellipse 50% 50% at center,#000 0 22%,#0000);mask:radial-gradient(ellipse 50% 50% at center,#000 0 22%,#0000)}
+.ae-flash{background:url(assets/aeternum/veins.webp) center/100% 100%,radial-gradient(ellipse at center,#ffedc9cc,#ffae4255 50%,#ffae4200 75%)}
+.ae-double{border:1px solid #fff;background:linear-gradient(90deg,#ffd9b055,#ffffff80 50%,#cfd6ff55)}
+.ae-spire{aspect-ratio:236/430;transform-origin:50% 100%;background:url(assets/aeternum/spires.webp) center/contain no-repeat;filter:drop-shadow(0 0 7px #ff9d2e88)}
+.ae-layer .ae-cap{margin:0}
+.ae-root{width:40px}.ae-root svg{display:block;fill:none;stroke-linejoin:bevel;overflow:visible}
+.ae-ripple{width:150%;height:62%;border-radius:50%;border:3px solid #ffe2a8;box-shadow:0 0 26px 6px #ffae4288,inset 0 0 40px 8px #ffae4266}
+
+/* ---------- the room ---------- */
+body.adventure-client.ae-stage #wordLane:not(.operator-foxfire-active,.operator-frozen-domain,.operator-sovereign-guard,.operator-lupa-focus){border-color:#a07a4c}
+.ae-trim{position:absolute;inset:-1px;z-index:1;pointer-events:none}
+.ae-trim u{position:absolute;width:74px;height:74px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 74 74' fill='none'%3E%3Cpath d='M1 73V1H73' stroke='%23fff3dc' stroke-width='2'/%3E%3Cpath d='M8 66A58 58 0 0 1 66 8' stroke='%23f0b45c' stroke-width='1.6' stroke-dasharray='30 8 26 6 40'/%3E%3Cpath d='M15 62A47 47 0 0 1 62 15' stroke='%23f0b45c' stroke-opacity='.6' stroke-dasharray='14 30'/%3E%3Cpath d='M19 19l9 9M29 13v7M13 29h7' stroke='%23f0b45c' stroke-width='1.4'/%3E%3Cpath d='M1 1L15 5 5 15Z' fill='%230b0a0b' stroke='%23f0b45c'/%3E%3C/svg%3E")}
+.ae-trim u:nth-child(1){left:0;top:0}.ae-trim u:nth-child(2){right:0;top:0;transform:scaleX(-1)}.ae-trim u:nth-child(3){left:0;bottom:0;transform:scaleY(-1)}.ae-trim u:nth-child(4){right:0;bottom:0;transform:scale(-1)}
+body.ae-stage:has(.s2-status:not([hidden])) .ae-trim u:nth-child(-n+2){opacity:.35}
+/* the field is taken over from the ground up */
+.ae-ground{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;contain:strict}
+.ae-ground u{position:absolute;bottom:0;width:44%;aspect-ratio:340/190;background:url(assets/aeternum/bank.webp) 0 100%/100% 100% no-repeat;transform:translateY(100%);transition:transform .9s cubic-bezier(.2,.7,.2,1);text-decoration:none}
+.ae-ground .l{left:0}.ae-ground .r{right:0;transform:translateY(100%) scaleX(-1)}
+.ae-ground[data-level="1"] .l{transform:translateY(66%)}.ae-ground[data-level="1"] .r{transform:translateY(66%) scaleX(-1)}
+.ae-ground[data-level="2"] .l{transform:translateY(42%)}.ae-ground[data-level="2"] .r{transform:translateY(42%) scaleX(-1)}
+.ae-ground[data-level="3"] .l{transform:translateY(20%)}.ae-ground[data-level="3"] .r{transform:translateY(20%) scaleX(-1)}
+.ae-ground[data-level="4"] .l{transform:none}.ae-ground[data-level="4"] .r{transform:scaleX(-1)}
+
+/* beside the boss only: moving anything behind the lane would redraw its blurred glass on every frame */
+.ae-drift{position:absolute;top:0;bottom:0;right:0;width:27%;z-index:3;overflow:hidden;pointer-events:none;contain:strict;font-style:normal}
+.ae-drift>*{position:absolute;text-decoration:none}
+.ae-drift u{background:url(assets/aeternum/shard3.webp) center/contain no-repeat;animation:ae-bob 6s ease-in-out infinite alternate}
+.ae-drift .a{left:6%;top:16%;width:34px;height:46px}.ae-drift .b{right:7%;top:30%;width:52px;height:36px;background-image:url(assets/aeternum/shard2.webp);animation-duration:7.5s;animation-delay:-3s}.ae-drift .c{left:10%;top:58%;width:26px;height:36px;animation-duration:5s;animation-delay:-2s;opacity:.85}
+@keyframes ae-bob{from{transform:translateY(-9px) rotate(-5deg)}to{transform:translateY(10px) rotate(6deg)}}
+.ae-drift s{bottom:-10px;width:5px;height:5px;background:#ffe2a8;box-shadow:0 0 7px 1px #ffae42;opacity:0;animation:ae-rise 9s linear infinite}
+.ae-drift s:nth-of-type(1){left:12%}.ae-drift s:nth-of-type(2){left:30%;animation-delay:-5s;width:3px;height:3px}.ae-drift s:nth-of-type(3){left:48%;animation-delay:-2.5s;width:9px;height:2px}.ae-drift s:nth-of-type(4){left:64%;animation-delay:-7s}.ae-drift s:nth-of-type(5){left:78%;animation-delay:-3.5s;width:3px;height:3px}.ae-drift s:nth-of-type(6){left:90%;animation-delay:-6s;width:8px;height:2px}
+@keyframes ae-rise{0%{transform:none;opacity:0}12%{opacity:.9}80%{opacity:.7}100%{transform:translate3d(18px,-88vh,0);opacity:0}}
+.ae-drift.is-still u{animation:none}
+
+/* 5-5: rings turn behind the boss, and a voice that does not hurry */
+.ae-halo{position:absolute;left:50%;top:44%;height:104%;aspect-ratio:1;z-index:0;transform:translate(-50%,-50%);pointer-events:none;font-style:normal;animation:ae-appear 1.2s ease-out backwards}
+.ae-halo svg{display:block;width:100%;height:100%;animation:ae-turn 60s linear infinite}
+.ae-halo.is-still,.ae-halo.is-still svg{animation:none}
+.ae-halo[data-gate="0"]{opacity:.55}.ae-halo[data-gate="1"]{opacity:.8}
+@keyframes ae-appear{from{opacity:0;transform:translate(-50%,-50%) scale(.6)}}
+@keyframes ae-turn{to{transform:rotate(360deg)}}
+.ae-voice{position:absolute;left:2%;right:2%;bottom:24%;z-index:6;display:grid;gap:1px;padding:9px 12px 8px;text-align:center;pointer-events:none;font-style:normal;color:#fffaf0;background:linear-gradient(90deg,#0b0a0b00,#0b0a0bee 14% 86%,#0b0a0b00);border-block:1px solid;border-image:linear-gradient(90deg,#fff0,#fff 30%,#ffc878 50%,#fff 70%,#fff0) 1;animation:ae-say 4.2s ease-in-out both}
+.ae-voice b{word-break:auto-phrase;text-wrap:balance;font:600 16px/23px var(--ae-jp);letter-spacing:.06em}.ae-voice small{font:500 11px/15px var(--ae-disp);letter-spacing:.05em;color:#e9d7bb}
+.ae-voice.is-still{animation:none}
+@keyframes ae-say{0%{opacity:0;transform:translateY(6px)}14%,84%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-4px)}}
+.ae-tip{position:absolute;left:4%;right:4%;bottom:5%;z-index:7;padding:7px 12px 8px;background:#100d0df2;border:1px solid #f0b45c;box-shadow:inset 0 0 0 2px #100d0d,inset 0 0 0 3px #fff3dc33;color:#fff6e6;text-align:center;font-style:normal;animation:ae-form .5s ease-out backwards}
+.ae-tip b{display:block;font:800 12px/17px var(--ae-disp);letter-spacing:.18em;color:#ffcf87}.ae-tip span{display:block;word-break:auto-phrase;text-wrap:balance;font:700 14px/20px var(--ae-jp)}
+
+/* ---------- Resonance: the inner sea ---------- */
+#wordLane[data-aeternum="resonance"] .word{opacity:.42}
+.ae-panel{position:absolute;inset:0;z-index:9300;overflow:hidden;pointer-events:none;font-style:normal;transition:opacity .32s ease-in;container-type:size}
+.ae-panel i{font-style:normal}
+.ae-world{position:absolute;top:0;left:50%;height:max(100cqh,78.4cqw);aspect-ratio:980/768;transform:translateX(-50%);container-type:size;animation:ae-open .5s cubic-bezier(.2,.8,.2,1) backwards;transform-origin:50% 70%}
+@keyframes ae-open{0%{transform:translateX(-50%) scale(1.1,.006)}30%{transform:translateX(-50%) scale(1.1,.012)}100%{transform:translateX(-50%)}}
+.ae-sea{position:absolute;inset:0;background:url(assets/aeternum/scene.webp) center/100% 100%;-webkit-mask:linear-gradient(90deg,#0009,#000 9% 91%,#0009);mask:linear-gradient(90deg,#0009,#000 9% 91%,#0009)}
+.ae-flare{position:absolute;left:50%;top:27.3%;width:46%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle closest-side,#0000 0 64%,#fff6df 66%,#ffc26bb3 69%,#ffae4240 80%,#ffae4200);opacity:0;transition:opacity .3s}
+.ae-void{position:absolute;inset:0;background:radial-gradient(ellipse 90% 60% at 50% 68%,#fff7ea,#ffe9cb80 45%,#fff0);opacity:0;animation:ae-void .9s ease-out backwards}
+@keyframes ae-void{0%{opacity:.75}100%{opacity:0}}
+.ae-ring{position:absolute;left:50%;top:27.3%}
+.ae-tick{position:absolute;left:0;top:0;transform:rotate(var(--a))}
+.ae-tick u{position:absolute;left:-1.5cqh;top:-25.5cqh;width:3cqh;height:7cqh;background:linear-gradient(100deg,#fff6e0,#f2a53a 45%,#3a2009 47%,#8a5312);clip-path:polygon(50% 0,100% 36%,50% 100%,0 36%);filter:drop-shadow(0 0 5px #ffae42);transition:transform .35s ease-in,opacity .35s ease-in}
+.ae-tick.is-out u{transform:translateY(-2.5cqh) scale(.4);opacity:.22}
+.is-low .ae-tick:not(.is-out) u{animation:ae-pulse .3s ease-in-out infinite alternate}
+.ae-core{position:absolute;left:50%;top:27.3%;width:36cqh;height:36cqh;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1cqh;text-align:center;color:#fffaf0}
+.ae-core b{font:700 max(9px,2.1cqh)/1.3 var(--ae-disp);letter-spacing:.34em;margin-right:-.34em;color:#ffcf87}
+.ae-core strong{max-width:32cqh;word-break:auto-phrase;text-wrap:balance;font:700 clamp(24px,7.4cqh,46px)/1.18 var(--ae-jp);text-shadow:0 0 14px #ffb95e88}.ae-core strong.is-long{font-size:clamp(18px,5cqh,31px)}.ae-core strong.is-xl{font-size:clamp(14px,3.7cqh,23px)}
+.ae-core em{min-height:1.2em;font:600 max(13px,3.3cqh)/1.2 var(--ae-disp);font-style:normal;font-variant-numeric:tabular-nums;color:#ffdca6}
+.is-low .ae-core em{color:#ff8d63}
+/* typed letters stand on the horizon; the water gives them back */
+.ae-typed{position:absolute;left:50%;bottom:29.6%;transform:translateX(-50%);font:800 clamp(24px,8.2cqh,52px)/1 var(--ae-disp);letter-spacing:.06em;white-space:pre;color:#fff;text-shadow:0 0 12px #ffb95e,0 0 2px #2a1303,0 2px 6px #000}
+.ae-typed::after{content:attr(data-t);position:absolute;left:0;top:100%;transform:scaleY(-.82);transform-origin:50% 45%;color:#ffd9a0;opacity:.34;text-shadow:none}
+.ae-typed.is-long{font-size:clamp(17px,5.4cqh,34px)}.ae-typed.is-empty{opacity:.5}
+.ae-panel p{position:absolute;left:0;right:0;bottom:1.2%;margin:0;padding:2px 0;background:linear-gradient(90deg,#0a070800,#0a0708b3 25% 75%,#0a070800);text-align:center;font:600 clamp(13px,3.5cqh,19px)/1.4 var(--ae-jp);letter-spacing:.06em;color:#fffaf0;text-shadow:0 0 6px #000,0 1px 4px #000}
+.ae-panel.is-close .ae-typed{animation:ae-near .45s ease-out}@keyframes ae-near{0%{transform:translateX(-52%)}30%{transform:translateX(-48%)}60%{transform:translateX(-51%)}100%{transform:translateX(-50%)}}
+.ae-panel.is-won .ae-flare{opacity:1}
+.ae-panel.is-won .ae-typed{color:#fff3cf;animation:ae-lit .5s ease-out}@keyframes ae-lit{0%{transform:translateX(-50%) scale(1.24)}100%{transform:translateX(-50%)}}
+.ae-panel.is-leaving{opacity:0}
+/* forgotten: the light goes out and crystal closes over the water */
+.ae-abyss{position:absolute;bottom:0;width:58%;height:64%;background:url(assets/aeternum/bank.webp) 0 100%/100% 100% no-repeat;transform:translateY(102%);visibility:hidden;filter:brightness(.72)}
+.ae-abyss.l{left:2%}.ae-abyss.r{right:2%;transform:translateY(102%) scaleX(-1)}
+.ae-panel.is-lost .ae-sea{opacity:.42}.ae-panel.is-lost .ae-flare{opacity:0}.ae-panel.is-lost .ae-world{background:radial-gradient(ellipse at 50% 40%,#0a0708 40%,#0a070800 72%)}
+.ae-panel.is-lost .ae-abyss{visibility:visible;animation:ae-close-l .7s cubic-bezier(.1,.8,.2,1) both}.ae-panel.is-lost .ae-abyss.r{animation-name:ae-close-r}
+@keyframes ae-close-l{to{transform:none}}@keyframes ae-close-r{to{transform:scaleX(-1)}}
+.ae-panel.is-lost .ae-typed{z-index:2;color:#ffcf87;text-shadow:0 0 10px #ff9d2e,0 0 5px #000,0 0 14px #000}.ae-panel.is-lost .ae-tick u{opacity:.12}.ae-panel.is-lost p{z-index:2}
+
+/* ---------- lighter and still versions ---------- */
+:root[data-motion=lite] :is(.ae-pulse,.ae-ghost,.ae-halo svg){animation:none!important}:root[data-motion=lite] .ae-pulse{opacity:.7}
+:root[data-motion=reduced] :is(.ae-mark *,.ae-chip s,.ae-world,.ae-void,.ae-tick u,.ae-typed,.ae-abyss,.ae-tip,.ae-halo){animation:none!important}
+:root[data-motion=reduced] :is(.ae-ground u,.ae-panel,.ae-tick u){transition:none}:root[data-motion=reduced] body.adventure-client #wordLane .word:is(.ae-recon,.ae-echo,.ae-denied){animation:none}
+:root[data-motion=reduced] .ae-pulse{opacity:.7}:root[data-motion=reduced] .ae-panel.is-lost .ae-abyss.l{transform:none}:root[data-motion=reduced] .ae-panel.is-lost .ae-abyss.r{transform:scaleX(-1)}
+@media (prefers-reduced-motion:reduce){.ae-mark *,.ae-chip s,.ae-world,.ae-void,.ae-tick u,.ae-typed,.ae-tip,.ae-halo,.ae-halo svg,.ae-drift>*{animation:none!important}}
