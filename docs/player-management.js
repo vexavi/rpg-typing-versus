@@ -1,7 +1,7 @@
 import {googleTeacher,currentTeacher,teacherSignOut,errorMessage,listCards} from './cloud-api.js?v=170';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
-import {combineProgress} from './conquest-progress.mjs?v=132.0';
+import {combineProgress} from './conquest-progress.mjs?v=223';
 import './conquest-map.js?v=209';
 const $=id=>document.getElementById(id),db=getFirestore(getApp()),uid='1BsaIx7kcfUSRO3rhNbHsJPRHkw1';let teacher=null,busy=false;
 const status=x=>$('status').textContent=x;

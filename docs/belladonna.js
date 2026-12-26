@@ -26,7 +26,7 @@
  const GATES=[.75,.5,.25],SPEED_CAP=1.6,FREE_TRIES=3,WAIT_INPUT=4,LEAD=1.2,BREATH=12,REVEAL=3,REVEAL_OK=.9;
  const isLetter=c=>/[a-z0-9]/i.test(c);
  const letters=s=>[...String(s||'')].filter(isLetter).length;
- const normalize=s=>String(s??'').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'').trim().toLowerCase().replace(/\s+/g,' ').replace(/[.,!?;:]+$/g,'');
+ const normalize=s=>String(s??'').replace(/[\u2018\u2019\u201A\u201B\u2032\u02BC\u0060\u00B4]/g,"'").normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC').replace(/[\u2010-\u2015\u2212]/g,'-').replace(/[\u200B-\u200D\uFEFF]/g,'').trim().toLowerCase().replace(/\s+/g,' ').replace(/[.,!?;:\s]+$/g,''); // the same as normalizeAnswer of the engine
  const promptKey=s=>String(s??'').normalize('NFKC').replace(/[\s\u200B-\u200D\uFEFF]/g,'').toLowerCase();
  const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
  // Edits between two spellings; swapping two neighbouring letters counts as one.

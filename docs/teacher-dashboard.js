@@ -5,11 +5,13 @@
  * grades via /api/cards/set-class, coins with a guildCoinGrants receipt, shards on the
  * per-rarity fields, card actions via cloud-api.js.
  */
-await import('./online-spark.js?v=222');
+await import('./online-spark.js?v=224');
 import {currentTeacher,teacherSignOut,createCards,disableCard,enableCard,clearCard,rotateCard,renameCard,cleanName,formatCode,errorMessage} from './cloud-api.js?v=170';
 import {getApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
 import {getFirestore,onSnapshot,doc,collection,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp,writeBatch,query,where,deleteField,orderBy,limit} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+
+import {combineProgress,readClears} from './conquest-progress.mjs?v=223';
 
 const $=id=>document.getElementById(id),db=getFirestore(getApp());
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -31,9 +33,10 @@ function studentRow(code,cardData,p){
    waiting:!c.username&&!!p,was:String(p?.nameReset?.was||''), // v161 name reset: the game asks the student for a new name
    coins:count(r.coins),s4:count(r.shards),s5:count(r.shards5),s6:count(r.shards6),operators:Object.keys(r.owned||{}).length,
    xp:count(p?.adventure?.xp),best:count(p?.adventure?.best_normal),normalClear:!!p?.adventure?.normal_clear,
-   conquest:Array.isArray(p?.story?.completed)?p.story.completed.length:0,passSeason:count(p?.pass?.season),passTier:count(p?.pass?.tier),passPP:count(p?.pass?.pp),tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1,bypass:p?.staffBypass===true,
+   conquest:[...combineProgress(p?.story,[]).completed,...readClears(p?.adventure?.clears)],clearsSaved:!!p?.adventure?.clears, // v223
+   passSeason:count(p?.pass?.season),passTier:count(p?.pass?.tier),passPP:count(p?.pass?.pp),tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1,bypass:p?.staffBypass===true,
    // v222 real play: the last correct word (any mode but Ranked), and the finished games of the Battle Pass record
-   playedAt:count(p?.adventure?.played),passDay:String(p?.pass?.day||''),dayRuns:count(p?.pass?.dayRuns),dayWords:count(p?.pass?.dayWords),week:String(p?.pass?.week||''),weekRuns:count(p?.pass?.weekRuns),weekWords:count(p?.pass?.weekWords),weekDays:count(p?.pass?.weekDays)};
+   playedAt:count(p?.adventure?.played),passDay:String(p?.pass?.day||''),dayRuns:count(p?.pass?.dayRuns),dayWords:count(p?.pass?.dayWords),week:String(p?.pass?.week||''),weekRuns:count(p?.pass?.weekRuns),weekWords:count(p?.pass?.weekWords),weekDays:count(p?.pass?.weekDays),battles:String(p?.adventure?.battles||'')};
 }
 // ---------- v222 who is really playing (no extra Firebase reads: all of it is in the class list) ----------
 const jstDay=(ms=Date.now())=>new Date(ms+9*36e5).toISOString().slice(0,10),isDay=d=>/^\d{4}-\d\d-\d\d$/.test(d);
@@ -49,7 +52,7 @@ const ACTIVITY={today:s=>playedWithin(s,1),week:s=>playedWithin(s,7),quiet:s=>s.
 let playedSort=0; // 0 by ID, 1 newest first, 2 oldest first
 // v158.5 Firebase saver: the class list (about 2 reads per student), the setup check and the Ranked table are kept for a
 // few minutes in this tab, so reopening the dashboard does not download them again. Refresh always reloads them.
-const TD_KEY=k=>'rpgTd:'+(k==='ranked'?'ranked222':k==='students'?'students222':k==='health'?'health200':k);
+const TD_KEY=k=>'rpgTd:'+(k==='ranked'?'ranked222':k==='students'?'students223':k==='health'?'health200':k);
 function tdGet(k,ms){try{const v=JSON.parse(sessionStorage.getItem(TD_KEY(k))||'null');return v&&Date.now()-v.at>=0&&Date.now()-v.at<ms?v.v:null;}catch(_){return null;}}
 function tdSet(k,v){try{sessionStorage.setItem(TD_KEY(k),JSON.stringify({at:Date.now(),v}));}catch(_){}}
 const tdKeepStudents=()=>tdSet('students',students);
@@ -88,7 +91,7 @@ function render(){
   const card=st==='disabled'?'<span class="td-pill off">Disabled</span>':st==='blank'?'<span class="td-pill wait">Not registered</span>':st==='rename'?'<span class="td-pill wait" title="The game asks the student for a new name on Mode Select">New name pending</span>':'<span class="td-pill ok" title="The student has registered this card and can play">Active</span>',
    play=lastPlay(s),when=!s.registered&&!s.hasPlayer?'<span class="td-sub">—</span>':play.day?`<b class="td-played${daysAgo(play.day)<=0?' now':daysAgo(play.day)>=7?' old':''}">${esc(dayText(play.day,play.at))}</b><small class="td-played-week">${esc(weekText(s))}</small>`:'<span class="td-sub">Not yet</span>';
   const progress=!s.hasPlayer?'<span class="td-sub">—</span>':!s.tutorialDone?`<span class="td-sub">Tutorial step ${s.tutorialStep}/5</span>`:
-   `${s.normalClear?'<span class="td-tag">Normal ✓</span>':'<span class="td-sub">Normal not cleared</span>'}${s.conquest?` <span class="td-tag" title="Adventure stages cleared">Adventure ${s.conquest} cleared</span>`:''}`;
+   `${s.normalClear?'<span class="td-tag">Normal ✓</span>':'<span class="td-sub">Normal not cleared</span>'}${adventureTag(s)}`;
   return `<tr data-id="${esc(s.id)}" class="${st}${picked.has(s.id)?' is-picked':''}">
    <td class="td-pick"><input type="checkbox" data-pick="${esc(s.id)}" ${picked.has(s.id)?'checked':''} ${s.disabled?'disabled':''} aria-label="Select ${esc(s.name||s.id)}"></td>
    <td><button type="button" class="td-name" data-open="${esc(s.id)}"><b>${esc(shownName(s))}</b>${s.bypass?' <span class="td-tag-bypass" title="Teacher access: can play modes marked COMING SOON">TEACHER</span>':''}<small>${esc(s.id)}</small></button></td>
@@ -119,13 +122,72 @@ async function printStudents(list){
 const printSafely=list=>printStudents(list).catch(e=>toast(e.message||String(e),true));
 
 // ---------- side panel ----------
+// ---------- v223 Adventure stages really cleared ----------
+// The old count came from a field the game stopped writing when Adventure moved to territories. The clears are in
+// players/{id}/conquestProgress; the game now notes them on the player record too (adventure.clears). Students who have
+// not played since then are read once (1 to 3 reads each) and remembered on this computer for a week.
+const CLEARS_KEY='rpgTdClears223',CLEARS_MS=7*864e5;let clearsRead={},storyMap=null,clearsBusy=false;
+try{clearsRead=JSON.parse(localStorage.getItem(CLEARS_KEY)||'{}')||{};}catch(_){}
+function adventureOf(s){
+ const ids=new Set([...s.conquest,...(clearsRead[s.id]?.ids||[])]);
+ if(!storyMap)return {done:ids.size,total:0,parts:[]};
+ const parts=storyMap.map(t=>({title:t.title,done:t.stages.filter(id=>ids.has(id)).length,total:t.stages.length}));
+ return {done:parts.reduce((n,t)=>n+t.done,0),total:parts.reduce((n,t)=>n+t.total,0),parts};
+}
+const partsText=a=>a.parts.map(t=>`${t.title} ${t.done}/${t.total}${t.done===t.total?' ✓':''}`).join(' · ');
+function adventureTag(s){const a=adventureOf(s);if(!a.total)return a.done?` <span class="td-tag">Adventure ${a.done} cleared</span>`:'';
+ return a.done?` <span class="td-tag" title="${esc(partsText(a))}">Adventure ${a.done}/${a.total}</span>`:` <span class="td-sub">Adventure 0/${a.total}</span>`;}
+function paintAdventure(s){const a=adventureOf(s),el=$('dAdventure');el.hidden=!s.hasPlayer||!a.total;
+ el.textContent=el.hidden?'':`Adventure: ${partsText(a)}. Stages count once the squad clears the whole territory in one run.`;}
+async function loadAdventure(){
+ if(clearsBusy)return;clearsBusy=true;
+ try{
+  const {loadEffectiveStory}=await import('./story-content-cloud.js?v=170'),{manifest}=await loadEffectiveStory(),visible=window.RPG_CONQUEST?.visibility||(()=>'enabled');
+  storyMap=(manifest.chapters||[]).filter(c=>visible(c)==='enabled').map(c=>({id:Number(c.id)||0,title:String(c.title||`Territory ${c.id}`),stages:(c.stages||[]).filter(x=>x.type!=='story-only').map(x=>String(x.id))})).filter(t=>t.stages.length).sort((a,b)=>a.id-b.id);
+  render();
+  const need=students.filter(s=>s.hasPlayer&&s.registered&&!s.clearsSaved&&!(Date.now()-clearsRead[s.id]?.at<CLEARS_MS));
+  for(let i=0;i<need.length;i+=10){
+   await Promise.all(need.slice(i,i+10).map(async s=>{const snap=await getDocsFromServer(collection(db,'players',s.id,'conquestProgress'));
+    clearsRead[s.id]={at:Date.now(),ids:combineProgress({},snap.docs.map(d=>({id:d.id,stages:d.data().stages}))).completed};}));
+   try{localStorage.setItem(CLEARS_KEY,JSON.stringify(clearsRead));}catch(_){}
+  }
+  if(need.length)render();
+ }catch(e){console.warn('Adventure stages:',e);}
+ finally{clearsBusy=false;const s=students.find(x=>x.id===openId);if(s&&!$('drawer').hidden)paintStats(s);}
+}
+// ---------- v223 Battle history: the last 30 battles, newest first (battle-log.js; already in the class list, no extra read) ----------
+const HIST_FIRST=8;let histAll=false;
+const RESULT={W:['ok','Won'],L:['off','Lost'],Q:['wait','Left early'],S:['wait','School lock']};
+function battleName(b){
+ if(b.mode==='A')return `Adventure ${b.detail}`.trim();
+ if(b.mode==='N')return b.result==='W'?'Normal':`Normal · reached Stage ${b.detail||1}`;
+ if(b.mode==='R'){const s=students.find(x=>x.id===b.detail);return b.detail==='bot'?'Ranked vs Training Ghost':s?`Ranked vs ${shownName(s)}`:b.detail?`Ranked vs ${b.detail}`:'Ranked';}
+ return {P:'Practice',C:'Ranked speed check',T:'Ranked tutorial',L:`Request Live · Hype ${b.detail||0}`}[b.mode]||'Battle';
+}
+const mmss=sec=>`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;
+function paintBattles(s){
+ const list=(window.RPG_BATTLE_LOG?.parse(s.battles)||[]).reverse(),shown=histAll?list:list.slice(0,HIST_FIRST),days=new Map();
+ for(const b of shown){const d=jstDay(b.at);days.has(d)||days.set(d,[]);days.get(d).push(b);}
+ $('dBattlesNote').textContent=list.length?'The last 30 battles. New ones can take up to 5 minutes to appear.':'Nothing recorded yet. Battles appear here once the student has played on this version (v223 or later).';
+ $('dBattleRows').innerHTML=[...days].map(([d,rows])=>{
+  const all=list.filter(b=>jstDay(b.at)===d),words=all.reduce((n,b)=>n+b.words,0),name=daysAgo(d)<=1?dayText(d):new Date(d+'T00:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+  return `<h4 class="td-hist-day">${esc(name)}<span>${plural(all.length,'battle')} · ${plural(words,'word')}</span></h4><ul class="td-hist">${rows.map(b=>{const r=RESULT[b.result];
+   return `<li><time>${new Date(b.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</time><div><b>${esc(battleName(b))}</b><small>${plural(b.words,'word')} · ${fmt(b.misses)} miss${b.misses===1?'':'es'} · ${mmss(b.sec)}</small></div>${r?`<span class="td-pill ${r[0]}">${r[1]}</span>`:''}</li>`;}).join('')}</ul>`;}).join('');
+ $('dBattleMore').hidden=list.length<=HIST_FIRST;$('dBattleMore').textContent=histAll?'Show fewer':`Show ${list.length-HIST_FIRST} more`;
+}
+$('dBattleMore').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s)return;histAll=!histAll;paintBattles(s);});
+function paintStats(s){
+ const dp=lastPlay(s);$('dStats').innerHTML=[['Last played',dp.day?dayText(dp.day,dp.at):'Not yet'],['Finished today',s.passDay===jstDay()&&s.dayRuns?`${plural(s.dayRuns,'game')} · ${plural(s.dayWords,'word')}`:'Nothing'],['Finished this week',s.week===monday()&&s.weekRuns?`${plural(s.weekRuns,'game')} · ${plural(s.weekWords,'word')} · ${plural(s.weekDays,'day')}`:'Nothing'],['Coins',fmt(s.coins)],['Shards 4★/5★/6★',`${s.s4} / ${s.s5} / ${s.s6}`],['Operators',s.operators],['XP',fmt(s.xp)],['Best Normal score',fmt(s.best)],['Adventure stages',(a=>a.total?`${a.done} of ${a.total}`:a.done)(adventureOf(s))],['Battle Pass',s.passSeason?`S${s.passSeason} · tier ${s.passTier} (${fmt(s.passPP)} PP)`:'not started']]
+  .map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+ paintAdventure(s);
+}
 function openDrawer(id){
  const s=students.find(x=>x.id===id);if(!s)return;const same=openId===id&&!$('drawer').hidden;openId=id;
  $('drawer').hidden=false;document.body.classList.add('td-drawer-open');
  $('dName').textContent=shownName(s);
  $('dSub').textContent=`${s.id} · ${s.grade?GRADES[s.grade]:'no grade'} · ${({active:'active',blank:'card not registered yet',rename:'new name pending',disabled:'card disabled'})[statusOf(s)]}`;
- const dp=lastPlay(s);$('dStats').innerHTML=[['Last played',dp.day?dayText(dp.day,dp.at):'Not yet'],['Finished today',s.passDay===jstDay()&&s.dayRuns?`${plural(s.dayRuns,'game')} · ${plural(s.dayWords,'word')}`:'Nothing'],['Finished this week',s.week===monday()&&s.weekRuns?`${plural(s.weekRuns,'game')} · ${plural(s.weekWords,'word')} · ${plural(s.weekDays,'day')}`:'Nothing'],['Coins',fmt(s.coins)],['Shards 4★/5★/6★',`${s.s4} / ${s.s5} / ${s.s6}`],['Operators',s.operators],['XP',fmt(s.xp)],['Best Normal score',fmt(s.best)],['Adventure stages',s.conquest],['Battle Pass',s.passSeason?`S${s.passSeason} · tier ${s.passTier} (${fmt(s.passPP)} PP)`:'not started']]
-  .map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+ paintStats(s);
+ if(!same)histAll=false;$('dBattles').hidden=!s.registered&&!s.battles;paintBattles(s);
  $('dGrade').value=s.grade||'';$('dNameInput').value=s.name||'';$('dNameBox').hidden=!s.registered&&!s.waiting;$('dPrint').disabled=s.disabled;$('dRotate').disabled=s.disabled;
  $('dToggle').textContent=s.disabled?'Enable card':'Disable card';
  if(!same)codeShown=$('showCodes').checked;paintCode(s); // v162 stays revealed after an action on the same student
@@ -264,7 +326,7 @@ const HEALTH_HTML=items=>items.map(i=>`<span class="td-chip ${i.bad?'bad':i.warn
 for(const id of ['search','gradeFilter','statusFilter','activityFilter'])$(id).addEventListener('input',render);
 $('playedSort').addEventListener('click',()=>{playedSort=(playedSort+1)%3;render();});
 $('summary').addEventListener('click',e=>{const a=e.target.closest('[data-activity]');if(!a)return;e.preventDefault();$('activityFilter').value=$('activityFilter').value===a.dataset.activity?'':a.dataset.activity;render();});
-$('refresh').addEventListener('click',()=>void act(async()=>{await health(true);void rankedLoad(true);return 'Refreshed.';},'Refreshed.'));
+$('refresh').addEventListener('click',()=>void act(async()=>{await health(true);void rankedLoad(true);void loadAdventure();return 'Refreshed.';},'Refreshed.'));
 document.addEventListener('click',e=>{
  const f=e.target.closest('[data-filter]');
  if(f){e.preventDefault();const v=f.dataset.filter;if(v==='none'){$('gradeFilter').value='none';$('statusFilter').value='';}else{$('statusFilter').value=v;$('gradeFilter').value='';}render();$('studentsTitle').scrollIntoView({behavior:'smooth'});}
@@ -617,8 +679,8 @@ function schoolPanel(){
  }
  $('who').textContent=teacher?`Signed in as ${teacher.name||teacher.email}${teacher.name&&teacher.email?` · ${teacher.email}`:''}`:'Not signed in';
  void passDisplayLoad();void rankedLoad(false);void featuresLoad();void seasonLoad();
- try{await loadStudents(false);render();await health(false);} // v158.5 kept a few minutes in this tab (Refresh reloads)
- catch(e){$('rows').innerHTML=`<tr><td colspan="8" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
+ try{await loadStudents(false);render();void loadAdventure();await health(false);} // v158.5 kept a few minutes in this tab (Refresh reloads)
+ catch(e){$('rows').innerHTML=`<tr><td colspan="9" class="td-empty bad">${esc(errorMessage(e))}</td></tr>`;}
  // v169 the Normal Mode leaderboards are gone, so their snapshots are no longer refreshed here
  // (was 5 reads on every dashboard open and a rebuild of each board every 4 hours).
 })();

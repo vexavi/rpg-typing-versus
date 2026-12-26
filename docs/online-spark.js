@@ -3,7 +3,7 @@
  * Scores/XP are client-reported (not secure against a modified browser).
  * Never trust this bridge for paid or scarce rewards. */
 import {ensureStudent,googleTeacher,currentTeacher} from './cloud-api.js?v=170';
-import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear} from './conquest-progress.mjs?v=132.0';
+import {combineProgress,validateDelta,planTerritorySave,progressResponse,validStageId,territoryOf,hasClear,packClears} from './conquest-progress.mjs?v=223';
 import {modeRevision,balanceScopes} from './dashboard-revisions.mjs?v=147.0';
 import {makePull,getJstDate} from './recruitment-core.mjs?v=148.6';
 import {RANKED,applyDuel,quoteDuel,duelForm,trainingScale,rankedTotals,defenceEvents,activityAfter,trainingToday,softRP,standings as rankedStandings,outcome as rankedOutcome,dayCount,defend as ghostDefend,periodOf} from './ranked-core.mjs?v=178';
@@ -1887,6 +1887,11 @@ async function adventureProgress(b){const p=await currentPlayer(b);if(b.action==
  if(a.normal_stage1||b.normal_stage1)up.normal_stage1=true; // v148.103 Normal Stage 1 cleared once (a Normal Mode clear already counts, so it is not written for those players)
  // v222 when the last correct word was typed (not when it was saved), for the Teacher Dashboard. Travels with the XP save.
  const played=Math.max(Number(a.played)||0,Math.min(Date.now(),Math.trunc(Number(b.played))||0));if(played>0)up.played=played;
+ // v223 the last 30 battles for the Teacher Dashboard, merged with what another Chromebook saved.
+ const battles=globalThis.RPG_BATTLE_LOG?.merge(a.battles,b.battles)||a.battles||'';if(battles)up.battles=battles;
+ const clears=packClears(a.clears,territoryStore(p.id)?.list);if(clears)up.clears=clears; // v223 the cleared stages this Chromebook knows
+ // v224 Heat and today's paid repeats of each territory (adventure.hard) live in the same map: keep them. Until v223 this save erased them.
+ if(a.hard&&typeof a.hard==='object'&&Object.keys(a.hard).length)up.hard=a.hard;
  if(up.xp>100000000||up.best_normal>2000000)err('Progress out of range.');
  if(Object.keys(a).length!==Object.keys(up).length||Object.keys(up).some(k=>JSON.stringify(up[k])!==JSON.stringify(a[k])))tx.update(p.playerRef,{adventure:up});
  return {ok:true,...up};});}
@@ -1896,11 +1901,12 @@ const territoryRef=(playerId,id)=>doc(db,'players',playerId,'conquestProgress',i
 // per student and updated locally after each saved battle, so re-opening the Adventure
 // map does not download every territory again.
 const TERRITORY_KEY='rpgSparkTerritories',TERRITORY_MS=30*60*1000;
-function territoryCache(playerId){
+function territoryStore(playerId){ // v223 whatever its age: a cleared stage stays cleared
  try{const c=JSON.parse(localStorage.getItem(TERRITORY_KEY)||'null');
-  if(c&&c.playerId===playerId&&c.uid===uid()&&Date.now()-c.at>=0&&Date.now()-c.at<TERRITORY_MS&&c.list&&typeof c.list==='object')return c;}catch(_){}
+  if(c&&c.playerId===playerId&&c.uid===uid()&&c.list&&typeof c.list==='object')return c;}catch(_){}
  return null;
 }
+function territoryCache(playerId){const c=territoryStore(playerId);return c&&Date.now()-c.at>=0&&Date.now()-c.at<TERRITORY_MS?c:null;}
 function saveTerritories(playerId,list,at=Date.now()){try{localStorage.setItem(TERRITORY_KEY,JSON.stringify({playerId,uid:uid(),at,list}));}catch(_){}}
 async function storyProgress(b){
  // v169 a save only needs who you are first (its transaction re-reads the player): it accepts the 10-minute copy, so a
@@ -1926,7 +1932,9 @@ async function storyProgress(b){
  }).then(out=>{
   // Keep the saved territory in the local list (the list keeps its original age, so
   // another Chromebook's progress is still picked up within 30 minutes).
-  const cached=territoryCache(p.id);if(cached){cached.list[id]=out._stages;saveTerritories(p.id,cached.list,cached.at);}
+  const cached=territoryStore(p.id);if(cached){cached.list[id]=out._stages;saveTerritories(p.id,cached.list,cached.at);}
+  // v223 a first clear is noted on the player record at once (Teacher Dashboard). Never part of the save above: the clear counts even if this fails.
+  if(out.first_clears.length)try{void updateDoc(p.playerRef,{'adventure.clears':packClears(p.player?.adventure?.clears,{...(cached?.list||{}),[id]:out._stages})}).catch(e=>console.warn('Cleared stages not noted:',e));}catch(e){console.warn('Cleared stages not noted:',e);}
   delete out._stages;return out;
  },e=>{try{localStorage.removeItem(TERRITORY_KEY);}catch(_){}throw e;});
 }

@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Teacher Dashboard | Typing Adventure</title>
 <link rel="stylesheet" href="teacher-nav.css?v=161"><script defer src="teacher-nav.js?v=161"></script>
-<link rel="stylesheet" href="teacher-dashboard.css?v=222">
+<link rel="stylesheet" href="teacher-dashboard.css?v=223">
 <link rel="stylesheet" href="school-dashboard.css?v=187">
 <script src="school-policy.js?v=204"></script>
 <script src="school-clock.js?v=182"></script>
@@ -161,6 +161,8 @@
  <div class="td-drawer-head"><div><h2 id="dName">—</h2><p class="td-sub" id="dSub"></p></div><button type="button" class="td-x" id="dClose" aria-label="Close">×</button></div>
  <div class="td-drawer-body">
   <div class="td-stats" id="dStats"></div>
+  <p class="td-sub" id="dAdventure" hidden></p>
+  <section class="td-box" id="dBattles" aria-labelledby="dBattlesTitle"><h3 id="dBattlesTitle">Battle history</h3><p class="td-sub" id="dBattlesNote"></p><div id="dBattleRows"></div><button type="button" class="td-btn td-hist-more" id="dBattleMore" hidden></button></section>
   <section class="td-box" id="dNameBox"><h3>Name</h3><p class="td-sub">Fix a name here. It changes in the game and on every leaderboard.</p>
    <div class="td-inline"><input type="text" id="dNameInput" maxlength="20" placeholder="Student name" aria-label="Student name"><button type="button" class="td-btn primary" id="dRename">Save name</button></div>
    <p class="td-sub"><button type="button" class="td-link" id="dClear">Reset name: the student types a new one in the game</button></p></section>
@@ -180,7 +182,7 @@
  </div>
 </aside>
 <div class="td-toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="cloud-qr.js"></script><script src="card-print.js?v=165"></script>
-<script type="module" src="teacher-dashboard.js?v=222"></script>
+<script src="cloud-qr.js"></script><script src="conquest-core.js?v=223"></script><script src="battle-log.js?v=223"></script><script src="card-print.js?v=165"></script>
+<script type="module" src="teacher-dashboard.js?v=224"></script>
 <script type="module" src="playtest-export.js?v=148.62"></script>
 </body></html>

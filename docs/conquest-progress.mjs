@@ -28,6 +28,14 @@ export function combineProgress(story,records){
  for(const {id,stages} of records)if(validTerritoryId(id))groups[id]=mergeTerritory(id,groups[id],stages);
  return progressResponse(Object.assign({},...Object.values(groups)));
 }
+// v223 the cleared stages of every territory as one short text ("1-1 1-2 2-1") on the player record, for the Teacher Dashboard.
+const byStage=(a,b)=>{const [x,y]=a.split('-').map(Number),[u,v]=b.split('-').map(Number);return x-u||y-v;};
+export function readClears(text){return [...new Set(String(text||'').split(' ').filter(validStageId))].sort(byStage);}
+export function packClears(text,territories){
+ const ids=new Set(readClears(text));
+ for(const [id,stages] of Object.entries(object(territories)))for(const key of Object.keys(cleanTerritory(id,stages)))ids.add(key);
+ return [...ids].sort(byStage).slice(0,200).join(' ');
+}
 export function validateDelta(body){
  const id=body.territory_id,stages=body.stages;
  if(!validTerritoryId(id)||!stages||typeof stages!=='object'||Array.isArray(stages))throw Error('Invalid territory save. Refresh the game to v132.');

@@ -1342,6 +1342,7 @@ const achOverlay = document.getElementById("achOverlay");
       createdAt: Math.trunc(Number(o.createdAt ?? d.createdAt) || Date.now()),
       updatedAt: Math.trunc(Number(o.updatedAt ?? d.updatedAt) || Date.now()),
       playedAt: Math.max(0, Math.trunc(Number(o.playedAt) || 0)),
+      battles: window.RPG_BATTLE_LOG?.merge(o.battles) || '', // v223 the last 30 battles (battle-log.js)
     };
     for(const _id of ["icon01","icon02"]){ if(!out.unlockedIcons.includes(_id)) out.unlockedIcons.push(_id); }
     if(!PROFILE_ICON_PRESETS.some(x=>x.id===out.iconId)) out.iconId = "icon01";
@@ -1382,6 +1383,7 @@ const achOverlay = document.getElementById("achOverlay");
         best_normal:loadHighScore("normal"),
         normal_clear:loadNormalCleared(),
         ...(profile.playedAt?{played:profile.playedAt}:{}), // v222 travels with the XP: no extra save
+        ...(profile.battles?{battles:profile.battles}:{}), // v223
         normal_stage1:(()=>{try{return localStorage.getItem(LS_KEY_NORMAL_STAGE1)==="1";}catch(_){return false;}})()
       };
       // v148.36: nothing changed since the last confirmed save → no Firebase write.
@@ -3075,6 +3077,7 @@ async function completeConquestEncounter(reveal){
   s2StageClear(); // v192 Proxy steps back, Atlas's revive, Season 2 progress saved for the next stage
   const step=core.finishEncounter({noHeal:!s2Healable(),index:storySquad.index,knockedOut:storySquad.knockedOut,hp:playerHp,passiveHp:operatorPassive?.getMaxHpBonus?.()||0,damage:Math.ceil(damageTakenThisStage-1e-8),correct:guildCorrectThisRun,incorrect:mistakes,attemptId:guildStoryAttemptId,unranked:runLocalOnly||!!window.RPG_V66_DISCONNECTED||!navigator.onLine});
   if(!step)return;
+  if(run.chapter?.stream&&!step.final)battleBank();else battleClose('W'); // v223
   if(!step.final){
     if(!await reveal||core.run!==run||gameState!=='stageclear')return;
     const choice=await window.RPG_STORY.showConquestReward(run,step);
@@ -3128,6 +3131,7 @@ async function heatPrepare(run){
 }
 async function completeStoryStage(stage,damage=null){
   if(!stage)return;
+  if(damage!==null)battleClose('W'); // v223
   try{ await window.RPG_STORY.showSlides(stage.outro,stage.id,'outro'); }catch(e){console.warn(e)}
   let result=null;
   if(mintRecall()&&damage!==null)await mintReview();
@@ -6205,6 +6209,10 @@ function laneResized(){
     // NOTE: overflow + UI are handled in tick() for consistency/perf
   }
 
+  // v220 Adventure, Request Live, Practice: the whole list before a word comes again, short words first (word-deck.js).
+  const WORD_DECK_KEY=adventureKey('rpgWordDeck_v1');let wordDeckNew=true;
+  const wordDeck=window.RPG_WORD_DECK?.create({store:{get:()=>localStorage.getItem(WORD_DECK_KEY),set:v=>localStorage.setItem(WORD_DECK_KEY,v)}})||null;
+  window.addEventListener?.('pagehide',()=>wordDeck?.save());
   let gradedSpawnIndex=0;
   const gradedPools=[[],[],[]];
   function resetGradedBuckets(){gradedSpawnIndex=0;for(let i=0;i<3;i++)gradedPools[i]=[];}
@@ -6274,6 +6282,8 @@ function laneResized(){
 
     if(currentMode === "shared") return sharedWordForSpawn();
     if(currentMode==='normal')return gradedWordForSpawn(valid);
+    if(spawnCountThisStage!==0)wordDeckNew=true;else if(wordDeckNew){wordDeckNew=false;wordDeck?.begin();} // the first word of a battle
+    if(wordDeck)return wordDeck.pick(valid,wordsOnField.map(x=>x.chainHexOrigin?.answer||x.answer)); // v220
     const w = valid[Math.floor(Math.random() * valid.length)];
     return w ? { prompt: w.prompt, answer: w.answer } : null;
   }
@@ -6649,12 +6659,15 @@ if(state === "landed"){
     // Normalize input/answers to reduce "correct but marked wrong" edge cases
     // (mobile punctuation, full-width characters, zero-width spaces, etc.)
     return String(s)
+      .replace(/[\u2018\u2019\u201A\u201B\u2032\u02BC\u0060\u00B4]/g, "'") // v220 curly apostrophes, long dashes and accents: the plain key counts
       .normalize("NFKC")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC")
+      .replace(/[\u2010-\u2015\u2212]/g, "-")
       .replace(/[\u200B\u200C\u200D\uFEFF]/g, "")
       .trim()
       .toLowerCase()
       .replace(/\s+/g, " ")
-      .replace(/[.,!?;:]+$/g, "");
+      .replace(/[.,!?;:\s]+$/g, "");
   }
 
   function removeWord(id){
@@ -7298,6 +7311,7 @@ function storyIncomingDamage(key,fallback){
     overlayChoices.innerHTML = "";
   }
   function returnFromDefeatToModes(){
+    battleClose('L'); // v223 no Continue
     emberFinish();
     // v148.9: a knocked-out Adventure squad returns to that territory's Stage Select,
     // where the cleared stages grey out again (the run restarts from Stage 01).
@@ -7419,6 +7433,7 @@ function storyIncomingDamage(key,fallback){
     defeatFinishTimer = setTimeout(resumeAfterContinue,2800);
   }
   function hardLoseNoContinues(){
+    battleClose('L'); // v223
     emberFinish();
     cleanupContinueListeners();
     cancelDefeatAnimation();
@@ -7777,6 +7792,45 @@ function storyIncomingDamage(key,fallback){
     for(const id of ids)if(/^[a-z][a-z0-9_]{0,39}$/.test(id))list.push(id==='mc'?'assets/characters/mc.webp':emberMedia(`assets/recruitment/${id}.webp`),emberMedia(`assets/profile-icons/${id}.webp`),...(id==='mc'?[]:[emberMedia(`assets/deployment/${id}.webp`)]));
     return [...new Set(list.filter(Boolean))];
   }
+  // ---- v223 Battle history for the Teacher Dashboard (battle-log.js): one line per battle, saved with the XP ----
+  let battle=null;
+  const battleMode=()=>currentMode==='normal'?'N':currentMode==='practice'?'P':currentMode==='shared'?(rankedCalibActive?'C':rankedTutorialActive?'T':'R'):
+    currentMode==='story'?(window.RPG_REQUEST_RUN?.active?.()?'L':'A'):'';
+  function battleDetail(mode){
+    if(mode==='N')return stageIndex+1;
+    if(mode==='A')return storyBattleStage?.id||storySelectedStage?.id||'';
+    if(mode==='L')return window.RPG_REQUEST_RUN?.hype?.()??'';
+    if(mode==='R'){const g=duelInfo?.ghost;return g?(g.bot?'bot':g.id):'';}
+    return '';
+  }
+  function battleOpen(){
+    if(!window.RPG_BATTLE_LOG||window.RPG_SIM_MODE||DEV_CHEATS_ENABLED||ADVENTURE_CONTEXT.simulator)return;
+    const mode=battleMode();if(!mode)return;
+    if(mode==='L'&&battle?.mode==='L'){battle.banked=false;return;} // the next wave of the same stream
+    battle={at:Date.now(),mode,detail:battleDetail(mode),sec:0,words:0,misses:0,banked:false};
+  }
+  // Words are counted per stage: keep what a finished wave added before the next one starts from zero.
+  function battleBank(){if(battle&&!battle.banked){battle.words+=guildCorrectThisRun;battle.misses+=mistakes;battle.banked=true;}}
+  function battleWrite(b,result){
+    if(!profile)return;
+    const row={...b,result:'PCT'.includes(b.mode)?'-':result};if(!window.RPG_BATTLE_LOG.counts(row))return;
+    profile.battles=window.RPG_BATTLE_LOG.merge(profile.battles,window.RPG_BATTLE_LOG.line(row));
+    if(row.words>0)profile.playedAt=Math.max(profile.playedAt||0,Date.now()); // Ranked and Request Live give no XP
+    saveProfile(profile);
+  }
+  function battleClose(result){
+    if(!battle)return;
+    try{
+      battleBank();const b=battle;battle=null;b.detail=battleDetail(b.mode)||b.detail;
+      battleWrite(b,result);
+    }catch(e){battle=null;console.warn('Battle history:',e);}
+  }
+  // The tab is closed in the middle of a battle: note it on this Chromebook. If the battle goes on after all, its end replaces this line.
+  window.addEventListener?.('pagehide',()=>{
+    if(!battle)return;
+    try{const b={...battle,detail:battleDetail(battle.mode)||battle.detail};if(!b.banked){b.words+=guildCorrectThisRun;b.misses+=mistakes;}battleWrite(b,'Q');}catch(_){/* history only */}
+  });
+
   async function startGame(){
     if(window.RPG_SCHOOL&&!window.RPG_SCHOOL.requireBattle(currentMode)){resetGame(false);return;}
     const loading=window.RPG_LOADING?.begin({label:battleLoadingLabel()});
@@ -7897,6 +7951,7 @@ function storyIncomingDamage(key,fallback){
     if(startingBattle?.interrupted||window.RPG_V66_DISCONNECTED||!navigator.onLine)setLocalOnlyRun(true);
     showOverlay(false);
     if(runLocalOnly)pushMsg('CACHED VOCAB · UNRANKED · NOT SAVED',true);
+    battleOpen();
     await startStage(0);
     if(!stillStarting())return;
     window.RPG_PERF?.end('Start run (cloud + art)');
@@ -7976,6 +8031,7 @@ setMode("normal");
   function resetGame(reopenStoryMap = false){
     if(gameState!=='modeselect'&&gameState!=='idle'&&!window.RPG_SIM_MODE)window.RPG_MOTION?.back();
     cancelPendingRun();
+    battleClose('Q'); // v223 left before the end (a finished battle is already closed)
     mintRun=null;mintChoice=null;
     if(window.RPG_EMBER){emberRun=null;if(emberBar)emberBar.hidden=true;}
     window.RPG_ADVENTURE_FX?.cancel?.();
@@ -8110,7 +8166,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
   function calibFinish(reason){
     if(calibDone||!rankedCalibActive)return;calibDone=true;
     const t=stageElapsedSec(),m=duelMeter?.result?.()||{n:0,miss:0,chars:0,sec:0};
-    pauseStageClock();setInputsEnabled(false);gameState='calib-done';
+    pauseStageClock();setInputsEnabled(false);gameState='calib-done';battleClose('-'); // v223
     // your speed = keystroke meter and, when you were behind, what you actually cleared in the last 20 s
     const meterAps=m.n>=5&&m.sec>0?m.n/m.sec:0,from=Math.max(0,t-CALIB.windowSec),late=calibClears.filter(x=>x>=from).length;
     const tputAps=reason!=='max'&&late>=6?late/Math.min(CALIB.windowSec,Math.max(1,t)):0;
@@ -8340,6 +8396,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       fill:Math.round((duelRt?.view?.().fill||0)*100)};
   }
   function onVictory(){
+    battleClose(currentMode!=='shared'||duelResult?.won?'W':endlessEndReason==='quit'?'Q':'L'); // v223
     emberFinish();
   if(window.RPG_V66_DISCONNECTED||!navigator.onLine||!ADVENTURE_CONTEXT.online)setLocalOnlyRun(true);
   if(runLocalOnly){try{window.RPG_LOCAL_PRACTICE?.record({mode:currentMode,score:getActiveScore()});}catch(_){}}
@@ -8561,9 +8618,20 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
     if(tickFrame!==null){cancelAnimationFrame(tickFrame);tickFrame=null;}
     if(tickTimer!==null){clearTimeout(tickTimer);tickTimer=null;}
   }
-  function runFrame(ts){tickFrame=null;tick(ts);}
+  // v220 one bad frame must not end the battle: note it, leave it out and go on with the next one.
+  let badFrames=0;
+  function safeTick(ts){
+    try{tick(ts);badFrames=0;}
+    catch(e){
+      tickCatchUp=false;simNowMs=0;
+      if(++badFrames<=3)console.error('Battle frame skipped',e);
+      if(badFrames===180)pushMsg('This battle has a problem. Press MODE SELECT to leave.',true);
+      scheduleTick(gameState!=='playing');
+    }
+  }
+  function runFrame(ts){tickFrame=null;safeTick(ts);}
   function queueFrame(){tickTimer=null;tickFrame=requestAnimationFrame(runFrame);}
-  function backgroundTick(){tickTimer=null;tick(performance.now());}
+  function backgroundTick(){tickTimer=null;safeTick(performance.now());}
   function scheduleTick(idle){
     if(tickCatchUp||tickTimer!==null||tickFrame!==null)return;
     if(document.hidden&&currentMode==='shared'&&['playing','squad-deploy'].includes(gameState)){
@@ -8598,6 +8666,7 @@ if(gameState === "paused"){ try{ showOverlay(false); }catch(_){/* ignore */} }
       }
     }
     lastTs = ts;
+    if(battle&&gameState==='playing')battle.sec+=dt; // v223
     if(gameState==='playing'&&hardEvent(dt)){updateUIThrottled();scheduleTick(false);return;} // v209
     
 if(gameState === "continuePrompt"){
@@ -9018,6 +9087,7 @@ runCmd.addEventListener("click", () => {
     },
     cancelBattle(){
       if(!startingBattle&&!IN_RUN_STATES.has(gameState))return false;
+      battleClose('S'); // v223 stopped by the school lock
       // No quit, knockout, reward or result submission. The matching recovery
       // record was removed by protectRanked before Mode Select can flush it.
       if(rankedRun&&!rankedRun.submitted){
