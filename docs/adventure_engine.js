@@ -193,7 +193,7 @@ function fitAnswerToRight(wordEl){
   function setLocalOnlyRun(value){
     runLocalOnly=Boolean(value);
     if(runLocalOnly){
-      try{clearTimeout(soloSyncTimer);clearTimeout(profileCloudSaveTimer);}catch(_){}
+      try{saveClock.clear(soloSyncTimer);clearTimeout(profileCloudSaveTimer);}catch(_){}
     }
     updateOfflineBadge();
     if(!runLocalOnly&&progressPending&&!unverifiedRun())queueAdventureSync();
@@ -1362,8 +1362,16 @@ const achOverlay = document.getElementById("achOverlay");
   let lastProgressAttempt=null,progressAttempts=0;
   let startingBattle=null;
   const IN_RUN_STATES=new Set(['playing','paused','dialogue','countdown','stageclear','stageClearing','continuePrompt','continueHearts','squad-deploy','kurone-swap','tutorial-hold']);
+  // v225 saving runs on the browser's own clock. The game's clock stops while the school lock is on, so everything that was
+  // not saved when a lesson ended stayed on the Chromebook, and was gone when the Chromebook wiped itself.
+  const saveClock={set:(f,ms)=>globalThis.setTimeout(f,ms),clear:id=>globalThis.clearTimeout(id)};
   const XP_SAVE_GAP_MS=5*60*1000;
-  function queueAdventureSync(){scheduleAdventureSync(12000);}
+  // v225 a finished battle is saved within seconds (at most once a minute), not after the five minutes of an XP save:
+  // a Chromebook that wipes itself at sign-out lost every battle of a short visit.
+  const BATTLE_SAVE_GAP_MS=60*1000;let battleUnsaved=false,saveUrgent=false;
+  // The school lock started: save what is left now, spread over a few seconds for the whole class. Nothing new = no write.
+  function saveBeforeLock(){saveUrgent=true;scheduleAdventureSync(500+Math.random()*2500);}
+  function queueAdventureSync(){scheduleAdventureSync(battleUnsaved?3000:12000);}
   function scheduleAdventureSync(delay){
     if(runLocalOnly||window.RPG_V66_DISCONNECTED||!navigator.onLine)return;
     const card = ADVENTURE_CONTEXT.card_code;
@@ -1371,12 +1379,13 @@ const achOverlay = document.getElementById("achOverlay");
     progressPending=true;
     const version=++progressVersion;
     if(progressSaving)return;
-    clearTimeout(soloSyncTimer);
-    soloSyncTimer = setTimeout(async function sync(){
+    saveClock.clear(soloSyncTimer);
+    soloSyncTimer = saveClock.set(async function sync(){
       if(version!==progressVersion||!profile||unverifiedRun()||ADVENTURE_CONTEXT.card_code!==card)return;
       // v158.5 Firebase saver: during a run (stage clears, achievements, XP) the progress is saved once, when the run
       // is over, instead of after every stage. Nothing is lost: it stays on this Chromebook until then.
-      if(IN_RUN_STATES.has(gameState)){clearTimeout(soloSyncTimer);soloSyncTimer=setTimeout(sync,3000);return;}
+      // v225 between two stages a finished battle may be saved; while words fall nothing is.
+      if(IN_RUN_STATES.has(gameState)&&!(battleUnsaved&&gameState!=='playing')){saveClock.clear(soloSyncTimer);soloSyncTimer=saveClock.set(sync,3000);return;}
       const payload = {
         card_code:card,action:"save",xp:Math.max(0,Math.floor(Number(profile.xp)||0)),
         achievements:profile.achievements||[],
@@ -1389,12 +1398,12 @@ const achOverlay = document.getElementById("achOverlay");
       // v148.36: nothing changed since the last confirmed save → no Firebase write.
       const sig=JSON.stringify(payload),sigKey='rpgProgressSaved:'+card,atKey='rpgProgressSavedAt:'+card;
       progressPending=false;
-      try{if(localStorage.getItem(sigKey)===sig)return;}catch(_){}
+      try{if(localStorage.getItem(sigKey)===sig){saveUrgent=false;return;}}catch(_){}
       progressPending=true;
       // v148.91 Firebase saver: when only XP changed, save at most every 5 minutes (a clear or an achievement still
       // saves straight away; v169: a new Normal best score waits too, it is only shown on the Teacher Dashboard). The newest XP is saved by the next save on this Chromebook.
-      try{const prev=JSON.parse(localStorage.getItem(sigKey)||'null'),at=Number(localStorage.getItem(atKey))||0,wait=XP_SAVE_GAP_MS-(Date.now()-at);
-        if(prev&&wait>0&&prev.normal_clear===payload.normal_clear&&prev.normal_stage1===payload.normal_stage1&&JSON.stringify(prev.achievements)===JSON.stringify(payload.achievements)){clearTimeout(soloSyncTimer);soloSyncTimer=setTimeout(sync,wait+500);return;}
+      try{const prev=JSON.parse(localStorage.getItem(sigKey)||'null'),at=Number(localStorage.getItem(atKey))||0,wait=saveUrgent?0:((payload.battles||'')!==(prev?.battles||'')?BATTLE_SAVE_GAP_MS:XP_SAVE_GAP_MS)-(Date.now()-at);
+        if(prev&&wait>0&&prev.normal_clear===payload.normal_clear&&prev.normal_stage1===payload.normal_stage1&&JSON.stringify(prev.achievements)===JSON.stringify(payload.achievements)){saveClock.clear(soloSyncTimer);soloSyncTimer=saveClock.set(sync,wait+500);return;}
       }catch(_){}
       // The server merges maxima and achievement sets. Reconcile this snapshot only
       // after a verified reconnect. Never repeat a wallet, rating, or reward operation.
@@ -1408,7 +1417,7 @@ const achOverlay = document.getElementById("achOverlay");
         const confirmed=await res.json();
         if(res.ok&&confirmed?.ok&&ADVENTURE_CONTEXT.card_code===card){
           try{localStorage.setItem(sigKey,sig);localStorage.setItem(atKey,String(Date.now()));}catch(_){}
-          progressAttempts=0;lastProgressAttempt=null;
+          progressAttempts=0;lastProgressAttempt=null;saveUrgent=false;if((payload.battles||'')===(profile?.battles||''))battleUnsaved=false;
           if(version===progressVersion)progressPending=false;
           void window.RPG_LOCAL_PRACTICE?.confirmedProgress?.(confirmed);
           try{window.dispatchEvent(new CustomEvent('rpg:progress',{detail:confirmed}));}catch(_){}
@@ -7816,7 +7825,7 @@ function storyIncomingDamage(key,fallback){
     const row={...b,result:'PCT'.includes(b.mode)?'-':result};if(!window.RPG_BATTLE_LOG.counts(row))return;
     profile.battles=window.RPG_BATTLE_LOG.merge(profile.battles,window.RPG_BATTLE_LOG.line(row));
     if(row.words>0)profile.playedAt=Math.max(profile.playedAt||0,Date.now()); // Ranked and Request Live give no XP
-    saveProfile(profile);
+    battleUnsaved=true;saveProfile(profile);
   }
   function battleClose(result){
     if(!battle)return;
@@ -9077,7 +9086,7 @@ runCmd.addEventListener("click", () => {
     changed:()=>window.RPG_RANKED?.schoolChanged?.(),
     running:()=>Boolean(startingBattle||IN_RUN_STATES.has(gameState)),
     ranked:()=>currentMode==='shared'&&Boolean(startingBattle||IN_RUN_STATES.has(gameState)),
-    hold:finishBackgroundStage,
+    hold(){finishBackgroundStage();saveBeforeLock();}, // v225
     protectRanked(){
       if(currentMode==='shared'&&rankedRun?.run_token&&!rankedRun.submitted)rankedPendingClear(rankedRun.run_token);
     },
@@ -9086,6 +9095,7 @@ runCmd.addEventListener("click", () => {
       return this.cancelBattle();
     },
     cancelBattle(){
+      saveBeforeLock(); // v225
       if(!startingBattle&&!IN_RUN_STATES.has(gameState))return false;
       battleClose('S'); // v223 stopped by the school lock
       // No quit, knockout, reward or result submission. The matching recovery
