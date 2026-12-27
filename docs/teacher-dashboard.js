@@ -36,7 +36,7 @@ function studentRow(code,cardData,p){
    conquest:[...combineProgress(p?.story,[]).completed,...readClears(p?.adventure?.clears)],clearsSaved:!!p?.adventure?.clears, // v223
    passSeason:count(p?.pass?.season),passTier:count(p?.pass?.tier),passPP:count(p?.pass?.pp),tutorialDone:!p||p.tutorial?.version>=1||p.tutorial?.step===5,tutorialStep:p?.tutorial?.step||1,bypass:p?.staffBypass===true,
    // v222 real play: the last correct word (any mode but Ranked), and the finished games of the Battle Pass record
-   playedAt:count(p?.adventure?.played),passDay:String(p?.pass?.day||''),dayRuns:count(p?.pass?.dayRuns),dayWords:count(p?.pass?.dayWords),week:String(p?.pass?.week||''),weekRuns:count(p?.pass?.weekRuns),weekWords:count(p?.pass?.weekWords),weekDays:count(p?.pass?.weekDays),battles:String(p?.adventure?.battles||'')};
+   playedAt:count(p?.adventure?.played),passDay:String(p?.pass?.day||''),dayRuns:count(p?.pass?.dayRuns),dayWords:count(p?.pass?.dayWords),week:String(p?.pass?.week||''),weekRuns:count(p?.pass?.weekRuns),weekWords:count(p?.pass?.weekWords),weekDays:count(p?.pass?.weekDays),battles:String(p?.adventure?.battles||''),draw:String(r.lastDrawId||(Object.keys(r.owned||{}).length?'before':''))}; // v226 draw: the newest pull, so nothing is read when there is no new one
 }
 // ---------- v222 who is really playing (no extra Firebase reads: all of it is in the class list) ----------
 const jstDay=(ms=Date.now())=>new Date(ms+9*36e5).toISOString().slice(0,10),isDay=d=>/^\d{4}-\d\d-\d\d$/.test(d);
@@ -52,7 +52,7 @@ const ACTIVITY={today:s=>playedWithin(s,1),week:s=>playedWithin(s,7),quiet:s=>s.
 let playedSort=0; // 0 by ID, 1 newest first, 2 oldest first
 // v158.5 Firebase saver: the class list (about 2 reads per student), the setup check and the Ranked table are kept for a
 // few minutes in this tab, so reopening the dashboard does not download them again. Refresh always reloads them.
-const TD_KEY=k=>'rpgTd:'+(k==='ranked'?'ranked222':k==='students'?'students223':k==='health'?'health200':k);
+const TD_KEY=k=>'rpgTd:'+(k==='ranked'?'ranked222':k==='students'?'students226':k==='health'?'health200':k);
 function tdGet(k,ms){try{const v=JSON.parse(sessionStorage.getItem(TD_KEY(k))||'null');return v&&Date.now()-v.at>=0&&Date.now()-v.at<ms?v.v:null;}catch(_){return null;}}
 function tdSet(k,v){try{sessionStorage.setItem(TD_KEY(k),JSON.stringify({at:Date.now(),v}));}catch(_){}}
 const tdKeepStudents=()=>tdSet('students',students);
@@ -156,7 +156,7 @@ async function loadAdventure(){
  finally{clearsBusy=false;const s=students.find(x=>x.id===openId);if(s&&!$('drawer').hidden)paintStats(s);}
 }
 // ---------- v223 Battle history: the last 30 battles, newest first (battle-log.js; already in the class list, no extra read) ----------
-const HIST_FIRST=8;let histAll=false;
+const HIST_FIRST=8;let histAll=false,histShow=''; // v226 '' all, 'battles' or 'pulls'
 // v225 games from before the battle history: a territory clear (and a Normal game with Mint) left a coin receipt with its
 // time, words and misses. Read once for each student who is opened, and remembered on this computer.
 const EARLIER_KEY='rpgTdEarlier225',EARLIER_MS=7*864e5,EARLIER_MAX=300;let earlier={};const earlierBusy=new Set();
@@ -187,6 +187,38 @@ async function freshStudent(id){
   render();if(openId===id&&!$('drawer').hidden){paintStats(students[i]);paintBattles(students[i]);}
  }catch(e){console.warn('Student not refreshed:',e);}
 }
+// v226 Pulls: every pull has always left a receipt (recruitmentDraws) with its time, cost and results. They are read when a student is
+// opened: all of them the first time, then only the days since the last look, and nothing at all while there is no new pull.
+const PULLS_KEY='rpgTdPulls226',PULLS_KEEP=150,PULLS_MAX=400;let pulls={};const pullsBusy=new Set(),pullsBad=new Set();
+try{pulls=JSON.parse(localStorage.getItem(PULLS_KEY)||'{}')||{};}catch(_){}
+// One pull = [time, mode, coins spent, results]; a result = rarity, operator, and + when it was new.
+function pullRow(r){
+ const at=r?.createdAt?.toMillis?.()||Date.parse(`${r?.dateJst}T00:00:00+09:00`)||0,got=(Array.isArray(r?.results)?r.results:[]).filter(x=>x?.id).map(x=>`${count(x.rarity)||4}${x.id}${x.duplicate?'':'+'}`);
+ return at&&got.length?[at,String(r.mode||'paid'),count(r.spent),got.join(',')]:null;
+}
+function pullsOf(s){
+ return (pulls[s.id]?.rows||[]).map(([at,mode,spent,got])=>({at,pull:mode,spent,got:String(got).split(',').map(x=>({r:+x[0],id:x.slice(1).replace(/\+$/,''),fresh:x.endsWith('+')}))}));
+}
+async function loadPulls(s){
+ const old=pulls[s.id];if(pullsBusy.has(s.id)||!s.hasPlayer||!s.draw||old?.last===s.draw)return;pullsBusy.add(s.id);pullsBad.delete(s.id);
+ try{
+  const own=where('publicId','==',s.id),all=()=>getDocsFromServer(query(collection(db,'recruitmentDraws'),own,limit(PULLS_MAX))),days=[];
+  if(old&&isDay(old.day)&&daysAgo(old.day)>=0&&daysAgo(old.day)<28)for(let t=Date.parse(old.day);t<=Date.parse(jstDay());t+=864e5)days.push(new Date(t).toISOString().slice(0,10));
+  let snap=null;if(days.length)try{snap=await getDocsFromServer(query(collection(db,'recruitmentDraws'),own,where('dateJst','in',days)));}catch(e){console.warn('New pulls only:',e);}
+  const kept=snap?old.rows:[];snap=snap||await all();
+  const rows=new Map(kept.map(x=>[x[0]+x[3],x]));for(const d of snap.docs){const x=pullRow(d.data());if(x)rows.set(x[0]+x[3],x);}
+  pulls[s.id]={last:s.draw,day:jstDay(),rows:[...rows.values()].sort((a,b)=>b[0]-a[0]).slice(0,PULLS_KEEP)};
+  try{localStorage.setItem(PULLS_KEY,JSON.stringify(pulls));}catch(_){}
+ }catch(e){pullsBad.add(s.id);console.warn('Pulls:',e);}
+ finally{pullsBusy.delete(s.id);if(openId===s.id&&!$('drawer').hidden)paintBattles(students.find(x=>x.id===s.id)||s);}
+}
+const opName=id=>id==='mc'?'Main Character':window.RPG_GACHA_CATALOG?.characters?.find(c=>c.id===id)?.name||id.charAt(0).toUpperCase()+id.slice(1).replace(/_/g,' ');
+function pullTitle(p){const n=p.got.length,name=n>1?`${n}-pull`:'Single pull';return p.spent?`${name} · ${fmt(p.spent)} coins`:`Free ${name.toLowerCase()}${{tutorial:' (tutorial)',beginner:' (beginner bonus)'}[p.pull]||''}`;}
+// 6★ and 5★ by name. 4★ by name only when there are one or two.
+function pullText(p){
+ const one=x=>`${x.r}★ ${opName(x.id)} (${x.fresh?'new':'duplicate'})`,high=p.got.filter(x=>x.r>4).sort((a,b)=>b.r-a.r),low=p.got.filter(x=>x.r<5),fresh=low.filter(x=>x.fresh);
+ return [...high.map(one),...(low.length>2?[`${low.length} × 4★${fresh.length?` (new: ${fresh.map(x=>opName(x.id)).join(', ')})`:''}`]:low.map(one))].join(', ');
+}
 const RESULT={W:['ok','Won'],L:['off','Lost'],Q:['wait','Left early'],S:['wait','School lock']};
 function battleName(b){
  if(b.mode==='A'||b.mode==='stage')return `Adventure ${b.detail}`.trim();
@@ -196,19 +228,33 @@ function battleName(b){
  if(b.mode==='R'){const s=students.find(x=>x.id===b.detail);return b.detail==='bot'?'Ranked vs Training Ghost':s?`Ranked vs ${shownName(s)}`:b.detail?`Ranked vs ${b.detail}`:'Ranked';}
  return {P:'Practice',C:'Ranked speed check',T:'Ranked tutorial',L:`Request Live · Hype ${b.detail||0}`}[b.mode]||'Battle';
 }
+// 52 words · 2 misses · 96% correct · 16 words/min · 3:20
+function battleText(b){
+ const tries=b.words+b.misses,out=[plural(b.words,'word'),`${fmt(b.misses)} miss${b.misses===1?'':'es'}`];
+ if(tries)out.push(`${Math.round(b.words/tries*100)}% correct`);
+ if(b.mode.length===1){if(b.sec>=20&&b.words)out.push(`${Math.round(b.words/b.sec*60)} words/min`);out.push(mmss(b.sec));}
+ return out.join(' · ');
+}
 const mmss=sec=>`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;
 function paintBattles(s){
- const list=battlesOf(s),own=!!s.battles,shown=histAll?list:list.slice(0,HIST_FIRST),days=new Map();
+ const fights=battlesOf(s),drawn=pullsOf(s),own=!!s.battles,list=[...(histShow==='pulls'?[]:fights),...(histShow==='battles'?[]:drawn)].sort((a,b)=>b.at-a.at),shown=histAll?list:list.slice(0,HIST_FIRST),days=new Map();
  for(const b of shown){const d=jstDay(b.at);days.has(d)||days.set(d,[]);days.get(d).push(b);}
+ for(const b of $('dHistTabs').children)b.setAttribute('aria-pressed',b.dataset.hist===histShow);
  const first=own?window.RPG_BATTLE_LOG.parse(s.battles)[0]?.at:0,last=isDay(s.passDay)&&(!first||s.passDay<jstDay(first))&&s.dayRuns?` Last day with finished games before that: ${dayText(s.passDay).replace(/^[TY]/,x=>x.toLowerCase())}, ${plural(s.dayRuns,'game')} (${plural(s.dayWords,'word')}).`:'';
- $('dBattlesNote').textContent=(own?'The last 30 battles. A new one appears about a minute after it ends.':'No battle recorded yet. Every battle is listed from the first game on the new version.')+
-  (list.some(b=>b.sec===0&&b.mode.length>1)?' Older lines come from coin receipts: only wins that paid coins were kept.':'')+last;
+ const battleNote=(own?'The last 30 battles. A new one appears about a minute after it ends.':'No battle recorded yet. Every battle is listed from the first game on the new version.')+
+  (fights.some(b=>b.sec===0&&b.mode.length>1)?' Older lines come from coin receipts: only wins that paid coins were kept.':'')+last;
+ const pullNote=pullsBusy.has(s.id)?'Loading the pulls…':pullsBad.has(s.id)?'The pulls could not be loaded. Close and open the student to try again.':!s.draw&&!drawn.length?'No pulls yet.':drawn.length>=PULLS_KEEP?`The newest ${PULLS_KEEP} pulls.`:histShow==='pulls'?`All pulls: ${plural(drawn.reduce((n,p)=>n+p.got.length,0),'operator')}, ${fmt(drawn.reduce((n,p)=>n+p.spent,0))} coins.`:'';
+ $('dBattlesNote').textContent=histShow==='pulls'?pullNote:histShow==='battles'?battleNote:[battleNote,pullNote].filter(Boolean).join(' ');
  $('dBattleRows').innerHTML=[...days].map(([d,rows])=>{
-  const all=list.filter(b=>jstDay(b.at)===d),words=all.reduce((n,b)=>n+b.words,0),name=daysAgo(d)<=1?dayText(d):new Date(d+'T00:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
-  return `<h4 class="td-hist-day">${esc(name)}<span>${plural(all.length,'battle')} · ${plural(words,'word')}</span></h4><ul class="td-hist">${rows.map(b=>{const r=RESULT[b.result];
-   return `<li><time>${new Date(b.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</time><div><b>${esc(battleName(b))}</b><small>${plural(b.words,'word')} · ${fmt(b.misses)} miss${b.misses===1?'':'es'}${b.mode.length>1?'':` · ${mmss(b.sec)}`}</small></div>${r?`<span class="td-pill ${r[0]}">${r[1]}</span>`:''}</li>`;}).join('')}</ul>`;}).join('');
+  const all=list.filter(b=>jstDay(b.at)===d),won=all.filter(b=>!b.got),words=won.reduce((n,b)=>n+b.words,0),got=all.reduce((n,b)=>n+(b.got?.length||0),0),name=daysAgo(d)<=1?dayText(d):new Date(d+'T00:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+  return `<h4 class="td-hist-day">${esc(name)}<span>${[won.length?`${plural(won.length,'battle')} · ${plural(words,'word')}`:'',got?plural(got,'pull'):''].filter(Boolean).join(' · ')}</span></h4><ul class="td-hist">${rows.map(b=>{
+   const time=`<time>${new Date(b.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</time>`;
+   if(b.got){const top=Math.max(...b.got.map(x=>x.r));return `<li title="${esc(b.got.map(x=>`${x.r}★ ${opName(x.id)}`).join(', '))}">${time}<div><b>${esc(pullTitle(b))}</b><small>${esc(pullText(b))}</small></div><span class="td-pill r${top}">${top}★</span></li>`;}
+   const r=RESULT[b.result];
+   return `<li>${time}<div><b>${esc(battleName(b))}</b>${b.ops?`<small class="td-hist-team">${esc(b.ops.map(opName).join(', '))}</small>`:''}<small>${battleText(b)}</small></div>${r?`<span class="td-pill ${r[0]}">${r[1]}</span>`:''}</li>`;}).join('')}</ul>`;}).join('');
  $('dBattleMore').hidden=list.length<=HIST_FIRST;$('dBattleMore').textContent=histAll?'Show fewer':`Show ${list.length-HIST_FIRST} more`;
 }
+$('dHistTabs').addEventListener('click',e=>{const b=e.target.closest('[data-hist]'),s=students.find(x=>x.id===openId);if(!b||!s)return;histShow=b.dataset.hist;histAll=false;paintBattles(s);});
 $('dBattleMore').addEventListener('click',()=>{const s=students.find(x=>x.id===openId);if(!s)return;histAll=!histAll;paintBattles(s);});
 function paintStats(s){
  const dp=lastPlay(s);$('dStats').innerHTML=[['Last played',dp.day?dayText(dp.day,dp.at):'Not yet'],['Finished today',s.passDay===jstDay()&&s.dayRuns?`${plural(s.dayRuns,'game')} · ${plural(s.dayWords,'word')}`:'Nothing'],['Finished this week',s.week===monday()&&s.weekRuns?`${plural(s.weekRuns,'game')} · ${plural(s.weekWords,'word')} · ${plural(s.weekDays,'day')}`:'Nothing'],['Coins',fmt(s.coins)],['Shards 4★/5★/6★',`${s.s4} / ${s.s5} / ${s.s6}`],['Operators',s.operators],['XP',fmt(s.xp)],['Best Normal score',fmt(s.best)],['Adventure stages',(a=>a.total?`${a.done} of ${a.total}`:a.done)(adventureOf(s))],['Battle Pass',s.passSeason?`S${s.passSeason} · tier ${s.passTier} (${fmt(s.passPP)} PP)`:'not started']]
@@ -221,7 +267,7 @@ function openDrawer(id){
  $('dName').textContent=shownName(s);
  $('dSub').textContent=`${s.id} · ${s.grade?GRADES[s.grade]:'no grade'} · ${({active:'active',blank:'card not registered yet',rename:'new name pending',disabled:'card disabled'})[statusOf(s)]}`;
  paintStats(s);
- if(!same)histAll=false;$('dBattles').hidden=!s.registered&&!s.battles;paintBattles(s);void loadEarlier(s);void freshStudent(id);
+ if(!same){histAll=false;histShow='';}$('dBattles').hidden=!s.registered&&!s.battles;paintBattles(s);void loadEarlier(s);void freshStudent(id).then(()=>loadPulls(students.find(x=>x.id===id)||s));
  $('dGrade').value=s.grade||'';$('dNameInput').value=s.name||'';$('dNameBox').hidden=!s.registered&&!s.waiting;$('dPrint').disabled=s.disabled;$('dRotate').disabled=s.disabled;
  $('dToggle').textContent=s.disabled?'Enable card':'Disable card';
  if(!same)codeShown=$('showCodes').checked;paintCode(s); // v162 stays revealed after an action on the same student

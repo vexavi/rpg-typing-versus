@@ -170,5 +170,7 @@ button.tool{font:inherit;text-align:left;cursor:pointer;width:100%}button.tool:d
 .td-hist-day{display:flex;justify-content:space-between;gap:10px;margin:14px 0 4px;font-size:13px;font-weight:700}.td-hist-day span{color:var(--dim);font-weight:500}
 .td-hist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.td-hist li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .td-hist time{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}.td-hist b{display:block;font-size:14px;overflow-wrap:anywhere}.td-hist small{display:block;margin-top:1px;color:var(--dim);font-size:12.5px}
+.td-hist .td-hist-team{color:inherit}.td-pill.r6{background:#fdecc8;color:#7a4300}.td-pill.r5{background:#fdf6d8;color:#6b5500}.td-pill.r4{background:#ece9fb;color:#4b3b9c}
+.td-hist-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.td-hist-tabs button{min-height:34px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer}.td-hist-tabs button[aria-pressed=true]{background:var(--ink,#16202e);border-color:var(--ink,#16202e);color:#fff}
 .td-hist-more{width:100%;margin-top:12px}.td-hist-more[hidden]{display:none}
 #dAdventure{margin:10px 0 12px}#dAdventure[hidden]{display:none}

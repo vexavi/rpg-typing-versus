@@ -7812,11 +7812,13 @@ function storyIncomingDamage(key,fallback){
     if(mode==='R'){const g=duelInfo?.ghost;return g?(g.bot?'bot':g.id):'';}
     return '';
   }
+  // v226 who fought: the squad, or the one operator of Practice and Normal
+  const battleOps=()=>{const ids=storySquad.enabled?[...new Set((storySquad.ids||[]).filter(Boolean))]:[];return ids.length?ids.slice(0,3):[activeOperatorId||getSelectedOperator?.()||'mc'];};
   function battleOpen(){
     if(!window.RPG_BATTLE_LOG||window.RPG_SIM_MODE||DEV_CHEATS_ENABLED||ADVENTURE_CONTEXT.simulator)return;
     const mode=battleMode();if(!mode)return;
     if(mode==='L'&&battle?.mode==='L'){battle.banked=false;return;} // the next wave of the same stream
-    battle={at:Date.now(),mode,detail:battleDetail(mode),sec:0,words:0,misses:0,banked:false};
+    battle={at:Date.now(),mode,detail:battleDetail(mode),ops:battleOps(),sec:0,words:0,misses:0,banked:false};
   }
   // Words are counted per stage: keep what a finished wave added before the next one starts from zero.
   function battleBank(){if(battle&&!battle.banked){battle.words+=guildCorrectThisRun;battle.misses+=mistakes;battle.banked=true;}}
