@@ -20,12 +20,12 @@
 <section class="panel"><h2>Import vocabulary from CSV</h2><p class="hint">Accepts <code>japanese,english,active</code> or <code>prompt,answer,active</code>. The active column is optional. Maximum 1,000 words per import. English answers must be unique within a group.</p><div class="actions"><input id="csv-file" type="file" accept=".csv,text/csv"><select id="importMethod" aria-label="Import mode"><option value="append">Append new words</option><option value="replace">Replace all words in this group</option></select><button id="import" class="primary" type="button">Import CSV</button></div><p class="hint">Replacing permanently deletes the selected group's existing list. This operation cannot be undone without a database backup.</p></section>
 <section class="panel"><p class="hint" style="margin:0"><strong>Rankings:</strong> editing a list starts a new ranking round for that list. A run that was already in progress keeps its words but won't be ranked. Each list is separate.</p></section>
 </main><script type="module">
-await import("./online-spark.js?v=224");
+await import("./online-spark.js?v=227");
 'use strict';
 const $=id=>document.getElementById(id);
 const qs=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const descriptions={1:'Words for standard 1年生 cards.',2:'Words for standard 2年生 cards.',3:'Words for standard 3年生 cards.',b:'One shared vocabulary list for ALL 1B, 2B and 3B students. Each class keeps a separate leaderboard.',all:'Common All Grades Challenge vocabulary for everybody. The 120-second challenge uses this list.'};
+const descriptions={1:'Words for standard 1年生 cards.',2:'Words for standard 2年生 cards.',3:'Words for standard 3年生 cards.',b:'One shared vocabulary list for ALL 1B, 2B and 3B students. Each class keeps a separate leaderboard.',all:'Shared words for every grade. Ranked uses this list together with each student\'s own grade list. About two of three words come from the grade list.'};
 let pool='1',words=[],revision=0,editId=null,pending=false;
 async function api(action,data={}){
  const r=await fetch('/api/vocab/admin',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action,pool,...data})});

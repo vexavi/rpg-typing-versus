@@ -400,8 +400,9 @@ async function vocabPool(pool,fresh=false){
 const forgetMeta=()=>{metaCache.clear();try{for(const st of [sessionStorage,localStorage])for(const k of Object.keys(st))if(k.startsWith('rpgSparkMeta:'))st.removeItem(k);}catch(_){}};
 async function currentConfig(mode,fresh=false){const data=await sharedRead('systemConfig','current',fresh);if(!data)err('Firebase setup incomplete. Teacher: open Firebase setup on the Teacher Dashboard.');return modeRevision(data,mode);}
 async function vocab(b,verifiedPlayer=null){const p=verifiedPlayer||await currentPlayer(b);const shared=b.mode==='shared';const g=shared?'all':p.player.grade;if(!g)err('Teacher must assign your class before playing.');
- const pool=shared?'all':poolOf(g),data=await vocabPool(pool,b.fresh===true);if(!data||!Array.isArray(data.words))err('Vocabulary pool not installed. Teacher: run Spark setup.');
- return {ok:true,pool,grade:shared?'all':g==='t'?'3':g[0],rank_grade:g,revision:Number(data.revision)||1,group:pool==='b'?'b':'standard',words:data.words.filter(x=>x.active!==false),...(pool==='t'?{pairs:data.pairs}:{}),ruleset:shared?`v65-shared-r${data.revision}-fixed-120s`:null};
+ const mine=shared&&p.player.grade; // v227 Ranked and Request Live: the shared list plus the student's own grade list (kept for an hour like every list, so usually no extra read)
+ const pool=shared?'all':poolOf(g),[data,own]=await Promise.all([vocabPool(pool,b.fresh===true),mine?vocabPool(poolOf(mine)).catch(()=>null):null]);if(!data||!Array.isArray(data.words))err('Vocabulary pool not installed. Teacher: run Spark setup.');
+ return {ok:true,pool,grade:shared?'all':g==='t'?'3':g[0],rank_grade:g,revision:Number(data.revision)||1,group:pool==='b'?'b':'standard',words:data.words.filter(x=>x.active!==false),...(pool==='t'?{pairs:data.pairs}:{}),...(shared?{own:(Array.isArray(own?.words)?own.words:[]).filter(x=>x.active!==false)}:{}),ruleset:shared?`v65-shared-r${data.revision}-fixed-120s`:null};
 }
 const wordCheck=w=>{const prompt=String(w?.prompt||'').trim().slice(0,160),answer=String(w?.answer||'').trim().replace(/\s+/g,' ').slice(0,80);
  if(!prompt||!/[A-Za-z]/.test(answer))err('Enter a Japanese prompt and an English answer.');return {prompt,answer,active:w.active!==false};};

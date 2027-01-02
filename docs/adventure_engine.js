@@ -335,7 +335,7 @@ function fitAnswerToRight(wordEl){
         const nextWords=uniqueWordsByAnswer(data.words);
         // An empty active list is authoritative: never resurrect removed teacher words.
         if(mode==='shared'){
-          SHARED_WORDS=nextWords;SHARED_STAGE[0].words=SHARED_WORDS;
+          SHARED_WORDS=window.RPG_WORD_DECK?.blend?.(nextWords,uniqueWordsByAnswer(data.own))||nextWords;SHARED_STAGE[0].words=SHARED_WORDS;
           SHARED_RULESET=data.ruleset;resetSharedBuckets();
         }else{
           assignedVocabPool=data.pool;
@@ -815,25 +815,16 @@ const SHARED_STAGE = [{
   bgFile:'',bossFile:'assets/bosses/ranked-scarecrow.webp',bossFile2:'',playBgmFile:'',playBgmLoop:true, // v148.32 Kurone scarecrow; v148.53 the Ranked battle music loops (endless runs outlasted the track)
   words:SHARED_WORDS
 }];
-// Cycle through short/medium/long *answer* lengths equally regardless of grade.
-let sharedSpawnCount=0;
-const sharedPools=[[],[],[]];
-function resetSharedBuckets(){sharedSpawnCount=0;for(let i=0;i<3;i++)sharedPools[i]=[];}
+// v227 The shared list for every grade plus the student's own grade list, about two of three words from the grade (word-deck.js).
+const sharedPicker=window.RPG_WORD_DECK?.ranked?.()||null;
+function resetSharedBuckets(){sharedPicker?.use(SHARED_WORDS);}
+resetSharedBuckets();
 function sharedWordForSpawn(){
-  const buckets=[SHARED_WORDS.filter(w=>w.answer.length<=5),SHARED_WORDS.filter(w=>w.answer.length>=6&&w.answer.length<=8),SHARED_WORDS.filter(w=>w.answer.length>=9)];
-  const available=[0,1,2].filter(i=>buckets[i].length);
-  if(!available.length)return null;
+  if(!SHARED_WORDS.length)return null;
   // v148.26 Endless: longer words become more common as the Level rises.
-  let bucketIndex=available[sharedSpawnCount++%available.length];
-  const E=window.RPG_ENDLESS;
-  if(E&&typeof endlessLevelNow==='function'){
-    const wts=E.lengthWeights(endlessLevelNow());let total=0;for(const i of available)total+=wts[i];
-    if(total>0){let r=Math.random()*total;for(const i of available){r-=wts[i];if(r<=0){bucketIndex=i;break;}}}
-  }
-  let pool=sharedPools[bucketIndex];
-  if(!pool.length){pool=buckets[bucketIndex].map((_,i)=>i);for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}sharedPools[bucketIndex]=pool;}
-  const item=buckets[bucketIndex][pool.pop()];
-  return {prompt:item.prompt,answer:item.answer};
+  const E=window.RPG_ENDLESS,weights=E&&typeof endlessLevelNow==='function'?E.lengthWeights(endlessLevelNow()):null;
+  const word=sharedPicker?sharedPicker.pick(weights,wordsOnField.map(x=>x.chainHexOrigin?.answer||x.answer)):SHARED_WORDS[Math.floor(Math.random()*SHARED_WORDS.length)];
+  return word?{prompt:word.prompt,answer:word.answer}:null;
 }
 
 // Initial vocab assignment. This is updated again after a cloud profile is loaded.

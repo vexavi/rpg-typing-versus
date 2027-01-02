@@ -36,6 +36,41 @@
   }
   return Object.freeze({begin,pick,save,seen:()=>seen.size});
  }
- const api=Object.freeze({create,size});
+ /* v227 Ranked and Request Live: one shared list for every grade, plus the list of the student's own grade.
+  * About two of three words come from the grade list (OWN). Where only one of the lists has a word of the wanted length,
+  * that one is used, and the next words even it out. */
+ const OWN=2/3,same=s=>String(s??'').normalize('NFKC').trim();
+ // One list. A word that is in both counts as a grade word; so does a prompt with two different answers.
+ function blend(shared,own){
+  const mine=(own||[]).filter(w=>key(w?.answer)),answers=new Set(mine.map(w=>key(w.answer))),prompts=new Set(mine.map(w=>same(w.prompt)));
+  return [...mine.map(w=>({...w,own:true})),...(shared||[]).filter(w=>key(w?.answer)&&!answers.has(key(w.answer))&&!prompts.has(same(w.prompt)))];
+ }
+ function turns(random=Math.random){
+  let n=0,given=0;
+  return {mine(own,other){return own&&other?random()<Math.min(.95,Math.max(.4,OWN+(OWN*n-given)*.25)):own;},note(own){n++;if(own)given++;}};
+ }
+ // Ranked: the length comes first (the same for every grade), then the list it comes from.
+ function ranked({random=Math.random}={}){
+  let groups=[],bags=[],turn=turns(random),recent=[],keep=0,n=0;
+  const length=a=>{const l=String(a).length;return l<=5?0:l<=8?1:2;};
+  function use(words){groups=[0,1,2].map(c=>[true,false].map(own=>(words||[]).filter(w=>key(w?.answer)&&!!w.own===own&&length(w.answer)===c)));bags=groups.map(()=>[[],[]]);turn=turns(random);recent=[];keep=Math.min(10,Math.floor((words||[]).length/3));n=0;}
+  function draw(c,o,blocked){
+   const list=groups[c][o];if(!list.length)return null;
+   if(!bags[c][o].length){const b=list.map((_,i)=>i);for(let i=b.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}bags[c][o]=b;}
+   const bag=bags[c][o];for(let i=bag.length-1;i>=0;i--)if(!blocked.has(key(list[bag[i]].answer)))return list[bag.splice(i,1)[0]];
+   return null;
+  }
+  function pick(weights=null,field=[]){
+   const there=groups.map((_,c)=>c).filter(c=>groups[c][0].length+groups[c][1].length);if(!there.length)return null;
+   let c=there[n++%there.length],total=0;
+   if(weights){for(const i of there)total+=weights[i];if(total>0){let r=random()*total;for(const i of there){r-=weights[i];if(r<=0){c=i;break;}}}}
+   const first=turn.mine(groups[c][0].length>0,groups[c][1].length>0)?0:1,blocked=new Set([...field.map(key),...recent]),none=new Set();
+   const w=draw(c,first,blocked)||draw(c,1-first,blocked)||draw(c,first,none)||draw(c,1-first,none);
+   turn.note(!!w.own);recent.push(key(w.answer));while(recent.length>keep)recent.shift();
+   return {prompt:w.prompt,answer:w.answer};
+  }
+  return Object.freeze({use,pick});
+ }
+ const api=Object.freeze({create,size,OWN,blend,turns,ranked});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;root.RPG_WORD_DECK=api;
 })(typeof window!=='undefined'?window:globalThis);
